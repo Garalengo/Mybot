@@ -107,6 +107,16 @@ async def send_shop_requests(message: types.Message):
     await message.answer(text, parse_mode="HTML", reply_markup=kb)
 
 
+async def start_pic_flow(message: types.Message):
+    """Запускает диалог выбора размера и стиля для генерации картинок."""
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="⬛ Квадрат 1024×1024", callback_data="picsz:1024x1024")],
+        [InlineKeyboardButton(text="📱 Вертикаль 1024×1792", callback_data="picsz:1024x1792")],
+        [InlineKeyboardButton(text="🖥 Горизонт 1792×1024", callback_data="picsz:1792x1024")],
+    ])
+    await message.answer("🎨 <b>Выбери размер картинки:</b>", reply_markup=kb, parse_mode="HTML")
+
+
 class ExtrasStates(StatesGroup):
     pic_wait = State()
 
