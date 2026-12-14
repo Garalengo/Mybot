@@ -39,7 +39,7 @@ class MemoryManager:
             "daily_requests": 0, "last_request_date": "",
             "premium_until": None, "last_spin_date": "",
             "xp": 0, "pic_size": "1024x1024", "pic_style": "photo",
-            "bonus_requests": 0
+            "bonus_requests": 0, "extra_requests": 0
         }
         if user_id not in self.memory:
             self.memory[user_id] = dict(defaults)
@@ -72,11 +72,15 @@ class MemoryManager:
         u = self.get_user_data(user_id)
         self._reset_daily_if_needed(u)
         total_limit = limit + (u.get("referrals", 0) * 5) + u.get("bonus_requests", 0)
-        if u["daily_requests"] + amount > total_limit:
-            return False
-        u["daily_requests"] += amount
-        self.save_memory()
-        return True
+        if u["daily_requests"] + amount <= total_limit:
+            u["daily_requests"] += amount
+            self.save_memory()
+            return True
+        if u.get("extra_requests", 0) >= amount:
+            u["extra_requests"] -= amount
+            self.save_memory()
+            return True
+        return False
 
     def spin_wheel(self, user_id: int) -> int:
         u = self.get_user_data(user_id)
@@ -108,6 +112,12 @@ class MemoryManager:
             end = now + timedelta(days=days)
         u["premium_until"] = end.strftime("%Y-%m-%d %H:%M:%S")
         self.save_memory()
+
+    def add_extra_requests(self, user_id: int, amount: int) -> int:
+        u = self.get_user_data(user_id)
+        u["extra_requests"] = u.get("extra_requests", 0) + amount
+        self.save_memory()
+        return u["extra_requests"]
 
     def get_history(self, user_id: int, limit: int = 5):
         return self.get_user_data(user_id).get("history", [])[-limit * 2:]

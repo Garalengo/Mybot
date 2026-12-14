@@ -14,17 +14,15 @@ from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
-    InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery,
-    LabeledPrice, PreCheckoutQuery, BufferedInputFile
+    InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery, BufferedInputFile
 )
 
 import config
 
 logger = logging.getLogger(__name__)
 ADMIN_ID = 7516994147
+ADMIN_USERNAME = "idobrynia"
 BOT_LINK = "https://t.me/DonbryiBot"
-PREMIUM_STARS = 100
-PREMIUM_DAYS = 30
 
 _feed = {}
 _warn = {}
@@ -33,32 +31,6 @@ _warn = {}
 def share_kb(text=""):
     share = f"https://t.me/share/url?url={urllib.parse.quote(BOT_LINK)}&text={urllib.parse.quote((text or 'Глянь, какой бот!')[:120])}"
     return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="📤 Поделиться", url=share)]])
-
-
-class ExtrasStates(StatesGroup):
-    pic_wait = State()
-
-
-async def send_premium_invoice(message: types.Message):
-    await message.bot.send_invoice(
-        chat_id=message.chat.id,
-        title="💎 Premium на 30 дней",
-        description="Безлимитные запросы, XP x2, антифлуд 0.3с.",
-        payload="premium_30",
-        provider_token="",
-        currency="XTR",
-        prices=[LabeledPrice(label="Premium 30 дней", amount=PREMIUM_STARS)],
-        start_parameter="premium30"
-    )
-
-
-async def start_pic_flow(message: types.Message):
-    kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="⬛ Квадрат 1024×1024", callback_data="picsz:1024x1024")],
-        [InlineKeyboardButton(text="📱 Вертикаль 1024×1792", callback_data="picsz:1024x1792")],
-        [InlineKeyboardButton(text="🖥 Горизонт 1792×1024", callback_data="picsz:1792x1024")],
-    ])
-    await message.answer("🎨 Выбери размер:", reply_markup=kb)
 
 
 async def broadcast_all(bot, mm, text, exclude_id=None):
@@ -70,6 +42,58 @@ async def broadcast_all(bot, mm, text, exclude_id=None):
             await asyncio.sleep(0.05)
         except Exception:
             pass
+
+
+async def send_shop_premium(message: types.Message):
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=f"📩 Написать создателю @{ADMIN_USERNAME}", url=f"https://t.me/{ADMIN_USERNAME}")]
+    ])
+    text = (
+        "💎 <b>VIP / Premium подписка</b>\n\n"
+        "Что даёт VIP:\n"
+        "• ♾ <b>Безлимитные запросы</b>\n"
+        "• ⭐ <b>XP x2</b> (шанс выпадения выше в 2 раза)\n"
+        "• ⚡ <b>Антифлуд снижен</b> (0.3с вместо 1.5с)\n\n"
+        "📅 <b>Тарифы:</b>\n"
+        "• 3 дня — <b>50 ₽</b>\n"
+        "• 7 дней — <b>100 ₽</b>\n"
+        "• 14 дней — <b>180 ₽</b>\n"
+        "• 30 дней — <b>300 ₽</b>\n\n"
+        f"💳 <b>Оплата:</b> {html.escape(config.PAYMENT_CARD)}\n\n"
+        "📌 <b>Как купить:</b>\n"
+        "1. Переведи нужную сумму по реквизитам выше.\n"
+        "2. Напиши создателю в ЛС и пришли чек + свой ID (узнать: /profile).\n"
+        "3. Создатель активирует VIP в течение пары минут."
+    )
+    await message.answer(text, parse_mode="HTML", reply_markup=kb)
+
+
+async def send_shop_requests(message: types.Message):
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=f"📩 Написать создателю @{ADMIN_USERNAME}", url=f"https://t.me/{ADMIN_USERNAME}")]
+    ])
+    text = (
+        "⚡ <b>Покупка запросов</b>\n\n"
+        "Цена: <b>0.50 ₽ за 1 запрос</b>.\n"
+        "Запросы сохраняются навсегда и тратятся, когда заканчивается дневной лимит.\n\n"
+        "📦 <b>Готовые пакеты:</b>\n"
+        "• 5 запросов — <b>2.50 ₽</b>\n"
+        "• 10 запросов — <b>5 ₽</b>\n"
+        "• 30 запросов — <b>15 ₽</b>\n"
+        "• 50 запросов — <b>25 ₽</b>\n"
+        "• 100 запросов — <b>50 ₽</b>\n"
+        "• Или <b>любое своё количество</b> по 0.50 ₽/шт.\n\n"
+        f"💳 <b>Оплата:</b> {html.escape(config.PAYMENT_CARD)}\n\n"
+        "📌 <b>Как купить:</b>\n"
+        "1. Переведи сумму по реквизитам.\n"
+        "2. Напиши @idobrynia в ЛС: чек + свой ID и сколько запросов нужно.\n"
+        "3. Создатель начислит запросы в пару кликов."
+    )
+    await message.answer(text, parse_mode="HTML", reply_markup=kb)
+
+
+class ExtrasStates(StatesGroup):
+    pic_wait = State()
 
 
 def register_extras(dp, bot, mm, ai):
@@ -112,35 +136,17 @@ def register_extras(dp, bot, mm, ai):
 
     @dp.message(Command("premium"))
     async def cmd_premium(message: types.Message):
-        await send_premium_invoice(message)
+        await send_shop_premium(message)
 
-    @dp.pre_checkout_query()
-    async def pre_checkout(q: PreCheckoutQuery):
-        await q.answer(ok=True)
-
-    @dp.message(F.successful_payment)
-    async def on_paid(message: types.Message):
-        mm.set_premium(message.from_user.id, PREMIUM_DAYS)
-        await message.answer(
-            f"💎 <b>Оплата получена!</b> Premium на {PREMIUM_DAYS} дней активирован.\nЛимиты сняты, XP x2, антифлуд почти выключен. 🚀",
-            parse_mode="HTML",
-            reply_markup=share_kb("Купил Premium у Доброго 😎")
-        )
-        buyer = message.from_user
-        name = f"@{buyer.username}" if buyer.username else buyer.full_name
-        announce = (
-            f"💎 <b>Новый Premium!</b>\n\n"
-            f"Пользователь <b>{html.escape(name)}</b> только что купил <b>Premium на {PREMIUM_DAYS} дней</b>! 🔥\n"
-            f"Безлимит запросов, XP x2 и VIP-условия активированы.\n\n"
-            f"Хочешь так же? Жми кнопку <b>«💎 Купить Premium»</b> в меню."
-        )
-        asyncio.create_task(broadcast_all(bot, mm, announce, exclude_id=message.from_user.id))
+    @dp.message(Command("buy"))
+    async def cmd_buy(message: types.Message):
+        await send_shop_requests(message)
 
     @dp.message(Command("read"))
     async def cmd_read(message: types.Message):
         uid = message.from_user.id
         if not mm.check_and_increment_limit(uid):
-            await message.answer("⚠️ <b>Лимит исчерпан!</b> Крути рулетку 🎰 или зови друзей (/profile).", parse_mode="HTML")
+            await message.answer("⚠️ <b>Лимит исчерпан!</b> Крути рулетку 🎰, купи запросы ⚡ или зови друзей (/profile).", parse_mode="HTML")
             return
         m = re.search(r"https?://\S+", message.text or "")
         if not m:
@@ -152,8 +158,8 @@ def register_extras(dp, bot, mm, ai):
             from bs4 import BeautifulSoup
             async with aiohttp.ClientSession() as s:
                 async with s.get(url, timeout=20, headers={"User-Agent": "Mozilla/5.0"}) as r:
-                    html = await r.text()
-            soup = BeautifulSoup(html, "html.parser")
+                    html_doc = await r.text()
+            soup = BeautifulSoup(html_doc, "html.parser")
             for tag in soup(["script", "style", "noscript"]):
                 tag.decompose()
             text = " ".join(soup.get_text(" ").split())[:3000]
@@ -203,7 +209,7 @@ def register_extras(dp, bot, mm, ai):
         await state.clear()
         uid = message.from_user.id
         if not mm.check_and_increment_limit(uid):
-            await message.answer("⚠️ <b>Лимит исчерпан!</b> Крути рулетку 🎰 или зови друзей (/profile).", parse_mode="HTML")
+            await message.answer("⚠️ <b>Лимит исчерпан!</b> Крути рулетку 🎰, купи запросы ⚡ или зови друзей (/profile).", parse_mode="HTML")
             return
         d = mm.get_user_data(uid)
         prompt = message.text
@@ -243,7 +249,7 @@ def register_extras(dp, bot, mm, ai):
     async def on_voice(message: types.Message):
         uid = message.from_user.id
         if not mm.check_and_increment_limit(uid):
-            await message.answer("⚠️ <b>Лимит исчерпан!</b> Крути рулетку 🎰 или зови друзей (/profile).", parse_mode="HTML")
+            await message.answer("⚠️ <b>Лимит исчерпан!</b> Крути рулетку 🎰, купи запросы ⚡ или зови друзей (/profile).", parse_mode="HTML")
             return
         token = os.environ.get("HF_TOKEN")
         if not token:
@@ -277,4 +283,4 @@ def register_extras(dp, bot, mm, ai):
         except Exception as e:
             await message.answer(f"😔 Не смог разобрать голос: {e}")
 
-    logger.info("✅ Extras загружены: Stars, антифлуд, XP 25%, /pic, /read, голосовые")
+    logger.info("✅ Extras загружены: ручной магазин, антифлуд, XP 25%, /pic, /read, голосовые")
