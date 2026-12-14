@@ -228,48 +228,68 @@ def register_extras(dp, bot, mm, ai):
         await cb.answer()
 
     @dp.message(ExtrasStates.pic_wait, F.text)
-    async def on_pic_prompt(message: types.Message, state: FSMContext):
-        await state.clear()
-        uid = message.from_user.id
-        if not mm.check_and_increment_limit(uid):
-            await message.answer("⚠️ <b>Лимит исчерпан!</b> Крути рулетку 🎰, купи запросы ⚡ или зови друзей (/profile).", parse_mode="HTML")
-            return
-        d = mm.get_user_data(uid)
-        prompt = message.text
-        style = {
-            "photo": "photorealistic, high detail, 8k",
-            "anime": "anime style, vibrant colors, studio quality",
-            "cyberpunk": "cyberpunk, neon lights, futuristic city",
-            "art": "digital art, illustration, detailed"
-        }.get(d.get("pic_style", "photo"), "")
-        full = f"{prompt}, {style}" if style else prompt
-        try:
-            w, h = d.get("pic_size", "1024x1024").split("x")
-        except Exception:
-            w, h = "1024", "1024"
-        status = await message.answer("🎨 Рисую...")
-        try:
-            safe = urllib.parse.quote(full)
-            url = f"https://image.pollinations.ai/prompt/{safe}?nologo=true&model=flux&width={w}&height={h}&seed={random.randint(1, 999999)}"
-            async with aiohttp.ClientSession() as s:
-                async with s.get(url, timeout=90) as r:
-                    if r.status != 200:
-                        raise Exception(f"HTTP {r.status}")
-                    data = await r.read()
-            photo = BufferedInputFile(data, filename="pic.jpg")
-            await status.edit_text("📥 Готово!")
-            await message.answer_photo(
-                photo=photo,
-                caption=f"🎨 {prompt[:150]}\nРазмер: {w}x{h} | Стиль: {d.get('pic_style')}",
-                reply_markup=share_kb(prompt)
-            )
-            d["xp"] = d.get("xp", 0) + 5
-            mm.save_memory()
-            footer = build_footer(mm, uid, 5)
-        except Exception as e:
-            await status.edit_text(f"😔 Не вышло: {e}")
+async def on_pic_prompt(message: types.Message, state: FSMContext):
+    await state.clear()
+    uid = message.from_user.id
+    if not mm.check_and_increment_limit(uid):
+        await message.answer(
+            "⚠️ <b>Лимит исчерпан!</b>
+<blockquote>Крути рулетку 🎰, купи запросы ⚡ или позови друзей (/profile).</blockquote>",
+            parse_mode="HTML"
+        )
+        return
+    d = mm.get_user_data(uid)
+    prompt = message.text
+    status = await message.answer("🎨 Рисую, перевожу запрос...")
+    try:
+        # Перевод промпта на английский для лучшего качества
+        trans = await ai.chat.completions.create(
+            model=config.OPENAI_MODEL,
+            messages=[{"role": "user", "content": f"Translate this to English for an image generator. Return ONLY translated text, no quotes: {prompt}"}],
+            max_completion_tokens=100
+        )
+        english_prompt = trans.choices[0].message.content.strip()
+    except Exception:
+        english_prompt = prompt
 
-    @dp.message(F.voice)
+    style = {
+        "photo": "photorealistic, high detail, 8k",
+        "anime": "anime style, vibrant colors, studio quality",
+        "cyberpunk": "cyberpunk, neon lights, futuristic city",
+        "art": "digital art, illustration, detailed"
+    }.get(d.get("pic_style", "photo"), "")
+    full = f"{english_prompt}, {style}" if style else english_prompt
+    try:
+        w, h = d.get("pic_size", "1024x1024").split("x")
+    except Exception:
+        w, h = "1024", "1024"
+
+    try:
+        safe = urllib.parse.quote(full)
+        url = f"https://image.pollinations.ai/prompt/{safe}?nologo=true&model=flux&width={w}&height={h}&seed={random.randint(1, 999999)}"
+        async with aiohttp.ClientSession() as s:
+            async with s.get(url, timeout=90) as r:
+                if r.status != 200:
+                    raise Exception(f"HTTP {r.status}")
+                data = await r.read()
+        photo = BufferedInputFile(data, filename="pic.jpg")
+        await status.edit_text("📥 Готово!")
+        d["xp"] = d.get("xp", 0) + 5
+        mm.save_memory()
+        footer = build_footer(mm, uid, 5)
+        await message.answer_photo(
+            photo=photo,
+            caption=f"🎨 <b>{html.escape(prompt[:150])}</b>
+<blockquote>Размер: {w}×{h} | Стиль: {d.get('pic_style')}</blockquote>
+{footer}",
+            reply_markup=share_kb(prompt),
+            parse_mode="HTML"
+        )
+    except Exception as e:
+        await status.edit_text(f"😔 Не вышло: {e}")
+
+
+@dp.message(F.voice)
     async def on_voice(message: types.Message):
         uid = message.from_user.id
         if not mm.check_and_increment_limit(uid):
