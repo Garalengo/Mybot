@@ -38,7 +38,8 @@ class MemoryManager:
             "history": [], "referred_by": None, "referrals": 0,
             "daily_requests": 0, "last_request_date": "",
             "premium_until": None, "last_spin_date": "",
-            "xp": 0, "pic_size": "1024x1024", "pic_style": "photo"
+            "xp": 0, "pic_size": "1024x1024", "pic_style": "photo",
+            "bonus_requests": 0
         }
         if user_id not in self.memory:
             self.memory[user_id] = dict(defaults)
@@ -58,15 +59,20 @@ class MemoryManager:
         except Exception:
             return False
 
-    def check_and_increment_limit(self, user_id: int, limit: int = 10, amount: int = 1) -> bool:
-        if self.is_premium(user_id):
-            return True
-        u = self.get_user_data(user_id)
+    def _reset_daily_if_needed(self, u: dict):
         today = datetime.now().strftime("%Y-%m-%d")
         if u.get("last_request_date") != today:
             u["last_request_date"] = today
             u["daily_requests"] = 0
-        if u["daily_requests"] + amount > limit + (u["referrals"] * 5):
+            u["bonus_requests"] = 0
+
+    def check_and_increment_limit(self, user_id: int, limit: int = 10, amount: int = 1) -> bool:
+        if self.is_premium(user_id):
+            return True
+        u = self.get_user_data(user_id)
+        self._reset_daily_if_needed(u)
+        total_limit = limit + (u.get("referrals", 0) * 5) + u.get("bonus_requests", 0)
+        if u["daily_requests"] + amount > total_limit:
             return False
         u["daily_requests"] += amount
         self.save_memory()
@@ -77,9 +83,10 @@ class MemoryManager:
         today = datetime.now().strftime("%Y-%m-%d")
         if u.get("last_spin_date") == today:
             return -1
+        self._reset_daily_if_needed(u)
         bonus = random.randint(1, 10)
         u["last_spin_date"] = today
-        u["daily_requests"] = max(0, u["daily_requests"] - bonus)
+        u["bonus_requests"] = u.get("bonus_requests", 0) + bonus
         self.save_memory()
         return bonus
 

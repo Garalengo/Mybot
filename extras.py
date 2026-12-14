@@ -1,3 +1,5 @@
+import asyncio
+import html
 import logging
 import os
 import random
@@ -59,6 +61,17 @@ async def start_pic_flow(message: types.Message):
     await message.answer("🎨 Выбери размер:", reply_markup=kb)
 
 
+async def broadcast_all(bot, mm, text, exclude_id=None):
+    for uid in list(mm.memory.keys()):
+        if exclude_id and uid == exclude_id:
+            continue
+        try:
+            await bot.send_message(uid, text, parse_mode="HTML")
+            await asyncio.sleep(0.05)
+        except Exception:
+            pass
+
+
 def register_extras(dp, bot, mm, ai):
     class FloodMiddleware(BaseMiddleware):
         async def __call__(self, handler, event, data):
@@ -113,6 +126,15 @@ def register_extras(dp, bot, mm, ai):
             parse_mode="HTML",
             reply_markup=share_kb("Купил Premium у Доброго 😎")
         )
+        buyer = message.from_user
+        name = f"@{buyer.username}" if buyer.username else buyer.full_name
+        announce = (
+            f"💎 <b>Новый Premium!</b>\n\n"
+            f"Пользователь <b>{html.escape(name)}</b> только что купил <b>Premium на {PREMIUM_DAYS} дней</b>! 🔥\n"
+            f"Безлимит запросов, XP x2 и VIP-условия активированы.\n\n"
+            f"Хочешь так же? Жми кнопку <b>«💎 Купить Premium»</b> в меню."
+        )
+        asyncio.create_task(broadcast_all(bot, mm, announce, exclude_id=message.from_user.id))
 
     @dp.message(Command("read"))
     async def cmd_read(message: types.Message):

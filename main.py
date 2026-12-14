@@ -190,7 +190,9 @@ async def cmd_profile(message: types.Message):
     xp = data.get("xp", 0)
     lvl = xp // 10 + 1
     refs = data.get("referrals", 0)
-    limit_val = "∞" if is_prem else str(10 + refs * 5)
+    bonus = data.get("bonus_requests", 0)
+    limit_val = "∞" if is_prem else str(10 + refs * 5 + bonus)
+    bonus_line = f"🎁 Бонус рулетки: <b>+{bonus}</b>\n" if bonus else ""
 
     top_users = sorted(memory_manager.memory.items(), key=lambda x: x[1].get('referrals', 0), reverse=True)[:3]
     top_text = "\n".join([f"{i+1}. ID {uid} — {d.get('referrals', 0)}" for i, (uid, d) in enumerate(top_users) if d.get('referrals', 0) > 0]) or "Пока пусто, стань первым!"
@@ -200,7 +202,8 @@ async def cmd_profile(message: types.Message):
         f"⭐ XP: <b>{xp}</b> (уровень <b>{lvl}</b>)\n"
         f"🌟 Premium: {prem_text}\n"
         f"👥 Рефералов: <b>{refs}</b> (+{refs * 5} запросов/день)\n"
-        f"📈 Запросов сегодня: <b>{data.get('daily_requests', 0)}</b> / {limit_val}\n\n"
+        f"📈 Запросов сегодня: <b>{data.get('daily_requests', 0)}</b> / {limit_val}\n"
+        f"{bonus_line}\n"
         f"🔗 <b>Твоя ссылка:</b>\n<code>{ref_link}</code>\n\n"
         f"🏆 <b>Топ-3 рефералов:</b>\n{top_text}"
     )
@@ -339,7 +342,7 @@ async def button_spin(message: types.Message):
     if bonus == -1:
         await message.answer("Э, куда разогнался? <b>Один раз в день</b> крутить можно. Приходи завтра.", parse_mode="HTML")
     else:
-        await message.answer(f"🎰 Крутанул рулетку...\n\n🎉 Охуенно! Тебе выпало <b>+{bonus}</b> запросов. Можешь тратить.", parse_mode="HTML")
+        await message.answer(f"🎰 Крутанул рулетку...\n\n🎉 Охуенно! Тебе выпало <b>+{bonus}</b> запросов к дневному лимиту. Загляни в /profile — лимит увеличен!", parse_mode="HTML")
 
 
 @dp.message(F.text == "🎨 Нейрокартинки")
