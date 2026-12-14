@@ -1,0 +1,117 @@
+import json
+import os
+import random
+from datetime import datetime, timedelta
+from upstash_redis import Redis
+
+url = os.environ.get("UPSTASH_REDIS_REST_URL")
+token = os.environ.get("UPSTASH_REDIS_REST_TOKEN")
+redis = Redis(url=url, token=token) if url and token else None
+
+
+class MemoryManager:
+    def __init__(self):
+        self.redis = redis
+        self.memory = self.load_memory()
+
+    def load_memory(self):
+        if not self.redis:
+            return {}
+        try:
+            data = self.redis.get("bot_memory")
+            if data:
+                return {int(k): v for k, v in json.loads(data).items()}
+        except Exception:
+            pass
+        return {}
+
+    def save_memory(self):
+        if not self.redis:
+            return
+        try:
+            self.redis.set("bot_memory", json.dumps(self.memory, ensure_ascii=False))
+        except Exception:
+            pass
+
+    def get_user_data(self, user_id: int):
+        defaults = {
+            "history": [], "referred_by": None, "referrals": 0,
+            "daily_requests": 0, "last_request_date": "",
+            "premium_until": None, "last_spin_date": "",
+            "xp": 0, "pic_size": "1024x1024", "pic_style": "photo"
+        }
+        if user_id not in self.memory:
+            self.memory[user_id] = dict(defaults)
+        u = self.memory[user_id]
+        for k, v in defaults.items():
+            if k not in u:
+                u[k] = v
+        return u
+
+    def is_premium(self, user_id: int) -> bool:
+        u = self.get_user_data(user_id)
+        p = u.get("premium_until")
+        if not p:
+            return False
+        try:
+            return datetime.now() < datetime.strptime(p, "%Y-%m-%d %H:%M:%S")
+        except Exception:
+            return False
+
+    def check_and_increment_limit(self, user_id: int, limit: int = 10, amount: int = 1) -> bool:
+        if self.is_premium(user_id):
+            return True
+        u = self.get_user_data(user_id)
+        today = datetime.now().strftime("%Y-%m-%d")
+        if u.get("last_request_date") != today:
+            u["last_request_date"] = today
+            u["daily_requests"] = 0
+        if u["daily_requests"] + amount > limit + (u["referrals"] * 5):
+            return False
+        u["daily_requests"] += amount
+        self.save_memory()
+        return True
+
+    def spin_wheel(self, user_id: int) -> int:
+        u = self.get_user_data(user_id)
+        today = datetime.now().strftime("%Y-%m-%d")
+        if u.get("last_spin_date") == today:
+            return -1
+        bonus = random.randint(1, 10)
+        u["last_spin_date"] = today
+        u["daily_requests"] = max(0, u["daily_requests"] - bonus)
+        self.save_memory()
+        return bonus
+
+    def add_referral(self, referrer_id: int, new_user_id: int) -> bool:
+        new_user = self.get_user_data(new_user_id)
+        if new_user.get("referred_by"):
+            return False
+        self.get_user_data(referrer_id)["referrals"] += 1
+        new_user["referred_by"] = referrer_id
+        self.save_memory()
+        return True
+
+    def set_premium(self, user_id: int, days: int):
+        u = self.get_user_data(user_id)
+        now = datetime.now()
+        if u.get("premium_until") and datetime.strptime(u["premium_until"], "%Y-%m-%d %H:%M:%S") > now:
+            end = datetime.strptime(u["premium_until"], "%Y-%m-%d %H:%M:%S") + timedelta(days=days)
+        else:
+            end = now + timedelta(days=days)
+        u["premium_until"] = end.strftime("%Y-%m-%d %H:%M:%S")
+        self.save_memory()
+
+    def get_history(self, user_id: int, limit: int = 5):
+        return self.get_user_data(user_id).get("history", [])[-limit * 2:]
+
+    def add_message(self, user_id: int, role: str, content: str):
+        self.get_user_data(user_id)["history"].append({"role": role, "content": content})
+        self.save_memory()
+
+    def clear_history(self, user_id: int):
+        self.get_user_data(user_id)["history"] = []
+        self.save_memory()
+
+    def get_user_count(self) -> int:
+        return len(self.memory)

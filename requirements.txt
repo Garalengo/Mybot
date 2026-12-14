@@ -1,0 +1,6 @@
+aiogram
+openai
+aiohttp
+python-dotenv
+beautifulsoup4
+upstash-redis

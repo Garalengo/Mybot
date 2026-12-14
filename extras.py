@@ -1,0 +1,258 @@
+import logging
+import os
+import random
+import re
+import time
+import urllib.parse
+
+import aiohttp
+from aiogram import types, F
+from aiogram.dispatcher.middlewares.base import BaseMiddleware
+from aiogram.filters import Command
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State, StatesGroup
+from aiogram.types import (
+    InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery,
+    LabeledPrice, PreCheckoutQuery, BufferedInputFile
+)
+
+import config
+
+logger = logging.getLogger(__name__)
+ADMIN_ID = 7516994147
+BOT_LINK = "https://t.me/DonbryiBot"
+PREMIUM_STARS = 100
+PREMIUM_DAYS = 30
+
+_feed = {}
+_warn = {}
+
+
+def share_kb(text=""):
+    share = f"https://t.me/share/url?url={urllib.parse.quote(BOT_LINK)}&text={urllib.parse.quote((text or 'Глянь, какой бот!')[:120])}"
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="📤 Поделиться", url=share)]])
+
+
+class ExtrasStates(StatesGroup):
+    pic_wait = State()
+
+
+async def send_premium_invoice(message: types.Message):
+    await message.bot.send_invoice(
+        chat_id=message.chat.id,
+        title="💎 Premium на 30 дней",
+        description="Безлимитные запросы, XP x2, антифлуд 0.3с.",
+        payload="premium_30",
+        provider_token="",
+        currency="XTR",
+        prices=[LabeledPrice(label="Premium 30 дней", amount=PREMIUM_STARS)],
+        start_parameter="premium30"
+    )
+
+
+async def start_pic_flow(message: types.Message):
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="⬛ Квадрат 1024×1024", callback_data="picsz:1024x1024")],
+        [InlineKeyboardButton(text="📱 Вертикаль 1024×1792", callback_data="picsz:1024x1792")],
+        [InlineKeyboardButton(text="🖥 Горизонт 1792×1024", callback_data="picsz:1792x1024")],
+    ])
+    await message.answer("🎨 Выбери размер:", reply_markup=kb)
+
+
+def register_extras(dp, bot, mm, ai):
+    class FloodMiddleware(BaseMiddleware):
+        async def __call__(self, handler, event, data):
+            if isinstance(event, types.Message) and event.from_user:
+                uid = event.from_user.id
+                if uid != ADMIN_ID:
+                    now = time.time()
+                    interval = 0.3 if mm.is_premium(uid) else 1.5
+                    if now - _feed.get(uid, 0) < interval:
+                        if now - _warn.get(uid, 0) > 10:
+                            _warn[uid] = now
+                            try:
+                                await event.answer("⏳ Не так быстро, дай подумать 2 секунды.")
+                            except Exception:
+                                pass
+                        return
+                    _feed[uid] = now
+                    if event.text and not event.text.startswith("/") and random.random() < 0.25:
+                        u = mm.get_user_data(uid)
+                        u["xp"] = u.get("xp", 0) + (2 if mm.is_premium(uid) else 1)
+                        mm.save_memory()
+            return await handler(event, data)
+
+    dp.message.outer_middleware(FloodMiddleware())
+
+    @dp.errors()
+    async def errors_handler(event: types.ErrorEvent):
+        try:
+            exc = event.exception
+            logger.error(f"Global error: {exc}")
+            await bot.send_message(
+                ADMIN_ID,
+                f"⚠️ <b>Ошибка в боте</b>\n<code>{type(exc).__name__}: {str(exc)[:300]}</code>",
+                parse_mode="HTML"
+            )
+        except Exception:
+            pass
+
+    @dp.message(Command("premium"))
+    async def cmd_premium(message: types.Message):
+        await send_premium_invoice(message)
+
+    @dp.pre_checkout_query()
+    async def pre_checkout(q: PreCheckoutQuery):
+        await q.answer(ok=True)
+
+    @dp.message(F.successful_payment)
+    async def on_paid(message: types.Message):
+        mm.set_premium(message.from_user.id, PREMIUM_DAYS)
+        await message.answer(
+            f"💎 <b>Оплата получена!</b> Premium на {PREMIUM_DAYS} дней активирован.\nЛимиты сняты, XP x2, антифлуд почти выключен. 🚀",
+            parse_mode="HTML",
+            reply_markup=share_kb("Купил Premium у Доброго 😎")
+        )
+
+    @dp.message(Command("read"))
+    async def cmd_read(message: types.Message):
+        uid = message.from_user.id
+        if not mm.check_and_increment_limit(uid):
+            await message.answer("⚠️ <b>Лимит исчерпан!</b> Крути рулетку 🎰 или зови друзей (/profile).", parse_mode="HTML")
+            return
+        m = re.search(r"https?://\S+", message.text or "")
+        if not m:
+            await message.answer("Формат: <code>/read https://example.com</code>", parse_mode="HTML")
+            return
+        url = m.group(0)
+        status = await message.answer("🔎 Читаю ссылку...")
+        try:
+            from bs4 import BeautifulSoup
+            async with aiohttp.ClientSession() as s:
+                async with s.get(url, timeout=20, headers={"User-Agent": "Mozilla/5.0"}) as r:
+                    html = await r.text()
+            soup = BeautifulSoup(html, "html.parser")
+            for tag in soup(["script", "style", "noscript"]):
+                tag.decompose()
+            text = " ".join(soup.get_text(" ").split())[:3000]
+            if not text:
+                raise Exception("на странице нет текста")
+            resp = await ai.chat.completions.create(
+                model=config.OPENAI_MODEL,
+                messages=[
+                    {"role": "system", "content": "Ты — Добрый. Перескажи статью кратко, с сарказмом, 3-5 пунктов, выделяй **важное**."},
+                    {"role": "user", "content": f"Ссылка: {url}\n\nТекст:\n{text}"}
+                ],
+                max_completion_tokens=800
+            )
+            answer = resp.choices[0].message.content
+            await status.edit_text(f"📄 <b>Кратко о ссылке:</b>\n\n{answer}", parse_mode="HTML", reply_markup=share_kb(url))
+        except Exception as e:
+            await status.edit_text(f"😔 Не смог прочитать: {e}")
+
+    @dp.callback_query(F.data.startswith("picsz:"))
+    async def on_picsz(cb: CallbackQuery, state: FSMContext):
+        d = mm.get_user_data(cb.from_user.id)
+        d["pic_size"] = cb.data.split(":")[1]
+        mm.save_memory()
+        kb = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="📷 Фото", callback_data="picst:photo"),
+             InlineKeyboardButton(text="🎌 Аниме", callback_data="picst:anime")],
+            [InlineKeyboardButton(text="🌆 Киберпанк", callback_data="picst:cyberpunk"),
+             InlineKeyboardButton(text="🎨 Арт", callback_data="picst:art")],
+        ])
+        await cb.message.edit_text(f"Размер: {d['pic_size']}. Теперь стиль:", reply_markup=kb)
+        await cb.answer()
+
+    @dp.callback_query(F.data.startswith("picst:"))
+    async def on_picst(cb: CallbackQuery, state: FSMContext):
+        d = mm.get_user_data(cb.from_user.id)
+        d["pic_style"] = cb.data.split(":")[1]
+        mm.save_memory()
+        await cb.message.edit_text(
+            f"Готово: размер {d['pic_size']}, стиль {d['pic_style']}.\nНапиши, что нарисовать.",
+            reply_markup=None
+        )
+        await state.set_state(ExtrasStates.pic_wait)
+        await cb.answer()
+
+    @dp.message(ExtrasStates.pic_wait, F.text)
+    async def on_pic_prompt(message: types.Message, state: FSMContext):
+        await state.clear()
+        uid = message.from_user.id
+        if not mm.check_and_increment_limit(uid):
+            await message.answer("⚠️ <b>Лимит исчерпан!</b> Крути рулетку 🎰 или зови друзей (/profile).", parse_mode="HTML")
+            return
+        d = mm.get_user_data(uid)
+        prompt = message.text
+        style = {
+            "photo": "photorealistic, high detail, 8k",
+            "anime": "anime style, vibrant colors, studio quality",
+            "cyberpunk": "cyberpunk, neon lights, futuristic city",
+            "art": "digital art, illustration, detailed"
+        }.get(d.get("pic_style", "photo"), "")
+        full = f"{prompt}, {style}" if style else prompt
+        try:
+            w, h = d.get("pic_size", "1024x1024").split("x")
+        except Exception:
+            w, h = "1024", "1024"
+        status = await message.answer("🎨 Рисую...")
+        try:
+            safe = urllib.parse.quote(full)
+            url = f"https://image.pollinations.ai/prompt/{safe}?nologo=true&model=flux&width={w}&height={h}&seed={random.randint(1, 999999)}"
+            async with aiohttp.ClientSession() as s:
+                async with s.get(url, timeout=90) as r:
+                    if r.status != 200:
+                        raise Exception(f"HTTP {r.status}")
+                    data = await r.read()
+            photo = BufferedInputFile(data, filename="pic.jpg")
+            await status.edit_text("📥 Готово!")
+            await message.answer_photo(
+                photo=photo,
+                caption=f"🎨 {prompt[:150]}\nРазмер: {w}x{h} | Стиль: {d.get('pic_style')}",
+                reply_markup=share_kb(prompt)
+            )
+            d["xp"] = d.get("xp", 0) + 5
+            mm.save_memory()
+        except Exception as e:
+            await status.edit_text(f"😔 Не вышло: {e}")
+
+    @dp.message(F.voice)
+    async def on_voice(message: types.Message):
+        uid = message.from_user.id
+        if not mm.check_and_increment_limit(uid):
+            await message.answer("⚠️ <b>Лимит исчерпан!</b> Крути рулетку 🎰 или зови друзей (/profile).", parse_mode="HTML")
+            return
+        token = os.environ.get("HF_TOKEN")
+        if not token:
+            await message.answer("🎤 Голосовые не настроены. Добавь <b>HF_TOKEN</b> в Render Environment.", parse_mode="HTML")
+            return
+        try:
+            file = await bot.get_file(message.voice.file_id)
+            fb = await bot.download_file(file.file_path)
+            data = fb.read()
+            async with aiohttp.ClientSession() as s:
+                async with s.post(
+                    "https://api-inference.huggingface.co/models/openai/whisper-large-v3",
+                    headers={"Authorization": f"Bearer {token}", "Content-Type": "audio/ogg"},
+                    data=data,
+                    timeout=60
+                ) as r:
+                    res = await r.json()
+            text = res.get("text") if isinstance(res, dict) else None
+            if not text:
+                raise Exception(str(res)[:200])
+            resp = await ai.chat.completions.create(
+                model=config.OPENAI_MODEL,
+                messages=[
+                    {"role": "system", "content": "Ты — Добрый, токсичный и дерзкий. Ответь коротко и с юмором."},
+                    {"role": "user", "content": text}
+                ],
+                max_completion_tokens=500
+            )
+            answer = resp.choices[0].message.content
+            await message.answer(f"🎤 <i>«{text[:200]}»</i>\n\n{answer}", parse_mode="HTML")
+        except Exception as e:
+            await message.answer(f"😔 Не смог разобрать голос: {e}")
+
+    logger.info("✅ Extras загружены: Stars, антифлуд, XP 25%, /pic, /read, голосовые")
