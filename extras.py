@@ -18,8 +18,10 @@ from aiogram.types import (
 )
 
 import config
+from openai import AsyncOpenAI
 
 logger = logging.getLogger(__name__)
+poll_ai = AsyncOpenAI(api_key=config.POLLINATIONS_API_KEY or "empty", base_url=config.POLLINATIONS_BASE_URL, timeout=60.0)
 ADMIN_ID = 7516994147
 ADMIN_USERNAME = "idobrynia"
 BOT_LINK = "https://t.me/DonbryiBot"
@@ -257,8 +259,8 @@ def register_extras(dp, bot, mm, ai):
         prompt = message.text
         status = await message.answer("🎨 Рисую, перевожу запрос...")
         try:
-            trans = await ai.chat.completions.create(
-                model=config.OPENAI_MODEL,
+            trans = await poll_ai.chat.completions.create(
+                model=config.POLLINATIONS_MODEL,
                 messages=[{"role": "user", "content": f"Translate this to English for an image generator. Return ONLY translated text, no quotes: {prompt}"}],
                 max_completion_tokens=100
             )
