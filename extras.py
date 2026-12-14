@@ -63,22 +63,28 @@ async def send_shop_premium(message: types.Message):
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=f"📩 Написать создателю @{ADMIN_USERNAME}", url=f"https://t.me/{ADMIN_USERNAME}")]
     ])
+    card = html.escape(config.PAYMENT_CARD)
     text = (
         "💎 <b>VIP / Premium подписка</b>\n\n"
-        "Что даёт VIP:\n"
-        "• ♾ <b>Безлимитные запросы</b>\n"
-        "• ⭐ <b>XP x2</b> (шанс выпадения выше в 2 раза)\n"
-        "• ⚡ <b>Антифлуд снижен</b> (0.3с вместо 1.5с)\n\n"
+        "<blockquote>"
+        "♾ <b>Безлимитные запросы</b> — никаких дневных лимитов\n"
+        "⭐ <b>XP x2</b> — опыт капает в два раза чаще\n"
+        "⚡ <b>Быстрый антифлуд</b> — 0.3 сек вместо 1.5 сек"
+        "</blockquote>\n\n"
         "📅 <b>Тарифы:</b>\n"
+        "<blockquote>"
         "• 3 дня — <b>50 ₽</b>\n"
         "• 7 дней — <b>100 ₽</b>\n"
         "• 14 дней — <b>180 ₽</b>\n"
-        "• 30 дней — <b>300 ₽</b>\n\n"
-        f"💳 <b>Оплата:</b> {html.escape(config.PAYMENT_CARD)}\n\n"
-        "📌 <b>Как купить:</b>\n"
-        "1. Переведи нужную сумму по реквизитам выше.\n"
-        "2. Напиши создателю в ЛС и пришли чек + свой ID (узнать: /profile).\n"
-        "3. Создатель активирует VIP в течение пары минут."
+        "• 30 дней — <b>300 ₽</b>"
+        "</blockquote>\n\n"
+        f"💳 <b>Реквизиты для оплаты:</b>\n<blockquote><code>{card}</code></blockquote>\n"
+        "🔔 <b>Как купить:</b>\n"
+        "<blockquote>"
+        "1. Переведи нужную сумму по реквизитам выше\n"
+        "2. Напиши в ЛС создателю: чек + свой ID (узнать: /profile)\n"
+        "3. Создатель активирует VIP в течение пары минут"
+        "</blockquote>"
     )
     await message.answer(text, parse_mode="HTML", reply_markup=kb)
 
@@ -87,28 +93,34 @@ async def send_shop_requests(message: types.Message):
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=f"📩 Написать создателю @{ADMIN_USERNAME}", url=f"https://t.me/{ADMIN_USERNAME}")]
     ])
+    card = html.escape(config.PAYMENT_CARD)
     text = (
         "⚡ <b>Покупка запросов</b>\n\n"
-        "Цена: <b>0.50 ₽ за 1 запрос</b>.\n"
-        "Запросы сохраняются навсегда и тратятся, когда заканчивается дневной лимит.\n\n"
+        "<blockquote>"
+        "Цена: <b>0.50 ₽ за 1 запрос</b>\n"
+        "Запросы сохраняются навсегда и тратятся, когда заканчивается дневной лимит"
+        "</blockquote>\n\n"
         "📦 <b>Готовые пакеты:</b>\n"
+        "<blockquote>"
         "• 5 запросов — <b>2.50 ₽</b>\n"
         "• 10 запросов — <b>5 ₽</b>\n"
         "• 30 запросов — <b>15 ₽</b>\n"
         "• 50 запросов — <b>25 ₽</b>\n"
         "• 100 запросов — <b>50 ₽</b>\n"
-        "• Или <b>любое своё количество</b> по 0.50 ₽/шт.\n\n"
-        f"💳 <b>Оплата:</b> {html.escape(config.PAYMENT_CARD)}\n\n"
-        "📌 <b>Как купить:</b>\n"
-        "1. Переведи сумму по реквизитам.\n"
-        "2. Напиши @idobrynia в ЛС: чек + свой ID и сколько запросов нужно.\n"
-        "3. Создатель начислит запросы в пару кликов."
+        "• Или <b>любое своё количество</b> по 0.50 ₽/шт."
+        "</blockquote>\n\n"
+        f"💳 <b>Реквизиты для оплаты:</b>\n<blockquote><code>{card}</code></blockquote>\n"
+        "🔔 <b>Как купить:</b>\n"
+        "<blockquote>"
+        "1. Переведи сумму по реквизитам\n"
+        "2. Напиши в ЛС создателю: чек + свой ID и сколько запросов нужно\n"
+        "3. Создатель начислит запросы в пару кликов"
+        "</blockquote>"
     )
     await message.answer(text, parse_mode="HTML", reply_markup=kb)
 
 
 async def start_pic_flow(message: types.Message):
-    """Запускает диалог выбора размера и стиля для генерации картинок."""
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="⬛ Квадрат 1024×1024", callback_data="picsz:1024x1024")],
         [InlineKeyboardButton(text="📱 Вертикаль 1024×1792", callback_data="picsz:1024x1792")],
@@ -133,7 +145,7 @@ def register_extras(dp, bot, mm, ai):
                         if now - _warn.get(uid, 0) > 10:
                             _warn[uid] = now
                             try:
-                                await event.answer("⏳ Не так быстро, дай подумать 2 секунды.")
+                                await event.answer("⏳ Не так быстро, дай подумать пару секунд.")
                             except Exception:
                                 pass
                         return
@@ -149,7 +161,7 @@ def register_extras(dp, bot, mm, ai):
             logger.error(f"Global error: {exc}")
             await bot.send_message(
                 ADMIN_ID,
-                f"⚠️ <b>Ошибка в боте</b>\n<code>{type(exc).__name__}: {str(exc)[:300]}</code>",
+                f"⚠️ <b>Ошибка в боте</b>\n<blockquote><code>{type(exc).__name__}: {html.escape(str(exc)[:300])}</code></blockquote>",
                 parse_mode="HTML"
             )
         except Exception:
@@ -167,7 +179,10 @@ def register_extras(dp, bot, mm, ai):
     async def cmd_read(message: types.Message):
         uid = message.from_user.id
         if not mm.check_and_increment_limit(uid):
-            await message.answer("⚠️ <b>Лимит исчерпан!</b> Крути рулетку 🎰, купи запросы ⚡ или зови друзей (/profile).", parse_mode="HTML")
+            await message.answer(
+                "⚠️ <b>Лимит исчерпан!</b>\n<blockquote>Крути рулетку 🎰, купи запросы ⚡ или позови друзей (/profile).</blockquote>",
+                parse_mode="HTML"
+            )
             return
         m = re.search(r"https?://\S+", message.text or "")
         if not m:
@@ -197,7 +212,7 @@ def register_extras(dp, bot, mm, ai):
             answer = resp.choices[0].message.content
             xp_gain = mm.maybe_add_xp(uid)
             footer = build_footer(mm, uid, xp_gain)
-            await status.edit_text(f"📄 <b>Кратко о ссылке:</b>\n\n{answer}", parse_mode="HTML", reply_markup=share_kb(url))
+            await status.edit_text(f"📄 <b>Кратко о ссылке:</b>\n<blockquote>{answer}</blockquote>\n{footer}", parse_mode="HTML", reply_markup=share_kb(url))
         except Exception as e:
             await status.edit_text(f"😔 Не смог прочитать: {e}")
 
@@ -212,7 +227,7 @@ def register_extras(dp, bot, mm, ai):
             [InlineKeyboardButton(text="🌆 Киберпанк", callback_data="picst:cyberpunk"),
              InlineKeyboardButton(text="🎨 Арт", callback_data="picst:art")],
         ])
-        await cb.message.edit_text(f"Размер: {d['pic_size']}. Теперь стиль:", reply_markup=kb)
+        await cb.message.edit_text(f"📐 Размер: <b>{d['pic_size']}</b>\nВыбери стиль:", reply_markup=kb, parse_mode="HTML")
         await cb.answer()
 
     @dp.callback_query(F.data.startswith("picst:"))
@@ -221,83 +236,85 @@ def register_extras(dp, bot, mm, ai):
         d["pic_style"] = cb.data.split(":")[1]
         mm.save_memory()
         await cb.message.edit_text(
-            f"Готово: размер {d['pic_size']}, стиль {d['pic_style']}.\nНапиши, что нарисовать.",
-            reply_markup=None
+            f"🎨 Готово!\n<blockquote>Размер: <b>{d['pic_size']}</b>\nСтиль: <b>{d['pic_style']}</b></blockquote>\nТеперь напиши, что нарисовать.",
+            reply_markup=None,
+            parse_mode="HTML"
         )
         await state.set_state(ExtrasStates.pic_wait)
         await cb.answer()
 
     @dp.message(ExtrasStates.pic_wait, F.text)
-async def on_pic_prompt(message: types.Message, state: FSMContext):
-    await state.clear()
-    uid = message.from_user.id
-    if not mm.check_and_increment_limit(uid):
-        await message.answer(
-            "⚠️ <b>Лимит исчерпан!</b>
-<blockquote>Крути рулетку 🎰, купи запросы ⚡ или позови друзей (/profile).</blockquote>",
-            parse_mode="HTML"
-        )
-        return
-    d = mm.get_user_data(uid)
-    prompt = message.text
-    status = await message.answer("🎨 Рисую, перевожу запрос...")
-    try:
-        # Перевод промпта на английский для лучшего качества
-        trans = await ai.chat.completions.create(
-            model=config.OPENAI_MODEL,
-            messages=[{"role": "user", "content": f"Translate this to English for an image generator. Return ONLY translated text, no quotes: {prompt}"}],
-            max_completion_tokens=100
-        )
-        english_prompt = trans.choices[0].message.content.strip()
-    except Exception:
-        english_prompt = prompt
+    async def on_pic_prompt(message: types.Message, state: FSMContext):
+        await state.clear()
+        uid = message.from_user.id
+        if not mm.check_and_increment_limit(uid):
+            await message.answer(
+                "⚠️ <b>Лимит исчерпан!</b>\n<blockquote>Крути рулетку 🎰, купи запросы ⚡ или позови друзей (/profile).</blockquote>",
+                parse_mode="HTML"
+            )
+            return
+        d = mm.get_user_data(uid)
+        prompt = message.text
+        status = await message.answer("🎨 Рисую, перевожу запрос...")
+        try:
+            trans = await ai.chat.completions.create(
+                model=config.OPENAI_MODEL,
+                messages=[{"role": "user", "content": f"Translate this to English for an image generator. Return ONLY translated text, no quotes: {prompt}"}],
+                max_completion_tokens=100
+            )
+            english_prompt = trans.choices[0].message.content.strip()
+        except Exception:
+            english_prompt = prompt
 
-    style = {
-        "photo": "photorealistic, high detail, 8k",
-        "anime": "anime style, vibrant colors, studio quality",
-        "cyberpunk": "cyberpunk, neon lights, futuristic city",
-        "art": "digital art, illustration, detailed"
-    }.get(d.get("pic_style", "photo"), "")
-    full = f"{english_prompt}, {style}" if style else english_prompt
-    try:
-        w, h = d.get("pic_size", "1024x1024").split("x")
-    except Exception:
-        w, h = "1024", "1024"
+        style = {
+            "photo": "photorealistic, high detail, 8k",
+            "anime": "anime style, vibrant colors, studio quality",
+            "cyberpunk": "cyberpunk, neon lights, futuristic city",
+            "art": "digital art, illustration, detailed"
+        }.get(d.get("pic_style", "photo"), "")
+        full = f"{english_prompt}, {style}" if style else english_prompt
+        try:
+            w, h = d.get("pic_size", "1024x1024").split("x")
+        except Exception:
+            w, h = "1024", "1024"
 
-    try:
-        safe = urllib.parse.quote(full)
-        url = f"https://image.pollinations.ai/prompt/{safe}?nologo=true&model=flux&width={w}&height={h}&seed={random.randint(1, 999999)}"
-        async with aiohttp.ClientSession() as s:
-            async with s.get(url, timeout=90) as r:
-                if r.status != 200:
-                    raise Exception(f"HTTP {r.status}")
-                data = await r.read()
-        photo = BufferedInputFile(data, filename="pic.jpg")
-        await status.edit_text("📥 Готово!")
-        d["xp"] = d.get("xp", 0) + 5
-        mm.save_memory()
-        footer = build_footer(mm, uid, 5)
-        await message.answer_photo(
-            photo=photo,
-            caption=f"🎨 <b>{html.escape(prompt[:150])}</b>
-<blockquote>Размер: {w}×{h} | Стиль: {d.get('pic_style')}</blockquote>
-{footer}",
-            reply_markup=share_kb(prompt),
-            parse_mode="HTML"
-        )
-    except Exception as e:
-        await status.edit_text(f"😔 Не вышло: {e}")
+        try:
+            safe = urllib.parse.quote(full)
+            url = f"https://image.pollinations.ai/prompt/{safe}?nologo=true&model=flux&width={w}&height={h}&seed={random.randint(1, 999999)}"
+            async with aiohttp.ClientSession() as s:
+                async with s.get(url, timeout=90) as r:
+                    if r.status != 200:
+                        raise Exception(f"HTTP {r.status}")
+                    data = await r.read()
+            photo = BufferedInputFile(data, filename="pic.jpg")
+            await status.edit_text("📥 Готово!")
+            d["xp"] = d.get("xp", 0) + 5
+            mm.save_memory()
+            footer = build_footer(mm, uid, 5)
+            await message.answer_photo(
+                photo=photo,
+                caption=f"🎨 <b>{html.escape(prompt[:150])}</b>\n<blockquote>Размер: {w}×{h} | Стиль: {d.get('pic_style')}</blockquote>\n{footer}",
+                reply_markup=share_kb(prompt),
+                parse_mode="HTML"
+            )
+        except Exception as e:
+            await status.edit_text(f"😔 Не вышло: {e}")
 
-
-@dp.message(F.voice)
+    @dp.message(F.voice)
     async def on_voice(message: types.Message):
         uid = message.from_user.id
         if not mm.check_and_increment_limit(uid):
-            await message.answer("⚠️ <b>Лимит исчерпан!</b> Крути рулетку 🎰, купи запросы ⚡ или зови друзей (/profile).", parse_mode="HTML")
+            await message.answer(
+                "⚠️ <b>Лимит исчерпан!</b>\n<blockquote>Крути рулетку 🎰, купи запросы ⚡ или позови друзей (/profile).</blockquote>",
+                parse_mode="HTML"
+            )
             return
         token = os.environ.get("HF_TOKEN")
         if not token:
-            await message.answer("🎤 Голосовые не настроены. Добавь <b>HF_TOKEN</b> в Render Environment.", parse_mode="HTML")
+            await message.answer(
+                "🎤 <b>Голосовые сейчас на паузе</b>\n<blockquote>Функция временно отключена создателем.</blockquote>",
+                parse_mode="HTML"
+            )
             return
         try:
             file = await bot.get_file(message.voice.file_id)
@@ -325,8 +342,8 @@ async def on_pic_prompt(message: types.Message, state: FSMContext):
             answer = resp.choices[0].message.content
             xp_gain = mm.maybe_add_xp(uid)
             footer = build_footer(mm, uid, xp_gain)
-            await message.answer(f"🎤 <i>«{text[:200]}»</i>\n\n{answer}", parse_mode="HTML")
+            await message.answer(f"🎤 <i>«{html.escape(text[:200])}»</i>\n<blockquote>{answer}</blockquote>\n{footer}", parse_mode="HTML")
         except Exception as e:
             await message.answer(f"😔 Не смог разобрать голос: {e}")
 
-    logger.info("✅ Extras загружены: ручной магазин, антифлуд, XP 25%, /pic, /read, голосовые")
+    logger.info("✅ Extras загружены: магазин, антифлуд, XP 25%, /pic, /read, голосовые")
