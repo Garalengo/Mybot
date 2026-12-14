@@ -125,6 +125,16 @@ def build_stats_text() -> str:
     hours, minutes = uptime_sec // 3600, (uptime_sec % 3600) // 60
     db_status = "Upstash Redis" if getattr(memory_manager, "redis", None) else "локальная память"
 
+    total_extra = sum(d.get("extra_requests", 0) for d in users.values())
+    total_bonus = sum(d.get("bonus_requests", 0) for d in users.values() if d.get("last_request_date") == today)
+    total_left_daily = 0
+    for uid, d in users.items():
+        if not memory_manager.is_premium(uid):
+            left = memory_manager.get_requests_left(uid)
+            if left:
+                total_left_daily += left[2]
+    avg_req = requests_today / active_today if active_today else 0
+
     return (
         f"📊 <b>Статистика бота</b>\n\n"
         f"👥 Всего пользователей: <b>{total}</b>\n"
@@ -221,6 +231,48 @@ async def cmd_start(message: types.Message):
     )
     await message.answer(welcome, reply_markup=create_main_menu_keyboard(), parse_mode="HTML")
 
+
+
+@dp.message(Command("quota"))
+@dp.message(Command("limits"))
+async def cmd_quota(message: types.Message):
+    user_id = message.from_user.id
+    data = memory_manager.get_user_data(user_id)
+    is_prem = memory_manager.is_premium(user_id)
+    level = data.get("xp", 0) // 10 + 1
+    level_bonus = max(0, level - 1)
+    refs = data.get("referrals", 0)
+    bonus = data.get("bonus_requests", 0)
+    extra = data.get("extra_requests", 0)
+    used = data.get("daily_requests", 0)
+
+    if is_prem:
+        text = (
+            "⚡ <b>Твои запросы</b>\n\n"
+            "<blockquote>"
+            "♾ <b>Безлимит</b> — у тебя активен VIP/Premium\n"
+            f"📈 Потрачено сегодня: <b>{used}</b>\n"
+            f"🎁 Бонус рулетки: <b>+{bonus}</b>\n"
+            f"⚡ Доп. запросы (навсегда): <b>{extra}</b>"
+            "</blockquote>"
+        )
+    else:
+        left = memory_manager.get_requests_left(user_id)
+        left_daily, extra_left, total_left = left
+        total_limit = 10 + level_bonus + refs * 5 + bonus
+        text = (
+            "⚡ <b>Твои запросы</b>\n\n"
+            "<blockquote>"
+            f"📈 Потрачено сегодня: <b>{used}</b> / <b>{total_limit}</b>\n"
+            f"Осталось: <b>{total_left}</b> <i>(дневных: {left_daily}, доп.: {extra_left})</i>\n"
+            f"🎁 Бонус рулетки: <b>+{bonus}</b>\n"
+            f"⚡ Доп. запросы (навсегда): <b>{extra}</b>\n"
+            f"🏅 Уровень: <b>{level}</b> (+{level_bonus} к лимиту)\n"
+            f"👥 Рефералы: <b>{refs}</b> (+{refs * 5} к лимиту)"
+            "</blockquote>\n\n"
+            "<i>Лимит сбрасывается каждый день. Уровень, рефералы и рулетка увеличивают дневной лимит. Купленные запросы тратятся, когда дневной лимит исчерпан.</i>"
+        )
+    await message.answer(text, parse_mode="HTML")
 
 @dp.message(Command("profile"))
 async def cmd_profile(message: types.Message):
