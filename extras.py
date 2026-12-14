@@ -18,6 +18,7 @@ from aiogram.types import (
 )
 
 import config
+from llm_router import router as llm_router
 from openai import AsyncOpenAI
 
 logger = logging.getLogger(__name__)
@@ -35,7 +36,7 @@ def share_kb(text=""):
     return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="📤 Поделиться", url=share)]])
 
 
-def build_footer(mm, uid, xp_gain=0):
+def build_footer(mm, uid, xp_gain=0, provider=None):
     left = mm.get_requests_left(uid)
     lines = []
     if left is None:
@@ -47,6 +48,9 @@ def build_footer(mm, uid, xp_gain=0):
     if xp_gain:
         u = mm.get_user_data(uid)
         lines.append(f"⭐ <b>+{xp_gain} XP!</b> <i>(всего {u.get('xp', 0)} XP)</i>")
+    if provider:
+        emoji = "♊" if provider == "gemini" else "🌸"
+        lines.append(f"{emoji} <i>Ответ: {provider.title()}</i>")
     return "<blockquote>" + "\n".join(lines) + "</blockquote>"
 
 
@@ -203,17 +207,12 @@ def register_extras(dp, bot, mm, ai):
             text = " ".join(soup.get_text(" ").split())[:3000]
             if not text:
                 raise Exception("на странице нет текста")
-            resp = await ai.chat.completions.create(
-                model=config.OPENAI_MODEL,
-                messages=[
-                    {"role": "system", "content": "Ты — Добрый. Перескажи статью кратко, с сарказмом, 3-5 пунктов, выделяй **важное**."},
-                    {"role": "user", "content": f"Ссылка: {url}\n\nТекст:\n{text}"}
-                ],
-                max_completion_tokens=800
-            )
-            answer = resp.choices[0].message.content
+            answer, provider = await llm_router.chat([
+                {"role": "system", "content": "Ты — Добрый. Перескажи статью кратко, с сарказмом, 3-5 пунктов, выделяй **важное**."},
+                {"role": "user", "content": f"Ссылка: {url}\n\nТекст:\n{text}"}
+            ], max_tokens=800)
             xp_gain = mm.maybe_add_xp(uid)
-            footer = build_footer(mm, uid, xp_gain)
+            footer = build_footer(mm, uid, xp_gain, provider)
             await status.edit_text(f"📄 <b>Кратко о ссылке:</b>\n<blockquote>{answer}</blockquote>\n{footer}", parse_mode="HTML", reply_markup=share_kb(url))
         except Exception as e:
             await status.edit_text(f"😔 Не смог прочитать: {e}")
@@ -259,12 +258,12 @@ def register_extras(dp, bot, mm, ai):
         prompt = message.text
         status = await message.answer("🎨 Рисую, перевожу запрос...")
         try:
-            trans = await poll_ai.chat.completions.create(
-                model=config.POLLINATIONS_MODEL,
-                messages=[{"role": "user", "content": f"Translate this to English for an image generator. Return ONLY translated text, no quotes: {prompt}"}],
-                max_completion_tokens=100
+            english_prompt, _ = await llm_router.chat(
+                [{"role": "user", "content": f"Translate this to English for an image generator. Return ONLY translated text, no quotes: {prompt}"}],
+                max_tokens=100,
+                prefer="pollinations"
             )
-            english_prompt = trans.choices[0].message.content.strip()
+            english_prompt = english_prompt.strip()
         except Exception:
             english_prompt = prompt
 
@@ -333,17 +332,12 @@ def register_extras(dp, bot, mm, ai):
             text = res.get("text") if isinstance(res, dict) else None
             if not text:
                 raise Exception(str(res)[:200])
-            resp = await ai.chat.completions.create(
-                model=config.OPENAI_MODEL,
-                messages=[
-                    {"role": "system", "content": "Ты — Добрый, токсичный и дерзкий. Ответь коротко и с юмором."},
-                    {"role": "user", "content": text}
-                ],
-                max_completion_tokens=500
-            )
-            answer = resp.choices[0].message.content
+            answer, provider = await llm_router.chat([
+                {"role": "system", "content": "Ты — Добрый, токсичный и дерзкий. Ответь коротко и с юмором."},
+                {"role": "user", "content": text}
+            ], max_tokens=500)
             xp_gain = mm.maybe_add_xp(uid)
-            footer = build_footer(mm, uid, xp_gain)
+            footer = build_footer(mm, uid, xp_gain, provider)
             await message.answer(f"🎤 <i>«{html.escape(text[:200])}»</i>\n<blockquote>{answer}</blockquote>\n{footer}", parse_mode="HTML")
         except Exception as e:
             await message.answer(f"😔 Не смог разобрать голос: {e}")

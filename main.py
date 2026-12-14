@@ -22,6 +22,7 @@ from openai import AsyncOpenAI
 import config
 from memory import MemoryManager
 from extras import build_footer
+from llm_router import router as llm_router
 from extras import (
     register_extras, send_shop_premium, send_shop_requests,
     broadcast_all, ADMIN_USERNAME
@@ -588,14 +589,10 @@ async def handle_photo(message: types.Message, state: FSMContext):
                 {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{base64_image}"}}
             ]}
         ]
-        response = await openai_client.chat.completions.create(
-            model=config.OPENAI_MODEL,
-            messages=messages,
-            max_completion_tokens=2000
-        )
+        answer, provider = await llm_router.chat(messages, max_tokens=2000, vision=True)
         xp_gain = memory_manager.maybe_add_xp(user_id)
-        footer = build_footer(memory_manager, user_id, xp_gain)
-        await message.answer(format_text(response.choices[0].message.content) + "\n" + footer, parse_mode="HTML")
+        footer = build_footer(memory_manager, user_id, xp_gain, provider)
+        await message.answer(format_text(answer) + "\n" + footer, parse_mode="HTML")
     except Exception as e:
         logger.error(f"Ошибка фото: {e}")
         await message.answer("😔 Не могу разглядеть картинку, глаза сломались.")
@@ -656,16 +653,11 @@ async def handle_message(message: types.Message, state: FSMContext):
         messages.extend(history)
         messages.append({"role": "user", "content": user_message})
 
-        response = await openai_client.chat.completions.create(
-            model=config.OPENAI_MODEL,
-            messages=messages,
-            max_completion_tokens=2000
-        )
-        assistant_message = response.choices[0].message.content
+        assistant_message, provider = await llm_router.chat(messages, max_tokens=2000)
         memory_manager.add_message(user_id, "user", user_message)
         memory_manager.add_message(user_id, "assistant", assistant_message)
         xp_gain = memory_manager.maybe_add_xp(user_id)
-        footer = build_footer(memory_manager, user_id, xp_gain)
+        footer = build_footer(memory_manager, user_id, xp_gain, provider)
         await message.answer(format_text(assistant_message) + "\n" + footer, parse_mode="HTML")
     except Exception as e:
         logger.error(f"Ошибка: {e}")
