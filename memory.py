@@ -130,5 +130,25 @@ class MemoryManager:
         self.get_user_data(user_id)["history"] = []
         self.save_memory()
 
+    def maybe_add_xp(self, user_id: int) -> int:
+        if random.random() < 0.25:
+            u = self.get_user_data(user_id)
+            gain = 2 if self.is_premium(user_id) else 1
+            u["xp"] = u.get("xp", 0) + gain
+            self.save_memory()
+            return gain
+        return 0
+
+    def get_requests_left(self, user_id: int):
+        if self.is_premium(user_id):
+            return None
+        u = self.get_user_data(user_id)
+        self._reset_daily_if_needed(u)
+        level_bonus = max(0, (u.get("xp", 0) // 10))
+        total_daily = 10 + level_bonus + (u.get("referrals", 0) * 5) + u.get("bonus_requests", 0)
+        left_daily = max(0, total_daily - u.get("daily_requests", 0))
+        extra = u.get("extra_requests", 0)
+        return left_daily, extra, left_daily + extra
+
     def get_user_count(self) -> int:
         return len(self.memory)

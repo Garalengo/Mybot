@@ -21,6 +21,7 @@ from openai import AsyncOpenAI
 
 import config
 from memory import MemoryManager
+from extras import build_footer
 from extras import (
     register_extras, send_shop_premium, send_shop_requests,
     broadcast_all, ADMIN_USERNAME
@@ -540,7 +541,9 @@ async def handle_photo(message: types.Message, state: FSMContext):
             messages=messages,
             max_completion_tokens=2000
         )
-        await message.answer(format_text(response.choices[0].message.content), parse_mode="HTML")
+        xp_gain = memory_manager.maybe_add_xp(user_id)
+        footer = build_footer(memory_manager, user_id, xp_gain)
+        await message.answer(format_text(response.choices[0].message.content) + "\n" + footer, parse_mode="HTML")
     except Exception as e:
         logger.error(f"Ошибка фото: {e}")
         await message.answer("😔 Не могу разглядеть картинку, глаза сломались.")
@@ -609,7 +612,9 @@ async def handle_message(message: types.Message, state: FSMContext):
         assistant_message = response.choices[0].message.content
         memory_manager.add_message(user_id, "user", user_message)
         memory_manager.add_message(user_id, "assistant", assistant_message)
-        await message.answer(format_text(assistant_message), parse_mode="HTML")
+        xp_gain = memory_manager.maybe_add_xp(user_id)
+        footer = build_footer(memory_manager, user_id, xp_gain)
+        await message.answer(format_text(assistant_message) + "\n" + footer, parse_mode="HTML")
     except Exception as e:
         logger.error(f"Ошибка: {e}")
         await message.answer("😔 Че-то у меня башня перегрелась. Попробуй позже.")

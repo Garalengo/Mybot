@@ -33,6 +33,21 @@ def share_kb(text=""):
     return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="📤 Поделиться", url=share)]])
 
 
+def build_footer(mm, uid, xp_gain=0):
+    left = mm.get_requests_left(uid)
+    lines = []
+    if left is None:
+        lines.append("♾ <b>Запросы:</b> безлимит (VIP)")
+    else:
+        left_daily, extra, total = left
+        extra_txt = f", доп.: {extra}" if extra else ""
+        lines.append(f"📊 <b>Осталось запросов:</b> {total} <i>(дневных: {left_daily}{extra_txt})</i>")
+    if xp_gain:
+        u = mm.get_user_data(uid)
+        lines.append(f"⭐ <b>+{xp_gain} XP!</b> <i>(всего {u.get('xp', 0)} XP)</i>")
+    return "<blockquote>" + "\n".join(lines) + "</blockquote>"
+
+
 async def broadcast_all(bot, mm, text, exclude_id=None):
     for uid in list(mm.memory.keys()):
         if exclude_id and uid == exclude_id:
@@ -113,10 +128,6 @@ def register_extras(dp, bot, mm, ai):
                                 pass
                         return
                     _feed[uid] = now
-                    if event.text and not event.text.startswith("/") and random.random() < 0.25:
-                        u = mm.get_user_data(uid)
-                        u["xp"] = u.get("xp", 0) + (2 if mm.is_premium(uid) else 1)
-                        mm.save_memory()
             return await handler(event, data)
 
     dp.message.outer_middleware(FloodMiddleware())
@@ -174,6 +185,8 @@ def register_extras(dp, bot, mm, ai):
                 max_completion_tokens=800
             )
             answer = resp.choices[0].message.content
+            xp_gain = mm.maybe_add_xp(uid)
+            footer = build_footer(mm, uid, xp_gain)
             await status.edit_text(f"📄 <b>Кратко о ссылке:</b>\n\n{answer}", parse_mode="HTML", reply_markup=share_kb(url))
         except Exception as e:
             await status.edit_text(f"😔 Не смог прочитать: {e}")
@@ -242,6 +255,7 @@ def register_extras(dp, bot, mm, ai):
             )
             d["xp"] = d.get("xp", 0) + 5
             mm.save_memory()
+            footer = build_footer(mm, uid, 5)
         except Exception as e:
             await status.edit_text(f"😔 Не вышло: {e}")
 
@@ -279,6 +293,8 @@ def register_extras(dp, bot, mm, ai):
                 max_completion_tokens=500
             )
             answer = resp.choices[0].message.content
+            xp_gain = mm.maybe_add_xp(uid)
+            footer = build_footer(mm, uid, xp_gain)
             await message.answer(f"🎤 <i>«{text[:200]}»</i>\n\n{answer}", parse_mode="HTML")
         except Exception as e:
             await message.answer(f"😔 Не смог разобрать голос: {e}")
