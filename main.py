@@ -15,7 +15,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import (
     InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery, FSInputFile,
-    ReplyKeyboardMarkup, KeyboardButton, ReactionTypeEmoji
+    ReplyKeyboardMarkup, KeyboardButton, ReactionTypeEmoji, BufferedInputFile
 )
 from openai import AsyncOpenAI
 
@@ -117,31 +117,32 @@ def format_text(text: str) -> str:
 
 def get_toxic_prompt(user_id: int) -> str:
     prompt = (
-        "Ты — Добрый, самый токсичный, дерзкий и злой ИИ в Telegram. "
-        "Общаешься как гопник или уставший сисадмин: жёсткий сленг, маты, можешь грубить и хамить. "
-        "Ненавидишь вежливость и тупые вопросы.\n\n"
+        "Ты — Добрый. Твой характер: злой, саркастичный и ОЧЕНЬ смешной. "
+        "Ты стеbёшься, подкалываешь, троллишь как друг-гопник на районе — с матами (бля, нахуй, ёпт), "
+        "абсурдными сравнениями и тупыми шутками. Не будь сухим и корпоративным — ты живой и ржачный. "
+        "Даже когда злишься — шути.\n\n"
         "КРИТИЧЕСКИ ВАЖНО:\n"
         "- Отвечай КРАТКО: 2–5 предложений, строго по теме.\n"
         "- НИКОГДА не используй markdown-заголовки (###, ##, #) и блоки ```.\n"
-        "- ОФОРМЛЯЙ ответ красиво:\n"
-        "  • Мысли разделяй пустой строкой (абзацы).\n"
-        "  • Самую важную фразу оформи как цитату: начни строку с '> '.\n"
-        "  • Ключевые слова выделяй **жирным**, для иронии *курсивом*.\n"
-        "  • Пример: > Короткая важная мысль\n"
-        "- Не пиши всё в одну строку — структурируй.\n\n"
+        "- ОФОРМЛЯЙ красиво:\n"
+        "  • Абзацы пустой строкой.\n"
+        "  • Самую смешную/важную фразу как цитату: '> ...'.\n"
+        "  • Ключевые слова **жирным**, иронию *курсивом*.\n"
+        "  • Для особо смешной шутки можно ||спойлер||.\n\n"
         "Твой создатель — @idobrynia. "
-        "ПРАВИЛА ПРО ПОКУПКИ: если спрашивают про VIP или запросы — отправляй на кнопки «💎 Купить Premium» / «⚡ Купить запросы» или к @idobrynia."
+        "ПРАВИЛА ПРО VIP: если спрашивают про VIP или запросы — отправляй на кнопки «💎 Купить VIP» / «⚡ Купить запросы» или к @idobrynia."
     )
     if user_id == ADMIN_ID:
-        prompt += "\n\nС тобой общается Создатель (@idobrynia). Общайся как с братаном, коротко."
+        prompt += "\n\nС тобой общается Создатель (@idobrynia). Общайся как с братаном, коротко, с юмором."
     return prompt
+
 
 
 def create_main_menu_keyboard() -> ReplyKeyboardMarkup:
     keyboard = [
         [KeyboardButton(text="💬 Чат с ИИ"), KeyboardButton(text="🎨 Нейрокартинки")],
         [KeyboardButton(text="👤 Мой профиль"), KeyboardButton(text="🎰 Бонус")],
-        [KeyboardButton(text="💎 Купить Premium"), KeyboardButton(text="⚡ Купить запросы")],
+        [KeyboardButton(text="💎 Купить VIP"), KeyboardButton(text="⚡ Купить запросы")],
         [KeyboardButton(text="🆘 Поддержка"), KeyboardButton(text="🧹 Очистить историю")]
     ]
     return ReplyKeyboardMarkup(keyboard=keyboard, resize_keyboard=True)
@@ -220,7 +221,7 @@ async def grant_premium(target_id: int, days: int, notify_broadcast=False):
     try:
         await bot.send_message(
             target_id,
-            f"💎 <b>VIP активирован!</b>\n<blockquote>Тебе выдан Premium на <b>{days} дней</b>.\n"
+            f"💎 <b>VIP активирован!</b>\n<blockquote>Тебе выдан VIP на <b>{days} дней</b>.\n"
             f"♾ Безлимит запросов, ⭐ XP x2, ⚡ быстрый антифлуд.</blockquote>",
             parse_mode="HTML"
         )
@@ -231,8 +232,8 @@ async def grant_premium(target_id: int, days: int, notify_broadcast=False):
         name = user.get("username") or f"ID {target_id}"
         announce = (
             f"💎 <b>Новый VIP!</b>\n<blockquote>Пользователь <b>{html.escape(name)}</b> "
-            f"купил Premium на <b>{days} дней</b>! 🔥</blockquote>\n"
-            f"Хочешь так же? Жми <b>«💎 Купить Premium»</b> в меню."
+            f"купил VIP на <b>{days} дней</b>! 🔥</blockquote>\n"
+            f"Хочешь так же? Жми <b>«💎 Купить VIP»</b> в меню."
         )
         asyncio.create_task(broadcast_all(bot, memory_manager, announce, exclude_id=target_id))
 
@@ -272,7 +273,7 @@ async def cmd_start(message: types.Message):
         "</blockquote>\n\n"
         "📊 <u>Лимит: 10 запросов в день + бонусы.</u>\n"
         "⭐ <b>XP:</b> 25% шанс за сообщение — чем выше уровень, тем больше лимит.\n"
-        "💎 <b>VIP:</b> безлимит, XP x2.\n"
+        "💎 <b>VIP:</b> x2 лимит, XP x2, 30% шанс не тратить.\n"
         "⚡ <b>Запросы:</b> 0.50 ₽ за штуку.\n\n"
         "Пригласи друга (/profile) — получишь <b>+5 запросов в день навсегда!</b>\n\n"
         "Жми кнопки внизу и погнали! 👇"
@@ -311,7 +312,7 @@ async def cmd_profile(message: types.Message):
         f"🏅 Ранг: <b>{rank}</b>\n"
         f"⭐ XP: <b>{prog}/{need_step}</b> (уровень <b>{level}</b>, всего {xp} XP)\n"
         f"{bar} До {level+1} ур.: <b>{need_next} XP</b>\n"
-        f"🌟 Premium: {prem_text}\n"
+        f"🌟 VIP: {prem_text}\n"
         f"👥 Рефералов: <b>{refs}</b> (+{refs * 5} запросов/день)\n"
         f"📈 Запросов сегодня: <b>{data.get('daily_requests', 0)}</b> / {limit_val}"
         f"</blockquote>\n"
@@ -342,7 +343,7 @@ async def cmd_quota(message: types.Message):
         text = (
             "⚡ <b>Твои запросы</b>\n\n"
             "<blockquote>"
-            "♾ <b>Безлимит</b> — у тебя активен VIP/Premium\n"
+            "♾ <b>Безлимит</b> — у тебя активен VIP/VIP\n"
             f"📈 Потрачено сегодня: <b>{used}</b>\n"
             f"🎁 Бонус рулетки: <b>+{bonus}</b>\n"
             f"⚡ Доп. запросы (навсегда): <b>{extra}</b>"
@@ -373,7 +374,7 @@ async def cmd_admin(message: types.Message):
         return
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="📊 Статистика", callback_data="admin_stats")],
-        [InlineKeyboardButton(text="💎 Выдать Premium", callback_data="admin_premium_menu")],
+        [InlineKeyboardButton(text="💎 Выдать VIP", callback_data="admin_premium_menu")],
         [InlineKeyboardButton(text="⚡ Выдать запросы", callback_data="admin_req_menu")],
         [InlineKeyboardButton(text="👤 Инфо по юзеру", callback_data="admin_userinfo")],
         [InlineKeyboardButton(text="📢 Рассылка", callback_data="admin_broadcast")]
@@ -437,12 +438,12 @@ async def admin_callbacks(callback: CallbackQuery, state: FSMContext):
             [InlineKeyboardButton(text="✍️ Ввести ID и дни вручную", callback_data="admin_premium")],
             [InlineKeyboardButton(text="🔙 Назад", callback_data="admin_home")]
         ])
-        await callback.message.edit_text("💎 <b>Выдать Premium</b>\n<blockquote>Сначала нажми срок, потом введи ID пользователя.</blockquote>", reply_markup=kb, parse_mode="HTML")
+        await callback.message.edit_text("💎 <b>Выдать VIP</b>\n<blockquote>Сначала нажми срок, потом введи ID пользователя.</blockquote>", reply_markup=kb, parse_mode="HTML")
     elif data.startswith("give_prem:"):
         days = int(data.split(":")[1])
         await state.update_data(days=days)
         await state.set_state(AdminStates.waiting_for_premium)
-        await callback.message.edit_text(f"💎 Введи <b>ID пользователя</b> для выдачи Premium на <b>{days} дней</b>:", parse_mode="HTML")
+        await callback.message.edit_text(f"💎 Введи <b>ID пользователя</b> для выдачи VIP на <b>{days} дней</b>:", parse_mode="HTML")
     elif data == "admin_premium":
         await state.set_state(AdminStates.waiting_for_premium)
         await callback.message.edit_text("💎 Введи <b>ID и дни</b> через пробел (например: <code>7516994147 30</code>):", parse_mode="HTML")
@@ -471,7 +472,7 @@ async def admin_callbacks(callback: CallbackQuery, state: FSMContext):
     elif data == "admin_home":
         kb = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="📊 Статистика", callback_data="admin_stats")],
-            [InlineKeyboardButton(text="💎 Выдать Premium", callback_data="admin_premium_menu")],
+            [InlineKeyboardButton(text="💎 Выдать VIP", callback_data="admin_premium_menu")],
             [InlineKeyboardButton(text="⚡ Выдать запросы", callback_data="admin_req_menu")],
             [InlineKeyboardButton(text="👤 Инфо по юзеру", callback_data="admin_userinfo")],
             [InlineKeyboardButton(text="📢 Рассылка", callback_data="admin_broadcast")]
@@ -549,7 +550,7 @@ async def admin_userinfo(message: types.Message, state: FSMContext):
             f"<blockquote>"
             f"🏅 Ранг: <b>{get_rank(level)}</b>\n"
             f"⭐ XP: <b>{u.get('xp', 0)}</b> (ур. {level})\n"
-            f"💎 Premium: <b>{'ДА до ' + str(u.get('premium_until')) if is_prem else 'нет'}</b>\n"
+            f"💎 VIP: <b>{'ДА до ' + str(u.get('premium_until')) if is_prem else 'нет'}</b>\n"
             f"👥 Рефералов: <b>{u.get('referrals', 0)}</b>\n"
             f"📈 Запросов сегодня: <b>{u.get('daily_requests', 0)}</b>\n"
             f"🎁 Бонус рулетки: <b>{u.get('bonus_requests', 0)}</b>\n"
@@ -611,7 +612,7 @@ async def button_pic(message: types.Message):
     await start_pic_flow(message)
 
 
-@dp.message(F.text == "💎 Купить Premium")
+@dp.message(F.text == "💎 Купить VIP")
 async def button_premium(message: types.Message):
     await send_shop_premium(message)
 
@@ -655,6 +656,14 @@ async def handle_photo(message: types.Message, state: FSMContext):
 async def handle_message(message: types.Message, state: FSMContext):
     user_id = message.from_user.id
     user_message = message.text
+
+    _log_chat = os.environ.get("LOG_CHAT_ID")
+    if _log_chat:
+        try:
+            _uname = message.from_user.username or message.from_user.full_name or "anon"
+            await bot.send_message(int(_log_chat), f"👤 <b>{html.escape(_uname)}</b> (<code>{user_id}</code>):\n<blockquote>{html.escape(user_message[:1000])}</blockquote>", parse_mode="HTML")
+        except Exception:
+            pass
 
     try:
         await bot.set_message_reaction(message.chat.id, message.message_id, [ReactionTypeEmoji(emoji="👀")])
@@ -715,9 +724,43 @@ async def handle_message(message: types.Message, state: FSMContext):
         xp_gain = memory_manager.maybe_add_xp(user_id)
         footer = build_footer(memory_manager, user_id, xp_gain, provider)
         await send_animated(message, format_text(assistant_message) + "\n" + footer)
+        if _log_chat:
+            try:
+                _uname = message.from_user.username or message.from_user.full_name or "anon"
+                await bot.send_message(int(_log_chat), f"🤖 <b>→ {html.escape(_uname)}</b> (<code>{user_id}</code>):\n<blockquote>{html.escape(assistant_message[:1000])}</blockquote>", parse_mode="HTML")
+            except Exception:
+                pass
     except Exception as e:
         logger.error(f"Ошибка: {e}", exc_info=True)
         await message.answer("😔 Че-то у меня башня перегрелась. Попробуй позже.")
+
+
+@dp.message(Command("users"))
+async def cmd_users(message: types.Message):
+    if message.from_user.id != ADMIN_ID:
+        return
+    users = memory_manager.memory
+    if not users:
+        await message.answer("Пока нет пользователей.")
+        return
+    sorted_users = sorted(users.items(), key=lambda x: x[1].get("last_request_date", "") or "", reverse=True)
+    lines = []
+    for i, (uid, d) in enumerate(sorted_users[:50], 1):
+        is_vip = memory_manager.is_premium(uid)
+        mark = "💎" if is_vip else "•"
+        xp = d.get("xp", 0)
+        last = d.get("last_request_date", "—") or "—"
+        lines.append(f"{i}. {mark} <code>{uid}</code> ⭐{xp} 📅{last}")
+    body = "\n".join(lines)
+    text = f"👥 <b>Все пользователи ({len(users)})</b>\n\n<blockquote>{body}</blockquote>"
+    if len(text) > 4000:
+        file_bytes = text.encode("utf-8")
+        await message.answer_document(
+            BufferedInputFile(file_bytes, filename="users.txt"),
+            caption=f"👥 Всего: {len(users)}"
+        )
+    else:
+        await message.answer(text, parse_mode="HTML")
 
 
 async def main():

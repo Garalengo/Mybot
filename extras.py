@@ -38,13 +38,12 @@ def share_kb(text=""):
 
 def build_footer(mm, uid, xp_gain=0, provider=None):
     left = mm.get_requests_left(uid)
+    left_daily, extra, total = left
+    vip = mm.is_premium(uid)
     lines = []
-    if left is None:
-        lines.append("♾ <b>Запросы:</b> безлимит (VIP)")
-    else:
-        left_daily, extra, total = left
-        extra_txt = f", доп.: {extra}" if extra else ""
-        lines.append(f"📊 <b>Осталось запросов:</b> {total} <i>(дневных: {left_daily}{extra_txt})</i>")
+    tag = "💎 <b>VIP</b> (x2)" if vip else "📊"
+    extra_txt = f", доп.: {extra}" if extra else ""
+    lines.append(f"{tag} <b>Осталось запросов:</b> {total} <i>(дневных: {left_daily}{extra_txt})</i>")
     if xp_gain:
         u = mm.get_user_data(uid)
         lines.append(f"⭐ <b>+{xp_gain} XP!</b> <i>(всего {u.get('xp', 0)} XP)</i>")
@@ -52,6 +51,7 @@ def build_footer(mm, uid, xp_gain=0, provider=None):
         emoji = "♊" if provider == "gemini" else "🌸"
         lines.append(f"{emoji} <i>Ответ: {provider.title()}</i>")
     return "<blockquote>" + "\n".join(lines) + "</blockquote>"
+
 
 
 async def broadcast_all(bot, mm, text, exclude_id=None):
@@ -71,9 +71,9 @@ async def send_shop_premium(message: types.Message):
     ])
     card = html.escape(config.PAYMENT_CARD)
     text = (
-        "💎 <b>VIP / Premium подписка</b>\n\n"
+        "💎 <b>VIP подписка</b>\n\n"
         "<blockquote>"
-        "♾ <b>Безлимитные запросы</b> — никаких дневных лимитов\n"
+        "♾ <b>x2 лимит запросов</b> — вдвое больше дневных\n"
         "⭐ <b>XP x2</b> — опыт капает в два раза чаще\n"
         "⚡ <b>Быстрый антифлуд</b> — 0.3 сек вместо 1.5 сек"
         "</blockquote>\n\n"

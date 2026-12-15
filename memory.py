@@ -67,20 +67,30 @@ class MemoryManager:
             u["bonus_requests"] = 0
 
     def check_and_increment_limit(self, user_id: int, limit: int = 10, amount: int = 1) -> bool:
-        if self.is_premium(user_id):
-            return True
         u = self.get_user_data(user_id)
         self._reset_daily_if_needed(u)
-        total_limit = limit + (u.get("referrals", 0) * 5) + u.get("bonus_requests", 0)
-        if u["daily_requests"] + amount <= total_limit:
+        level_bonus = max(0, (u.get("xp", 0) // 10))
+        base = limit + level_bonus + (u.get("referrals", 0) * 5) + u.get("bonus_requests", 0)
+        is_vip = self.is_premium(user_id)
+        total_limit = base * 2 if is_vip else base
+
+        has_daily_room = (u["daily_requests"] + amount <= total_limit)
+        has_extra = (u.get("extra_requests", 0) >= amount)
+        if not has_daily_room and not has_extra:
+            return False
+
+        # VIP-удача: 30% шанс не списывать запрос
+        if is_vip and random.random() < 0.3:
+            return True
+
+        if has_daily_room:
             u["daily_requests"] += amount
             self.save_memory()
             return True
-        if u.get("extra_requests", 0) >= amount:
-            u["extra_requests"] -= amount
-            self.save_memory()
-            return True
-        return False
+        u["extra_requests"] -= amount
+        self.save_memory()
+        return True
+
 
     def spin_wheel(self, user_id: int) -> int:
         u = self.get_user_data(user_id)
@@ -140,15 +150,15 @@ class MemoryManager:
         return 0
 
     def get_requests_left(self, user_id: int):
-        if self.is_premium(user_id):
-            return None
         u = self.get_user_data(user_id)
         self._reset_daily_if_needed(u)
         level_bonus = max(0, (u.get("xp", 0) // 10))
-        total_daily = 10 + level_bonus + (u.get("referrals", 0) * 5) + u.get("bonus_requests", 0)
+        base = 10 + level_bonus + (u.get("referrals", 0) * 5) + u.get("bonus_requests", 0)
+        total_daily = base * 2 if self.is_premium(user_id) else base
         left_daily = max(0, total_daily - u.get("daily_requests", 0))
         extra = u.get("extra_requests", 0)
         return left_daily, extra, left_daily + extra
+
 
     def get_user_count(self) -> int:
         return len(self.memory)
