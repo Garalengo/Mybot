@@ -281,11 +281,16 @@ def register_extras(dp, bot, mm, ai):
 
         try:
             safe = urllib.parse.quote(full)
-            url = f"https://image.pollinations.ai/prompt/{safe}?nologo=true&model=flux&width={w}&height={h}&seed={random.randint(1, 999999)}"
+            # Новый эндпоинт Pollinations (по документации v0.3.0)
+            url = f"https://gen.pollinations.ai/image/{safe}?model=black-forest-labs/flux.1-schnell&width={w}&height={h}&seed={random.randint(1, 999999)}"
+            headers = {}
+            api_key = getattr(config, "POLLINATIONS_API_KEY", "") or ""
+            if api_key:
+                headers["Authorization"] = f"Bearer {api_key}"
             async with aiohttp.ClientSession() as s:
-                async with s.get(url, timeout=90) as r:
+                async with s.get(url, headers=headers, timeout=90) as r:
                     if r.status != 200:
-                        raise Exception(f"HTTP {r.status}")
+                        raise Exception(f"HTTP {r.status}: {await r.text()[:200]}")
                     data = await r.read()
             photo = BufferedInputFile(data, filename="pic.jpg")
             await status.edit_text("📥 Готово!")
