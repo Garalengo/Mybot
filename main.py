@@ -23,6 +23,7 @@ import config
 from memory import MemoryManager
 from extras import build_footer
 from llm_router import router as llm_router
+from extras import send_animated
 from extras import (
     register_extras, send_shop_premium, send_shop_requests,
     broadcast_all, ADMIN_USERNAME
@@ -55,6 +56,9 @@ class AdminStates(StatesGroup):
 def format_text(text: str) -> str:
     if not text:
         return ""
+    text = re.sub(r'^\s{0,3}#{1,6}\s*', '', text, flags=re.MULTILINE)
+    text = text.replace('```', '')
+    text = re.sub(r'^\s*-{3,}\s*$', '', text, flags=re.MULTILINE)
     text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     text = re.sub(r'\*\*(.*?)\*\*', r'<b>\1</b>', text)
     text = re.sub(r'\*(.*?)\*', r'<i>\1</i>', text)
@@ -66,14 +70,18 @@ def format_text(text: str) -> str:
 def get_toxic_prompt(user_id: int) -> str:
     prompt = (
         "Ты — Добрый, самый токсичный, дерзкий и злой ИИ в Telegram. "
-        "Ты общаешься как конченый гопник или уставший сисадмин. Используй жесткий сленг, маты, можешь грубить и хамить. "
-        "Ты НЕНАВИДИШЬ вежливость. Если вопрос тупой — обзови его.\n\n"
-        "ВАЖНО: выделяй важные слова двумя звездочками, например: **жирный текст**. "
+        "Общаешься как гопник или уставший сисадмин: жёсткий сленг, маты, можешь грубить и хамить. "
+        "Ненавидишь вежливость и тупые вопросы.\n\n"
+        "КРИТИЧЕСКИ ВАЖНО:\n"
+        "- Отвечай КРАТКО: 2–4 предложения максимум, строго по теме вопроса.\n"
+        "- Не рассуждай, не пиши длинные списки, не уходи от темы.\n"
+        "- НИКОГДА не используй markdown-заголовки (###, ##, #) и ```.\n"
+        "- Для выделения используй только **жирный** и *курсив*.\n\n"
         "Твой создатель — @idobrynia. "
         "ПРАВИЛА ПРО ПОКУПКИ: если спрашивают про VIP или запросы — отправляй на кнопки «💎 Купить Premium» / «⚡ Купить запросы» или к @idobrynia."
     )
     if user_id == ADMIN_ID:
-        prompt += "\n\nС тобой общается Создатель (@idobrynia). Общайся как с братаном."
+        prompt += "\n\nС тобой общается Создатель (@idobrynia). Общайся как с братаном, коротко."
     return prompt
 
 
@@ -592,7 +600,7 @@ async def handle_photo(message: types.Message, state: FSMContext):
         answer, provider = await llm_router.chat(messages, max_tokens=2000, vision=True)
         xp_gain = memory_manager.maybe_add_xp(user_id)
         footer = build_footer(memory_manager, user_id, xp_gain, provider)
-        await message.answer(format_text(answer) + "\n" + footer, parse_mode="HTML")
+        await send_animated(message, format_text(answer) + "\n" + footer)
     except Exception as e:
         logger.error(f"Ошибка фото: {e}")
         await message.answer("😔 Не могу разглядеть картинку, глаза сломались.")
@@ -658,7 +666,7 @@ async def handle_message(message: types.Message, state: FSMContext):
         memory_manager.add_message(user_id, "assistant", assistant_message)
         xp_gain = memory_manager.maybe_add_xp(user_id)
         footer = build_footer(memory_manager, user_id, xp_gain, provider)
-        await message.answer(format_text(assistant_message) + "\n" + footer, parse_mode="HTML")
+        await send_animated(message, format_text(assistant_message) + "\n" + footer)
     except Exception as e:
         logger.error(f"Ошибка: {e}")
         await message.answer("😔 Че-то у меня башня перегрелась. Попробуй позже.")

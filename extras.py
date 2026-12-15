@@ -139,6 +139,50 @@ class ExtrasStates(StatesGroup):
     pic_wait = State()
 
 
+import html as html_lib
+
+
+def strip_tags(html_text: str) -> str:
+    plain = re.sub(r'<[^>]+>', '', html_text or '')
+    return html_lib.unescape(plain)
+
+
+async def send_animated(message, html_text: str, reply_markup=None, delay: float = 0.4, steps: int = 5):
+    """Отправляет сообщение с эффектом печати букв."""
+    plain = strip_tags(html_text)
+    if not plain.strip():
+        return await message.answer(html_text, parse_mode="HTML", reply_markup=reply_markup)
+    if len(plain) <= 90:
+        try:
+            return await message.answer(html_text, parse_mode="HTML", reply_markup=reply_markup)
+        except Exception:
+            return await message.answer(plain, reply_markup=reply_markup)
+
+    steps = max(2, min(steps, 7))
+    first_len = max(1, len(plain) // (steps + 1))
+    sent = await message.answer(plain[:first_len])
+    shown = first_len
+    step = max(1, (len(plain) - first_len) // steps)
+    for _ in range(steps):
+        if shown >= len(plain):
+            break
+        shown = min(len(plain), shown + step)
+        await asyncio.sleep(delay)
+        try:
+            await sent.edit_text(plain[:shown])
+        except Exception:
+            pass
+    await asyncio.sleep(delay * 0.6)
+    try:
+        await sent.edit_text(html_text, parse_mode="HTML", reply_markup=reply_markup)
+    except Exception:
+        try:
+            await sent.edit_text(plain, reply_markup=reply_markup)
+        except Exception:
+            pass
+    return sent
+
+
 def register_extras(dp, bot, mm, ai):
     class FloodMiddleware(BaseMiddleware):
         async def __call__(self, handler, event, data):
@@ -208,12 +252,16 @@ def register_extras(dp, bot, mm, ai):
             if not text:
                 raise Exception("на странице нет текста")
             answer, provider = await llm_router.chat([
-                {"role": "system", "content": "Ты — Добрый. Перескажи статью кратко, с сарказмом, 3-5 пунктов, выделяй **важное**."},
+                {"role": "system", "content": "Ты — Добрый. Перескажи статью ОЧЕНЬ кратко (2-3 пункта, до 4 предложений), с сарказмом, выделяй **важное**. Без ### и длинных списков."},
                 {"role": "user", "content": f"Ссылка: {url}\n\nТекст:\n{text}"}
             ], max_tokens=800)
             xp_gain = mm.maybe_add_xp(uid)
             footer = build_footer(mm, uid, xp_gain, provider)
-            await status.edit_text(f"📄 <b>Кратко о ссылке:</b>\n<blockquote>{answer}</blockquote>\n{footer}", parse_mode="HTML", reply_markup=share_kb(url))
+            try:
+                await status.delete()
+            except Exception:
+                pass
+            await send_animated(message, f"📄 <b>Кратко о ссылке:</b>\n<blockquote>{answer}</blockquote>\n{footer}", reply_markup=share_kb(url))
         except Exception as e:
             await status.edit_text(f"😔 Не смог прочитать: {e}")
 
@@ -338,12 +386,12 @@ def register_extras(dp, bot, mm, ai):
             if not text:
                 raise Exception(str(res)[:200])
             answer, provider = await llm_router.chat([
-                {"role": "system", "content": "Ты — Добрый, токсичный и дерзкий. Ответь коротко и с юмором."},
+                {"role": "system", "content": "Ты — Добрый, токсичный и дерзкий. Ответь ОЧЕНЬ коротко (1-2 предложения), с юмором, строго по теме."},
                 {"role": "user", "content": text}
             ], max_tokens=500)
             xp_gain = mm.maybe_add_xp(uid)
             footer = build_footer(mm, uid, xp_gain, provider)
-            await message.answer(f"🎤 <i>«{html.escape(text[:200])}»</i>\n<blockquote>{answer}</blockquote>\n{footer}", parse_mode="HTML")
+            await send_animated(message, f"🎤 <i>«{html.escape(text[:200])}»</i>\n<blockquote>{answer}</blockquote>\n{footer}")
         except Exception as e:
             await message.answer(f"😔 Не смог разобрать голос: {e}")
 
