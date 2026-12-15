@@ -24,7 +24,7 @@ from memory import MemoryManager
 from llm_router import router as llm_router
 from extras import (
     register_extras, send_shop_premium, send_shop_requests,
-    broadcast_all, ADMIN_USERNAME, start_pic_flow, send_animated
+    broadcast_all, ADMIN_USERNAME, start_pic_flow, send_animated, build_footer
 )
 
 log_formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
@@ -647,7 +647,7 @@ async def handle_photo(message: types.Message, state: FSMContext):
         footer = build_footer(memory_manager, user_id, xp_gain, provider)
         await send_animated(message, format_text(answer) + "\n" + footer)
     except Exception as e:
-        logger.error(f"Ошибка фото: {e}")
+        logger.error(f"Ошибка фото: {e}", exc_info=True)
         await message.answer("😔 Не могу разглядеть картинку, глаза сломались.")
 
 
@@ -716,7 +716,7 @@ async def handle_message(message: types.Message, state: FSMContext):
         footer = build_footer(memory_manager, user_id, xp_gain, provider)
         await send_animated(message, format_text(assistant_message) + "\n" + footer)
     except Exception as e:
-        logger.error(f"Ошибка: {e}")
+        logger.error(f"Ошибка: {e}", exc_info=True)
         await message.answer("😔 Че-то у меня башня перегрелась. Попробуй позже.")
 
 
