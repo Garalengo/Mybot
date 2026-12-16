@@ -381,8 +381,8 @@ def register_extras(dp, bot, mm, ai):
         except Exception as e:
             await status.edit_text(f"😔 Не вышло: {e}")
 
-@dp.message(F.voice)
-    async def on_voice(message: types.Message):
+@dp.message(F.voice) 
+async def on_voice(message: types.Message):
     uid = message.from_user.id
 
     if not mm.check_and_increment_limit(uid):
@@ -400,14 +400,14 @@ def register_extras(dp, bot, mm, ai):
         )
         return
 
-    try:
-        if not message.voice:
-            await message.answer("🎤 Похоже, голосового файла нет. Можешь попробовать заново.")
-            return
+    if not message.voice:
+        await message.answer("🎤 <b>Похоже, это не голосовое.</b>", parse_mode="HTML")
+        return
 
+    try:
         file = await bot.get_file(message.voice.file_id)
         fb = await bot.download_file(file.file_path)
-        data = fb.read() if hasattr(fb, "read") else fb
+        data = fb.read()
 
         async with aiohttp.ClientSession() as s:
             async with s.post(
@@ -432,10 +432,11 @@ def register_extras(dp, bot, mm, ai):
 
         xp_gain = mm.maybe_add_xp(uid)
         footer = build_footer(mm, uid, xp_gain, provider)
+
         await send_animated(
             message,
             f"🎤 <i>«{html.escape(text[:200])}»</i>\n<blockquote>{answer}</blockquote>\n{footer}",
         )
     except Exception as e:
-        await message.answer(f"😔 Не смог разобрать голос: {e}")
+        await message.answer(f"😔 Не смог разобрать голос: {e}", parse_mode="HTML")
     logger.info("✅ Extras загружены: магазин, антифлуд, XP 25%, /pic, /read, голосовые")
