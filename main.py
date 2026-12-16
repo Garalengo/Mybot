@@ -24,6 +24,7 @@ from memory import MemoryManager
 from llm_router import router as llm_router
 from admin_panel import register_admin
 from admin_panel2 import register_admin2
+from advanced import register_advanced, adv_contains_stopword, adv_check_automute, adv_track_event
 from extras import (
     register_extras, send_shop_premium, send_shop_requests,
     broadcast_all, ADMIN_USERNAME, start_pic_flow, send_animated, build_footer
@@ -224,6 +225,18 @@ async def start_health_server():
 async def grant_premium(target_id: int, days: int, notify_broadcast=False):
     memory_manager.set_premium(target_id, days)
     try:
+        _u = memory_manager.get_user_data(target_id)
+        _ref = _u.get("referred_by")
+        _econ = memory_manager.get_economy()
+        _pp = int(_econ.get("partner_percent", 0) or 0)
+        if _ref and _pp > 0:
+            _bonus = max(1, int(days * _pp / 10))
+            memory_manager.add_extra_requests(_ref, _bonus)
+            try: await bot.send_message(_ref, f"🎁 Партнёрский бонус: +{_bonus} запросов (реферал купил VIP).")
+            except Exception: pass
+    except Exception:
+        pass
+    try:
         await bot.send_message(
             target_id,
             f"💎 <b>VIP активирован!</b>\n<blockquote>Тебе выдан VIP на <b>{days} дней</b>.\n"
@@ -260,6 +273,7 @@ async def grant_requests(target_id: int, amount: int):
 @dp.message(Command("start"))
 async def cmd_start(message: types.Message):
     user_id = message.from_user.id
+    adv_track_event(memory_manager, user_id, "start")
     args = message.text.split()
     if len(args) > 1 and args[1].startswith("ref_"):
         try:
@@ -287,6 +301,15 @@ async def cmd_start(message: types.Message):
         "Пригласи друга (/profile) — получишь <b>+5 запросов в день навсегда!</b>\n\n"
         "🧠 /topics — прошлые темы и продолжить диалог\n\nЖми кнопки внизу и погнали! 👇"
     )
+    _ban = memory_manager.get_banner()
+    if _ban and _ban.get("url"):
+        try:
+            await message.answer_photo(_ban["url"], caption=_ban.get("text") or welcome, reply_markup=create_main_menu_keyboard(), parse_mode="HTML")
+            return
+        except Exception:
+            pass
+    if _ban and _ban.get("text"):
+        welcome = _ban["text"] + "\n\n" + welcome
     await message.answer(welcome, reply_markup=create_main_menu_keyboard(), parse_mode="HTML")
 
 
@@ -629,6 +652,16 @@ async def handle_message(message: types.Message, state: FSMContext):
     user_id = message.from_user.id
 
     if memory_manager.is_banned(user_id):
+        await message.answer("🚫 Ты забанен. Обжаловать у @idobrynia."); return
+    if memory_manager.is_muted(user_id):
+        return
+    if adv_contains_stopword(memory_manager, message.text):
+        await message.answer("🚫 Стоп-слово! Сообщение проигнорировано."); return
+    if adv_check_automute(memory_manager, user_id):
+        await message.answer("🔇 Флуд! Мут на 5 минут."); return
+    adv_track_event(memory_manager, user_id, "message")
+
+    if memory_manager.is_banned(user_id):
         await message.answer("🚫 Ты забанен. Обжаловать можно у @idobrynia.")
         return
     if memory_manager.is_muted(user_id):
@@ -937,6 +970,7 @@ async def main():
     register_extras(dp, bot, memory_manager, openai_client)
     register_admin(dp, bot, memory_manager, openai_client)
     register_admin2(dp, bot, memory_manager, openai_client)
+    register_advanced(dp, bot, memory_manager, openai_client)
     try:
         _ov = memory_manager.get_setting("model_override")
         if _ov:

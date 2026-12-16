@@ -50,6 +50,7 @@ def _home_kb():
         [InlineKeyboardButton(text="👮 Роли", callback_data="adm:roles"),
          InlineKeyboardButton(text="⚙️ Настройки", callback_data="adm:settings")],
         [InlineKeyboardButton(text="📋 Логи", callback_data="adm:logs")],
+        [InlineKeyboardButton(text="🧩 Дополнительно", callback_data="adv:menu")],
     ]
     return InlineKeyboardMarkup(inline_keyboard=kb)
 

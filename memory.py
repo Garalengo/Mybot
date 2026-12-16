@@ -530,6 +530,213 @@ class MemoryManager:
         except Exception: return False
 
 
+
+    # ---------- СТОП-СЛОВА ----------
+    def get_stopwords(self):
+        try: return json.loads(self.redis.get("bot_stopwords") or "[]") if self.redis else []
+        except Exception: return []
+
+    def save_stopwords(self, arr):
+        if self.redis:
+            try: self.redis.set("bot_stopwords", json.dumps(arr, ensure_ascii=False))
+            except Exception: pass
+
+    def add_stopword(self, w):
+        arr = self.get_stopwords(); w = w.strip().lower()
+        if w and w not in arr: arr.append(w); self.save_stopwords(arr); return True
+        return False
+
+    def remove_stopword(self, w):
+        arr = self.get_stopwords(); w = w.strip().lower()
+        if w in arr: arr.remove(w); self.save_stopwords(arr); return True
+        return False
+
+    # ---------- ЖАЛОБЫ ----------
+    def add_report(self, from_uid, target_uid, text):
+        if not self.redis: return None
+        try:
+            rid = str(int(time.time()*1000))
+            item = {"id": rid, "from": from_uid, "target": target_uid, "text": text, "ts": time.time()}
+            self.redis.lpush("bot_reports", json.dumps(item, ensure_ascii=False))
+            self.redis.ltrim("bot_reports", 0, 199)
+            return rid
+        except Exception: return None
+
+    def get_reports(self, n=30):
+        if not self.redis: return []
+        try:
+            items = self.redis.lrange("bot_reports", 0, n-1) or []
+            return [json.loads(x if isinstance(x,str) else x.decode()) for x in items]
+        except Exception: return []
+
+    def clear_report(self, rid):
+        if not self.redis: return
+        try:
+            items = self.get_reports(200)
+            keep = [it for it in items if it.get("id") != rid]
+            self.redis.delete("bot_reports")
+            for it in reversed(keep):
+                self.redis.lpush("bot_reports", json.dumps(it, ensure_ascii=False))
+        except Exception: pass
+
+    # ---------- ТЕГИ ----------
+    def get_tags(self, uid):
+        u = self.peek_user(uid) or {}; return u.get("tags", [])
+
+    def add_tag(self, uid, tag):
+        u = self.get_user_data(uid); tags = u.setdefault("tags", [])
+        tag = tag.strip().lower()
+        if tag and tag not in tags: tags.append(tag); self.save_memory(); return True
+        return False
+
+    def remove_tag(self, uid, tag):
+        u = self.get_user_data(uid); tags = u.get("tags", [])
+        tag = tag.strip().lower()
+        if tag in tags: tags.remove(tag); self.save_memory(); return True
+        return False
+
+    # ---------- ИСТОРИЯ БАНОВ ----------
+    def ban_user_timed(self, uid, reason, hours=None):
+        u = self.get_user_data(uid)
+        u["banned"] = True; u["ban_reason"] = reason
+        if hours:
+            u["banned_until"] = (datetime.now() + timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
+        else:
+            u["banned_until"] = None
+        hist = u.setdefault("ban_history", [])
+        hist.append({"ts": datetime.now().strftime("%Y-%m-%d %H:%M"), "reason": reason, "hours": hours})
+        if len(hist) > 20: u["ban_history"] = hist[-20:]
+        self.save_memory()
+
+    def get_ban_history(self, uid):
+        u = self.peek_user(uid) or {}; return u.get("ban_history", [])
+
+    # ---------- ЭКОНОМИКА ----------
+    def get_economy(self):
+        try: return json.loads(self.redis.get("bot_economy") or "{}") if self.redis else {}
+        except Exception: return {}
+
+    def set_economy(self, key, value):
+        e = self.get_economy(); e[key] = value
+        if self.redis:
+            try: self.redis.set("bot_economy", json.dumps(e, ensure_ascii=False))
+            except Exception: pass
+
+    # ---------- ТРЕКИНГ / ОТЧЁТЫ ----------
+    def track_event(self, uid, event):
+        if not self.redis: return
+        try:
+            day = datetime.now().strftime("%Y-%m-%d")
+            hour = datetime.now().strftime("%H")
+            self.redis.hincrby(f"ev:{day}", event, 1)
+            self.redis.hincrby("ev_hours", hour, 1)
+            self.redis.sadd(f"ev_users:{event}", str(uid))
+            self.redis.set(f"ev_first:{uid}", day, ex=86400*365)
+            self.redis.set(f"ev_last:{uid}", day, ex=86400*365)
+        except Exception: pass
+
+    def get_funnel(self, day=None):
+        day = day or datetime.now().strftime("%Y-%m-%d")
+        if not self.redis: return {}
+        try:
+            d = self.redis.hgetall(f"ev:{day}") or {}
+            out = {}
+            for k,v in d.items():
+                kk = k.decode() if isinstance(k,bytes) else k
+                out[kk] = int(v)
+            return out
+        except Exception: return {}
+
+    def get_retention(self):
+        if not self.redis: return {}
+        try:
+            today = datetime.now().date()
+            out = {"d1": 0, "d7": 0, "total": 0}
+            for uid in self.memory:
+                first = self.redis.get(f"ev_first:{uid}")
+                last = self.redis.get(f"ev_last:{uid}")
+                if not first: continue
+                out["total"] += 1
+                try:
+                    f = datetime.strptime(first if isinstance(first,str) else first.decode(), "%Y-%m-%d").date()
+                    l = datetime.strptime(last if isinstance(last,str) else last.decode(), "%Y-%m-%d").date()
+                    if (l - f).days >= 1: out["d1"] += 1
+                    if (l - f).days >= 7: out["d7"] += 1
+                except Exception: pass
+            return out
+        except Exception: return {}
+
+    def get_hourly_activity(self):
+        if not self.redis: return {}
+        try:
+            d = self.redis.hgetall("ev_hours") or {}
+            return { (k.decode() if isinstance(k,bytes) else k): int(v) for k,v in d.items() }
+        except Exception: return {}
+
+    def get_top_referrers(self, n=10):
+        return sorted([(u.get("referrals",0), uid) for uid,u in self.memory.items() if u.get("referrals",0)>0], reverse=True)[:n]
+
+    def get_vip_grants(self, day=None):
+        day = day or datetime.now().strftime("%Y-%m-%d")
+        if not self.redis: return 0
+        try:
+            v = self.redis.get(f"vip_grants:{day}")
+            return int(v or 0)
+        except Exception: return 0
+
+    def inc_vip_grants(self, n=1):
+        if not self.redis: return
+        try:
+            day = datetime.now().strftime("%Y-%m-%d")
+            self.redis.incrby(f"vip_grants:{day}", n)
+        except Exception: pass
+
+    # ---------- КОНТЕНТ ----------
+    def get_prompt_library(self):
+        try: return json.loads(self.redis.get("bot_prompt_lib") or "[]") if self.redis else []
+        except Exception: return []
+
+    def save_prompt_library(self, arr):
+        if self.redis:
+            try: self.redis.set("bot_prompt_lib", json.dumps(arr, ensure_ascii=False))
+            except Exception: pass
+
+    def add_prompt_example(self, title, prompt):
+        arr = self.get_prompt_library(); arr.append({"title": title, "prompt": prompt})
+        if len(arr) > 30: arr = arr[-30:]
+        self.save_prompt_library(arr)
+
+    def get_daily_quote(self):
+        try: return json.loads(self.redis.get("bot_daily_quote") or "{}") if self.redis else {}
+        except Exception: return {}
+
+    def set_daily_quote(self, text, hour=10):
+        if self.redis:
+            try: self.redis.set("bot_daily_quote", json.dumps({"text": text, "hour": hour}, ensure_ascii=False))
+            except Exception: pass
+
+    def get_banner(self):
+        try: return json.loads(self.redis.get("bot_banner") or "{}") if self.redis else {}
+        except Exception: return {}
+
+    def set_banner(self, url, text):
+        if self.redis:
+            try: self.redis.set("bot_banner", json.dumps({"url": url, "text": text}, ensure_ascii=False))
+            except Exception: pass
+
+    def get_scheduled(self):
+        try: return json.loads(self.redis.get("bot_scheduled") or "[]") if self.redis else []
+        except Exception: return []
+
+    def save_scheduled(self, arr):
+        if self.redis:
+            try: self.redis.set("bot_scheduled", json.dumps(arr, ensure_ascii=False))
+            except Exception: pass
+
+    def add_scheduled(self, ts, text, seg):
+        arr = self.get_scheduled(); arr.append({"ts": ts, "text": text, "seg": seg}); self.save_scheduled(arr)
+
+
     def get_user_count(self) -> int:
         return len(self.memory)
 

@@ -132,7 +132,13 @@ async def start_pic_flow(message: types.Message):
         [InlineKeyboardButton(text="📱 Вертикаль 1024×1792", callback_data="picsz:1024x1792")],
         [InlineKeyboardButton(text="🖥 Горизонт 1792×1024", callback_data="picsz:1792x1024")],
     ])
-    await message.answer("🎨 <b>Выбери размер картинки:</b>", reply_markup=kb, parse_mode="HTML")
+    lib = mm.get_prompt_library() if hasattr(mm, 'get_prompt_library') else []
+    if lib:
+        rows = [[InlineKeyboardButton(text=p["title"][:25], callback_data=f"piclib:{p['prompt'][:80]}")] for p in lib[:5]]
+        kb2 = InlineKeyboardMarkup(inline_keyboard=kb.inline_keyboard + rows)
+        await message.answer("🎨 <b>Выбери размер или готовый промпт:</b>", reply_markup=kb2, parse_mode="HTML")
+    else:
+        await message.answer("🎨 <b>Выбери размер картинки:</b>", reply_markup=kb, parse_mode="HTML")
 
 
 class ExtrasStates(StatesGroup):
@@ -279,6 +285,15 @@ def register_extras(dp, bot, mm, ai):
         await cb.message.edit_text(f"📐 Размер: <b>{d['pic_size']}</b>\nВыбери стиль:", reply_markup=kb, parse_mode="HTML")
         await cb.answer()
 
+
+    @dp.callback_query(F.data.startswith("piclib:"))
+    async def on_piclib(cb: CallbackQuery, state: FSMContext):
+        prompt = cb.data.split(":", 1)[1]
+        d = mm.get_user_data(cb.from_user.id)
+        d["pic_prompt_hint"] = prompt
+        await cb.message.edit_text(f"🎨 Промпт: <b>{html.escape(prompt)}</b>\n<blockquote>Напиши, что дополнить, или отправь это же.</blockquote>", parse_mode="HTML")
+        await state.set_state(ExtrasStates.pic_wait)
+        await cb.answer()
     @dp.callback_query(F.data.startswith("picst:"))
     async def on_picst(cb: CallbackQuery, state: FSMContext):
         d = mm.get_user_data(cb.from_user.id)
