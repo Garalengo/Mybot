@@ -259,8 +259,12 @@ async def cmd_start(message: types.Message):
     if len(args) > 1 and args[1].startswith("ref_"):
         try:
             referrer_id = int(args[1].replace("ref_", ""))
-            if referrer_id != user_id and memory_manager.add_referral(referrer_id, user_id):
-                await bot.send_message(referrer_id, "🎉 <b>Новый реферал!</b>\n<blockquote>По твоей ссылке зашёл новый юзер. +5 запросов в день!</blockquote>", parse_mode="HTML")
+            if referrer_id != user_id:
+                if memory_manager.peek_user(user_id):
+                    if memory_manager.add_referral(referrer_id, user_id):
+                        await bot.send_message(referrer_id, "🎉 <b>Новый реферал!</b>\n<blockquote>По твоей ссылке зашёл новый юзер. +5 запросов в день!</blockquote>", parse_mode="HTML")
+                else:
+                    memory_manager.set_pending_ref(user_id, referrer_id)
         except Exception:
             pass
 
@@ -670,6 +674,14 @@ async def handle_message(message: types.Message, state: FSMContext):
     except Exception:
         pass
 
+    _pending = memory_manager.pop_pending_ref(user_id)
+    if _pending:
+        try:
+            if memory_manager.add_referral(_pending, user_id):
+                await bot.send_message(_pending, "🎉 <b>Новый реферал!</b>\n<blockquote>По твоей ссылке зашёл новый юзер. +5 запросов в день!</blockquote>", parse_mode="HTML")
+        except Exception:
+            pass
+
     if user_id == ADMIN_ID:
         text_lower = user_message.lower().strip()
         if 'рассылк' in text_lower:
@@ -761,6 +773,23 @@ async def cmd_users(message: types.Message):
         )
     else:
         await message.answer(text, parse_mode="HTML")
+
+
+@dp.message(Command("cleanup"))
+async def cmd_cleanup(message: types.Message):
+    if message.from_user.id != ADMIN_ID:
+        return
+    removed = 0
+    for uid in list(memory_manager.memory.keys()):
+        if uid == ADMIN_ID:
+            continue
+        d = memory_manager.memory.get(uid, {})
+        if (d.get("xp", 0) == 0 and d.get("daily_requests", 0) == 0 and d.get("referrals", 0) == 0
+                and not d.get("premium_until") and d.get("extra_requests", 0) == 0 and not d.get("referred_by")):
+            del memory_manager.memory[uid]
+            removed += 1
+    memory_manager.save_memory()
+    await message.answer(f"🧹 Удалено {removed} неактивных (боты/пустые). Осталось: <b>{len(memory_manager.memory)}</b>", parse_mode="HTML")
 
 
 async def main():

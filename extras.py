@@ -190,7 +190,7 @@ def register_extras(dp, bot, mm, ai):
                 uid = event.from_user.id
                 if uid != ADMIN_ID:
                     now = time.time()
-                    interval = 0.3 if mm.is_premium(uid) else 1.5
+                    interval = 0.3 if mm.is_premium_peek(uid) else 1.5
                     if now - _feed.get(uid, 0) < interval:
                         if now - _warn.get(uid, 0) > 10:
                             _warn[uid] = now

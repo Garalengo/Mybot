@@ -49,6 +49,23 @@ class MemoryManager:
                 u[k] = v
         return u
 
+    def peek_user(self, user_id: int):
+        """Возвращает данные, но НЕ создаёт пользователя."""
+        return self.memory.get(user_id)
+
+    def is_premium_peek(self, user_id: int) -> bool:
+        """Проверка VIP без создания записи."""
+        u = self.memory.get(user_id)
+        if not u:
+            return False
+        p = u.get("premium_until")
+        if not p:
+            return False
+        try:
+            return datetime.now() < datetime.strptime(p, "%Y-%m-%d %H:%M:%S")
+        except Exception:
+            return False
+
     def is_premium(self, user_id: int) -> bool:
         u = self.get_user_data(user_id)
         p = u.get("premium_until")
@@ -79,7 +96,6 @@ class MemoryManager:
         if not has_daily_room and not has_extra:
             return False
 
-        # VIP-удача: 30% шанс не списывать запрос
         if is_vip and random.random() < 0.3:
             return True
 
@@ -91,6 +107,15 @@ class MemoryManager:
         self.save_memory()
         return True
 
+    def get_requests_left(self, user_id: int):
+        u = self.get_user_data(user_id)
+        self._reset_daily_if_needed(u)
+        level_bonus = max(0, (u.get("xp", 0) // 10))
+        base = 10 + level_bonus + (u.get("referrals", 0) * 5) + u.get("bonus_requests", 0)
+        total_daily = base * 2 if self.is_premium(user_id) else base
+        left_daily = max(0, total_daily - u.get("daily_requests", 0))
+        extra = u.get("extra_requests", 0)
+        return left_daily, extra, left_daily + extra
 
     def spin_wheel(self, user_id: int) -> int:
         u = self.get_user_data(user_id)
@@ -129,6 +154,15 @@ class MemoryManager:
         self.save_memory()
         return u["extra_requests"]
 
+    def maybe_add_xp(self, user_id: int) -> int:
+        if random.random() < 0.25:
+            u = self.get_user_data(user_id)
+            gain = 2 if self.is_premium(user_id) else 1
+            u["xp"] = u.get("xp", 0) + gain
+            self.save_memory()
+            return gain
+        return 0
+
     def get_history(self, user_id: int, limit: int = 5):
         return self.get_user_data(user_id).get("history", [])[-limit * 2:]
 
@@ -140,25 +174,27 @@ class MemoryManager:
         self.get_user_data(user_id)["history"] = []
         self.save_memory()
 
-    def maybe_add_xp(self, user_id: int) -> int:
-        if random.random() < 0.25:
-            u = self.get_user_data(user_id)
-            gain = 2 if self.is_premium(user_id) else 1
-            u["xp"] = u.get("xp", 0) + gain
-            self.save_memory()
-            return gain
-        return 0
-
-    def get_requests_left(self, user_id: int):
-        u = self.get_user_data(user_id)
-        self._reset_daily_if_needed(u)
-        level_bonus = max(0, (u.get("xp", 0) // 10))
-        base = 10 + level_bonus + (u.get("referrals", 0) * 5) + u.get("bonus_requests", 0)
-        total_daily = base * 2 if self.is_premium(user_id) else base
-        left_daily = max(0, total_daily - u.get("daily_requests", 0))
-        extra = u.get("extra_requests", 0)
-        return left_daily, extra, left_daily + extra
-
-
     def get_user_count(self) -> int:
         return len(self.memory)
+
+    # --- отложенная рефералка: не создаём юзера, пока он не напишет ---
+    def set_pending_ref(self, user_id: int, referrer_id: int):
+        if not self.redis:
+            return
+        try:
+            self.redis.set(f"pending_ref:{user_id}", str(referrer_id), ex=86400 * 30)
+        except Exception:
+            pass
+
+    def pop_pending_ref(self, user_id: int):
+        if not self.redis:
+            return None
+        try:
+            key = f"pending_ref:{user_id}"
+            val = self.redis.get(key)
+            if val:
+                self.redis.delete(key)
+                return int(val)
+        except Exception:
+            pass
+        return None
