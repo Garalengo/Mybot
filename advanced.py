@@ -43,6 +43,15 @@ def adv_check_automute(mm, uid):
 def _is_staff(uid):
     return uid == ADMIN_ID
 
+
+
+def adv_track_event(mm, uid, event):
+    try:
+        mm.track_event(uid, event)
+    except Exception:
+        pass
+
+
 def register_advanced(dp, bot, mm, ai):
 
     # ===== меню "Дополнительно" =====
