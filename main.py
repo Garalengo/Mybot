@@ -60,6 +60,11 @@ class AdminStates(StatesGroup):
     waiting_for_userinfo = State()
 
 
+class AdminTopicStates(StatesGroup):
+    waiting_user = State()
+    waiting_reply = State()
+
+
 def get_rank(level: int) -> str:
     rank = RANKS[0][1]
     for lvl, name in RANKS:
@@ -377,6 +382,7 @@ async def cmd_admin(message: types.Message):
         [InlineKeyboardButton(text="💎 Выдать VIP", callback_data="admin_premium_menu")],
         [InlineKeyboardButton(text="⚡ Выдать запросы", callback_data="admin_req_menu")],
         [InlineKeyboardButton(text="👤 Инфо по юзеру", callback_data="admin_userinfo")],
+        [InlineKeyboardButton(text="🧠 Темы пользователя", callback_data="admin_topics")],
         [InlineKeyboardButton(text="📢 Рассылка", callback_data="admin_broadcast")]
     ])
     await message.answer("👑 <b>Панель администратора</b>\n<blockquote>Выбери действие ниже</blockquote>", reply_markup=kb, parse_mode="HTML")
@@ -466,6 +472,9 @@ async def admin_callbacks(callback: CallbackQuery, state: FSMContext):
     elif data == "admin_requests":
         await state.set_state(AdminStates.waiting_for_requests)
         await callback.message.edit_text("⚡ Введи <b>ID и количество</b> через пробел (например: <code>7516994147 50</code>):", parse_mode="HTML")
+    elif data == "admin_topics":
+        await state.set_state(AdminTopicStates.waiting_user)
+        await callback.message.edit_text("🧠 <b>Темы пользователя</b>\n<blockquote>Введи ID пользователя, чьи темы хочешь посмотреть.</blockquote>", parse_mode="HTML")
     elif data == "admin_userinfo":
         await state.set_state(AdminStates.waiting_for_userinfo)
         await callback.message.edit_text("👤 Введи <b>ID пользователя</b>, чтобы посмотреть инфо:")
@@ -475,6 +484,7 @@ async def admin_callbacks(callback: CallbackQuery, state: FSMContext):
             [InlineKeyboardButton(text="💎 Выдать VIP", callback_data="admin_premium_menu")],
             [InlineKeyboardButton(text="⚡ Выдать запросы", callback_data="admin_req_menu")],
             [InlineKeyboardButton(text="👤 Инфо по юзеру", callback_data="admin_userinfo")],
+        [InlineKeyboardButton(text="🧠 Темы пользователя", callback_data="admin_topics")],
             [InlineKeyboardButton(text="📢 Рассылка", callback_data="admin_broadcast")]
         ])
         await callback.message.edit_text("👑 <b>Панель администратора</b>", reply_markup=kb, parse_mode="HTML")
@@ -852,6 +862,155 @@ async def cmd_cleanup(message: types.Message):
             removed += 1
     memory_manager.save_memory()
     await message.answer(f"🧹 Удалено {removed} неактивных (боты/пустые). Осталось: <b>{len(memory_manager.memory)}</b>", parse_mode="HTML")
+
+
+
+async def show_admin_topics(target, user_id: int, state: FSMContext = None):
+    u = memory_manager.peek_user(user_id)
+    if not u:
+        text = f"❌ Пользователь <code>{user_id}</code> не найден."
+        if isinstance(target, CallbackQuery):
+            await target.message.edit_text(text, parse_mode="HTML")
+            await target.answer()
+        else:
+            await target.answer(text, parse_mode="HTML")
+        return
+    topics = memory_manager.admin_get_topics(user_id)
+    if not topics:
+        text = f"🧠 У пользователя <code>{user_id}</code> пока нет тем."
+        if isinstance(target, CallbackQuery):
+            await target.message.edit_text(text, parse_mode="HTML")
+            await target.answer()
+        else:
+            await target.answer(text, parse_mode="HTML")
+        return
+    rows = []
+    for t in topics[:8]:
+        title = html.escape(t["title"][:30])
+        rows.append([InlineKeyboardButton(text=f"🧠 {title} ({t['count']})", callback_data=f"atopic:{user_id}:{t['id']}")])
+    rows.append([InlineKeyboardButton(text="🔙 Назад в админку", callback_data="admin_home")])
+    kb = InlineKeyboardMarkup(inline_keyboard=rows)
+    text = f"🧠 <b>Темы пользователя</b> <code>{user_id}</code>\n<blockquote>Выбери тему, чтобы прочитать и ответить.</blockquote>"
+    if isinstance(target, CallbackQuery):
+        await target.message.edit_text(text, reply_markup=kb, parse_mode="HTML")
+        await target.answer()
+    else:
+        await target.answer(text, reply_markup=kb, parse_mode="HTML")
+
+
+@dp.message(Command("admintopics"))
+async def cmd_admintopics(message: types.Message, state: FSMContext):
+    if message.from_user.id != ADMIN_ID:
+        return
+    parts = message.text.split()
+    if len(parts) > 1:
+        try:
+            uid = int(parts[1])
+            await show_admin_topics(message, uid, state)
+        except Exception:
+            await message.answer("Формат: <code>/admintopics user_id</code>", parse_mode="HTML")
+    else:
+        await state.set_state(AdminTopicStates.waiting_user)
+        await message.answer("🧠 Введи ID пользователя, чьи темы посмотреть.")
+
+
+@dp.message(AdminTopicStates.waiting_user)
+async def admin_topics_user_input(message: types.Message, state: FSMContext):
+    if message.from_user.id != ADMIN_ID:
+        return
+    try:
+        uid = int(message.text.strip())
+    except Exception:
+        await message.answer("❌ Введи числовой ID.")
+        return
+    await state.clear()
+    await show_admin_topics(message, uid, state)
+
+
+@dp.callback_query(F.data.startswith("atopic:"))
+async def admin_topic_view(cb: CallbackQuery):
+    if cb.from_user.id != ADMIN_ID:
+        await cb.answer("Только для создателя", show_alert=True)
+        return
+    _, uid_s, tid = cb.data.split(":", 2)
+    uid = int(uid_s)
+    msgs = memory_manager.admin_get_topic_messages(uid, tid, limit=30)
+    topic = memory_manager.admin_get_topic(uid, tid)
+    title = html.escape(topic["title"]) if topic else "Тема"
+    if not msgs:
+        body = "<i>Сообщений пока нет.</i>"
+    else:
+        parts = []
+        for m in msgs:
+            role = m.get("role")
+            if role == "user":
+                who = "👤 Пользователь"
+            elif role == "assistant" and m.get("admin"):
+                who = "👑 Создатель"
+            else:
+                who = "🤖 Бот"
+            content = html.escape((m.get("content") or "")[:800])
+            parts.append(f"<b>{who}:</b>\n<blockquote>{content}</blockquote>")
+        body = "\n".join(parts)
+        if len(body) > 3500:
+            body = body[-3500:]
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="✍️ Ответить", callback_data=f"areply:{uid}:{tid}")],
+        [InlineKeyboardButton(text="🔙 К темам", callback_data=f"atopics:{uid}")],
+    ])
+    await cb.message.edit_text(f"🧠 <b>Тема:</b> {title}\n<code>ID юзера: {uid}</code>\n\n{body}", reply_markup=kb, parse_mode="HTML")
+    await cb.answer()
+
+
+@dp.callback_query(F.data.startswith("atopics:"))
+async def admin_topics_back(cb: CallbackQuery, state: FSMContext):
+    if cb.from_user.id != ADMIN_ID:
+        return
+    uid = int(cb.data.split(":")[1])
+    await show_admin_topics(cb, uid, state)
+
+
+@dp.callback_query(F.data.startswith("areply:"))
+async def admin_topic_reply_start(cb: CallbackQuery, state: FSMContext):
+    if cb.from_user.id != ADMIN_ID:
+        return
+    _, uid_s, tid = cb.data.split(":", 2)
+    await state.set_state(AdminTopicStates.waiting_reply)
+    await state.update_data(target_user_id=int(uid_s), topic_id=tid)
+    await cb.message.edit_text("✍️ <b>Ответ в тему</b>\n<blockquote>Напиши текст ответа. Он появится у пользователя как сообщение от бота и сохранится в теме.</blockquote>", parse_mode="HTML")
+    await cb.answer()
+
+
+@dp.message(AdminTopicStates.waiting_reply)
+async def admin_topic_reply_send(message: types.Message, state: FSMContext):
+    if message.from_user.id != ADMIN_ID:
+        return
+    data = await state.get_data()
+    uid = data.get("target_user_id")
+    tid = data.get("topic_id")
+    text = (message.text or "").strip()
+    if not uid or not tid or not text:
+        await message.answer("❌ Пустой ответ или потеряна тема. Попробуй снова.")
+        await state.clear()
+        return
+    topic = memory_manager.admin_get_topic(uid, tid)
+    title = topic["title"] if topic else "Тема"
+    ok = memory_manager.admin_add_message(uid, tid, "assistant", text, by_admin=True)
+    if not ok:
+        await message.answer("❌ Не удалось добавить сообщение в тему.")
+        await state.clear()
+        return
+    memory_manager.set_active_topic(uid, tid)
+    try:
+        await bot.send_message(
+            uid,
+            f"👑 <b>Создатель ответил в теме «{html.escape(title)}»:</b>\n<blockquote>{html.escape(text[:1500])}</blockquote>",
+            parse_mode="HTML"
+        )
+    except Exception:
+        pass
+    await message.answer("✅ <b>Ответ отправлен пользователю и сохранён в теме.</b>", parse_mode="HTML")
+    await state.clear()
 
 
 async def main():

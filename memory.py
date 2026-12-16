@@ -305,6 +305,56 @@ class MemoryManager:
             return gain
         return 0
 
+    # ---------- админ: темы других пользователей ----------
+    def admin_get_topics(self, user_id: int):
+        u = self.memory.get(user_id)
+        if not u:
+            return []
+        self._migrate_old_history(u)
+        res = []
+        for t in u.get("topics", []):
+            res.append({
+                "id": t["id"],
+                "title": t.get("title", "Диалог"),
+                "count": len(t.get("messages", [])),
+                "updated": t.get("updated", ""),
+                "active": t["id"] == u.get("active_topic")
+            })
+        res.sort(key=lambda x: x.get("updated", ""), reverse=True)
+        return res
+
+    def admin_get_topic(self, user_id: int, topic_id: str):
+        u = self.memory.get(user_id)
+        if not u:
+            return None
+        return self._find_topic(u, topic_id)
+
+    def admin_get_topic_messages(self, user_id: int, topic_id: str, limit: int = 30):
+        u = self.memory.get(user_id)
+        if not u:
+            return []
+        t = self._find_topic(u, topic_id)
+        if not t:
+            return []
+        msgs = t.get("messages", [])[-limit:]
+        return [{"role": m.get("role"), "content": m.get("content"), "admin": m.get("admin", False)} for m in msgs]
+
+    def admin_add_message(self, user_id: int, topic_id: str, role: str, content: str, by_admin: bool = False) -> bool:
+        u = self.get_user_data(user_id)
+        t = self._find_topic(u, topic_id)
+        if not t:
+            return False
+        content = (content or "")[:MAX_MSG_LEN]
+        msg = {"role": role, "content": content}
+        if by_admin:
+            msg["admin"] = True
+        t.setdefault("messages", []).append(msg)
+        if len(t["messages"]) > MAX_TOPIC_MESSAGES:
+            t["messages"] = t["messages"][-MAX_TOPIC_MESSAGES:]
+        t["updated"] = self._now()
+        self.save_memory()
+        return True
+
     def get_user_count(self) -> int:
         return len(self.memory)
 
