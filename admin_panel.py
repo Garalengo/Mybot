@@ -105,7 +105,7 @@ def register_admin(dp, bot, mm, ai):
         )
         await cb.answer()
 
-    @dp.message(AP.user_input)
+    @dp.message(AP.user_input, ~F.text.startswith("/"))
     async def user_lookup(message: types.Message, state: FSMContext):
         if message.from_user.id != ADMIN_ID: return
         q = (message.text or "").strip()
@@ -190,7 +190,7 @@ def register_admin(dp, bot, mm, ai):
             await cb.message.edit_text(f"✍️ <b>{action.upper()}</b> для <code>{uid}</code>\n<blockquote>{prompt}</blockquote>", parse_mode="HTML", reply_markup=_back())
         await cb.answer()
 
-    @dp.message(AP.user_action)
+    @dp.message(AP.user_action, ~F.text.startswith("/"))
     async def user_action_value(message: types.Message, state: FSMContext):
         if message.from_user.id != ADMIN_ID: return
         data = await state.get_data()
@@ -242,7 +242,7 @@ def register_admin(dp, bot, mm, ai):
         )
         await cb.answer()
 
-    @dp.message(AP.promo_code)
+    @dp.message(AP.promo_code, ~F.text.startswith("/"))
     async def promo_add_input(message: types.Message, state: FSMContext):
         if message.from_user.id != ADMIN_ID: return
         try:
@@ -266,7 +266,7 @@ def register_admin(dp, bot, mm, ai):
         await cb.message.edit_text("🗑 Введи код для удаления:", reply_markup=_back())
         await cb.answer()
 
-    @dp.message(AP.promo_pack)
+    @dp.message(AP.promo_pack, ~F.text.startswith("/"))
     async def promo_del_input(message: types.Message, state: FSMContext):
         if message.from_user.id != ADMIN_ID: return
         code = message.text.strip().upper()
@@ -335,7 +335,7 @@ def register_admin(dp, bot, mm, ai):
         )
         await cb.answer()
 
-    @dp.message(AP.broadcast_text)
+    @dp.message(AP.broadcast_text, ~F.text.startswith("/"))
     async def bc_text(message: types.Message, state: FSMContext):
         if message.from_user.id != ADMIN_ID: return
         data = await state.get_data()

@@ -54,6 +54,26 @@ def adv_track_event(mm, uid, event):
 
 def register_advanced(dp, bot, mm, ai):
 
+    @dp.message(Command("economy"), StateFilter("*"))
+    async def cmd_economy_fallback(message: types.Message):
+        if message.from_user.id != ADMIN_ID:
+            return
+        e = mm.get_economy()
+        text = ("💰 <b>Экономика</b>\n<blockquote>"
+                f"Скидка VIP: <b>{e.get('discount',0)}%</b> до <b>{e.get('discount_until','—')}</b>\n"
+                f"Партнёрка: <b>{e.get('partner_percent',0)}%</b>\n"
+                f"Цена запроса: <b>{e.get('req_price','0.50')} ₽</b>"
+                "</blockquote>")
+        kb = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="✏️ Скидка %", callback_data="adv:econ:disc"),
+             InlineKeyboardButton(text="✏️ Срок скидки", callback_data="adv:econ:until")],
+            [InlineKeyboardButton(text="✏️ Партнёрка %", callback_data="adv:econ:partner"),
+             InlineKeyboardButton(text="✏️ Цена запроса", callback_data="adv:econ:price")],
+            [InlineKeyboardButton(text="🔙 Назад", callback_data="adv:menu")],
+        ])
+        await message.answer(text, reply_markup=kb, parse_mode="HTML")
+
+
     # ===== меню "Дополнительно" =====
     @dp.callback_query(F.data == "adv:menu")
     async def adv_menu(cb: CallbackQuery):
@@ -91,7 +111,7 @@ def register_advanced(dp, bot, mm, ai):
         await cb.message.edit_text("Введи слово для добавления:", reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="🔙 Назад", callback_data="adv:stopwords")]]))
         await cb.answer()
 
-    @dp.message(AdvStates.stopword_add)
+    @dp.message(AdvStates.stopword_add, ~F.text.startswith("/"))
     async def adv_sw_add_in(message: types.Message, state: FSMContext):
         if not _is_staff(message.from_user.id): return
         ok = mm.add_stopword(message.text)
@@ -164,7 +184,7 @@ def register_advanced(dp, bot, mm, ai):
         await cb.message.edit_text(f"Введи значение для <b>{key}</b>:", parse_mode="HTML")
         await cb.answer()
 
-    @dp.message(AdvStates.economy_set)
+    @dp.message(AdvStates.economy_set, ~F.text.startswith("/"))
     async def adv_econ_save(message: types.Message, state: FSMContext):
         if not _is_staff(message.from_user.id): return
         data = await state.get_data(); key = data.get("econ_key")
@@ -225,7 +245,7 @@ def register_advanced(dp, bot, mm, ai):
         await cb.message.edit_text("Введи URL картинки и текст через пробел (или только текст):", parse_mode="HTML")
         await cb.answer()
 
-    @dp.message(AdvStates.banner_set)
+    @dp.message(AdvStates.banner_set, ~F.text.startswith("/"))
     async def adv_banner_save(message: types.Message, state: FSMContext):
         if not _is_staff(message.from_user.id): return
         parts = message.text.split(maxsplit=1)
@@ -242,7 +262,7 @@ def register_advanced(dp, bot, mm, ai):
         await cb.message.edit_text("Введи час (0-23) и текст через пробел:", parse_mode="HTML")
         await cb.answer()
 
-    @dp.message(AdvStates.quote_set)
+    @dp.message(AdvStates.quote_set, ~F.text.startswith("/"))
     async def adv_quote_save(message: types.Message, state: FSMContext):
         if not _is_staff(message.from_user.id): return
         try:
@@ -289,24 +309,58 @@ def register_advanced(dp, bot, mm, ai):
         await message.answer(f"✅ Опрос отправлен {ok} юзерам.")
 
     # ===== /report =====
-    @dp.message(Command("report"))
-    async def cmd_report(message: types.Message):
-        uid = message.from_user.id
-        target = None
-        if message.reply_to_message:
-            target = message.reply_to_message.from_user.id
-        text = message.text.replace("/report","").strip() or "без описания"
-        if not target:
-            await message.answer("Ответь на сообщение нарушителя и напиши /report причина.", parse_mode="HTML"); return
-        rid = mm.add_report(uid, target, text)
-        mm.track_event(uid, "report")
-        await message.answer("🚨 Жалоба отправлена админу.")
-        try:
-            await bot.send_message(ADMIN_ID, f"🚨 Жалоба от <code>{uid}</code> на <code>{target}</code>:\n<blockquote>{html.escape(text)}</blockquote>", parse_mode="HTML")
-        except: pass
+    @dp.message(Command("report"), StateFilter("*"))
+async def cmd_report(message: types.Message):
+    uid = message.from_user.id
+    parts = (message.text or "").split(maxsplit=2)
+    target = None
+    reason = "без описания"
 
-    # ===== меню модера /mod =====
-    @dp.message(Command("mod"))
+    if message.reply_to_message and message.reply_to_message.from_user:
+        target = message.reply_to_message.from_user.id
+        reason = parts[1] if len(parts) > 1 else "без описания"
+    elif len(parts) >= 2:
+        q = parts[1].strip()
+        if q.isdigit():
+            target = int(q)
+        else:
+            ql = q.lstrip("@").lower()
+            for k, v in mm.memory.items():
+                if (v.get("username") or "").lstrip("@").lower() == ql:
+                    target = k; break
+        if len(parts) == 3:
+            reason = parts[2]
+
+    if not target:
+        await message.answer(
+            "🚨 <b>Как пожаловаться</b>\n<blockquote>"
+            "В группе: ответь на сообщение нарушителя и напиши <code>/report причина</code>\n"
+            "В личке: <code>/report ID причина</code> или <code>/report @username причина</code>"
+            "</blockquote>", parse_mode="HTML"
+        )
+        return
+    if target == uid:
+        await message.answer("🙃 На себя жаловаться нельзя.")
+        return
+
+    rid = mm.add_report(uid, target, reason)
+    mm.track_event(uid, "report")
+    await message.answer("🚨 Жалоба отправлена. Спасибо!")
+
+    text = f"🚨 <b>Жалоба</b>\n<blockquote>От: <code>{uid}</code>\nНа: <code>{target}</code>\nПричина: {html.escape(reason)}</blockquote>"
+    try:
+        await bot.send_message(ADMIN_ID, text, parse_mode="HTML")
+    except Exception:
+        pass
+    for mid in mm.list_moderators():
+        if mid != ADMIN_ID:
+            try:
+                await bot.send_message(mid, text, parse_mode="HTML")
+            except Exception:
+                pass
+
+
+@dp.message(Command("mod"))
     async def cmd_mod(message: types.Message):
         if not _is_staff(message.from_user.id): return
         kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -326,7 +380,7 @@ def register_advanced(dp, bot, mm, ai):
         await cb.message.edit_text("Введи ID или @username:", reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="🔙 Назад", callback_data="adm:home")]]))
         await cb.answer()
 
-    @dp.message(AdvStates.mod_find)
+    @dp.message(AdvStates.mod_find, ~F.text.startswith("/"))
     async def mod_find_in(message: types.Message, state: FSMContext):
         if not _is_staff(message.from_user.id): return
         q = message.text.strip()
