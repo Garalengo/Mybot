@@ -276,7 +276,7 @@ async def cmd_start(message: types.Message):
         "💎 <b>VIP:</b> x2 лимит, XP x2, 30% шанс не тратить.\n"
         "⚡ <b>Запросы:</b> 0.50 ₽ за штуку.\n\n"
         "Пригласи друга (/profile) — получишь <b>+5 запросов в день навсегда!</b>\n\n"
-        "Жми кнопки внизу и погнали! 👇"
+        "🧠 /topics — прошлые темы и продолжить диалог\n\nЖми кнопки внизу и погнали! 👇"
     )
     await message.answer(welcome, reply_markup=create_main_menu_keyboard(), parse_mode="HTML")
 
@@ -568,9 +568,74 @@ async def cmd_cancel(message: types.Message, state: FSMContext):
     await message.answer("✅ Действие отменено.")
 
 
+def topics_kb(user_id: int):
+    topics = memory_manager.get_topics(user_id)
+    rows = []
+    for t in topics[:5]:
+        mark = "🟢 " if t.get("active") else "🧠 "
+        title = t["title"][:30]
+        rows.append([InlineKeyboardButton(text=f"{mark}{title} ({t['count']})", callback_data=f"topic:{t['id']}")])
+    rows.append([
+        InlineKeyboardButton(text="➕ Новая тема", callback_data="topic:new"),
+        InlineKeyboardButton(text="🧹 Очистить текущую", callback_data="topic:clear")
+    ])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+async def cmd_topics(message: types.Message):
+    user_id = message.from_user.id
+    topics = memory_manager.get_topics(user_id)
+    if not topics:
+        await message.answer("💬 <b>Тем пока нет.</b>\n<blockquote>Напиши любое сообщение — бот сам создаст тему и запомнит её.</blockquote>", parse_mode="HTML")
+        return
+    lines = []
+    for t in topics:
+        mark = "🟢" if t.get("active") else "•"
+        lines.append(f"{mark} <b>{html.escape(t['title'])}</b> — {t['count']} сообщ.")
+    await message.answer(
+        "🧠 <b>Твои темы</b>\n<blockquote>" + "\n".join(lines) + "</blockquote>\n\nВыбери тему, чтобы продолжить, или начни новую:",
+        reply_markup=topics_kb(user_id),
+        parse_mode="HTML"
+    )
+
+
+@dp.message(Command("topics"))
+async def cmd_topics_cmd(message: types.Message):
+    await cmd_topics(message)
+
+
+@dp.message(Command("newtopic"))
+async def cmd_newtopic(message: types.Message):
+    user_id = message.from_user.id
+    tid = memory_manager.create_topic(user_id, title="Новая тема")
+    memory_manager.set_active_topic(user_id, tid)
+    await message.answer("🆕 <b>Новая тема создана.</b>\n<blockquote>Напиши первое сообщение — я запомню тему.</blockquote>", parse_mode="HTML")
+
+
+@dp.callback_query(F.data.startswith("topic:"))
+async def topic_cb(cb: CallbackQuery):
+    user_id = cb.from_user.id
+    action = cb.data.split(":", 1)[1]
+    if action == "new":
+        tid = memory_manager.create_topic(user_id, title="Новая тема")
+        memory_manager.set_active_topic(user_id, tid)
+        await cb.message.edit_text("🆕 <b>Новая тема.</b>\n<blockquote>Напиши сообщение — с него начнётся диалог.</blockquote>", parse_mode="HTML")
+    elif action == "clear":
+        memory_manager.clear_active_topic(user_id)
+        await cb.message.edit_text("🧹 <b>Текущая тема очищена.</b>\n<blockquote>Можно начать разговор заново.</blockquote>", parse_mode="HTML")
+    else:
+        if memory_manager.set_active_topic(user_id, action):
+            t = next((x for x in memory_manager.get_topics(user_id) if x["id"] == action), None)
+            title = t["title"] if t else "тема"
+            await cb.message.edit_text(f"🔄 <b>Продолжаем:</b> {html.escape(title)}\n<blockquote>Пиши — я помню контекст этой темы.</blockquote>", parse_mode="HTML")
+        else:
+            await cb.answer("Тема не найдена", show_alert=True)
+    await cb.answer()
+
+
 @dp.message(F.text == "💬 Чат с ИИ")
 async def button_chat(message: types.Message):
-    await message.answer("💬 <b>Режим чата активен!</b>\n<blockquote>Напиши любой вопрос, и я отвечу.</blockquote>", parse_mode="HTML")
+    await cmd_topics(message)
 
 
 @dp.message(F.text == "👤 Мой профиль")
@@ -590,8 +655,8 @@ async def button_support(message: types.Message):
 
 @dp.message(F.text == "🧹 Очистить историю")
 async def button_reset(message: types.Message):
-    memory_manager.clear_history(message.from_user.id)
-    await message.answer("🗑️ <b>История очищена!</b>\n<blockquote>Начинаем с чистого листа.</blockquote>", parse_mode="HTML")
+    memory_manager.clear_active_topic(message.from_user.id)
+    await message.answer("🧹 <b>Текущая тема очищена!</b>\n<blockquote>Продолжай в той же теме или начни новую: /topics</blockquote>", parse_mode="HTML")
 
 
 @dp.message(F.text == "🎰 Бонус")
@@ -720,14 +785,15 @@ async def handle_message(message: types.Message, state: FSMContext):
     await bot.send_chat_action(message.chat.id, "typing")
     try:
         system_prompt = get_toxic_prompt(user_id)
-        history = memory_manager.get_history(user_id)
+        memory_manager.ensure_active_topic(user_id, first_text=user_message)
+        history = memory_manager.get_topic_history(user_id)
         messages = [{"role": "system", "content": system_prompt}]
         messages.extend(history)
         messages.append({"role": "user", "content": user_message})
 
         assistant_message, provider = await llm_router.chat(messages, max_tokens=2000)
-        memory_manager.add_message(user_id, "user", user_message)
-        memory_manager.add_message(user_id, "assistant", assistant_message)
+        memory_manager.add_topic_message(user_id, "user", user_message)
+        memory_manager.add_topic_message(user_id, "assistant", assistant_message)
 
         xp_gain = memory_manager.maybe_add_xp(user_id)
         footer = build_footer(memory_manager, user_id, xp_gain, provider)

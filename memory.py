@@ -1,12 +1,18 @@
 import json
 import os
 import random
+import re
+import time
 from datetime import datetime, timedelta
 from upstash_redis import Redis
 
 url = os.environ.get("UPSTASH_REDIS_REST_URL")
 token = os.environ.get("UPSTASH_REDIS_REST_TOKEN")
 redis = Redis(url=url, token=token) if url and token else None
+
+MAX_TOPICS = 5
+MAX_TOPIC_MESSAGES = 16
+MAX_MSG_LEN = 600
 
 
 class MemoryManager:
@@ -33,13 +39,17 @@ class MemoryManager:
         except Exception:
             pass
 
+    def _now(self):
+        return datetime.now().strftime("%Y-%m-%d %H:%M")
+
     def get_user_data(self, user_id: int):
         defaults = {
             "history": [], "referred_by": None, "referrals": 0,
             "daily_requests": 0, "last_request_date": "",
             "premium_until": None, "last_spin_date": "",
             "xp": 0, "pic_size": "1024x1024", "pic_style": "photo",
-            "bonus_requests": 0, "extra_requests": 0
+            "bonus_requests": 0, "extra_requests": 0,
+            "topics": [], "active_topic": None
         }
         if user_id not in self.memory:
             self.memory[user_id] = dict(defaults)
@@ -47,14 +57,146 @@ class MemoryManager:
         for k, v in defaults.items():
             if k not in u:
                 u[k] = v
+        self._migrate_old_history(u)
         return u
 
     def peek_user(self, user_id: int):
-        """Возвращает данные, но НЕ создаёт пользователя."""
         return self.memory.get(user_id)
 
+    def _migrate_old_history(self, u):
+        old = u.get("history") or []
+        if old and not u.get("topics"):
+            msgs = [
+                {"role": m.get("role", "user"),
+                 "content": (m.get("content") or "")[:MAX_MSG_LEN]}
+                for m in old[-MAX_TOPIC_MESSAGES:]
+            ]
+            u["topics"] = [{
+                "id": "old",
+                "title": "Прошлый диалог",
+                "created": self._now(),
+                "updated": self._now(),
+                "messages": msgs
+            }]
+            u["active_topic"] = "old"
+            u["history"] = []
+
+    def _clean_title(self, text):
+        t = re.sub(r"\s+", " ", (text or "")).strip()
+        if not t:
+            return "Диалог"
+        return (t[:36] + "…") if len(t) > 38 else t
+
+    def _find_topic(self, u, tid):
+        for t in u.get("topics", []):
+            if t.get("id") == tid:
+                return t
+        return None
+
+    def _active_topic_obj(self, u):
+        tid = u.get("active_topic")
+        if tid:
+            t = self._find_topic(u, tid)
+            if t:
+                return t
+        return None
+
+    # ---------- темы ----------
+    def get_topics(self, user_id: int):
+        u = self.peek_user(user_id)
+        if not u:
+            return []
+        self._migrate_old_history(u)
+        res = []
+        for t in u.get("topics", []):
+            res.append({
+                "id": t["id"],
+                "title": t.get("title", "Диалог"),
+                "count": len(t.get("messages", [])),
+                "updated": t.get("updated", ""),
+                "active": t["id"] == u.get("active_topic")
+            })
+        res.sort(key=lambda x: x.get("updated", ""), reverse=True)
+        return res
+
+    def create_topic(self, user_id: int, title=None):
+        u = self.get_user_data(user_id)
+        tid = f"t{int(time.time() * 1000)}"
+        t = {
+            "id": tid,
+            "title": title or "Новая тема",
+            "created": self._now(),
+            "updated": self._now(),
+            "messages": []
+        }
+        u.setdefault("topics", []).append(t)
+        if len(u["topics"]) > MAX_TOPICS:
+            for cand in sorted(u["topics"], key=lambda x: x.get("updated", "")):
+                if cand["id"] != tid:
+                    u["topics"].remove(cand)
+                    break
+        u["active_topic"] = tid
+        self.save_memory()
+        return tid
+
+    def set_active_topic(self, user_id: int, tid: str) -> bool:
+        u = self.get_user_data(user_id)
+        if self._find_topic(u, tid):
+            u["active_topic"] = tid
+            self.save_memory()
+            return True
+        return False
+
+    def ensure_active_topic(self, user_id: int, first_text=None):
+        u = self.get_user_data(user_id)
+        t = self._active_topic_obj(u)
+        if t:
+            return t["id"]
+        return self.create_topic(user_id, title=(self._clean_title(first_text) if first_text else None))
+
+    def get_topic_history(self, user_id: int, limit: int = 6):
+        u = self.get_user_data(user_id)
+        t = self._active_topic_obj(u)
+        if not t:
+            return []
+        msgs = t.get("messages", [])[-limit * 2:]
+        return [{"role": m["role"], "content": m["content"]} for m in msgs]
+
+    def add_topic_message(self, user_id: int, role: str, content: str):
+        u = self.get_user_data(user_id)
+        t = self._active_topic_obj(u)
+        if not t:
+            self.ensure_active_topic(user_id, first_text=content if role == "user" else None)
+            t = self._active_topic_obj(u)
+        content = (content or "")[:MAX_MSG_LEN]
+        if role == "user" and t.get("title") in ("Новая тема", "Диалог") and not t.get("messages"):
+            t["title"] = self._clean_title(content)
+        t.setdefault("messages", []).append({"role": role, "content": content})
+        if len(t["messages"]) > MAX_TOPIC_MESSAGES:
+            t["messages"] = t["messages"][-MAX_TOPIC_MESSAGES:]
+        t["updated"] = self._now()
+        self.save_memory()
+
+    def clear_active_topic(self, user_id: int) -> bool:
+        u = self.get_user_data(user_id)
+        t = self._active_topic_obj(u)
+        if t:
+            t["messages"] = []
+            t["updated"] = self._now()
+            self.save_memory()
+            return True
+        return False
+
+    def get_history(self, user_id: int, limit: int = 5):
+        return self.get_topic_history(user_id, limit)
+
+    def clear_history(self, user_id: int):
+        u = self.get_user_data(user_id)
+        self._migrate_old_history(u)
+        self.clear_active_topic(user_id)
+
+    # ---------- лимиты / VIP ----------
     def is_premium_peek(self, user_id: int) -> bool:
-        """Проверка VIP без создания записи."""
         u = self.memory.get(user_id)
         if not u:
             return False
@@ -163,21 +305,9 @@ class MemoryManager:
             return gain
         return 0
 
-    def get_history(self, user_id: int, limit: int = 5):
-        return self.get_user_data(user_id).get("history", [])[-limit * 2:]
-
-    def add_message(self, user_id: int, role: str, content: str):
-        self.get_user_data(user_id)["history"].append({"role": role, "content": content})
-        self.save_memory()
-
-    def clear_history(self, user_id: int):
-        self.get_user_data(user_id)["history"] = []
-        self.save_memory()
-
     def get_user_count(self) -> int:
         return len(self.memory)
 
-    # --- отложенная рефералка: не создаём юзера, пока он не напишет ---
     def set_pending_ref(self, user_id: int, referrer_id: int):
         if not self.redis:
             return
