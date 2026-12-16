@@ -581,7 +581,7 @@ async def cmd_cancel(message: types.Message, state: FSMContext):
 def topics_kb(user_id: int):
     topics = memory_manager.get_topics(user_id)
     rows = []
-    for t in topics[:5]:
+    for t in topics[:10]:
         mark = "🟢 " if t.get("active") else "🧠 "
         title = t["title"][:26]
         rows.append([
@@ -625,12 +625,63 @@ async def cmd_newtopic(message: types.Message):
     await message.answer("🆕 <b>Новая тема создана.</b>\n<blockquote>Напиши первое сообщение — я запомню тему.</blockquote>", parse_mode="HTML")
 
 
+
+@dp.callback_query(F.data.startswith("topicdel:"))
+async def topic_del_cb(cb: CallbackQuery):
+    tid = cb.data.split(":", 1)[1]
+    uid = cb.from_user.id
+    topic = next((x for x in memory_manager.get_topics(uid) if x["id"] == tid), None)
+    if not topic:
+        await cb.answer("Тема уже удалена", show_alert=True)
+        return
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="✅ Да, удалить", callback_data=f"topicdelok:{tid}"),
+         InlineKeyboardButton(text="❌ Отмена", callback_data="topic:cancel")]
+    ])
+    await cb.message.edit_text(
+        f"🗑 <b>Удалить тему?</b>\n<blockquote>«{html.escape(topic['title'])}» — {topic['count']} сообщений.\nЭто действие нельзя отменить.</blockquote>",
+        reply_markup=kb, parse_mode="HTML"
+    )
+    await cb.answer()
+
+
+@dp.callback_query(F.data.startswith("topicdelok:"))
+async def topic_del_ok_cb(cb: CallbackQuery):
+    tid = cb.data.split(":", 1)[1]
+    uid = cb.from_user.id
+    ok = memory_manager.delete_topic(uid, tid)
+    if not ok:
+        await cb.answer("Тема уже удалена", show_alert=True)
+        return
+    await cb.answer("Тема удалена")
+    await show_topics_after_delete(cb.message, uid)
+
+
+async def show_topics_after_delete(message, user_id):
+    topics = memory_manager.get_topics(user_id)
+    if not topics:
+        await message.edit_text(
+            "🗑 <b>Тема удалена.</b>\n<blockquote>Тем больше нет. Напиши сообщение — создам новую.</blockquote>",
+            parse_mode="HTML"
+        )
+        return
+    lines = []
+    for t in topics:
+        mark = "🟢" if t.get("active") else "•"
+        lines.append(f"{mark} <b>{html.escape(t['title'])}</b> — {t['count']} сообщ.")
+    await message.edit_text(
+        "🧠 <b>Твои темы</b>\n<blockquote>" + "\n".join(lines) + "</blockquote>\n\nВыбери тему, чтобы продолжить, или начни новую:",
+        reply_markup=topics_kb(user_id),
+        parse_mode="HTML"
+    )
+
+
 @dp.callback_query(F.data.startswith("topic:"))
 async def topic_cb(cb: CallbackQuery):
     user_id = cb.from_user.id
     action = cb.data.split(":", 1)[1]
     if action == "cancel":
-        await cb.message.edit_text("👌 Удаление отменено.")
+        await show_topics_after_delete(cb.message, user_id)
     elif action == "new":
         tid = memory_manager.create_topic(user_id, title="Новая тема")
         memory_manager.set_active_topic(user_id, tid)
