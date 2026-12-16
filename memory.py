@@ -130,7 +130,8 @@ class MemoryManager:
             "messages": []
         }
         u.setdefault("topics", []).append(t)
-        if len(u["topics"]) > MAX_TOPICS:
+        limit = MAX_TOPICS * 2 if self.is_premium(user_id) else MAX_TOPICS
+        if len(u["topics"]) > limit:
             for cand in sorted(u["topics"], key=lambda x: x.get("updated", "")):
                 if cand["id"] != tid:
                     u["topics"].remove(cand)
@@ -172,8 +173,6 @@ class MemoryManager:
         if role == "user" and t.get("title") in ("Новая тема", "Диалог") and not t.get("messages"):
             t["title"] = self._clean_title(content)
         t.setdefault("messages", []).append({"role": role, "content": content})
-        if len(t["messages"]) > MAX_TOPIC_MESSAGES:
-            t["messages"] = t["messages"][-MAX_TOPIC_MESSAGES:]
         t["updated"] = self._now()
         self.save_memory()
 
@@ -349,9 +348,24 @@ class MemoryManager:
         if by_admin:
             msg["admin"] = True
         t.setdefault("messages", []).append(msg)
-        if len(t["messages"]) > MAX_TOPIC_MESSAGES:
-            t["messages"] = t["messages"][-MAX_TOPIC_MESSAGES:]
         t["updated"] = self._now()
+        self.save_memory()
+        return True
+
+    def delete_topic(self, user_id: int, topic_id: str) -> bool:
+        u = self.get_user_data(user_id)
+        topics = u.get("topics", [])
+        before = len(topics)
+        topics = [t for t in topics if t.get("id") != topic_id]
+        if len(topics) == before:
+            return False
+        u["topics"] = topics
+        if u.get("active_topic") == topic_id:
+            if topics:
+                topics.sort(key=lambda x: x.get("updated", ""), reverse=True)
+                u["active_topic"] = topics[0]["id"]
+            else:
+                u["active_topic"] = None
         self.save_memory()
         return True
 

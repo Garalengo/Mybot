@@ -144,7 +144,7 @@ def create_main_menu_keyboard() -> ReplyKeyboardMarkup:
         [KeyboardButton(text="💬 Чат с ИИ"), KeyboardButton(text="🎨 Нейрокартинки")],
         [KeyboardButton(text="👤 Мой профиль"), KeyboardButton(text="🎰 Бонус")],
         [KeyboardButton(text="💎 Купить VIP"), KeyboardButton(text="⚡ Купить запросы")],
-        [KeyboardButton(text="🆘 Поддержка"), KeyboardButton(text="🧹 Очистить историю")]
+        [KeyboardButton(text="🆘 Поддержка")]
     ]
     return ReplyKeyboardMarkup(keyboard=keyboard, resize_keyboard=True)
 
@@ -583,8 +583,11 @@ def topics_kb(user_id: int):
     rows = []
     for t in topics[:5]:
         mark = "🟢 " if t.get("active") else "🧠 "
-        title = t["title"][:30]
-        rows.append([InlineKeyboardButton(text=f"{mark}{title} ({t['count']})", callback_data=f"topic:{t['id']}")])
+        title = t["title"][:26]
+        rows.append([
+            InlineKeyboardButton(text=f"{mark}{title} ({t['count']})", callback_data=f"topic:{t['id']}"),
+            InlineKeyboardButton(text="🗑", callback_data=f"topicdel:{t['id']}")
+        ])
     rows.append([
         InlineKeyboardButton(text="➕ Новая тема", callback_data="topic:new"),
         InlineKeyboardButton(text="🧹 Очистить текущую", callback_data="topic:clear")
@@ -626,7 +629,9 @@ async def cmd_newtopic(message: types.Message):
 async def topic_cb(cb: CallbackQuery):
     user_id = cb.from_user.id
     action = cb.data.split(":", 1)[1]
-    if action == "new":
+    if action == "cancel":
+        await cb.message.edit_text("👌 Удаление отменено.")
+    elif action == "new":
         tid = memory_manager.create_topic(user_id, title="Новая тема")
         memory_manager.set_active_topic(user_id, tid)
         await cb.message.edit_text("🆕 <b>Новая тема.</b>\n<blockquote>Напиши сообщение — с него начнётся диалог.</blockquote>", parse_mode="HTML")
