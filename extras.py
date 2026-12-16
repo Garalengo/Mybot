@@ -383,43 +383,59 @@ def register_extras(dp, bot, mm, ai):
 
 @dp.message(F.voice)
     async def on_voice(message: types.Message):
-        uid = message.from_user.id
-        if not mm.check_and_increment_limit(uid):
-            await message.answer(
-                "⚠️ <b>Лимит исчерпан!</b>\n<blockquote>Крути рулетку 🎰, купи запросы ⚡ или позови друзей (/profile).</blockquote>",
-                parse_mode="HTML"
-            )
-            return
-        token = os.environ.get("HF_TOKEN")
-        if not token:
-            await message.answer(
-                "🎤 <b>Голосовые сейчас на паузе</b>\n<blockquote>Функция временно отключена создателем.</blockquote>",
-                parse_mode="HTML"
-            )
-            return
-        try:
-            file = await bot.get_file(message.voice.file_id)
-            fb = await bot.download_file(file.file_path)
-            data = fb.read()
-            async with aiohttp.ClientSession() as s:
-                async with s.post(
-                    "https://api-inference.huggingface.co/models/openai/whisper-large-v3",
-                    headers={"Authorization": f"Bearer {token}", "Content-Type": "audio/ogg"},
-                    data=data,
-                    timeout=60
-                ) as r:
-                    res = await r.json()
-            text = res.get("text") if isinstance(res, dict) else None
-            if not text:
-                raise Exception(str(res)[:200])
-            answer, provider = await llm_router.chat([
-                {"role": "system", "content": "Ты — Добрый, токсичный и дерзкий. Ответь ОЧЕНЬ коротко (1-2 предложения), с юмором, строго по теме."},
-                {"role": "user", "content": text}
-            ], max_tokens=500)
-            xp_gain = mm.maybe_add_xp(uid)
-            footer = build_footer(mm, uid, xp_gain, provider)
-            await send_animated(message, f"🎤 <i>«{html.escape(text[:200])}»</i>\n<blockquote>{answer}</blockquote>\n{footer}")
-        except Exception as e:
-            await message.answer(f"😔 Не смог разобрать голос: {e}")
+    uid = message.from_user.id
 
+    if not mm.check_and_increment_limit(uid):
+        await message.answer(
+            "⚠️ <b>Лимит исчерпан!</b>\n<blockquote>Крути рулетку 🎰, купи запросы ⚡ или позови друзей (/profile).</blockquote>",
+            parse_mode="HTML",
+        )
+        return
+
+    token = os.environ.get("HF_TOKEN")
+    if not token:
+        await message.answer(
+            "🎤 <b>Голосовые сейчас на паузе</b>\n<blockquote>Функция временно отключена создателем.</blockquote>",
+            parse_mode="HTML",
+        )
+        return
+
+    try:
+        if not message.voice:
+            await message.answer("🎤 Похоже, голосового файла нет. Можешь попробовать заново.")
+            return
+
+        file = await bot.get_file(message.voice.file_id)
+        fb = await bot.download_file(file.file_path)
+        data = fb.read() if hasattr(fb, "read") else fb
+
+        async with aiohttp.ClientSession() as s:
+            async with s.post(
+                "https://api-inference.huggingface.co/models/openai/whisper-large-v3",
+                headers={"Authorization": f"Bearer {token}", "Content-Type": "audio/ogg"},
+                data=data,
+                timeout=60,
+            ) as r:
+                res = await r.json()
+
+        text = res.get("text") if isinstance(res, dict) else None
+        if not text:
+            raise Exception(str(res)[:200])
+
+        answer, provider = await llm_router.chat(
+            [
+                {"role": "system", "content": "Ты — Добрый, токсичный и дерзкий. Ответь ОЧЕНЬ коротко (1-2 предложения), с юмором, строго по теме."},
+                {"role": "user", "content": text},
+            ],
+            max_tokens=500,
+        )
+
+        xp_gain = mm.maybe_add_xp(uid)
+        footer = build_footer(mm, uid, xp_gain, provider)
+        await send_animated(
+            message,
+            f"🎤 <i>«{html.escape(text[:200])}»</i>\n<blockquote>{answer}</blockquote>\n{footer}",
+        )
+    except Exception as e:
+        await message.answer(f"😔 Не смог разобрать голос: {e}")
     logger.info("✅ Extras загружены: магазин, антифлуд, XP 25%, /pic, /read, голосовые")
