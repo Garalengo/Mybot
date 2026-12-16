@@ -7,6 +7,7 @@ import time
 from datetime import datetime
 
 from aiogram import types, F
+from aiogram.filters import Command, StateFilter
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -69,12 +70,20 @@ def _home_text(mm):
 
 def register_admin(dp, bot, mm, ai):
     # ============ HOME ============
-    @dp.message(Command("admin"))
+    @dp.message(Command("admin"), StateFilter("*"))
     async def cmd_admin(message: types.Message, state: FSMContext):
         if message.from_user.id != ADMIN_ID:
             return
         await state.clear()
         await message.answer(_home_text(mm), reply_markup=_home_kb(), parse_mode="HTML")
+
+
+    @dp.message(Command("cancel"), StateFilter("*"))
+    async def cmd_cancel_admin(message: types.Message, state: FSMContext):
+        if message.from_user.id != ADMIN_ID:
+            return
+        await state.clear()
+        await message.answer("✅ Действие отменено.", reply_markup=_home_kb())
 
     @dp.callback_query(F.data == "adm:home")
     async def cb_home(cb: CallbackQuery, state: FSMContext):

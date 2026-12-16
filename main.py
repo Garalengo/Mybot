@@ -413,7 +413,7 @@ async def cmd_logs_file(message: types.Message):
         await message.answer(f"Ошибка отправки файла: {e}")
 
 
-@dp.message(Command("cancel"))
+@dp.message(Command("cancel"), StateFilter("*"))
 async def cmd_cancel(message: types.Message, state: FSMContext):
     await state.clear()
     await message.answer("✅ Действие отменено.")

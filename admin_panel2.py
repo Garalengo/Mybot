@@ -71,7 +71,7 @@ def register_admin2(dp, bot, mm, ai):
         )
         await cb.answer()
 
-    @dp.message(AP2.ai_prompt)
+    @dp.message(AP2.ai_prompt, ~F.text.startswith("/"))
     async def ai_prompt_set(message: types.Message, state: FSMContext):
         if message.from_user.id != ADMIN_ID: return
         mm.set_setting("system_prompt", message.text)
@@ -99,7 +99,7 @@ def register_admin2(dp, bot, mm, ai):
         )
         await cb.answer()
 
-    @dp.message(AP2.ai_model)
+    @dp.message(AP2.ai_model, ~F.text.startswith("/"))
     async def ai_model_set(message: types.Message, state: FSMContext):
         if message.from_user.id != ADMIN_ID: return
         new_model = (message.text or "").strip()
@@ -123,7 +123,7 @@ def register_admin2(dp, bot, mm, ai):
         )
         await cb.answer()
 
-    @dp.message(AP2.ai_limit)
+    @dp.message(AP2.ai_limit, ~F.text.startswith("/"))
     async def ai_limit_set(message: types.Message, state: FSMContext):
         if message.from_user.id != ADMIN_ID: return
         try:
@@ -234,7 +234,7 @@ def register_admin2(dp, bot, mm, ai):
         )
         await cb.answer()
 
-    @dp.message(AP2.find_q)
+    @dp.message(AP2.find_q, ~F.text.startswith("/"))
     async def find_q_input(message: types.Message, state: FSMContext):
         if message.from_user.id != ADMIN_ID: return
         q = (message.text or "").strip()
@@ -315,7 +315,7 @@ def register_admin2(dp, bot, mm, ai):
         await cb.message.edit_text("Введи ID пользователя:", reply_markup=_back())
         await cb.answer()
 
-    @dp.message(AP2.role_id)
+    @dp.message(AP2.role_id, ~F.text.startswith("/"))
     async def role_id_input(message: types.Message, state: FSMContext):
         if message.from_user.id != ADMIN_ID: return
         try:
