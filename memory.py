@@ -292,6 +292,8 @@ class MemoryManager:
             end = now + timedelta(days=days)
         u["premium_until"] = end.strftime("%Y-%m-%d %H:%M:%S")
         self.save_memory()
+        try: self.inc_vip_grants()
+        except Exception: pass
 
     def add_extra_requests(self, user_id: int, amount: int) -> int:
         u = self.get_user_data(user_id)
