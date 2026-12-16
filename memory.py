@@ -225,6 +225,10 @@ class MemoryManager:
             u["bonus_requests"] = 0
 
     def check_and_increment_limit(self, user_id: int, limit: int = 10, amount: int = 1) -> bool:
+        _dl = self.get_setting("default_limit")
+        if _dl:
+            try: limit = int(_dl)
+            except Exception: pass
         u = self.get_user_data(user_id)
         self._reset_daily_if_needed(u)
         level_bonus = max(0, (u.get("xp", 0) // 10))
@@ -368,6 +372,163 @@ class MemoryManager:
                 u["active_topic"] = None
         self.save_memory()
         return True
+
+
+    # ---------- НАСТРОЙКИ ----------
+    def get_settings(self) -> dict:
+        if not self.redis: return {}
+        try: return json.loads(self.redis.get("bot_settings") or "{}")
+        except Exception: return {}
+
+    def save_settings(self, s: dict):
+        if not self.redis: return
+        try: self.redis.set("bot_settings", json.dumps(s, ensure_ascii=False))
+        except Exception: pass
+
+    def get_setting(self, key, default=None):
+        return self.get_settings().get(key, default)
+
+    def set_setting(self, key, value):
+        s = self.get_settings(); s[key] = value; self.save_settings(s)
+
+    # ---------- ПРОМОКОДЫ ----------
+    def get_promos(self) -> dict:
+        if not self.redis: return {}
+        try: return json.loads(self.redis.get("bot_promos") or "{}")
+        except Exception: return {}
+
+    def save_promos(self, p: dict):
+        if not self.redis: return
+        try: self.redis.set("bot_promos", json.dumps(p, ensure_ascii=False))
+        except Exception: pass
+
+    def add_promo(self, code, ptype, value, uses):
+        p = self.get_promos()
+        if code in p: return False
+        p[code] = {"type": ptype, "value": value, "uses_left": uses, "total_uses": uses, "used_by": []}
+        self.save_promos(p); return True
+
+    def delete_promo(self, code):
+        p = self.get_promos()
+        if code in p:
+            del p[code]; self.save_promos(p); return True
+        return False
+
+    def use_promo(self, user_id, code):
+        p = self.get_promos()
+        if code not in p: return None, "Код не найден"
+        it = p[code]
+        if it["uses_left"] <= 0: return None, "Код использован"
+        if user_id in it.get("used_by", []): return None, "Ты уже использовал этот код"
+        it["uses_left"] -= 1
+        it.setdefault("used_by", []).append(user_id)
+        p[code] = it; self.save_promos(p)
+        if it["type"] == "vip":
+            self.set_premium(user_id, it["value"])
+            return it, f"VIP на {it['value']} дн. активирован!"
+        if it["type"] == "req":
+            self.add_extra_requests(user_id, it["value"])
+            return it, f"+{it['value']} запросов начислено!"
+        return None, "Ошибка"
+
+    # ---------- БАН / МУТ / РОЛИ ----------
+    def ban_user(self, uid, reason=""):
+        u = self.get_user_data(uid); u["banned"] = True; u["ban_reason"] = reason; self.save_memory()
+
+    def unban_user(self, uid):
+        u = self.get_user_data(uid); u["banned"] = False; u["ban_reason"] = ""; self.save_memory()
+
+    def is_banned(self, uid):
+        u = self.memory.get(uid); return bool(u and u.get("banned"))
+
+    def mute_user(self, uid, minutes):
+        u = self.get_user_data(uid)
+        u["muted_until"] = (datetime.now() + timedelta(minutes=minutes)).strftime("%Y-%m-%d %H:%M:%S")
+        self.save_memory()
+
+    def is_muted(self, uid):
+        u = self.memory.get(uid)
+        if not u: return False
+        m = u.get("muted_until")
+        if not m: return False
+        try: return datetime.now() < datetime.strptime(m, "%Y-%m-%d %H:%M:%S")
+        except Exception: return False
+
+    def set_moderator(self, uid, flag=True):
+        self.get_user_data(uid)["moderator"] = flag; self.save_memory()
+
+    def is_moderator(self, uid):
+        u = self.memory.get(uid); return bool(u and u.get("moderator"))
+
+    def list_moderators(self):
+        return [uid for uid, u in self.memory.items() if u.get("moderator")]
+
+    # ---------- СБРОСЫ ----------
+    def reset_limits(self, uid):
+        u = self.get_user_data(uid)
+        u["daily_requests"] = 0; u["bonus_requests"] = 0
+        u["last_request_date"] = datetime.now().strftime("%Y-%m-%d"); self.save_memory()
+
+    def reset_xp(self, uid):
+        self.get_user_data(uid)["xp"] = 0; self.save_memory()
+
+    def remove_vip(self, uid):
+        self.get_user_data(uid)["premium_until"] = None; self.save_memory()
+
+    def delete_user(self, uid):
+        if uid in self.memory:
+            del self.memory[uid]; self.save_memory(); return True
+        return False
+
+    # ---------- ЛОГ АДМИНА ----------
+    def admin_log(self, text):
+        if not self.redis: return
+        try:
+            entry = json.dumps({"ts": time.time(), "text": text}, ensure_ascii=False)
+            self.redis.lpush("bot_admin_log", entry)
+            self.redis.ltrim("bot_admin_log", 0, 499)
+        except Exception: pass
+
+    def get_admin_log(self, n=50):
+        if not self.redis: return []
+        try:
+            items = self.redis.lrange("bot_admin_log", 0, n-1) or []
+            out = []
+            for x in items:
+                try: out.append(json.loads(x if isinstance(x, str) else x.decode()))
+                except Exception: pass
+            return out
+        except Exception: return []
+
+    # ---------- БЭКАПЫ ----------
+    def create_backup(self):
+        if not self.redis: return False
+        try:
+            ts = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+            self.redis.set(f"bot_backup:{ts}", json.dumps(self.memory, ensure_ascii=False), ex=86400*30)
+            return ts
+        except Exception: return False
+
+    def list_backups(self):
+        if not self.redis: return []
+        try:
+            keys = self.redis.keys("bot_backup:*") or []
+            out = []
+            for k in keys:
+                s = k.decode() if isinstance(k, bytes) else str(k)
+                if "bot_backup:" in s: out.append(s.replace("bot_backup:", ""))
+            return sorted(out, reverse=True)
+        except Exception: return []
+
+    def restore_backup(self, ts):
+        if not self.redis: return False
+        try:
+            data = self.redis.get(f"bot_backup:{ts}")
+            if not data: return False
+            self.memory = {int(k): v for k, v in json.loads(data).items()}
+            self.save_memory(); return True
+        except Exception: return False
+
 
     def get_user_count(self) -> int:
         return len(self.memory)

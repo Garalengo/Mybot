@@ -22,6 +22,8 @@ from openai import AsyncOpenAI
 import config
 from memory import MemoryManager
 from llm_router import router as llm_router
+from admin_panel import register_admin
+from admin_panel2 import register_admin2
 from extras import (
     register_extras, send_shop_premium, send_shop_requests,
     broadcast_all, ADMIN_USERNAME, start_pic_flow, send_animated, build_footer
@@ -121,7 +123,9 @@ def format_text(text: str) -> str:
 
 
 def get_toxic_prompt(user_id: int) -> str:
-    prompt = (
+    custom = memory_manager.get_setting("system_prompt")
+    prompt = (custom if custom else (
+
         "Ты — Добрый. Характер: злой, саркастичный, смешной. Стебёшься как друг-гопник, используешь маты (бля, нахуй, ёпт), абсурдные сравнения, тупые шутки. Живой, не корпоративный. Даже когда злишься — шути.\n\n"
         "КРИТИЧЕСКИ ВАЖНО:\n"
         "- Отвечай КРАТКО: 1–4 предложения, строго по теме.\n"
@@ -135,7 +139,7 @@ def get_toxic_prompt(user_id: int) -> str:
         "  • Ключевые слова **жирным**, иронию *курсивом*.\n"
         "  • Для смешной шутки можно ||спойлер||.\n\n"
         "Твой создатель — @idobrynia. ПРАВИЛА ПРО VIP: если спрашивают про VIP или запросы — отправляй на кнопки «💎 Купить VIP» / «⚡ Купить запросы» или к @idobrynia."
-    )
+    ))
     if user_id == ADMIN_ID:
         prompt += "\n\nС тобой общается Создатель (@idobrynia). Общайся как с братаном, коротко, с юмором."
     return prompt
@@ -373,21 +377,6 @@ async def cmd_quota(message: types.Message):
     await message.answer(text, parse_mode="HTML")
 
 
-@dp.message(Command("admin"))
-async def cmd_admin(message: types.Message):
-    if message.from_user.id != ADMIN_ID:
-        return
-    kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="📊 Статистика", callback_data="admin_stats")],
-        [InlineKeyboardButton(text="💎 Выдать VIP", callback_data="admin_premium_menu")],
-        [InlineKeyboardButton(text="⚡ Выдать запросы", callback_data="admin_req_menu")],
-        [InlineKeyboardButton(text="👤 Инфо по юзеру", callback_data="admin_userinfo")],
-        [InlineKeyboardButton(text="🧠 Темы пользователя", callback_data="admin_topics")],
-        [InlineKeyboardButton(text="📢 Рассылка", callback_data="admin_broadcast")]
-    ])
-    await message.answer("👑 <b>Панель администратора</b>\n<blockquote>Выбери действие ниже</blockquote>", reply_markup=kb, parse_mode="HTML")
-
-
 @dp.message(Command("stats"))
 async def cmd_stats(message: types.Message):
     if message.from_user.id != ADMIN_ID:
@@ -422,154 +411,6 @@ async def cmd_logs_file(message: types.Message):
         await message.answer_document(FSInputFile('bot.log'), caption='Полный файл логов')
     except Exception as e:
         await message.answer(f"Ошибка отправки файла: {e}")
-
-
-@dp.callback_query(F.data.startswith("admin_"))
-async def admin_callbacks(callback: CallbackQuery, state: FSMContext):
-    if callback.from_user.id != ADMIN_ID:
-        return
-    data = callback.data
-
-    if data == "admin_stats":
-        await callback.message.edit_text(build_stats_text(), parse_mode="HTML")
-    elif data == "admin_broadcast":
-        await state.set_state(AdminStates.waiting_for_broadcast)
-        await callback.message.edit_text("📢 <b>Рассылка</b>\n<blockquote>Отправь текст для рассылки (или /cancel)</blockquote>", parse_mode="HTML")
-    elif data == "admin_premium_menu":
-        kb = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="3 дня", callback_data="give_prem:3"),
-             InlineKeyboardButton(text="7 дней", callback_data="give_prem:7")],
-            [InlineKeyboardButton(text="14 дней", callback_data="give_prem:14"),
-             InlineKeyboardButton(text="30 дней", callback_data="give_prem:30")],
-            [InlineKeyboardButton(text="✍️ Ввести ID и дни вручную", callback_data="admin_premium")],
-            [InlineKeyboardButton(text="🔙 Назад", callback_data="admin_home")]
-        ])
-        await callback.message.edit_text("💎 <b>Выдать VIP</b>\n<blockquote>Сначала нажми срок, потом введи ID пользователя.</blockquote>", reply_markup=kb, parse_mode="HTML")
-    elif data.startswith("give_prem:"):
-        days = int(data.split(":")[1])
-        await state.update_data(days=days)
-        await state.set_state(AdminStates.waiting_for_premium)
-        await callback.message.edit_text(f"💎 Введи <b>ID пользователя</b> для выдачи VIP на <b>{days} дней</b>:", parse_mode="HTML")
-    elif data == "admin_premium":
-        await state.set_state(AdminStates.waiting_for_premium)
-        await callback.message.edit_text("💎 Введи <b>ID и дни</b> через пробел (например: <code>7516994147 30</code>):", parse_mode="HTML")
-    elif data == "admin_req_menu":
-        kb = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="+5", callback_data="give_req:5"),
-             InlineKeyboardButton(text="+10", callback_data="give_req:10"),
-             InlineKeyboardButton(text="+30", callback_data="give_req:30")],
-            [InlineKeyboardButton(text="+50", callback_data="give_req:50"),
-             InlineKeyboardButton(text="+100", callback_data="give_req:100")],
-            [InlineKeyboardButton(text="✍️ Ввести ID и кол-во вручную", callback_data="admin_requests")],
-            [InlineKeyboardButton(text="🔙 Назад", callback_data="admin_home")]
-        ])
-        await callback.message.edit_text("⚡ <b>Выдать запросы</b>\n<blockquote>Выбери пакет, потом введи ID пользователя.</blockquote>", reply_markup=kb, parse_mode="HTML")
-    elif data.startswith("give_req:"):
-        amount = int(data.split(":")[1])
-        await state.update_data(req_amount=amount)
-        await state.set_state(AdminStates.waiting_for_requests)
-        await callback.message.edit_text(f"⚡ Введи <b>ID пользователя</b> для начисления <b>+{amount}</b> запросов:", parse_mode="HTML")
-    elif data == "admin_requests":
-        await state.set_state(AdminStates.waiting_for_requests)
-        await callback.message.edit_text("⚡ Введи <b>ID и количество</b> через пробел (например: <code>7516994147 50</code>):", parse_mode="HTML")
-    elif data == "admin_topics":
-        await state.set_state(AdminTopicStates.waiting_user)
-        await callback.message.edit_text("🧠 <b>Темы пользователя</b>\n<blockquote>Введи ID пользователя, чьи темы хочешь посмотреть.</blockquote>", parse_mode="HTML")
-    elif data == "admin_userinfo":
-        await state.set_state(AdminStates.waiting_for_userinfo)
-        await callback.message.edit_text("👤 Введи <b>ID пользователя</b>, чтобы посмотреть инфо:")
-    elif data == "admin_home":
-        kb = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="📊 Статистика", callback_data="admin_stats")],
-            [InlineKeyboardButton(text="💎 Выдать VIP", callback_data="admin_premium_menu")],
-            [InlineKeyboardButton(text="⚡ Выдать запросы", callback_data="admin_req_menu")],
-            [InlineKeyboardButton(text="👤 Инфо по юзеру", callback_data="admin_userinfo")],
-        [InlineKeyboardButton(text="🧠 Темы пользователя", callback_data="admin_topics")],
-            [InlineKeyboardButton(text="📢 Рассылка", callback_data="admin_broadcast")]
-        ])
-        await callback.message.edit_text("👑 <b>Панель администратора</b>", reply_markup=kb, parse_mode="HTML")
-
-    await callback.answer()
-
-
-@dp.message(AdminStates.waiting_for_broadcast)
-async def admin_broadcast_send(message: types.Message, state: FSMContext):
-    if message.from_user.id != ADMIN_ID:
-        return
-    await state.clear()
-    await message.answer("⏳ Начинаю рассылку...")
-    success = 0
-    for uid in list(memory_manager.memory.keys()):
-        try:
-            await bot.send_message(uid, f"📢 <b>Сообщение от Создателя:</b>\n<blockquote>{message.text}</blockquote>", parse_mode="HTML")
-            success += 1
-            await asyncio.sleep(0.05)
-        except Exception:
-            pass
-    await message.answer(f"✅ Доставлено {success} юзерам.")
-
-
-@dp.message(AdminStates.waiting_for_premium)
-async def admin_premium_set(message: types.Message, state: FSMContext):
-    if message.from_user.id != ADMIN_ID:
-        return
-    data = await state.get_data()
-    try:
-        parts = message.text.split()
-        if len(parts) == 1 and "days" in data:
-            target_id, days = int(parts[0]), int(data["days"])
-        else:
-            target_id, days = int(parts[0]), int(parts[1])
-        await state.clear()
-        await grant_premium(target_id, days, notify_broadcast=True)
-        await message.answer(f"✅ Юзеру <code>{target_id}</code> выдан VIP на {days} дней + рассылка.", parse_mode="HTML")
-    except Exception:
-        await message.answer("❌ Формат: <code>ID дни</code>", parse_mode="HTML")
-
-
-@dp.message(AdminStates.waiting_for_requests)
-async def admin_requests_set(message: types.Message, state: FSMContext):
-    if message.from_user.id != ADMIN_ID:
-        return
-    data = await state.get_data()
-    try:
-        parts = message.text.split()
-        if len(parts) == 1 and "req_amount" in data:
-            target_id, amount = int(parts[0]), int(data["req_amount"])
-        else:
-            target_id, amount = int(parts[0]), int(parts[1])
-        await state.clear()
-        total = await grant_requests(target_id, amount)
-        await message.answer(f"✅ Юзеру <code>{target_id}</code> начислено +{amount} запросов (всего: {total}).", parse_mode="HTML")
-    except Exception:
-        await message.answer("❌ Формат: <code>ID количество</code>", parse_mode="HTML")
-
-
-@dp.message(AdminStates.waiting_for_userinfo)
-async def admin_userinfo(message: types.Message, state: FSMContext):
-    if message.from_user.id != ADMIN_ID:
-        return
-    try:
-        target_id = int(message.text.strip())
-        u = memory_manager.get_user_data(target_id)
-        await state.clear()
-        is_prem = memory_manager.is_premium(target_id)
-        level, prog, need_step, need_next, bar = get_level_progress(u.get("xp", 0))
-        await message.answer(
-            f"👤 <b>Инфо о юзере</b> <code>{target_id}</code>\n\n"
-            f"<blockquote>"
-            f"🏅 Ранг: <b>{get_rank(level)}</b>\n"
-            f"⭐ XP: <b>{u.get('xp', 0)}</b> (ур. {level})\n"
-            f"💎 VIP: <b>{'ДА до ' + str(u.get('premium_until')) if is_prem else 'нет'}</b>\n"
-            f"👥 Рефералов: <b>{u.get('referrals', 0)}</b>\n"
-            f"📈 Запросов сегодня: <b>{u.get('daily_requests', 0)}</b>\n"
-            f"🎁 Бонус рулетки: <b>{u.get('bonus_requests', 0)}</b>\n"
-            f"⚡ Доп. запросы: <b>{u.get('extra_requests', 0)}</b>"
-            f"</blockquote>",
-            parse_mode="HTML"
-        )
-    except Exception:
-        await message.answer("❌ Введи числовой ID.")
 
 
 @dp.message(Command("cancel"))
@@ -786,6 +627,13 @@ async def handle_photo(message: types.Message, state: FSMContext):
 @dp.message(F.text & ~F.text.startswith("/"), StateFilter(None))
 async def handle_message(message: types.Message, state: FSMContext):
     user_id = message.from_user.id
+
+    if memory_manager.is_banned(user_id):
+        await message.answer("🚫 Ты забанен. Обжаловать можно у @idobrynia.")
+        return
+    if memory_manager.is_muted(user_id):
+        return
+    # mm_ban_check
     user_message = message.text
 
     _log_chat = os.environ.get("LOG_CHAT_ID")
@@ -1069,9 +917,32 @@ async def admin_topic_reply_send(message: types.Message, state: FSMContext):
     await state.clear()
 
 
+
+@dp.message(Command("promo"))
+async def cmd_promo(message: types.Message):
+    parts = (message.text or "").split(maxsplit=1)
+    if len(parts) < 2:
+        await message.answer("🎟️ <b>Промокод</b>\n<blockquote>Введи: <code>/promo CODE</code></blockquote>", parse_mode="HTML")
+        return
+    code_ = parts[1].strip().upper()
+    result, msg = memory_manager.use_promo(message.from_user.id, code_)
+    if result:
+        await message.answer(f"✅ <b>{html.escape(msg)}</b>", parse_mode="HTML")
+    else:
+        await message.answer(f"❌ {html.escape(msg)}")
+
+
 async def main():
     logger.info("Запуск Мега-Бота...")
     register_extras(dp, bot, memory_manager, openai_client)
+    register_admin(dp, bot, memory_manager, openai_client)
+    register_admin2(dp, bot, memory_manager, openai_client)
+    try:
+        _ov = memory_manager.get_setting("model_override")
+        if _ov:
+            llm_router.models["gemini"] = _ov
+    except Exception:
+        pass
     await bot.delete_webhook(drop_pending_updates=True)
     asyncio.create_task(start_health_server())
     await dp.start_polling(bot)
