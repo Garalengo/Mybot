@@ -312,24 +312,20 @@ async def on_pic_prompt(message: types.Message, state: FSMContext):
     await state.clear()
     uid = message.from_user.id
     if not mm.check_and_increment_limit(uid):
-        await message.answer(
-            "⚠️ <b>Лимит исчерпан!</b>\n<blockquote>Крути рулетку 🎰, купи запросы ⚡ или позови друзей (/profile).</blockquote>",
-            parse_mode="HTML"
-        )
+        await message.answer("⚠️ <b>Лимит исчерпан!</b>\n<blockquote>Крути рулетку 🎰 или купи запросы ⚡.</blockquote>", parse_mode="HTML")
         return
     d = mm.get_user_data(uid)
     prompt = message.text
-    status = await message.answer("🎨 Рисую, улучшаю промпт...")
+    status = await message.answer("🎨 Улучшаю промпт и рисую...")
 
-    # 1. Перевод + обогащение промпта
+    # 1. Умный перевод + обогащение (добавляем качественные теги)
     try:
         trans = await poll_ai.chat.completions.create(
             model=config.POLLINATIONS_MODEL,
             messages=[{"role": "user", "content": (
                 "Translate to English and enrich for an image generator. "
-                "Add technical tags: photorealistic, high detail, sharp focus, cinematic lighting, 8k. "
-                "Return ONLY the final prompt, no quotes, no explanations. "
-                f"Prompt: {prompt}"
+                "Add: photorealistic, hyperdetailed, sharp focus, cinematic lighting, 8k, professional composition. "
+                "Return ONLY the final prompt, no quotes. Prompt: " + prompt
             )}],
             max_completion_tokens=120
         )
@@ -338,69 +334,53 @@ async def on_pic_prompt(message: types.Message, state: FSMContext):
         english_prompt = prompt
 
     style = {
-        "photo": "photorealistic, high detail, 8k",
-        "anime": "anime style, vibrant colors, studio quality",
-        "cyberpunk": "cyberpunk, neon lights, futuristic city",
+        "photo": "photorealistic, 8k, sharp focus",
+        "anime": "anime style, vibrant, studio quality",
+        "cyberpunk": "cyberpunk, neon lights, futuristic",
         "art": "digital art, illustration, detailed"
     }.get(d.get("pic_style", "photo"), "")
     full = f"{english_prompt}, {style}" if style else english_prompt
 
-    # 2. Параметры качества
     try:
         w, h = d.get("pic_size", "1024x1024").split("x")
     except Exception:
         w, h = "1024", "1024"
 
-    base_params = {
-        "width": w,
-        "height": h,
-        "model": "flux",
+    # 2. Один запрос с максимальными параметрами качества
+    params = {
+        "width": w, "height": h,
+        "model": "flux",                # FLUX.1 Schnell — лучший баланс качества
         "nologo": "true",
-        "enhance": "true",
-        "quality": "hd",
-        "negative_prompt": "blurry, deformed hands, extra fingers, text, watermark, low quality",
-        "guidance_scale": "7.5",
-        "safe": "false"
+        "enhance": "true",              # AI сам улучшает промпт
+        "quality": "hd",                # HD-качество (если поддерживается)
+        "negative_prompt": "blurry, low quality, worst quality, deformed hands, extra fingers, text, watermark, jpeg artifacts",
+        "guidance_scale": "7.5",        # строгость следования промпту
+        "safe": "false",
+        "seed": str(__import__("random").randint(1, 999999)),
     }
 
-    # 3. Генерируем 2 варианта с разными seed
-    import random as _rnd
-    variants = []
-    for _ in range(2):
-        params = dict(base_params)
-        params["seed"] = str(_rnd.randint(1, 999999))
-        variants.append(params)
+    try:
+        qs = "&".join([f"{k}={v}" for k, v in params.items()])
+        url = f"https://image.pollinations.ai/prompt/{urllib.parse.quote(full)}?{qs}"
+        async with aiohttp.ClientSession() as s:
+            async with s.get(url, timeout=90) as r:
+                if r.status != 200:
+                    raise Exception(f"HTTP {r.status}")
+                data = await r.read()
 
-    best_photo = None
-    best_err = None
-    for params in variants:
-        try:
-            qs = "&".join([f"{k}={v}" for k, v in params.items()])
-            url = f"https://image.pollinations.ai/prompt/{urllib.parse.quote(full)}?{qs}"
-            async with aiohttp.ClientSession() as s:
-                async with s.get(url, timeout=90) as r:
-                    if r.status != 200:
-                        raise Exception(f"HTTP {r.status}")
-                    data = await r.read()
-            photo = BufferedInputFile(data, filename="pic.jpg")
-            best_photo = photo
-            break  # первый успешный — отдаём
-        except Exception as e:
-            best_err = e
-
-    if best_photo:
+        photo = BufferedInputFile(data, filename="pic.jpg")
         await status.edit_text("📥 Готово!")
         d["xp"] = d.get("xp", 0) + 5
         mm.save_memory()
         footer = build_footer(mm, uid, 5)
         await message.answer_photo(
-            photo=best_photo,
+            photo=photo,
             caption=f"🎨 <b>{html.escape(prompt[:150])}</b>\n<blockquote>Размер: {w}×{h} | Стиль: {d.get('pic_style')}</blockquote>\n{footer}",
             reply_markup=share_kb(prompt),
             parse_mode="HTML"
         )
-    else:
-        await status.edit_text(f"😔 Не вышло: {best_err}")
+    except Exception as e:
+        await status.edit_text(f"😔 Не вышло: {e}")
 @dp.message(F.voice)
     async def on_voice(message: types.Message):
         uid = message.from_user.id

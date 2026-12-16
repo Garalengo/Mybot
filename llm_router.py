@@ -77,6 +77,32 @@ class LLMRouter:
                 self._set_cooldown(name, 30)
             raise
 
+
+    async def chat_stream(self, messages, max_tokens=1000, prefer="gemini", vision=False):
+        order = ["gemini", "pollinations"] if prefer == "gemini" else ["pollinations", "gemini"]
+        last_err = None
+        for name in order:
+            if not self._is_available(name):
+                continue
+            client = self.clients[name]
+            model = self.models[name]
+            try:
+                resp = await client.chat.completions.create(
+                    model=model, messages=messages, max_tokens=max_tokens, stream=True
+                )
+                async def _gen():
+                    async for chunk in resp:
+                        delta = chunk.choices[0].delta.content if chunk.choices else None
+                        if delta:
+                            yield delta
+                return _gen(), name
+            except Exception as e:
+                last_err = e
+                self._set_cooldown(name, 30)
+                continue
+        raise last_err or Exception("Все LLM недоступны")
+
+
     async def chat(self, messages, max_tokens=2000, prefer="gemini", vision=False):
         order = ["gemini", "pollinations"] if prefer == "gemini" else ["pollinations", "gemini"]
         available = [n for n in order if self._is_available(n)]
