@@ -102,7 +102,6 @@ class LLMRouter:
                 continue
         raise last_err or Exception("Все LLM недоступны")
 
-
     async def chat(self, messages, max_tokens=2000, prefer="gemini", vision=False):
         order = ["gemini", "pollinations"] if prefer == "gemini" else ["pollinations", "gemini"]
         available = [n for n in order if self._is_available(n)]

@@ -738,19 +738,39 @@ async def handle_message(message: types.Message, state: FSMContext):
         messages.extend(history)
         messages.append({"role": "user", "content": user_message})
 
-        assistant_message, provider = await llm_router.chat(messages, max_tokens=2000)
-        memory_manager.add_topic_message(user_id, "user", user_message)
-        memory_manager.add_topic_message(user_id, "assistant", assistant_message)
+        stream, provider = await llm_router.chat_stream(messages, max_tokens=1000)
+        sent = None
+        full = ""
+        last_edit = 0
+        async for chunk in stream:
+            full += chunk
+            now = time.time()
+            if sent is None or now - last_edit > 1.2:
+                try:
+                    text = format_text(full) + " ▍"
+                    if sent is None:
+                        sent = await message.answer(text, parse_mode="HTML")
+                    else:
+                        await sent.edit_text(text, parse_mode="HTML")
+                    last_edit = now
+                except Exception:
+                    pass
 
+        if not full:
+            raise Exception("Пустой ответ LLM")
+
+        memory_manager.add_topic_message(user_id, "user", user_message)
+        memory_manager.add_topic_message(user_id, "assistant", full)
         xp_gain = memory_manager.maybe_add_xp(user_id)
         footer = build_footer(memory_manager, user_id, xp_gain, provider)
-        await send_animated(message, format_text(assistant_message) + "\n" + footer)
-        if _log_chat:
+        final = format_text(full) + "\n" + footer
+        if sent:
             try:
-                _uname = message.from_user.username or message.from_user.full_name or "anon"
-                await bot.send_message(int(_log_chat), f"🤖 <b>→ {html.escape(_uname)}</b> (<code>{user_id}</code>):\n<blockquote>{html.escape(assistant_message[:1000])}</blockquote>", parse_mode="HTML")
+                await sent.edit_text(final, parse_mode="HTML")
             except Exception:
-                pass
+                await message.answer(final, parse_mode="HTML")
+        else:
+            await message.answer(final, parse_mode="HTML")
     except Exception as e:
         logger.error(f"Ошибка: {e}", exc_info=True)
         await message.answer("😔 Че-то у меня башня перегрелась. Попробуй позже.")

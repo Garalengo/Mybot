@@ -14,6 +14,7 @@ from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
+    BufferedInputFile,
     InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery, BufferedInputFile
 )
 
@@ -308,79 +309,78 @@ def register_extras(dp, bot, mm, ai):
         await cb.answer()
 
     @dp.message(ExtrasStates.pic_wait, F.text)
-async def on_pic_prompt(message: types.Message, state: FSMContext):
-    await state.clear()
-    uid = message.from_user.id
-    if not mm.check_and_increment_limit(uid):
-        await message.answer("⚠️ <b>Лимит исчерпан!</b>\n<blockquote>Крути рулетку 🎰 или купи запросы ⚡.</blockquote>", parse_mode="HTML")
-        return
-    d = mm.get_user_data(uid)
-    prompt = message.text
-    status = await message.answer("🎨 Улучшаю промпт и рисую...")
+    async def on_pic_prompt(message: types.Message, state: FSMContext):
+        await state.clear()
+        uid = message.from_user.id
+        if not mm.check_and_increment_limit(uid):
+            await message.answer("⚠️ <b>Лимит исчерпан!</b>\n<blockquote>Крути рулетку 🎰 или купи запросы ⚡.</blockquote>", parse_mode="HTML")
+            return
+        d = mm.get_user_data(uid)
+        prompt = message.text
+        status = await message.answer("🎨 Улучшаю промпт и рисую...")
 
-    # 1. Умный перевод + обогащение (добавляем качественные теги)
-    try:
-        trans = await poll_ai.chat.completions.create(
-            model=config.POLLINATIONS_MODEL,
-            messages=[{"role": "user", "content": (
-                "Translate to English and enrich for an image generator. "
-                "Add: photorealistic, hyperdetailed, sharp focus, cinematic lighting, 8k, professional composition. "
-                "Return ONLY the final prompt, no quotes. Prompt: " + prompt
-            )}],
-            max_completion_tokens=120
-        )
-        english_prompt = trans.choices[0].message.content.strip()
-    except Exception:
-        english_prompt = prompt
+        try:
+            trans = await poll_ai.chat.completions.create(
+                model=config.POLLINATIONS_MODEL,
+                messages=[{"role": "user", "content": (
+                    "Translate to English and enrich for an image generator. "
+                    "Add: photorealistic, hyperdetailed, sharp focus, cinematic lighting, 8k, professional composition. "
+                    "Return ONLY the final prompt, no quotes. Prompt: " + prompt
+                )}],
+                max_completion_tokens=120
+            )
+            english_prompt = trans.choices[0].message.content.strip()
+        except Exception:
+            english_prompt = prompt
 
-    style = {
-        "photo": "photorealistic, 8k, sharp focus",
-        "anime": "anime style, vibrant, studio quality",
-        "cyberpunk": "cyberpunk, neon lights, futuristic",
-        "art": "digital art, illustration, detailed"
-    }.get(d.get("pic_style", "photo"), "")
-    full = f"{english_prompt}, {style}" if style else english_prompt
+        style = {
+            "photo": "photorealistic, 8k, sharp focus",
+            "anime": "anime style, vibrant, studio quality",
+            "cyberpunk": "cyberpunk, neon lights, futuristic",
+            "art": "digital art, illustration, detailed"
+        }.get(d.get("pic_style", "photo"), "")
+        full = f"{english_prompt}, {style}" if style else english_prompt
 
-    try:
-        w, h = d.get("pic_size", "1024x1024").split("x")
-    except Exception:
-        w, h = "1024", "1024"
+        try:
+            w, h = d.get("pic_size", "1024x1024").split("x")
+        except Exception:
+            w, h = "1024", "1024"
 
-    # 2. Один запрос с максимальными параметрами качества
-    params = {
-        "width": w, "height": h,
-        "model": "flux",                # FLUX.1 Schnell — лучший баланс качества
-        "nologo": "true",
-        "enhance": "true",              # AI сам улучшает промпт
-        "quality": "hd",                # HD-качество (если поддерживается)
-        "negative_prompt": "blurry, low quality, worst quality, deformed hands, extra fingers, text, watermark, jpeg artifacts",
-        "guidance_scale": "7.5",        # строгость следования промпту
-        "safe": "false",
-        "seed": str(__import__("random").randint(1, 999999)),
-    }
+        params = {
+            "width": w, "height": h,
+            "model": "flux",
+            "nologo": "true",
+            "enhance": "true",
+            "quality": "hd",
+            "negative_prompt": "blurry, low quality, worst quality, deformed hands, extra fingers, text, watermark, jpeg artifacts",
+            "guidance_scale": "7.5",
+            "safe": "false",
+            "seed": str(random.randint(1, 999999)),
+        }
 
-    try:
-        qs = "&".join([f"{k}={v}" for k, v in params.items()])
-        url = f"https://image.pollinations.ai/prompt/{urllib.parse.quote(full)}?{qs}"
-        async with aiohttp.ClientSession() as s:
-            async with s.get(url, timeout=90) as r:
-                if r.status != 200:
-                    raise Exception(f"HTTP {r.status}")
-                data = await r.read()
+        try:
+            qs = "&".join([f"{k}={v}" for k, v in params.items()])
+            url = f"https://image.pollinations.ai/prompt/{urllib.parse.quote(full)}?{qs}"
+            async with aiohttp.ClientSession() as s:
+                async with s.get(url, timeout=90) as r:
+                    if r.status != 200:
+                        raise Exception(f"HTTP {r.status}")
+                    data = await r.read()
 
-        photo = BufferedInputFile(data, filename="pic.jpg")
-        await status.edit_text("📥 Готово!")
-        d["xp"] = d.get("xp", 0) + 5
-        mm.save_memory()
-        footer = build_footer(mm, uid, 5)
-        await message.answer_photo(
-            photo=photo,
-            caption=f"🎨 <b>{html.escape(prompt[:150])}</b>\n<blockquote>Размер: {w}×{h} | Стиль: {d.get('pic_style')}</blockquote>\n{footer}",
-            reply_markup=share_kb(prompt),
-            parse_mode="HTML"
-        )
-    except Exception as e:
-        await status.edit_text(f"😔 Не вышло: {e}")
+            photo = BufferedInputFile(data, filename="pic.jpg")
+            await status.edit_text("📥 Готово!")
+            d["xp"] = d.get("xp", 0) + 5
+            mm.save_memory()
+            footer = build_footer(mm, uid, 5)
+            await message.answer_photo(
+                photo=photo,
+                caption=f"🎨 <b>{html.escape(prompt[:150])}</b>\n<blockquote>Размер: {w}×{h} | Стиль: {d.get('pic_style')}</blockquote>\n{footer}",
+                reply_markup=share_kb(prompt),
+                parse_mode="HTML"
+            )
+        except Exception as e:
+            await status.edit_text(f"😔 Не вышло: {e}")
+
 @dp.message(F.voice)
     async def on_voice(message: types.Message):
         uid = message.from_user.id
