@@ -294,15 +294,15 @@ def register_extras(dp, bot, mm, ai):
             return
         d = mm.get_user_data(uid)
         prompt = message.text
-        status = await message.answer("🎨 Улучшаю промпт и рисую...")
+        status = await message.answer("🎨 Рисую...")
 
+        # Только перевод, без обогащения и без изменения смысла
         try:
             trans = await poll_ai.chat.completions.create(
                 model=config.POLLINATIONS_MODEL,
                 messages=[{"role": "user", "content": (
-                    "Translate to English and enrich for an image generator. "
-                    "Add: photorealistic, hyperdetailed, sharp focus, cinematic lighting, 8k, professional composition. "
-                    "Return ONLY the final prompt, no quotes. Prompt: " + prompt
+                    "Translate to English ONLY. Do not add any extra words, tags, styles or descriptions. "
+                    "Return ONLY the translated text, no quotes. Text: " + prompt
                 )}],
                 max_completion_tokens=120
             )
@@ -310,48 +310,72 @@ def register_extras(dp, bot, mm, ai):
         except Exception:
             english_prompt = prompt
 
-        style = {
-            "photo": "photorealistic, 8k, sharp focus",
-            "anime": "anime style, vibrant, studio quality",
-            "cyberpunk": "cyberpunk, neon lights, futuristic",
-            "art": "digital art, illustration, detailed"
-        }.get(d.get("pic_style", "photo"), "")
-        full = f"{english_prompt}, {style}" if style else english_prompt
-
         try:
             w, h = d.get("pic_size", "1024x1024").split("x")
         except Exception:
             w, h = "1024", "1024"
 
-        params = {
-            "width": w, "height": h,
-            "model": "flux",
+        style_model = {
+            "photo": "flux-realism",
+            "anime": "flux-anime",
+            "cyberpunk": "flux",
+            "art": "flux"
+        }.get(d.get("pic_style", "photo"), "flux")
+
+        base_params = {
+            "width": w,
+            "height": h,
+            "model": style_model,
             "nologo": "true",
-            "enhance": "true",
-            "quality": "hd",
-            "negative_prompt": "blurry, low quality, worst quality, deformed hands, extra fingers, text, watermark, jpeg artifacts",
+            "negative_prompt": "blurry, low quality, worst quality, deformed hands, extra fingers, text, watermark",
             "guidance_scale": "7.5",
             "safe": "false",
             "seed": str(random.randint(1, 999999)),
         }
 
-        try:
+        async def _fetch_image(use_key: bool):
+            params = dict(base_params)
             qs = "&".join([f"{k}={v}" for k, v in params.items()])
-            url = f"https://image.pollinations.ai/prompt/{urllib.parse.quote(full)}?{qs}"
+            url = f"https://image.pollinations.ai/prompt/{urllib.parse.quote(english_prompt)}?{qs}"
+            headers = {}
+            if use_key:
+                api_key = getattr(config, "POLLINATIONS_API_KEY", "")
+                if api_key:
+                    headers["Authorization"] = f"Bearer {api_key}"
             async with aiohttp.ClientSession() as s:
-                async with s.get(url, timeout=90) as r:
+                async with s.get(url, headers=headers, timeout=90) as r:
                     if r.status != 200:
                         raise Exception(f"HTTP {r.status}")
-                    data = await r.read()
+                    return await r.read()
 
+        data = None
+        used_key = True
+        try:
+            data = await _fetch_image(True)
+        except Exception as e:
+            if "402" in str(e) or "429" in str(e):
+                used_key = False
+                try:
+                    data = await _fetch_image(False)
+                except Exception as e2:
+                    await status.edit_text(f"😔 Не вышло: {e2}")
+                    return
+            else:
+                await status.edit_text(f"😔 Не вышло: {e}")
+                return
+
+        try:
             photo = BufferedInputFile(data, filename="pic.jpg")
-            await status.edit_text("📥 Готово!")
+            if not used_key:
+                await status.edit_text("📥 Готово! (анонимный доступ)")
+            else:
+                await status.edit_text("📥 Готово!")
             d["xp"] = d.get("xp", 0) + 5
             mm.save_memory()
             footer = build_footer(mm, uid, 5)
             await message.answer_photo(
                 photo=photo,
-                caption=f"🎨 <b>{html.escape(prompt[:150])}</b>\n<blockquote>Размер: {w}×{h} | Стиль: {d.get('pic_style')}</blockquote>\n{footer}",
+                caption=f"🎨 <b>{html.escape(prompt[:150])}</b>\n<blockquote>Размер: {w}×{h} | Стиль: {d.get('pic_style')} | Модель: {style_model}</blockquote>\n{footer}",
                 reply_markup=share_kb(prompt),
                 parse_mode="HTML"
             )
