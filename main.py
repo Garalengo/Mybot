@@ -324,8 +324,14 @@ async def cmd_profile(message: types.Message):
     if message.from_user.username:
         data["username"] = "@" + message.from_user.username
     is_prem = memory_manager.is_premium(user_id)
-    premium = data.get("premium_until")
-    prem_text = f"💎 До {premium}" if is_prem else "❌ Нет (💎 Купить)"
+    prem_until = data.get("premium_until")
+    if is_prem and prem_until:
+        try:
+            prem_text = "до " + datetime.strptime(prem_until, "%Y-%m-%d %H:%M:%S").strftime("%d.%m.%Y")
+        except Exception:
+            prem_text = "активен"
+    else:
+        prem_text = "нет"
     bot_info = await bot.get_me()
     ref_link = f"https://t.me/{bot_info.username}?start=ref_{user_id}"
     xp = data.get("xp", 0)
@@ -334,38 +340,34 @@ async def cmd_profile(message: types.Message):
     refs = data.get("referrals", 0)
     bonus = data.get("bonus_requests", 0)
     extra = data.get("extra_requests", 0)
-    level_bonus = max(0, level - 1)
-    limit_val = "∞" if is_prem else str(10 + level_bonus + refs * 5 + bonus)
-    bonus_line = f"🎁 Бонус рулетки: <b>+{bonus}</b>\n" if bonus else ""
-    extra_line = f"⚡ Доп. запросы: <b>{extra}</b>\n" if extra else ""
+    level_bonus = xp // 10
+    base_limit = 10 + level_bonus + refs * 5 + bonus
+    total_limit = base_limit * 2 if is_prem else base_limit
+    used = data.get("daily_requests", 0)
+
+    lines = [
+        "👤 <b>Твой профиль</b>",
+        "",
+        f"🏅 <b>{rank}</b> · ур. <b>{level}</b> · ⭐ <b>{prog}/{need_step}</b> XP",
+        f"💎 VIP: <b>{prem_text}</b>",
+        f"👥 Рефералы: <b>{refs}</b> (+{refs*5} к лимиту)",
+        f"📈 Запросы: <b>{used}/{total_limit}</b>",
+    ]
+    if bonus:
+        lines.append(f"🎁 Бонус рулетки: <b>+{bonus}</b>")
+    if extra:
+        lines.append(f"⚡ Доп. запросы: <b>{extra}</b>")
+    lines.append("")
+    lines.append(f"🔗 <code>{ref_link}</code>")
 
     top_users = sorted(memory_manager.memory.items(), key=lambda x: x[1].get('referrals', 0), reverse=True)[:3]
-    top_text = "\n".join([f"{i+1}. ID {uid} — {d.get('referrals', 0)}" for i, (uid, d) in enumerate(top_users) if d.get('referrals', 0) > 0]) or "Пока пусто, стань первым!"
+    top_lines = [f"{i+1}. ID {uid} — {d.get('referrals',0)}" for i, (uid, d) in enumerate(top_users) if d.get('referrals',0) > 0]
+    if top_lines:
+        lines.append("")
+        lines.append("🏆 <b>Топ-3:</b>")
+        lines.extend(top_lines)
 
-    text = (
-        f"👤 <b>Твой профиль</b>\n\n"
-        f"<blockquote>"
-        f"🏅 Ранг: <b>{rank}</b>\n"
-        f"⭐ XP: <b>{prog}/{need_step}</b> (уровень <b>{level}</b>, всего {xp} XP)\n"
-        f"{bar} До {level+1} ур.: <b>{need_next} XP</b>\n"
-        f"🌟 VIP: {prem_text}\n"
-        f"👥 Рефералов: <b>{refs}</b> (+{refs * 5} запросов/день)\n"
-        f"📈 Запросов сегодня: <b>{data.get('daily_requests', 0)}</b> / {limit_val}"
-        f"</blockquote>\n"
-        f"{bonus_line}{extra_line}\n"
-        f"<b>Уровень и бонусы</b>\n"
-        f"<blockquote>"
-        f"🏅 Ранг: <b>{rank}</b> (уровень {level})\n"
-        f"💪 Бонус к лимиту: <b>+{level_bonus}</b> (1 запрос за каждые 10 XP)\n"
-        f"📈 До {level+1} ур.: <b>{need_next} XP</b> (порог растёт: 10, 20, 30...)\n"
-        f"Как качать: общение (25% +1 XP, VIP x2), картинки (+5 XP)."
-        f"</blockquote>\n"
-        f"🔗 <b>Твоя ссылка:</b>\n<code>{ref_link}</code>\n\n"
-        f"🏆 <b>Топ-3 рефералов:</b>\n<blockquote>{top_text}</blockquote>"
-    )
-    await message.answer(text, parse_mode="HTML")
-
-
+    await message.answer("\n".join(lines), parse_mode="HTML")
 @dp.message(Command("quota"))
 @dp.message(Command("limits"))
 async def cmd_quota(message: types.Message):
@@ -617,12 +619,12 @@ async def button_pic(message: types.Message):
 
 @dp.message(F.text == "💎 Купить VIP")
 async def button_premium(message: types.Message):
-    await send_shop_premium(message)
+    await send_shop_premium(message, memory_manager)
 
 
 @dp.message(F.text == "⚡ Купить запросы")
 async def button_buy_requests(message: types.Message):
-    await send_shop_requests(message)
+    await send_shop_requests(message, memory_manager)
 
 
 @dp.message(F.photo, StateFilter(None))

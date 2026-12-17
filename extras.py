@@ -6,6 +6,7 @@ import random
 import re
 import time
 import urllib.parse
+from datetime import datetime
 
 import aiohttp
 from aiogram import types, F
@@ -72,11 +73,39 @@ async def broadcast_all(bot, mm, text, exclude_id=None):
             pass
 
 
-async def send_shop_premium(message: types.Message):
+def _discount_active(mm):
+    if not mm:
+        return 0
+    e = mm.get_economy()
+    d = int(e.get("discount", 0) or 0)
+    if d <= 0:
+        return 0
+    until = e.get("discount_until", "")
+    if until:
+        try:
+            if datetime.strptime(until, "%Y-%m-%d").date() < datetime.now().date():
+                return 0
+        except Exception:
+            pass
+    return d
+
+
+async def send_shop_premium(message: types.Message, mm=None):
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=f"📩 Написать создателю @{ADMIN_USERNAME}", url=f"https://t.me/{ADMIN_USERNAME}")]
     ])
     card = html.escape(getattr(config, "PAYMENT_CARD", "—"))
+    disc = _discount_active(mm)
+    base_prices = [(3, 50), (7, 100), (14, 180), (30, 300)]
+    price_lines = []
+    for days, price in base_prices:
+        new_price = round(price * (100 - disc) / 100) if disc else price
+        if disc and new_price != price:
+            price_lines.append(f"• {days} дн. — <s>{price} ₽</s> <b>{new_price} ₽</b>")
+        else:
+            price_lines.append(f"• {days} дн. — <b>{price} ₽</b>")
+    prices_text = "\n".join(price_lines)
+    disc_text = f"\n🔥 <b>Скидка {disc}%</b> активна!" if disc else ""
     text = (
         "💎 <b>VIP подписка</b>\n\n"
         "<blockquote>"
@@ -85,12 +114,7 @@ async def send_shop_premium(message: types.Message):
         "⚡ <b>Антифлуд 0.3с</b> и 30% шанс не тратить запрос"
         "</blockquote>\n\n"
         "📅 <b>Тарифы:</b>\n"
-        "<blockquote>"
-        "• 3 дня — <b>50 ₽</b>\n"
-        "• 7 дней — <b>100 ₽</b>\n"
-        "• 14 дней — <b>180 ₽</b>\n"
-        "• 30 дней — <b>300 ₽</b>"
-        "</blockquote>\n\n"
+        f"<blockquote>{prices_text}</blockquote>{disc_text}\n\n"
         f"💳 <b>Реквизиты:</b>\n<blockquote><code>{card}</code></blockquote>\n"
         "🔔 <b>Как купить:</b>\n"
         "<blockquote>1. Переведи сумму\n2. Напиши в ЛС @idobrynia: чек + свой ID из /profile\n3. Создатель активирует VIP</blockquote>"
@@ -98,24 +122,34 @@ async def send_shop_premium(message: types.Message):
     await message.answer(text, parse_mode="HTML", reply_markup=kb)
 
 
-async def send_shop_requests(message: types.Message):
+async def send_shop_requests(message: types.Message, mm=None):
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=f"📩 Написать создателю @{ADMIN_USERNAME}", url=f"https://t.me/{ADMIN_USERNAME}")]
     ])
     card = html.escape(getattr(config, "PAYMENT_CARD", "—"))
+    req_price = 0.50
+    if mm:
+        try:
+            req_price = float(mm.get_economy().get("req_price", "0.50") or "0.50")
+        except Exception:
+            req_price = 0.50
+    packs = [5, 10, 30, 50, 100]
+    lines = []
+    for qty in packs:
+        cost = qty * req_price
+        if cost == int(cost):
+            cost_str = f"{int(cost)} ₽"
+        else:
+            cost_str = f"{cost:.2f} ₽"
+        lines.append(f"• {qty} — <b>{cost_str}</b>")
+    packs_text = "\n".join(lines)
     text = (
         "⚡ <b>Покупка запросов</b>\n\n"
-        "<blockquote>Цена: <b>0.50 ₽ за 1 запрос</b>\n"
+        f"<blockquote>Цена: <b>{req_price:g} ₽ за 1 запрос</b>\n"
         "Сохраняются навсегда, тратятся при исчерпании дневного лимита.</blockquote>\n\n"
         "📦 <b>Пакеты:</b>\n"
-        "<blockquote>"
-        "• 5 — <b>2.50 ₽</b>\n"
-        "• 10 — <b>5 ₽</b>\n"
-        "• 30 — <b>15 ₽</b>\n"
-        "• 50 — <b>25 ₽</b>\n"
-        "• 100 — <b>50 ₽</b>\n"
-        "• или любое количество по 0.50 ₽/шт"
-        "</blockquote>\n\n"
+        f"<blockquote>{packs_text}\n"
+        "• или любое количество по цене за 1 шт.</blockquote>\n\n"
         f"💳 <b>Реквизиты:</b>\n<blockquote><code>{card}</code></blockquote>\n"
         "🔔 <b>Как купить:</b>\n"
         "<blockquote>1. Переведи сумму\n2. Напиши @idobrynia: чек + ID + сколько запросов\n3. Создатель начислит</blockquote>"
@@ -208,11 +242,11 @@ def register_extras(dp, bot, mm, ai):
 
     @dp.message(Command("premium"))
     async def cmd_premium(message: types.Message):
-        await send_shop_premium(message)
+        await send_shop_premium(message, mm)
 
     @dp.message(Command("buy"))
     async def cmd_buy(message: types.Message):
-        await send_shop_requests(message)
+        await send_shop_requests(message, mm)
 
     @dp.message(Command("read"))
     async def cmd_read(message: types.Message):
@@ -288,13 +322,23 @@ def register_extras(dp, bot, mm, ai):
         global _pic_key_dead_until
         await state.clear()
         uid = message.from_user.id
-        if not mm.check_and_increment_limit(uid):
+        left_daily, extra, total = mm.get_requests_left(uid)
+        if total < 2:
             await message.answer(
-                "⚠️ <b>Лимит исчерпан!</b>\n<blockquote>Крути рулетку 🎰 или купи запросы ⚡.</blockquote>",
+                "⚠️ <b>Нужно 2 запроса на картинку!</b>\n<blockquote>Крути рулетку 🎰 или купи запросы ⚡.</blockquote>",
                 parse_mode="HTML"
             )
             return
-        d = mm.get_user_data(uid)
+        u = mm.get_user_data(uid)
+        need = 2
+        if left_daily >= need:
+            u["daily_requests"] += need
+        else:
+            u["daily_requests"] += left_daily
+            u["extra_requests"] -= (need - left_daily)
+        mm.save_memory()
+
+        d = u
         prompt = message.text
         status = await message.answer("🎨 Рисую...")
 
@@ -372,9 +416,9 @@ def register_extras(dp, bot, mm, ai):
 
         photo = BufferedInputFile(data, filename="pic.jpg")
         await status.edit_text("📥 Готово!" if used_key else "📥 Готово! (анонимный доступ)")
-        d["xp"] = d.get("xp", 0) + 5
+        d["xp"] = d.get("xp", 0) + 1
         mm.save_memory()
-        footer = build_footer(mm, uid, 5)
+        footer = build_footer(mm, uid, 1)
         await message.answer_photo(
             photo=photo,
             caption=f"🎨 <b>{html.escape(prompt[:150])}</b>\n<blockquote>Размер: {w}×{h} | Стиль: {d.get('pic_style')} | Модель: {actual_model}</blockquote>\n{footer}",
