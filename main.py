@@ -639,9 +639,11 @@ async def handle_photo(message: types.Message, state: FSMContext):
                 {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{base64_image}"}}
             ]}
         ]
+        _ph_t0 = time.time()
         answer, provider = await llm_router.chat(messages, max_tokens=2000, vision=True)
+        _ph_think_ms = int((time.time() - _ph_t0) * 1000)
         xp_gain = memory_manager.maybe_add_xp(user_id)
-        footer = build_footer(memory_manager, user_id, xp_gain, provider)
+        footer = build_footer(memory_manager, user_id, xp_gain, provider, think_ms=_ph_think_ms)
         await send_animated(message, format_text(answer) + "\n" + footer)
     except Exception as e:
         logger.error(f"Ошибка фото: {e}", exc_info=True)
@@ -739,11 +741,15 @@ async def handle_message(message: types.Message, state: FSMContext):
         messages.extend(history)
         messages.append({"role": "user", "content": user_message})
 
+        _hm_t0 = time.time()
+        _hm_first = None
         stream, provider = await llm_router.chat_stream(messages, max_tokens=1000)
         sent = None
         full = ""
         last_edit = 0
         async for chunk in stream:
+            if _hm_first is None:
+                _hm_first = time.time()
             full += chunk
             now = __import__("time").time()
             if sent is None or now - last_edit > 1.2:
@@ -762,8 +768,9 @@ async def handle_message(message: types.Message, state: FSMContext):
 
         memory_manager.add_topic_message(user_id, "user", user_message)
         memory_manager.add_topic_message(user_id, "assistant", full)
+        _hm_think_ms = int(((_hm_first or time.time()) - _hm_t0) * 1000)
         xp_gain = memory_manager.maybe_add_xp(user_id)
-        footer = build_footer(memory_manager, user_id, xp_gain, provider)
+        footer = build_footer(memory_manager, user_id, xp_gain, provider, think_ms=_hm_think_ms)
         final = format_text(full) + "\n" + footer
         if sent:
             try:

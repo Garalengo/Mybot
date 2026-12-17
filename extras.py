@@ -45,7 +45,22 @@ def share_kb(text=""):
     ])
 
 
-def build_footer(mm, uid, xp_gain=0, provider=None):
+def _think_label(think_ms, action="chat"):
+    if not think_ms or think_ms <= 0:
+        return ""
+    s = think_ms / 1000.0
+    if action == "pic":
+        return f"🎨 <i>Рисовал {s:.1f}с</i>" if s < 10 else f"🎨 <i>Рисовал {s:.0f}с</i>"
+    if s < 0.5:
+        return "⚡ <i>Мгновенно</i>"
+    if s < 2:
+        return f"🧠 <i>Думал {s:.1f}с</i>"
+    if s < 10:
+        return f"🤔 <i>Размышлял {s:.1f}с</i>"
+    return f"🐢 <i>Тупил {s:.0f}с</i>"
+
+
+def build_footer(mm, uid, xp_gain=0, provider=None, think_ms=0, action="chat"):
     left = mm.get_requests_left(uid)
     left_daily, extra, total = left
     vip = mm.is_premium(uid)
@@ -56,6 +71,9 @@ def build_footer(mm, uid, xp_gain=0, provider=None):
     if xp_gain:
         u = mm.get_user_data(uid)
         lines.append(f"⭐ <b>+{xp_gain} XP!</b> <i>(всего {u.get('xp', 0)} XP)</i>")
+    label = _think_label(think_ms, action=action)
+    if label:
+        lines.append(label)
     if provider:
         emoji = "♊" if provider == "gemini" else "🌸"
         lines.append(f"{emoji} <i>Ответ: {provider.title()}</i>")
@@ -274,12 +292,14 @@ def register_extras(dp, bot, mm, ai):
             text = " ".join(soup.get_text(" ").split())[:3000]
             if not text:
                 raise Exception("на странице нет текста")
+            _t0 = time.time()
             answer, provider = await llm_router.chat([
                 {"role": "system", "content": "Ты — Добрый. Перескажи статью ОЧЕНЬ кратко (2-3 пункта, до 4 предложений), с сарказмом, выделяй **важное**. Без ### и длинных списков."},
                 {"role": "user", "content": f"Ссылка: {url}\n\nТекст:\n{text}"}
             ], max_tokens=800)
+            _think_ms = int((time.time() - _t0) * 1000)
             xp_gain = mm.maybe_add_xp(uid)
-            footer = build_footer(mm, uid, xp_gain, provider)
+            footer = build_footer(mm, uid, xp_gain, provider, think_ms=_think_ms)
             try:
                 await status.delete()
             except Exception:
@@ -340,6 +360,7 @@ def register_extras(dp, bot, mm, ai):
 
         d = u
         prompt = message.text
+        _pic_t0 = time.time()
         status = await message.answer("🎨 Рисую...")
 
         try:
@@ -418,7 +439,8 @@ def register_extras(dp, bot, mm, ai):
         await status.edit_text("📥 Готово!" if used_key else "📥 Готово! (анонимный доступ)")
         d["xp"] = d.get("xp", 0) + 1
         mm.save_memory()
-        footer = build_footer(mm, uid, 1)
+        _think_ms = int((time.time() - _pic_t0) * 1000)
+        footer = build_footer(mm, uid, 1, think_ms=_think_ms, action="pic")
         await message.answer_photo(
             photo=photo,
             caption=f"🎨 <b>{html.escape(prompt[:150])}</b>\n<blockquote>Размер: {w}×{h} | Стиль: {d.get('pic_style')} | Модель: {actual_model}</blockquote>\n{footer}",
@@ -456,12 +478,14 @@ def register_extras(dp, bot, mm, ai):
             text = res.get("text") if isinstance(res, dict) else None
             if not text:
                 raise Exception(str(res)[:200])
+            _t0 = time.time()
             answer, provider = await llm_router.chat([
                 {"role": "system", "content": "Ты — Добрый, токсичный и дерзкий. Ответь ОЧЕНЬ коротко (1-2 предложения), с юмором, строго по теме."},
                 {"role": "user", "content": text}
             ], max_tokens=500)
+            _think_ms = int((time.time() - _t0) * 1000)
             xp_gain = mm.maybe_add_xp(uid)
-            footer = build_footer(mm, uid, xp_gain, provider)
+            footer = build_footer(mm, uid, xp_gain, provider, think_ms=_think_ms)
             await send_animated(
                 message,
                 f"🎤 <i>«{html.escape(text[:200])}»</i>\n<blockquote>{answer}</blockquote>\n{footer}"
