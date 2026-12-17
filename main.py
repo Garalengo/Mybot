@@ -50,9 +50,9 @@ RANKS = [
     (1, "Новичок 🐣"),
     (3, "Гопник 🧢"),
     (5, "Сисадмин 💻"),
-    (8, "Авторитет 🕶"),
-    (12, "Босс 👑"),
-    (16, "Легенда Доброго 🔥"),
+    (7, "Авторитет 🕶"),
+    (10, "Босс 👑"),
+    (15, "Легенда Доброго 🔥"),
 ]
 
 
@@ -77,15 +77,19 @@ def get_rank(level: int) -> str:
 
 
 def get_level_progress(xp: int):
-    level = xp // 10 + 1
-    current_level_xp = (level - 1) * 10
-    next_level_xp = level * 10
-    need = next_level_xp - xp
-    progress = xp - current_level_xp
-    bars = int(progress / 10 * 10)
+    # Triangular progression: cumulative XP for level N = 5*N*(N-1)
+    level = 1
+    while 5 * level * (level + 1) <= xp:
+        level += 1
+    start = 5 * (level - 1) * level
+    end = 5 * level * (level + 1)
+    need_step = end - start
+    progress = xp - start
+    need_next = end - xp
+    bars = int(progress / need_step * 10) if need_step else 0
+    bars = min(10, max(0, bars))
     bar = "█" * bars + "░" * (10 - bars)
-    return level, progress, 10, need, bar
-
+    return level, progress, need_step, need_next, bar
 
 def format_text(text: str) -> str:
     if not text:
@@ -349,9 +353,13 @@ async def cmd_profile(message: types.Message):
         f"📈 Запросов сегодня: <b>{data.get('daily_requests', 0)}</b> / {limit_val}"
         f"</blockquote>\n"
         f"{bonus_line}{extra_line}\n"
-        f"<b>Зачем уровень?</b>\n"
-        f"<blockquote>+1 к дневному лимиту запросов за каждый уровень (сейчас бонус: <b>+{level_bonus}</b>).\n"
-        f"Как качать: общайся с ботом (25% шанс +1 XP, VIP x2) и генерируй картинки (+5 XP).</blockquote>\n"
+        f"<b>Уровень и бонусы</b>\n"
+        f"<blockquote>"
+        f"🏅 Ранг: <b>{rank}</b> (уровень {level})\n"
+        f"💪 Бонус к лимиту: <b>+{level_bonus}</b> (1 запрос за каждые 10 XP)\n"
+        f"📈 До {level+1} ур.: <b>{need_next} XP</b> (порог растёт: 10, 20, 30...)\n"
+        f"Как качать: общение (25% +1 XP, VIP x2), картинки (+5 XP)."
+        f"</blockquote>\n"
         f"🔗 <b>Твоя ссылка:</b>\n<code>{ref_link}</code>\n\n"
         f"🏆 <b>Топ-3 рефералов:</b>\n<blockquote>{top_text}</blockquote>"
     )
