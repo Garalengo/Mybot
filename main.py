@@ -744,7 +744,7 @@ async def handle_message(message: types.Message, state: FSMContext):
         last_edit = 0
         async for chunk in stream:
             full += chunk
-            now = time.time()
+            now = __import__("time").time()
             if sent is None or now - last_edit > 1.2:
                 try:
                     text = format_text(full) + " ▍"
