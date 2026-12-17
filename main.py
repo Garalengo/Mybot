@@ -324,14 +324,8 @@ async def cmd_profile(message: types.Message):
     if message.from_user.username:
         data["username"] = "@" + message.from_user.username
     is_prem = memory_manager.is_premium(user_id)
-    prem_until = data.get("premium_until")
-    if is_prem and prem_until:
-        try:
-            prem_text = "до " + datetime.strptime(prem_until, "%Y-%m-%d %H:%M:%S").strftime("%d.%m.%Y")
-        except Exception:
-            prem_text = "активен"
-    else:
-        prem_text = "нет"
+    premium = data.get("premium_until")
+    prem_text = f"💎 До {premium}" if is_prem else "❌ Нет (💎 Купить)"
     bot_info = await bot.get_me()
     ref_link = f"https://t.me/{bot_info.username}?start=ref_{user_id}"
     xp = data.get("xp", 0)
@@ -340,34 +334,31 @@ async def cmd_profile(message: types.Message):
     refs = data.get("referrals", 0)
     bonus = data.get("bonus_requests", 0)
     extra = data.get("extra_requests", 0)
-    level_bonus = xp // 10
+    level_bonus = max(0, level - 1)
     base_limit = 10 + level_bonus + refs * 5 + bonus
-    total_limit = base_limit * 2 if is_prem else base_limit
+    limit_val = base_limit * 2 if is_prem else base_limit
     used = data.get("daily_requests", 0)
-
-    lines = [
-        "👤 <b>Твой профиль</b>",
-        "",
-        f"🏅 <b>{rank}</b> · ур. <b>{level}</b> · ⭐ <b>{prog}/{need_step}</b> XP",
-        f"💎 VIP: <b>{prem_text}</b>",
-        f"👥 Рефералы: <b>{refs}</b> (+{refs*5} к лимиту)",
-        f"📈 Запросы: <b>{used}/{total_limit}</b>",
-    ]
-    if bonus:
-        lines.append(f"🎁 Бонус рулетки: <b>+{bonus}</b>")
-    if extra:
-        lines.append(f"⚡ Доп. запросы: <b>{extra}</b>")
-    lines.append("")
-    lines.append(f"🔗 <code>{ref_link}</code>")
+    bonus_line = f"🎁 Бонус рулетки: <b>+{bonus}</b>\n" if bonus else ""
+    extra_line = f"⚡ Доп. запросы: <b>{extra}</b>\n" if extra else ""
 
     top_users = sorted(memory_manager.memory.items(), key=lambda x: x[1].get('referrals', 0), reverse=True)[:3]
-    top_lines = [f"{i+1}. ID {uid} — {d.get('referrals',0)}" for i, (uid, d) in enumerate(top_users) if d.get('referrals',0) > 0]
-    if top_lines:
-        lines.append("")
-        lines.append("🏆 <b>Топ-3:</b>")
-        lines.extend(top_lines)
+    top_text = "\n".join([f"{i+1}. ID {uid} — {d.get('referrals', 0)}" for i, (uid, d) in enumerate(top_users) if d.get('referrals', 0) > 0]) or "Пока пусто, стань первым!"
 
-    await message.answer("\n".join(lines), parse_mode="HTML")
+    text = (
+        f"👤 <b>Твой профиль</b>\n\n"
+        f"<blockquote>"
+        f"🏅 Ранг: <b>{rank}</b>\n"
+        f"⭐ XP: <b>{prog}/{need_step}</b> (уровень <b>{level}</b>, всего {xp} XP)\n"
+        f"{bar} До {level+1} ур.: <b>{need_next} XP</b>\n"
+        f"💎 VIP: {prem_text}\n"
+        f"👥 Рефералов: <b>{refs}</b> (+{refs * 5} запросов/день)\n"
+        f"📈 Запросов сегодня: <b>{used}</b> / {limit_val}"
+        f"</blockquote>\n"
+        f"{bonus_line}{extra_line}\n"
+        f"🔗 <b>Твоя ссылка:</b>\n<code>{ref_link}</code>\n\n"
+        f"🏆 <b>Топ-3 рефералов:</b>\n<blockquote>{top_text}</blockquote>"
+    )
+    await message.answer(text, parse_mode="HTML")
 @dp.message(Command("quota"))
 @dp.message(Command("limits"))
 async def cmd_quota(message: types.Message):
