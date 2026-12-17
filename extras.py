@@ -14,16 +14,14 @@ from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
-    BufferedInputFile,
     InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery, BufferedInputFile
 )
+from openai import AsyncOpenAI
 
 import config
 from llm_router import router as llm_router
-from openai import AsyncOpenAI
 
 logger = logging.getLogger(__name__)
-poll_ai = AsyncOpenAI(api_key=config.POLLINATIONS_API_KEY or "empty", base_url=config.POLLINATIONS_BASE_URL, timeout=60.0)
 ADMIN_ID = 7516994147
 ADMIN_USERNAME = "idobrynia"
 BOT_LINK = "https://t.me/DonbryiBot"
@@ -31,10 +29,18 @@ BOT_LINK = "https://t.me/DonbryiBot"
 _feed = {}
 _warn = {}
 
+poll_ai = AsyncOpenAI(
+    api_key=getattr(config, "POLLINATIONS_API_KEY", "") or "empty",
+    base_url=getattr(config, "POLLINATIONS_BASE_URL", "https://gen.pollinations.ai/v1"),
+    timeout=60.0,
+)
+
 
 def share_kb(text=""):
     share = f"https://t.me/share/url?url={urllib.parse.quote(BOT_LINK)}&text={urllib.parse.quote((text or 'Глянь, какой бот!')[:120])}"
-    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="📤 Поделиться", url=share)]])
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="📤 Поделиться", url=share)]
+    ])
 
 
 def build_footer(mm, uid, xp_gain=0, provider=None):
@@ -54,7 +60,6 @@ def build_footer(mm, uid, xp_gain=0, provider=None):
     return "<blockquote>" + "\n".join(lines) + "</blockquote>"
 
 
-
 async def broadcast_all(bot, mm, text, exclude_id=None):
     for uid in list(mm.memory.keys()):
         if exclude_id and uid == exclude_id:
@@ -70,13 +75,13 @@ async def send_shop_premium(message: types.Message):
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=f"📩 Написать создателю @{ADMIN_USERNAME}", url=f"https://t.me/{ADMIN_USERNAME}")]
     ])
-    card = html.escape(config.PAYMENT_CARD)
+    card = html.escape(getattr(config, "PAYMENT_CARD", "—"))
     text = (
         "💎 <b>VIP подписка</b>\n\n"
         "<blockquote>"
-        "♾ <b>x2 лимит запросов</b> — вдвое больше дневных\n"
-        "⭐ <b>XP x2</b> — опыт капает в два раза чаще\n"
-        "⚡ <b>Быстрый антифлуд</b> — 0.3 сек вместо 1.5 сек"
+        "♾ <b>x2 лимит запросов</b>\n"
+        "⭐ <b>XP x2</b>\n"
+        "⚡ <b>Антифлуд 0.3с</b> и 30% шанс не тратить запрос"
         "</blockquote>\n\n"
         "📅 <b>Тарифы:</b>\n"
         "<blockquote>"
@@ -85,13 +90,9 @@ async def send_shop_premium(message: types.Message):
         "• 14 дней — <b>180 ₽</b>\n"
         "• 30 дней — <b>300 ₽</b>"
         "</blockquote>\n\n"
-        f"💳 <b>Реквизиты для оплаты:</b>\n<blockquote><code>{card}</code></blockquote>\n"
+        f"💳 <b>Реквизиты:</b>\n<blockquote><code>{card}</code></blockquote>\n"
         "🔔 <b>Как купить:</b>\n"
-        "<blockquote>"
-        "1. Переведи нужную сумму по реквизитам выше\n"
-        "2. Напиши в ЛС создателю: чек + свой ID (узнать: /profile)\n"
-        "3. Создатель активирует VIP в течение пары минут"
-        "</blockquote>"
+        "<blockquote>1. Переведи сумму\n2. Напиши в ЛС @idobrynia: чек + свой ID из /profile\n3. Создатель активирует VIP</blockquote>"
     )
     await message.answer(text, parse_mode="HTML", reply_markup=kb)
 
@@ -100,29 +101,23 @@ async def send_shop_requests(message: types.Message):
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=f"📩 Написать создателю @{ADMIN_USERNAME}", url=f"https://t.me/{ADMIN_USERNAME}")]
     ])
-    card = html.escape(config.PAYMENT_CARD)
+    card = html.escape(getattr(config, "PAYMENT_CARD", "—"))
     text = (
         "⚡ <b>Покупка запросов</b>\n\n"
+        "<blockquote>Цена: <b>0.50 ₽ за 1 запрос</b>\n"
+        "Сохраняются навсегда, тратятся при исчерпании дневного лимита.</blockquote>\n\n"
+        "📦 <b>Пакеты:</b>\n"
         "<blockquote>"
-        "Цена: <b>0.50 ₽ за 1 запрос</b>\n"
-        "Запросы сохраняются навсегда и тратятся, когда заканчивается дневной лимит"
+        "• 5 — <b>2.50 ₽</b>\n"
+        "• 10 — <b>5 ₽</b>\n"
+        "• 30 — <b>15 ₽</b>\n"
+        "• 50 — <b>25 ₽</b>\n"
+        "• 100 — <b>50 ₽</b>\n"
+        "• или любое количество по 0.50 ₽/шт"
         "</blockquote>\n\n"
-        "📦 <b>Готовые пакеты:</b>\n"
-        "<blockquote>"
-        "• 5 запросов — <b>2.50 ₽</b>\n"
-        "• 10 запросов — <b>5 ₽</b>\n"
-        "• 30 запросов — <b>15 ₽</b>\n"
-        "• 50 запросов — <b>25 ₽</b>\n"
-        "• 100 запросов — <b>50 ₽</b>\n"
-        "• Или <b>любое своё количество</b> по 0.50 ₽/шт."
-        "</blockquote>\n\n"
-        f"💳 <b>Реквизиты для оплаты:</b>\n<blockquote><code>{card}</code></blockquote>\n"
+        f"💳 <b>Реквизиты:</b>\n<blockquote><code>{card}</code></blockquote>\n"
         "🔔 <b>Как купить:</b>\n"
-        "<blockquote>"
-        "1. Переведи сумму по реквизитам\n"
-        "2. Напиши в ЛС создателю: чек + свой ID и сколько запросов нужно\n"
-        "3. Создатель начислит запросы в пару кликов"
-        "</blockquote>"
+        "<blockquote>1. Переведи сумму\n2. Напиши @idobrynia: чек + ID + сколько запросов\n3. Создатель начислит</blockquote>"
     )
     await message.answer(text, parse_mode="HTML", reply_markup=kb)
 
@@ -133,30 +128,12 @@ async def start_pic_flow(message: types.Message):
         [InlineKeyboardButton(text="📱 Вертикаль 1024×1792", callback_data="picsz:1024x1792")],
         [InlineKeyboardButton(text="🖥 Горизонт 1792×1024", callback_data="picsz:1792x1024")],
     ])
-    lib = mm.get_prompt_library() if hasattr(mm, 'get_prompt_library') else []
-    if lib:
-        rows = [[InlineKeyboardButton(text=p["title"][:25], callback_data=f"piclib:{p['prompt'][:80]}")] for p in lib[:5]]
-        kb2 = InlineKeyboardMarkup(inline_keyboard=kb.inline_keyboard + rows)
-        await message.answer("🎨 <b>Выбери размер или готовый промпт:</b>", reply_markup=kb2, parse_mode="HTML")
-    else:
-        await message.answer("🎨 <b>Выбери размер картинки:</b>", reply_markup=kb, parse_mode="HTML")
+    await message.answer("🎨 <b>Выбери размер картинки:</b>", reply_markup=kb, parse_mode="HTML")
 
 
-class ExtrasStates(StatesGroup):
-    pic_wait = State()
-
-
-import html as html_lib
-
-
-def strip_tags(html_text: str) -> str:
+async def send_animated(message, html_text, reply_markup=None, delay=0.4, steps=5):
     plain = re.sub(r'<[^>]+>', '', html_text or '')
-    return html_lib.unescape(plain)
-
-
-async def send_animated(message, html_text: str, reply_markup=None, delay: float = 0.4, steps: int = 5):
-    """Отправляет сообщение с эффектом печати букв."""
-    plain = strip_tags(html_text)
+    plain = html.unescape(plain)
     if not plain.strip():
         return await message.answer(html_text, parse_mode="HTML", reply_markup=reply_markup)
     if len(plain) <= 90:
@@ -164,7 +141,6 @@ async def send_animated(message, html_text: str, reply_markup=None, delay: float
             return await message.answer(html_text, parse_mode="HTML", reply_markup=reply_markup)
         except Exception:
             return await message.answer(plain, reply_markup=reply_markup)
-
     steps = max(2, min(steps, 7))
     first_len = max(1, len(plain) // (steps + 1))
     sent = await message.answer(plain[:first_len])
@@ -190,7 +166,12 @@ async def send_animated(message, html_text: str, reply_markup=None, delay: float
     return sent
 
 
+class ExtrasStates(StatesGroup):
+    pic_wait = State()
+
+
 def register_extras(dp, bot, mm, ai):
+
     class FloodMiddleware(BaseMiddleware):
         async def __call__(self, handler, event, data):
             if isinstance(event, types.Message) and event.from_user:
@@ -237,7 +218,7 @@ def register_extras(dp, bot, mm, ai):
         uid = message.from_user.id
         if not mm.check_and_increment_limit(uid):
             await message.answer(
-                "⚠️ <b>Лимит исчерпан!</b>\n<blockquote>Крути рулетку 🎰, купи запросы ⚡ или позови друзей (/profile).</blockquote>",
+                "⚠️ <b>Лимит исчерпан!</b>\n<blockquote>Крути рулетку 🎰 или купи запросы ⚡.</blockquote>",
                 parse_mode="HTML"
             )
             return
@@ -283,18 +264,12 @@ def register_extras(dp, bot, mm, ai):
             [InlineKeyboardButton(text="🌆 Киберпанк", callback_data="picst:cyberpunk"),
              InlineKeyboardButton(text="🎨 Арт", callback_data="picst:art")],
         ])
-        await cb.message.edit_text(f"📐 Размер: <b>{d['pic_size']}</b>\nВыбери стиль:", reply_markup=kb, parse_mode="HTML")
+        await cb.message.edit_text(
+            f"📐 Размер: <b>{d['pic_size']}</b>\nВыбери стиль:",
+            reply_markup=kb, parse_mode="HTML"
+        )
         await cb.answer()
 
-
-    @dp.callback_query(F.data.startswith("piclib:"))
-    async def on_piclib(cb: CallbackQuery, state: FSMContext):
-        prompt = cb.data.split(":", 1)[1]
-        d = mm.get_user_data(cb.from_user.id)
-        d["pic_prompt_hint"] = prompt
-        await cb.message.edit_text(f"🎨 Промпт: <b>{html.escape(prompt)}</b>\n<blockquote>Напиши, что дополнить, или отправь это же.</blockquote>", parse_mode="HTML")
-        await state.set_state(ExtrasStates.pic_wait)
-        await cb.answer()
     @dp.callback_query(F.data.startswith("picst:"))
     async def on_picst(cb: CallbackQuery, state: FSMContext):
         d = mm.get_user_data(cb.from_user.id)
@@ -302,8 +277,7 @@ def register_extras(dp, bot, mm, ai):
         mm.save_memory()
         await cb.message.edit_text(
             f"🎨 Готово!\n<blockquote>Размер: <b>{d['pic_size']}</b>\nСтиль: <b>{d['pic_style']}</b></blockquote>\nТеперь напиши, что нарисовать.",
-            reply_markup=None,
-            parse_mode="HTML"
+            reply_markup=None, parse_mode="HTML"
         )
         await state.set_state(ExtrasStates.pic_wait)
         await cb.answer()
@@ -313,7 +287,10 @@ def register_extras(dp, bot, mm, ai):
         await state.clear()
         uid = message.from_user.id
         if not mm.check_and_increment_limit(uid):
-            await message.answer("⚠️ <b>Лимит исчерпан!</b>\n<blockquote>Крути рулетку 🎰 или купи запросы ⚡.</blockquote>", parse_mode="HTML")
+            await message.answer(
+                "⚠️ <b>Лимит исчерпан!</b>\n<blockquote>Крути рулетку 🎰 или купи запросы ⚡.</blockquote>",
+                parse_mode="HTML"
+            )
             return
         d = mm.get_user_data(uid)
         prompt = message.text
@@ -381,62 +358,47 @@ def register_extras(dp, bot, mm, ai):
         except Exception as e:
             await status.edit_text(f"😔 Не вышло: {e}")
 
-@dp.message(F.voice) 
-async def on_voice(message: types.Message):
-    uid = message.from_user.id
-
-    if not mm.check_and_increment_limit(uid):
-        await message.answer(
-            "⚠️ <b>Лимит исчерпан!</b>\n<blockquote>Крути рулетку 🎰, купи запросы ⚡ или позови друзей (/profile).</blockquote>",
-            parse_mode="HTML",
-        )
-        return
-
-    token = os.environ.get("HF_TOKEN")
-    if not token:
-        await message.answer(
-            "🎤 <b>Голосовые сейчас на паузе</b>\n<blockquote>Функция временно отключена создателем.</blockquote>",
-            parse_mode="HTML",
-        )
-        return
-
-    if not message.voice:
-        await message.answer("🎤 <b>Похоже, это не голосовое.</b>", parse_mode="HTML")
-        return
-
-    try:
-        file = await bot.get_file(message.voice.file_id)
-        fb = await bot.download_file(file.file_path)
-        data = fb.read()
-
-        async with aiohttp.ClientSession() as s:
-            async with s.post(
-                "https://api-inference.huggingface.co/models/openai/whisper-large-v3",
-                headers={"Authorization": f"Bearer {token}", "Content-Type": "audio/ogg"},
-                data=data,
-                timeout=60,
-            ) as r:
-                res = await r.json()
-
-        text = res.get("text") if isinstance(res, dict) else None
-        if not text:
-            raise Exception(str(res)[:200])
-
-        answer, provider = await llm_router.chat(
-            [
+    @dp.message(F.voice)
+    async def on_voice(message: types.Message):
+        uid = message.from_user.id
+        if not mm.check_and_increment_limit(uid):
+            await message.answer(
+                "⚠️ <b>Лимит исчерпан!</b>\n<blockquote>Крути рулетку 🎰 или купи запросы ⚡.</blockquote>",
+                parse_mode="HTML"
+            )
+            return
+        token = os.environ.get("HF_TOKEN")
+        if not token:
+            await message.answer(
+                "🎤 <b>Голосовые сейчас на паузе</b>\n<blockquote>Функция временно отключена создателем.</blockquote>",
+                parse_mode="HTML"
+            )
+            return
+        try:
+            file = await bot.get_file(message.voice.file_id)
+            fb = await bot.download_file(file.file_path)
+            data = fb.read()
+            async with aiohttp.ClientSession() as s:
+                async with s.post(
+                    "https://api-inference.huggingface.co/models/openai/whisper-large-v3",
+                    headers={"Authorization": f"Bearer {token}", "Content-Type": "audio/ogg"},
+                    data=data, timeout=60
+                ) as r:
+                    res = await r.json()
+            text = res.get("text") if isinstance(res, dict) else None
+            if not text:
+                raise Exception(str(res)[:200])
+            answer, provider = await llm_router.chat([
                 {"role": "system", "content": "Ты — Добрый, токсичный и дерзкий. Ответь ОЧЕНЬ коротко (1-2 предложения), с юмором, строго по теме."},
-                {"role": "user", "content": text},
-            ],
-            max_tokens=500,
-        )
+                {"role": "user", "content": text}
+            ], max_tokens=500)
+            xp_gain = mm.maybe_add_xp(uid)
+            footer = build_footer(mm, uid, xp_gain, provider)
+            await send_animated(
+                message,
+                f"🎤 <i>«{html.escape(text[:200])}»</i>\n<blockquote>{answer}</blockquote>\n{footer}"
+            )
+        except Exception as e:
+            await message.answer(f"😔 Не смог разобрать голос: {e}")
 
-        xp_gain = mm.maybe_add_xp(uid)
-        footer = build_footer(mm, uid, xp_gain, provider)
-
-        await send_animated(
-            message,
-            f"🎤 <i>«{html.escape(text[:200])}»</i>\n<blockquote>{answer}</blockquote>\n{footer}",
-        )
-    except Exception as e:
-        await message.answer(f"😔 Не смог разобрать голос: {e}", parse_mode="HTML")
     logger.info("✅ Extras загружены: магазин, антифлуд, XP 25%, /pic, /read, голосовые")
