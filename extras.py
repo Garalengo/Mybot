@@ -28,6 +28,7 @@ BOT_LINK = "https://t.me/DonbryiBot"
 
 _feed = {}
 _warn = {}
+_pic_key_dead_until = 0
 
 poll_ai = AsyncOpenAI(
     api_key=getattr(config, "POLLINATIONS_API_KEY", "") or "empty",
@@ -284,6 +285,7 @@ def register_extras(dp, bot, mm, ai):
 
     @dp.message(ExtrasStates.pic_wait, F.text)
     async def on_pic_prompt(message: types.Message, state: FSMContext):
+        global _pic_key_dead_until
         await state.clear()
         uid = message.from_user.id
         if not mm.check_and_increment_limit(uid):
@@ -296,15 +298,15 @@ def register_extras(dp, bot, mm, ai):
         prompt = message.text
         status = await message.answer("🎨 Рисую...")
 
-        # Только перевод, без обогащения и без изменения смысла
         try:
             trans = await poll_ai.chat.completions.create(
                 model=config.POLLINATIONS_MODEL,
                 messages=[{"role": "user", "content": (
-                    "Translate to English ONLY. Do not add any extra words, tags, styles or descriptions. "
-                    "Return ONLY the translated text, no quotes. Text: " + prompt
+                    "Translate to English ONLY. Keep proper names, anime titles and character names "
+                    "(e.g. Escanor, Attack on Titan, Colossal Titan) in original. "
+                    "Return ONLY the translated text, no quotes, no explanations. Text: " + prompt
                 )}],
-                max_completion_tokens=120
+                max_completion_tokens=150
             )
             english_prompt = trans.choices[0].message.content.strip()
         except Exception:
@@ -319,22 +321,17 @@ def register_extras(dp, bot, mm, ai):
             "photo": "flux-realism",
             "anime": "flux-anime",
             "cyberpunk": "flux",
-            "art": "flux"
+            "art": "flux-anime"
         }.get(d.get("pic_style", "photo"), "flux")
 
-        base_params = {
-            "width": w,
-            "height": h,
-            "model": style_model,
-            "nologo": "true",
-            "negative_prompt": "blurry, low quality, worst quality, deformed hands, extra fingers, text, watermark",
-            "guidance_scale": "7.5",
-            "safe": "false",
-            "seed": str(random.randint(1, 999999)),
-        }
-
-        async def _fetch_image(use_key: bool):
-            params = dict(base_params)
+        async def fetch(use_key: bool, model: str):
+            params = {
+                "width": w, "height": h,
+                "model": model,
+                "seed": str(random.randint(1, 999999)),
+            }
+            if use_key:
+                params["nologo"] = "true"
             qs = "&".join([f"{k}={v}" for k, v in params.items()])
             url = f"https://image.pollinations.ai/prompt/{urllib.parse.quote(english_prompt)}?{qs}"
             headers = {}
@@ -349,38 +346,41 @@ def register_extras(dp, bot, mm, ai):
                     return await r.read()
 
         data = None
-        used_key = True
-        try:
-            data = await _fetch_image(True)
-        except Exception as e:
-            if "402" in str(e) or "429" in str(e):
-                used_key = False
-                try:
-                    data = await _fetch_image(False)
-                except Exception as e2:
-                    await status.edit_text(f"😔 Не вышло: {e2}")
+        used_key = False
+        actual_model = style_model
+
+        if time.time() >= _pic_key_dead_until:
+            try:
+                data = await fetch(True, style_model)
+                used_key = True
+            except Exception as e:
+                if any(x in str(e) for x in ("402", "429", "401")):
+                    _pic_key_dead_until = time.time() + 600
+                    used_key = False
+                else:
+                    await status.edit_text(f"😔 Не вышло: {e}")
                     return
-            else:
-                await status.edit_text(f"😔 Не вышло: {e}")
+
+        if data is None:
+            try:
+                actual_model = "flux"
+                data = await fetch(False, actual_model)
+                used_key = False
+            except Exception as e2:
+                await status.edit_text("😔 Лимит картинок. Подожди 45 сек и попробуй снова.")
                 return
 
-        try:
-            photo = BufferedInputFile(data, filename="pic.jpg")
-            if not used_key:
-                await status.edit_text("📥 Готово! (анонимный доступ)")
-            else:
-                await status.edit_text("📥 Готово!")
-            d["xp"] = d.get("xp", 0) + 5
-            mm.save_memory()
-            footer = build_footer(mm, uid, 5)
-            await message.answer_photo(
-                photo=photo,
-                caption=f"🎨 <b>{html.escape(prompt[:150])}</b>\n<blockquote>Размер: {w}×{h} | Стиль: {d.get('pic_style')} | Модель: {style_model}</blockquote>\n{footer}",
-                reply_markup=share_kb(prompt),
-                parse_mode="HTML"
-            )
-        except Exception as e:
-            await status.edit_text(f"😔 Не вышло: {e}")
+        photo = BufferedInputFile(data, filename="pic.jpg")
+        await status.edit_text("📥 Готово!" if used_key else "📥 Готово! (анонимный доступ)")
+        d["xp"] = d.get("xp", 0) + 5
+        mm.save_memory()
+        footer = build_footer(mm, uid, 5)
+        await message.answer_photo(
+            photo=photo,
+            caption=f"🎨 <b>{html.escape(prompt[:150])}</b>\n<blockquote>Размер: {w}×{h} | Стиль: {d.get('pic_style')} | Модель: {actual_model}</blockquote>\n{footer}",
+            reply_markup=share_kb(prompt),
+            parse_mode="HTML"
+        )
 
     @dp.message(F.voice)
     async def on_voice(message: types.Message):
