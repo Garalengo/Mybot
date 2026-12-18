@@ -74,23 +74,22 @@ class LLMRouter:
             return out
         return messages
 
-    def _is_refusal(self, text):
-        low = (text or "").lower()
-        markers = ("i'm sorry", "i can’t help", "i can't help", "не могу помочь", "sorry, but i can't", "can't assist with")
-        return any(x in low for x in markers)
-
     async def _try_model(self, name, model, messages, max_tokens, vision=False):
         client = self.clients[name]
         msgs = self._prepare_messages(name, messages, vision)
         extra = {}
         mt = max_tokens
+
         if name == "groq":
             if "gpt-oss" in model:
                 extra["reasoning_effort"] = "low"
                 extra["include_reasoning"] = False
-                mt = max(mt, 1000)
+                mt = max(mt, 2000)
             else:
                 mt = max(mt, 500)
+        elif name == "gemini":
+            mt = max(mt, 1000)
+
         response = await client.chat.completions.create(
             model=model,
             messages=msgs,
@@ -100,18 +99,7 @@ class LLMRouter:
         text = response.choices[0].message.content
         if not text or not text.strip():
             raise Exception("empty response")
-        if name == "groq" and self._is_refusal(text):
-            raise Exception("model refusal")
         self.last_model = model
-        try:
-            raw = getattr(response, "_raw_response", None)
-            if raw is not None and hasattr(raw, "headers"):
-                rem_t = raw.headers.get("x-ratelimit-remaining-tokens")
-                rem_r = raw.headers.get("x-ratelimit-remaining-requests")
-                if rem_t or rem_r:
-                    logger.info(f"LLM {name} лимиты: tokens_left={rem_t}, requests_left={rem_r}")
-        except Exception:
-            pass
         return text
 
     async def _try(self, name, messages, max_tokens, vision=False):
@@ -131,9 +119,8 @@ class LLMRouter:
                     self._set_cooldown(name, 600)
                     raise
                 if status == 429 or "rate limit" in s:
-                    self._set_cooldown(name, 60 if name == "gemini" else 30)
+                    self._set_cooldown(name, 30 if name == "groq" else 60)
                     raise
-                # 404/400/empty/refusal — пробуем следующую модель этого же провайдера
                 continue
         self._set_cooldown(name, 15)
         raise last_err or Exception(f"{name}: все модели недоступны")
@@ -180,7 +167,6 @@ class LLMRouter:
             if not self._is_available(name):
                 continue
             models = self.models[name]
-            # Для стриминга Groq предпочитаем не-reasoning модель, если есть
             if name == "groq":
                 non_reason = [m for m in models if "gpt-oss" not in m]
                 if non_reason:
@@ -194,9 +180,11 @@ class LLMRouter:
                     if name == "groq" and "gpt-oss" in model:
                         extra["reasoning_effort"] = "low"
                         extra["include_reasoning"] = False
-                        mt = max(mt, 1000)
+                        mt = max(mt, 2000)
                     elif name == "groq":
                         mt = max(mt, 500)
+                    elif name == "gemini":
+                        mt = max(mt, 1000)
                     resp = await client.chat.completions.create(
                         model=model,
                         messages=msgs,
@@ -218,10 +206,9 @@ class LLMRouter:
                         self._set_cooldown(name, 600)
                         break
                     if status == 429:
-                        self._set_cooldown(name, 60 if name == "gemini" else 30)
+                        self._set_cooldown(name, 30 if name == "groq" else 60)
                         break
                     continue
-        # если стрим не сработал — пробуем обычный chat
         text, name = await self.chat(messages, max_tokens=max(max_tokens, 1000), prefer=prefer, vision=vision)
         async def _gen_single():
             yield text
