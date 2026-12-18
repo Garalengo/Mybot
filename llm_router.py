@@ -33,12 +33,13 @@ class LLMRouter:
 
         groq_main = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
         groq_models = [groq_main]
-        if groq_main != "llama-3.3-70b-versatile":
-            groq_models.append("llama-3.3-70b-versatile")
+        for m in ("llama-3.1-8b-instant", "llama-3.3-70b-versatile"):
+            if m not in groq_models:
+                groq_models.append(m)
 
         gemini_main = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
         gemini_models = [gemini_main]
-        for m in ("gemini-flash-latest", "gemini-2.0-flash"):
+        for m in ("gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.0-flash"):
             if m not in gemini_models:
                 gemini_models.append(m)
 
@@ -87,7 +88,7 @@ class LLMRouter:
             if "gpt-oss" in model:
                 extra["reasoning_effort"] = "low"
                 extra["include_reasoning"] = False
-                mt = max(mt, 2000)
+                mt = max(mt, 1000)
             else:
                 mt = max(mt, 500)
         response = await client.chat.completions.create(
@@ -102,6 +103,15 @@ class LLMRouter:
         if name == "groq" and self._is_refusal(text):
             raise Exception("model refusal")
         self.last_model = model
+        try:
+            raw = getattr(response, "_raw_response", None)
+            if raw is not None and hasattr(raw, "headers"):
+                rem_t = raw.headers.get("x-ratelimit-remaining-tokens")
+                rem_r = raw.headers.get("x-ratelimit-remaining-requests")
+                if rem_t or rem_r:
+                    logger.info(f"LLM {name} лимиты: tokens_left={rem_t}, requests_left={rem_r}")
+        except Exception:
+            pass
         return text
 
     async def _try(self, name, messages, max_tokens, vision=False):
@@ -121,7 +131,7 @@ class LLMRouter:
                     self._set_cooldown(name, 600)
                     raise
                 if status == 429 or "rate limit" in s:
-                    self._set_cooldown(name, 30)
+                    self._set_cooldown(name, 60 if name == "gemini" else 30)
                     raise
                 # 404/400/empty/refusal — пробуем следующую модель этого же провайдера
                 continue
@@ -184,7 +194,7 @@ class LLMRouter:
                     if name == "groq" and "gpt-oss" in model:
                         extra["reasoning_effort"] = "low"
                         extra["include_reasoning"] = False
-                        mt = max(mt, 2000)
+                        mt = max(mt, 1000)
                     elif name == "groq":
                         mt = max(mt, 500)
                     resp = await client.chat.completions.create(
@@ -208,7 +218,7 @@ class LLMRouter:
                         self._set_cooldown(name, 600)
                         break
                     if status == 429:
-                        self._set_cooldown(name, 30)
+                        self._set_cooldown(name, 60 if name == "gemini" else 30)
                         break
                     continue
         # если стрим не сработал — пробуем обычный chat

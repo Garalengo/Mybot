@@ -736,7 +736,7 @@ async def handle_message(message: types.Message, state: FSMContext):
     try:
         system_prompt = get_toxic_prompt(user_id)
         memory_manager.ensure_active_topic(user_id, first_text=user_message)
-        history = memory_manager.get_topic_history(user_id)
+        history = memory_manager.get_topic_history(user_id, limit=3)
         messages = [{"role": "system", "content": system_prompt}]
         messages.extend(history)
         messages.append({"role": "user", "content": user_message})
