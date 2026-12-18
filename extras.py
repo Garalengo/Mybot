@@ -301,7 +301,7 @@ def register_extras(dp, bot, mm, ai):
             answer, provider = await llm_router.chat([
                 {"role": "system", "content": "Ты — Добрый. Перескажи статью ОЧЕНЬ кратко (2-3 пункта, до 4 предложений), с сарказмом, выделяй **важное**. Без ### и длинных списков."},
                 {"role": "user", "content": f"Ссылка: {url}\n\nТекст:\n{text}"}
-            ], max_tokens=800)
+            ], max_tokens=800, prefer=(mm.get_setting("preferred_provider") or None))
             _think_ms = int((time.time() - _t0) * 1000)
             xp_gain = mm.maybe_add_xp(uid)
             footer = build_footer(mm, uid, xp_gain, provider, think_ms=_think_ms)
@@ -487,7 +487,7 @@ def register_extras(dp, bot, mm, ai):
             answer, provider = await llm_router.chat([
                 {"role": "system", "content": "Ты — Добрый, токсичный и дерзкий. Ответь ОЧЕНЬ коротко (1-2 предложения), с юмором, строго по теме."},
                 {"role": "user", "content": text}
-            ], max_tokens=500)
+            ], max_tokens=500, prefer=(mm.get_setting("preferred_provider") or None))
             _think_ms = int((time.time() - _t0) * 1000)
             xp_gain = mm.maybe_add_xp(uid)
             footer = build_footer(mm, uid, xp_gain, provider, think_ms=_think_ms)

@@ -45,6 +45,7 @@ def _home_kb():
          InlineKeyboardButton(text="📢 Рассылки", callback_data="adm:broadcast")],
         [InlineKeyboardButton(text="🧪 Диагностика", callback_data="adm:diag"),
          InlineKeyboardButton(text="🧠 Промпт / Модель", callback_data="adm:ai")],
+        [InlineKeyboardButton(text="🎛 Провайдер", callback_data="adm:provider")],
         [InlineKeyboardButton(text="💾 Бэкапы", callback_data="adm:backups"),
          InlineKeyboardButton(text="🔍 Поиск / Модерация", callback_data="adm:search")],
         [InlineKeyboardButton(text="👮 Роли", callback_data="adm:roles"),
@@ -427,6 +428,8 @@ def register_admin(dp, bot, mm, ai):
             st = "🟢 ок" if left <= 0 else f"🟡 кулдаун {left}с"
             fails = llm_router.fail_count.get(k, 0)
             lines.append(f"• <b>{k}</b> — {st} (fails: {fails})")
+        pref = mm.get_setting("preferred_provider") or "auto"
+        lines.append(f"🎛 Выбор: <b>{pref}</b>")
         await cb.message.edit_text("📡 <b>Статус провайдеров</b>\n<blockquote>" + "\n".join(lines) + "</blockquote>", reply_markup=_back(), parse_mode="HTML")
         await cb.answer()
 

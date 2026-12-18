@@ -24,6 +24,7 @@ from memory import MemoryManager
 from llm_router import router as llm_router
 from admin_panel import register_admin
 from admin_panel2 import register_admin2
+from provider_admin import register_provider_admin
 from advanced import register_advanced, adv_contains_stopword, adv_check_automute, adv_track_event
 from extras import (
     register_extras, send_shop_premium, send_shop_requests,
@@ -640,7 +641,7 @@ async def handle_photo(message: types.Message, state: FSMContext):
             ]}
         ]
         _ph_t0 = time.time()
-        answer, provider = await llm_router.chat(messages, max_tokens=2000, vision=True)
+        answer, provider = await llm_router.chat(messages, max_tokens=2000, vision=True, prefer=(memory_manager.get_setting("preferred_provider") or None))
         _ph_think_ms = int((time.time() - _ph_t0) * 1000)
         xp_gain = memory_manager.maybe_add_xp(user_id)
         footer = build_footer(memory_manager, user_id, xp_gain, provider, think_ms=_ph_think_ms)
@@ -743,7 +744,7 @@ async def handle_message(message: types.Message, state: FSMContext):
 
         _hm_t0 = time.time()
         _hm_first = None
-        stream, provider = await llm_router.chat_stream(messages, max_tokens=1000)
+        stream, provider = await llm_router.chat_stream(messages, max_tokens=1000, prefer=(memory_manager.get_setting("preferred_provider") or None))
         sent = None
         full = ""
         last_edit = 0
@@ -998,6 +999,7 @@ async def main():
     register_extras(dp, bot, memory_manager, openai_client)
     register_admin(dp, bot, memory_manager, openai_client)
     register_admin2(dp, bot, memory_manager, openai_client)
+    register_provider_admin(dp, memory_manager)
     register_advanced(dp, bot, memory_manager, openai_client)
     try:
         _ov = memory_manager.get_setting("model_override")
