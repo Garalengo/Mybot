@@ -7,6 +7,19 @@ import config
 logger = logging.getLogger(__name__)
 
 
+def _as_list(value, default):
+    if value is None:
+        return list(default)
+    if isinstance(value, (list, tuple)):
+        return [str(x) for x in value if str(x).strip()]
+    s = str(value).strip()
+    if not s:
+        return list(default)
+    if "," in s:
+        return [p.strip() for p in s.split(",") if p.strip()]
+    return [s]
+
+
 class LLMRouter:
     def __init__(self):
         groq_key = os.getenv("GROQ_API_KEY") or os.getenv("OPENAI_API_KEY", "")
@@ -31,21 +44,24 @@ class LLMRouter:
             ),
         }
 
-        groq_main = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
-        groq_models = [groq_main]
-
-        gemini_main = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
-        gemini_models = [gemini_main]
-        for m in ("gemini-flash-lite-latest",):
+        groq_models = _as_list(os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"), ["openai/gpt-oss-120b"])
+        gemini_env = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+        gemini_models = _as_list(gemini_env, ["gemini-2.5-flash"])
+        # Защита от ошибочно указанной модели Groq в GEMINI_MODEL
+        gemini_models = [m for m in gemini_models if "gpt-oss" not in m.lower()] or ["gemini-2.5-flash"]
+        for m in ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"):
             if m not in gemini_models:
                 gemini_models.append(m)
 
-        poll_model = os.getenv("POLLINATIONS_MODEL", getattr(config, "POLLINATIONS_MODEL", "openai"))
+        poll_models = _as_list(
+            os.getenv("POLLINATIONS_MODEL", getattr(config, "POLLINATIONS_MODEL", "openai")),
+            ["openai"]
+        )
 
         self.models = {
             "groq": groq_models,
             "gemini": gemini_models,
-            "pollinations": [poll_model],
+            "pollinations": poll_models,
         }
         self.order = ["groq", "gemini", "pollinations"]
         self.cooldown_until = {k: 0.0 for k in self.clients}
@@ -78,7 +94,7 @@ class LLMRouter:
         mt = max_tokens
 
         if name == "groq":
-            if "gpt-oss" in model:
+            if "gpt-oss" in model.lower():
                 extra["reasoning_effort"] = "low"
                 mt = max(mt, 2000)
             else:
@@ -169,7 +185,7 @@ class LLMRouter:
                     msgs = self._prepare_messages(name, messages, vision)
                     extra = {}
                     mt = max_tokens
-                    if name == "groq" and "gpt-oss" in model:
+                    if name == "groq" and "gpt-oss" in model.lower():
                         extra["reasoning_effort"] = "low"
                         mt = max(mt, 2000)
                     elif name == "groq":
