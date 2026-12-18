@@ -75,7 +75,12 @@ def build_footer(mm, uid, xp_gain=0, provider=None, think_ms=0, action="chat"):
     if label:
         lines.append(label)
     if provider:
-        emoji = "♊" if provider == "gemini" else "🌸"
+        if provider == "groq":
+            emoji = "⚡"
+        elif provider == "gemini":
+            emoji = "♊"
+        else:
+            emoji = "🌸"
         lines.append(f"{emoji} <i>Ответ: {provider.title()}</i>")
     return "<blockquote>" + "\n".join(lines) + "</blockquote>"
 
