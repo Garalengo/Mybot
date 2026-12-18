@@ -119,7 +119,7 @@ class LLMRouter:
                     self._set_cooldown(name, 600)
                     raise
                 if status == 429 or "rate limit" in s:
-                    self._set_cooldown(name, 30 if name == "groq" else 60)
+                    self._set_cooldown(name, 60 if name == "groq" else 60)
                     raise
                 continue
         self._set_cooldown(name, 15)
@@ -206,7 +206,7 @@ class LLMRouter:
                         self._set_cooldown(name, 600)
                         break
                     if status == 429:
-                        self._set_cooldown(name, 30 if name == "groq" else 60)
+                        self._set_cooldown(name, 60 if name == "groq" else 60)
                         break
                     continue
         text, name = await self.chat(messages, max_tokens=max(max_tokens, 1000), prefer=prefer, vision=vision)
