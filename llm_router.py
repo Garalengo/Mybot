@@ -26,6 +26,8 @@ class LLMRouter:
         }
         self.order = ["groq", "gemini", "pollinations"]
         self.cooldown = {k:0.0 for k in self.clients}
+        self.cooldown_until = self.cooldown
+        self.fail_count = {k: 0 for k in self.clients}
         self.last_model = ""
 
     def _avail(self, n): return time.time() >= self.cooldown[n]
