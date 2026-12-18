@@ -1004,7 +1004,11 @@ async def main():
     try:
         _ov = memory_manager.get_setting("model_override")
         if _ov:
-            llm_router.models["gemini"] = _ov
+            _ovl = str(_ov).lower()
+            if "gemini" in _ovl:
+                llm_router.models["gemini"] = [str(_ov)]
+            elif "gpt-oss" in _ovl or "llama" in _ovl:
+                llm_router.models["groq"] = [str(_ov)]
     except Exception:
         pass
     await bot.delete_webhook(drop_pending_updates=True)
