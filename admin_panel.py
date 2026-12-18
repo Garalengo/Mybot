@@ -382,7 +382,12 @@ def register_admin(dp, bot, mm, ai):
         await cb.message.edit_text("⏳ Проверяю LLM...")
         t0 = time.time()
         try:
-            text, prov = await llm_router.chat([{"role": "user", "content": "Ответь одним словом: OK"}], max_tokens=200)
+            pref = mm.get_setting("preferred_provider") or None
+            text, prov = await llm_router.chat(
+                [{"role": "user", "content": "Ответь одним словом: OK"}],
+                max_tokens=500,
+                prefer=pref
+            )
             ms = int((time.time() - t0) * 1000)
             res = f"✅ Ответ через <b>{prov}</b> за {ms} мс:\n<blockquote>{html.escape((text or '')[:200])}</blockquote>"
         except Exception as e:

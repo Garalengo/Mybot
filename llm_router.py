@@ -21,7 +21,8 @@ class LLMRouter:
             ),
             "gemini": AsyncOpenAI(
                 api_key=gemini_key,
-                base_url=os.getenv("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/"),
+                # ВАЖНО: без завершающего слэша, SDK сам добавит /chat/completions
+                base_url=os.getenv("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai"),
                 timeout=60.0,
             ),
             "pollinations": AsyncOpenAI(
@@ -31,14 +32,13 @@ class LLMRouter:
             ),
         }
 
-        # Groq: только актуальная модель, остальные decommissioned
         groq_main = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
         groq_models = [groq_main]
 
-        # Gemini: чистый список без обрезанных строк
-        gemini_main = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
+        gemini_main = os.getenv("GEMINI_MODEL", "gemini-3-flash-preview")
+        # Всегда список строк, чтобы не итерироваться по символам
         gemini_models = [gemini_main]
-        for m in ("gemini-flash-lite-latest",):
+        for m in ("gemini-flash-latest", "gemini-2.5-flash-lite"):
             if m not in gemini_models:
                 gemini_models.append(m)
 
