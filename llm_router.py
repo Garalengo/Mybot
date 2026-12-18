@@ -31,15 +31,14 @@ class LLMRouter:
             ),
         }
 
+        # Groq: только актуальная модель, остальные decommissioned
         groq_main = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
         groq_models = [groq_main]
-        for m in ("llama-3.1-8b-instant", "llama-3.3-70b-versatile"):
-            if m not in groq_models:
-                groq_models.append(m)
 
+        # Gemini: чистый список без обрезанных строк
         gemini_main = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
         gemini_models = [gemini_main]
-        for m in ("gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.0-flash"):
+        for m in ("gemini-flash-lite-latest",):
             if m not in gemini_models:
                 gemini_models.append(m)
 
@@ -83,7 +82,6 @@ class LLMRouter:
         if name == "groq":
             if "gpt-oss" in model:
                 extra["reasoning_effort"] = "low"
-                extra["include_reasoning"] = False
                 mt = max(mt, 2000)
             else:
                 mt = max(mt, 500)
@@ -167,10 +165,6 @@ class LLMRouter:
             if not self._is_available(name):
                 continue
             models = self.models[name]
-            if name == "groq":
-                non_reason = [m for m in models if "gpt-oss" not in m]
-                if non_reason:
-                    models = non_reason + [m for m in models if m not in non_reason]
             for model in models:
                 try:
                     client = self.clients[name]
@@ -179,7 +173,6 @@ class LLMRouter:
                     mt = max_tokens
                     if name == "groq" and "gpt-oss" in model:
                         extra["reasoning_effort"] = "low"
-                        extra["include_reasoning"] = False
                         mt = max(mt, 2000)
                     elif name == "groq":
                         mt = max(mt, 500)
