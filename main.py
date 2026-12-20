@@ -26,7 +26,8 @@ from admin_panel import register_admin
 from admin_panel2 import register_admin2
 from provider_admin import register_provider_admin
 from features import register_features
-from channel import register_channel, _feature_prompt_mod, action_kb
+from channel import register_channel
+from smart import smart_prefer, smart_max_tokens, record_metric, get_metrics, _feature_prompt_mod, action_kb
 from advanced import register_advanced, adv_contains_stopword, adv_check_automute, adv_track_event
 from extras import (
     register_extras, send_shop_premium, send_shop_requests,
@@ -199,6 +200,16 @@ def build_stats_text() -> str:
     uptime_sec = int(time.time() - START_TIME)
     hours, minutes = uptime_sec // 3600, (uptime_sec % 3600) // 60
 
+    try:
+        _mets = get_metrics(memory_manager)
+        _mlines = []
+        for _p, (_c, _avg) in _mets.items():
+            if _c:
+                _mlines.append(f"{_p}: {_c} запр., ср. {_avg:.0f} мс")
+        metrics_text = "\n".join(_mlines) or "нет данных"
+    except Exception:
+        metrics_text = "—"
+
     return (
         f"📊 <b>Статистика бота</b>\n\n"
         f"<blockquote>"
@@ -210,6 +221,7 @@ def build_stats_text() -> str:
         f"</blockquote>\n\n"
         f"🏆 <b>Топ по рефералам:</b>\n<blockquote>{top_ref_text}</blockquote>\n"
         f"📊 <b>Топ по запросам сегодня:</b>\n<blockquote>{top_today_text}</blockquote>\n"
+        f"📊 <b>Метрики:</b>\n<blockquote>{metrics_text}</blockquote>\n"
         f"⏱ Аптайм: <b>{hours}ч {minutes}м</b>\n"
         f"🤖 Модель: <code>{config.OPENAI_MODEL}</code>"
     )
@@ -643,8 +655,11 @@ async def handle_photo(message: types.Message, state: FSMContext):
             ]}
         ]
         _ph_t0 = time.time()
-        answer, provider = await llm_router.chat(messages, max_tokens=2000, vision=True, prefer=(memory_manager.get_setting("preferred_provider") or None))
+        _pref = smart_prefer(message.caption or "", vision=True)
+        _mt = smart_max_tokens(message.caption or "", vision=True)
+        answer, provider = await llm_router.chat(messages, max_tokens=_mt, vision=True, prefer=_pref)
         _ph_think_ms = int((time.time() - _ph_t0) * 1000)
+        record_metric(memory_manager, provider, _ph_think_ms)
         xp_gain = memory_manager.maybe_add_xp(user_id)
         footer = build_footer(memory_manager, user_id, xp_gain, provider, think_ms=_ph_think_ms)
         await send_animated(message, format_text(answer) + "\n" + footer, reply_markup=action_kb(user_id))
@@ -765,7 +780,9 @@ async def handle_message(message: types.Message, state: FSMContext):
 
         _hm_t0 = time.time()
         _hm_first = None
-        stream, provider = await llm_router.chat_stream(messages, max_tokens=1000, prefer=(memory_manager.get_setting("preferred_provider") or None))
+        _pref = memory_manager.get_setting("preferred_provider") or smart_prefer(user_message)
+        _mt = smart_max_tokens(user_message)
+        stream, provider = await llm_router.chat_stream(messages, max_tokens=_mt, prefer=_pref)
         sent = None
         full = ""
         last_edit = 0
@@ -791,6 +808,7 @@ async def handle_message(message: types.Message, state: FSMContext):
         memory_manager.add_topic_message(user_id, "user", user_message)
         memory_manager.add_topic_message(user_id, "assistant", full)
         _hm_think_ms = int(((_hm_first or time.time()) - _hm_t0) * 1000)
+        record_metric(memory_manager, provider, _hm_think_ms)
         xp_gain = memory_manager.maybe_add_xp(user_id)
         footer = build_footer(memory_manager, user_id, xp_gain, provider, think_ms=_hm_think_ms)
         final = format_text(full) + "\n" + footer

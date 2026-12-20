@@ -323,6 +323,7 @@ def register_extras(dp, bot, mm, ai):
              InlineKeyboardButton(text="🎌 Аниме", callback_data="picst:anime")],
             [InlineKeyboardButton(text="🌆 Киберпанк", callback_data="picst:cyberpunk"),
              InlineKeyboardButton(text="🎨 Арт", callback_data="picst:art")],
+            [InlineKeyboardButton(text="⚡ Быстро", callback_data="picst:fast")],
         ])
         await cb.message.edit_text(
             f"📐 Размер: <b>{d['pic_size']}</b>\nВыбери стиль:",
@@ -368,19 +369,29 @@ def register_extras(dp, bot, mm, ai):
         _pic_t0 = time.time()
         status = await message.answer("🎨 Рисую...")
 
-        try:
-            trans = await poll_ai.chat.completions.create(
-                model=config.POLLINATIONS_MODEL,
-                messages=[{"role": "user", "content": (
-                    "Translate to English ONLY. Keep proper names, anime titles and character names "
-                    "(e.g. Escanor, Attack on Titan, Colossal Titan) in original. "
-                    "Return ONLY the translated text, no quotes, no explanations. Text: " + prompt
-                )}],
-                max_completion_tokens=150
-            )
-            english_prompt = trans.choices[0].message.content.strip()
-        except Exception:
-            english_prompt = prompt
+        import hashlib as _hl
+        _tr_key = f"tr:{_hl.md5(prompt.lower().encode()).hexdigest()}"
+        _cached_tr = mm.cache_get(_tr_key)
+        if _cached_tr:
+            english_prompt = _cached_tr
+        else:
+            try:
+                trans = await poll_ai.chat.completions.create(
+                    model=config.POLLINATIONS_MODEL,
+                    messages=[{"role": "user", "content": (
+                        "Translate to English ONLY. Keep proper names, anime titles and character names "
+                        "(e.g. Escanor, Attack on Titan, Colossal Titan) in original. "
+                        "Return ONLY the translated text, no quotes, no explanations. Text: " + prompt
+                    )}],
+                    max_completion_tokens=150
+                )
+                english_prompt = trans.choices[0].message.content.strip()
+            except Exception:
+                english_prompt = prompt
+            try:
+                mm.cache_set(_tr_key, english_prompt, ttl=86400 * 7)
+            except Exception:
+                pass
 
         try:
             w, h = d.get("pic_size", "1024x1024").split("x")
@@ -391,7 +402,8 @@ def register_extras(dp, bot, mm, ai):
             "photo": "flux-realism",
             "anime": "flux-anime",
             "cyberpunk": "flux",
-            "art": "flux-anime"
+            "art": "flux-anime",
+            "fast": "turbo"
         }.get(d.get("pic_style", "photo"), "flux")
 
         async def fetch(use_key: bool, model: str):
