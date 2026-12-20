@@ -20,13 +20,13 @@ from aiogram.types import (
 from openai import AsyncOpenAI
 
 import config
+from features import register_features, _feature_prompt_mod, action_kb
+from channel import register_channel
 from memory import MemoryManager
 from llm_router import router as llm_router
 from admin_panel import register_admin
 from admin_panel2 import register_admin2
 from provider_admin import register_provider_admin
-from features import register_features
-from channel import register_channel
 from smart import smart_prefer, smart_max_tokens, record_metric, get_metrics, _feature_prompt_mod, action_kb
 from advanced import register_advanced, adv_contains_stopword, adv_check_automute, adv_track_event
 from extras import (
