@@ -61,7 +61,7 @@ def _feature_prompt_mod(base_prompt, user_id, user_text, reply_msg, bot, mm):
 def register_features(dp, bot, mm, ai):
 
     # ===== INLINE =====
-    @dp.inline_handler()
+    @dp.inline_query()
     async def inline_handler(query: types.InlineQuery):
         text = (query.query or "").strip()
         if not text:
