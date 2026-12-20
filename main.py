@@ -24,6 +24,7 @@ from fmt import safe_format
 from smart import smart_prefer, smart_max_tokens, record_metric, get_metrics
 from features import register_features, _feature_prompt_mod, action_kb
 from channel import register_channel
+from game import register_game, update_streak, check_achievements, ACHIEVEMENTS
 from menu_panel import register_menu
 from memory import MemoryManager
 from llm_router import router as llm_router
@@ -358,6 +359,10 @@ async def cmd_profile(message: types.Message):
     extra_line = f"⚡ Доп. запросы: <b>{extra}</b>\n" if extra else ""
 
     top_users = sorted(memory_manager.memory.items(), key=lambda x: x[1].get('referrals', 0), reverse=True)[:3]
+    streak = data.get("streak", 0)
+    streak_line = f"🔥 Стрик: <b>{streak}</b> дней подряд\n" if streak > 0 else ""
+    ach_count = len(data.get("achievements") or [])
+    ach_line = f"🎖 Ачивок: <b>{ach_count}</b>/{len(ACHIEVEMENTS)}\n" if ach_count else ""
     top_text = "\n".join([f"{i+1}. ID {uid} — {d.get('referrals', 0)}" for i, (uid, d) in enumerate(top_users) if d.get('referrals', 0) > 0]) or "Пока пусто, стань первым!"
 
     text = (
@@ -365,6 +370,7 @@ async def cmd_profile(message: types.Message):
         f"<blockquote>"
         f"🏅 Ранг: <b>{rank}</b>\n"
         f"⭐ XP: <b>{prog}/{need_step}</b> (уровень <b>{level}</b>, всего {xp} XP)\n"
+        f"{streak_line}{ach_line}"
         f"{bar} До {level+1} ур.: <b>{need_next} XP</b>\n"
         f"💎 VIP: {prem_text}\n"
         f"👥 Рефералов: <b>{refs}</b> (+{refs * 5} запросов/день)\n"
@@ -670,7 +676,6 @@ async def handle_photo(message: types.Message, state: FSMContext):
         await message.answer("😔 Не могу разглядеть картинку, глаза сломались.")
 
 
-@dp.message(F.text & ~F.text.startswith("/"), StateFilter(None))
 async def handle_message(message: types.Message, state: FSMContext):
     user_id = message.from_user.id
 
@@ -1055,15 +1060,25 @@ async def main():
     register_features(dp, bot, memory_manager, openai_client)
     register_channel(dp, bot, memory_manager, openai_client)
     register_menu(dp, bot, memory_manager, openai_client)
+    register_game(dp, bot, memory_manager, openai_client)
+    dp.message.register(handle_message, F.text & ~F.text.startswith("/"), StateFilter(None))
     register_advanced(dp, bot, memory_manager, openai_client)
     try:
         _ov = memory_manager.get_setting("model_override")
+        KNOWN_GEMINI = ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest")
+        KNOWN_GROQ = ("openai/gpt-oss-120b", "llama-3.1-8b-instant", "llama-3.3-70b-versatile")
         if _ov:
             _ovl = str(_ov).lower()
             if "gemini" in _ovl:
-                llm_router.models["gemini"] = [str(_ov)]
+                if str(_ov) in KNOWN_GEMINI:
+                    llm_router.models["gemini"] = [str(_ov)]
+                else:
+                    memory_manager.set_setting("model_override", "")
             elif "gpt-oss" in _ovl or "llama" in _ovl:
-                llm_router.models["groq"] = [str(_ov)]
+                if str(_ov) in KNOWN_GROQ:
+                    llm_router.models["groq"] = [str(_ov)]
+                else:
+                    memory_manager.set_setting("model_override", "")
     except Exception:
         pass
     await bot.delete_webhook(drop_pending_updates=True)

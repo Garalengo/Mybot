@@ -11,10 +11,9 @@ def _menu_kb(is_admin: bool):
     rows = [
         [InlineKeyboardButton(text="💎 Купить VIP", callback_data="menu:vip"),
          InlineKeyboardButton(text="⚡ Купить запросы", callback_data="menu:req")],
-        [InlineKeyboardButton(text="🆘 Поддержка", callback_data="menu:support"),
-         InlineKeyboardButton(text="⚙️ Настройки", callback_data="menu:settings")],
-        [InlineKeyboardButton(text="🧠 Темы", callback_data="menu:topics"),
-         InlineKeyboardButton(text="🧹 Очистить историю", callback_data="menu:reset")],
+        [InlineKeyboardButton(text="⚙️ Настройки", callback_data="menu:settings"),
+         InlineKeyboardButton(text="🧠 Темы", callback_data="menu:topics")],
+        [InlineKeyboardButton(text="🧹 Очистить историю", callback_data="menu:reset")],
     ]
     if is_admin:
         rows.append([

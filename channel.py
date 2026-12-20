@@ -95,7 +95,7 @@ async def _make_ai_post(mm, topic: str) -> str:
     text, _ = await llm_router.chat([
         {"role": "system", "content": sys_prompt},
         {"role": "user", "content": f"Тема: {topic}"}
-    ], max_tokens=1500, prefer=(mm.get_setting("preferred_provider") or None))
+    ], max_tokens=1500)
     return text
 
 

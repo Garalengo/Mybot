@@ -14,7 +14,6 @@ async def gemini_image(prompt: str):
         return None
     models = [
         "gemini-2.5-flash-image",
-        "gemini-2.5-flash-image-preview",
         "gemini-2.0-flash-preview-image-generation",
     ]
     for model in models:
@@ -26,7 +25,7 @@ async def gemini_image(prompt: str):
         headers = {"x-goog-api-key": key, "Content-Type": "application/json"}
         try:
             async with aiohttp.ClientSession() as s:
-                async with s.post(url, json=payload, headers=headers, timeout=120) as r:
+                async with s.post(url, json=payload, headers=headers, timeout=20) as r:
                     if r.status != 200:
                         logger.warning(f"gemini image {model}: HTTP {r.status}")
                         continue
@@ -53,14 +52,14 @@ async def pollinations_image(prompt: str, model="flux", width=1024, height=1024)
     if key:
         try:
             async with aiohttp.ClientSession() as s:
-                async with s.get(url, headers={"Authorization": f"Bearer {key}"}, timeout=90) as r:
+                async with s.get(url, headers={"Authorization": f"Bearer {key}"}, timeout=60) as r:
                     if r.status == 200:
                         return await r.read()
         except Exception as e:
-            logger.warning(f"pollinations image err: {e}")
+            logger.warning(f"pollinations key err: {e}")
     try:
         async with aiohttp.ClientSession() as s:
-            async with s.get(url, timeout=90) as r:
+            async with s.get(url, timeout=60) as r:
                 if r.status == 200:
                     return await r.read()
     except Exception as e:
@@ -69,7 +68,9 @@ async def pollinations_image(prompt: str, model="flux", width=1024, height=1024)
 
 
 async def generate_image(prompt: str, model: str = "flux", width=1024, height=1024):
-    img = await gemini_image(prompt)
+    # Сначала Pollinations — быстро и надёжно
+    img = await pollinations_image(prompt, model=model, width=width, height=height)
     if img:
         return img
-    return await pollinations_image(prompt, model=model, width=width, height=height)
+    # Если Pollinations не ответил — Gemini image как fallback
+    return await gemini_image(prompt)

@@ -49,7 +49,8 @@ class MemoryManager:
             "premium_until": None, "last_spin_date": "",
             "xp": 0, "pic_size": "1024x1024", "pic_style": "photo",
             "bonus_requests": 0, "extra_requests": 0,
-            "topics": [], "active_topic": None
+            "topics": [], "active_topic": None,
+            "achievements": [], "streak": 0, "last_streak_date": ""
         }
         if user_id not in self.memory:
             self.memory[user_id] = dict(defaults)
