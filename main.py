@@ -25,7 +25,8 @@ from llm_router import router as llm_router
 from admin_panel import register_admin
 from admin_panel2 import register_admin2
 from provider_admin import register_provider_admin
-from features import register_features, _feature_prompt_mod, action_kb
+from features import register_features
+from channel import register_channel, _feature_prompt_mod, action_kb
 from advanced import register_advanced, adv_contains_stopword, adv_check_automute, adv_track_event
 from extras import (
     register_extras, send_shop_premium, send_shop_requests,
@@ -1033,6 +1034,7 @@ async def main():
     register_admin2(dp, bot, memory_manager, openai_client)
     register_provider_admin(dp, memory_manager)
     register_features(dp, bot, memory_manager, openai_client)
+    register_channel(dp, bot, memory_manager, openai_client)
     register_advanced(dp, bot, memory_manager, openai_client)
     try:
         _ov = memory_manager.get_setting("model_override")
