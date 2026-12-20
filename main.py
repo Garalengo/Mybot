@@ -795,11 +795,17 @@ async def handle_message(message: types.Message, state: FSMContext):
         final = format_text(full) + "\n" + footer
         if sent:
             try:
-                await sent.edit_text(final, parse_mode="HTML")
+                await sent.edit_text(final, parse_mode="HTML", reply_markup=action_kb(user_id))
             except Exception:
-                await message.answer(final, parse_mode="HTML")
+                await message.answer(final, parse_mode="HTML", reply_markup=action_kb(user_id))
         else:
-            await message.answer(final, parse_mode="HTML")
+            await message.answer(final, parse_mode="HTML", reply_markup=action_kb(user_id))
+        try:
+            memory_manager.set_last_response(user_id, user_message, full)
+            if _cache_key:
+                memory_manager.cache_set(_cache_key, f"{full}|||{provider}", ttl=3600)
+        except Exception:
+            pass
     except Exception as e:
         logger.error(f"Ошибка: {e}", exc_info=True)
         await message.answer("😔 Че-то у меня башня перегрелась. Попробуй позже.")
