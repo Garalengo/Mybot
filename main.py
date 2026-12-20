@@ -25,6 +25,7 @@ from llm_router import router as llm_router
 from admin_panel import register_admin
 from admin_panel2 import register_admin2
 from provider_admin import register_provider_admin
+from features import register_features, _feature_prompt_mod, action_kb
 from advanced import register_advanced, adv_contains_stopword, adv_check_automute, adv_track_event
 from extras import (
     register_extras, send_shop_premium, send_shop_requests,
@@ -634,7 +635,7 @@ async def handle_photo(message: types.Message, state: FSMContext):
         base64_image = base64.b64encode(file_bytes.read()).decode('utf-8')
         text = message.caption if message.caption else "Что ты видишь на этой картинке? Опиши подробно."
         messages = [
-            {"role": "system", "content": get_toxic_prompt(user_id)},
+            {"role": "system", "content": build_system_prompt(user_id, message.caption or "", message.reply_to_message)},
             {"role": "user", "content": [
                 {"type": "text", "text": text},
                 {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{base64_image}"}}
@@ -645,7 +646,8 @@ async def handle_photo(message: types.Message, state: FSMContext):
         _ph_think_ms = int((time.time() - _ph_t0) * 1000)
         xp_gain = memory_manager.maybe_add_xp(user_id)
         footer = build_footer(memory_manager, user_id, xp_gain, provider, think_ms=_ph_think_ms)
-        await send_animated(message, format_text(answer) + "\n" + footer)
+        await send_animated(message, format_text(answer) + "\n" + footer, reply_markup=action_kb(user_id))
+        memory_manager.set_last_response(user_id, (message.caption or "[фото]"), answer)
     except Exception as e:
         logger.error(f"Ошибка фото: {e}", exc_info=True)
         await message.answer("😔 Не могу разглядеть картинку, глаза сломались.")
@@ -735,7 +737,25 @@ async def handle_message(message: types.Message, state: FSMContext):
 
     await bot.send_chat_action(message.chat.id, "typing")
     try:
-        system_prompt = get_toxic_prompt(user_id)
+        # ===== cache check =====
+        _cache_key = None
+        try:
+            import hashlib as _hl
+            _us = memory_manager.get_user_settings(user_id)
+            _cache_key = f"u{user_id}:{_us.get('style')}:{_us.get('mat')}:{_us.get('length')}:{_hl.md5(user_message.lower().strip().encode()).hexdigest()}"
+            _cached = memory_manager.cache_get(_cache_key)
+            if _cached and "|||" in _cached:
+                _ct, _cp = _cached.split("|||", 1)
+                memory_manager.add_topic_message(user_id, "user", user_message)
+                memory_manager.add_topic_message(user_id, "assistant", _ct)
+                memory_manager.set_last_response(user_id, user_message, _ct)
+                _footer = build_footer(memory_manager, user_id, 0, _cp)
+                await send_animated(message, format_text(_ct) + "\n" + _footer, reply_markup=action_kb(user_id))
+                return
+        except Exception:
+            _cache_key = None
+        # ===== end cache =====
+        system_prompt = build_system_prompt(user_id, user_message, message.reply_to_message)
         memory_manager.ensure_active_topic(user_id, first_text=user_message)
         history = memory_manager.get_topic_history(user_id, limit=3)
         messages = [{"role": "system", "content": system_prompt}]
@@ -994,12 +1014,19 @@ async def cmd_promo(message: types.Message):
         await message.answer(f"❌ {html.escape(msg)}")
 
 
+
+
+def build_system_prompt(user_id, user_text="", reply_msg=None):
+    base = get_toxic_prompt(user_id)
+    return _feature_prompt_mod(base, user_id, user_text, reply_msg, bot, memory_manager)
+
 async def main():
     logger.info("Запуск Мега-Бота...")
     register_extras(dp, bot, memory_manager, openai_client)
     register_admin(dp, bot, memory_manager, openai_client)
     register_admin2(dp, bot, memory_manager, openai_client)
     register_provider_admin(dp, memory_manager)
+    register_features(dp, bot, memory_manager, openai_client)
     register_advanced(dp, bot, memory_manager, openai_client)
     try:
         _ov = memory_manager.get_setting("model_override")

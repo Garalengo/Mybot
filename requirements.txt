@@ -4,3 +4,5 @@ aiohttp
 python-dotenv
 beautifulsoup4
 upstash-redis
+edge-tts
+pypdf

@@ -739,6 +739,77 @@ class MemoryManager:
         arr = self.get_scheduled(); arr.append({"ts": ts, "text": text, "seg": seg}); self.save_scheduled(arr)
 
 
+    # ---------- НАСТРОЙКИ ПОЛЬЗОВАТЕЛЯ ----------
+    def get_user_settings(self, uid: int) -> dict:
+        u = self.get_user_data(uid)
+        return u.get("user_settings") or {"style": "toxic", "mat": True, "length": "short"}
+
+    def set_user_setting(self, uid: int, key: str, value):
+        u = self.get_user_data(uid)
+        s = u.get("user_settings") or {"style": "toxic", "mat": True, "length": "short"}
+        s[key] = value
+        u["user_settings"] = s
+        self.save_memory()
+
+    # ---------- ФАКТЫ О ПОЛЬЗОВАТЕЛЕ ----------
+    def get_user_facts(self, uid: int) -> list:
+        u = self.get_user_data(uid)
+        return u.get("facts") or []
+
+    def add_user_fact(self, uid: int, fact: str) -> bool:
+        u = self.get_user_data(uid)
+        facts = u.get("facts") or []
+        fact = (fact or "").strip()[:200]
+        if fact and fact not in facts:
+            facts.append(fact)
+            if len(facts) > 10:
+                facts = facts[-10:]
+            u["facts"] = facts
+            self.save_memory()
+            return True
+        return False
+
+    # ---------- ПОСЛЕДНИЙ ОТВЕТ (для кнопок) ----------
+    def set_last_response(self, uid: int, user_prompt: str, assistant_text: str):
+        if not self.redis:
+            return
+        try:
+            payload = json.dumps({"p": (user_prompt or "")[:1000], "a": (assistant_text or "")[:3000]}, ensure_ascii=False)
+            self.redis.set(f"last_resp:{uid}", payload, ex=3600)
+        except Exception:
+            pass
+
+    def get_last_response(self, uid: int):
+        if not self.redis:
+            return None
+        try:
+            raw = self.redis.get(f"last_resp:{uid}")
+            if raw:
+                return json.loads(raw if isinstance(raw, str) else raw.decode())
+        except Exception:
+            pass
+        return None
+
+    # ---------- КЭШ ----------
+    def cache_get(self, key: str):
+        if not self.redis:
+            return None
+        try:
+            raw = self.redis.get(f"cache:{key}")
+            if raw:
+                return raw if isinstance(raw, str) else raw.decode()
+        except Exception:
+            pass
+        return None
+
+    def cache_set(self, key: str, value: str, ttl: int = 3600):
+        if not self.redis:
+            return
+        try:
+            self.redis.set(f"cache:{key}", value, ex=ttl)
+        except Exception:
+            pass
+
     def get_user_count(self) -> int:
         return len(self.memory)
 
