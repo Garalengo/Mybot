@@ -18,6 +18,7 @@ from aiogram.types import (
 )
 
 import config
+from fmt import format_text
 from llm_router import router as llm_router
 from extras import send_animated, share_kb, build_footer
 
@@ -84,7 +85,7 @@ def register_features(dp, bot, mm, ai):
             id="1",
             title=answer[:64] or "…",
             description=answer[:100],
-            input_message_content=InputTextMessageContent(message_text=answer[:4000], parse_mode="HTML"),
+            input_message_content=InputTextMessageContent(message_text=format_text(answer[:3500]), parse_mode="HTML"),
         )]
         try:
             await query.answer(results, cache_time=30)
@@ -115,12 +116,16 @@ def register_features(dp, bot, mm, ai):
         except Exception:
             pass
         try:
+            _t0 = time.time()
             answer, provider = await llm_router.chat([
                 {"role": "system", "content": sys_msg},
                 {"role": "user", "content": user_msg}
             ], max_tokens=800)
+            _ms = int((time.time() - _t0) * 1000)
             mm.set_last_response(uid, last.get("p", ""), answer)
-            await cb.message.answer(answer[:3900], parse_mode="HTML", reply_markup=action_kb(uid))
+            xp_gain = mm.maybe_add_xp(uid)
+            footer = build_footer(mm, uid, xp_gain, provider, think_ms=_ms)
+            await send_animated(cb.message, format_text(answer) + "\n" + footer, reply_markup=action_kb(uid))
         except Exception as e:
             await cb.message.answer(f"😔 {e}")
         await cb.answer()

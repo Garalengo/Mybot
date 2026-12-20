@@ -23,6 +23,7 @@ import config
 from smart import smart_prefer, smart_max_tokens, record_metric, get_metrics
 from features import register_features, _feature_prompt_mod, action_kb
 from channel import register_channel
+from menu_panel import register_menu
 from memory import MemoryManager
 from llm_router import router as llm_router
 from admin_panel import register_admin
@@ -156,8 +157,7 @@ def create_main_menu_keyboard() -> ReplyKeyboardMarkup:
     keyboard = [
         [KeyboardButton(text="💬 Чат с ИИ"), KeyboardButton(text="🎨 Нейрокартинки")],
         [KeyboardButton(text="👤 Мой профиль"), KeyboardButton(text="🎰 Бонус")],
-        [KeyboardButton(text="💎 Купить VIP"), KeyboardButton(text="⚡ Купить запросы")],
-        [KeyboardButton(text="🆘 Поддержка")]
+        [KeyboardButton(text="📋 Меню")]
     ]
     return ReplyKeyboardMarkup(keyboard=keyboard, resize_keyboard=True)
 
@@ -1053,6 +1053,7 @@ async def main():
     register_provider_admin(dp, memory_manager)
     register_features(dp, bot, memory_manager, openai_client)
     register_channel(dp, bot, memory_manager, openai_client)
+    register_menu(dp, bot, memory_manager, openai_client)
     register_advanced(dp, bot, memory_manager, openai_client)
     try:
         _ov = memory_manager.get_setting("model_override")

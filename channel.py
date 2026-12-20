@@ -19,6 +19,8 @@ from aiogram.types import (
 )
 
 import config
+from fmt import format_text
+from image_gen import generate_image
 from llm_router import router as llm_router
 
 logger = logging.getLogger(__name__)
@@ -74,20 +76,12 @@ async def _translate_for_image(text: str) -> str:
 
 async def _make_image(prompt: str):
     en = await _translate_for_image(prompt)
-    params = {
-        "width": 1024, "height": 1024, "model": "flux",
-        "nologo": "true", "seed": str(random.randint(1, 999999)),
-    }
-    qs = "&".join(f"{k}={v}" for k, v in params.items())
-    url = f"https://image.pollinations.ai/prompt/{urllib.parse.quote(en)}?{qs}"
     try:
-        async with aiohttp.ClientSession() as s:
-            async with s.get(url, timeout=90) as r:
-                if r.status == 200:
-                    return await r.read()
+        img = await generate_image(en)
+        return img
     except Exception as e:
         logger.error(f"ch image: {e}")
-    return None
+        return None
 
 
 async def _make_ai_post(mm, topic: str) -> str:
@@ -95,7 +89,7 @@ async def _make_ai_post(mm, topic: str) -> str:
         "Ты — редактор Telegram-канала. Напиши цепляющий пост: "
         "заголовок с эмодзи, 3–5 коротких абзацев, эмодзи в тексте, "
         "одна цитата как > ..., в конце вопрос к аудитории. "
-        "Без markdown-заголовков (###), только HTML: <b>, <i>, <blockquote>. "
+        "Используй Markdown: **жирный**, *курсив*, а цитату начинай с "> ". Без HTML-тегов и без ###. "
         "Тон — дерзкий, с юмором, как у Доброго."
     )
     text, _ = await llm_router.chat([
@@ -107,7 +101,9 @@ async def _make_ai_post(mm, topic: str) -> str:
 
 async def _publish(bot, mm, cid, text: str, image_bytes=None):
     sig = mm.get_setting("channel_signature") or ""
-    full = text + ("\n\n" + sig if sig else "")
+    safe_text = format_text((text or "")[:3500])
+    safe_sig = format_text(sig) if sig else ""
+    full = safe_text + ("\n\n" + safe_sig if safe_sig else "")
     msg = None
     if image_bytes:
         photo = BufferedInputFile(image_bytes, filename="p.jpg")
@@ -217,7 +213,7 @@ def register_channel(dp, bot, mm, ai):
         except Exception:
             pass
         await message.answer(
-            f"📝 <b>Превью поста</b>\n\n{message.text}",
+            f"📝 <b>Превью поста</b>\n\n{html.escape(message.text)}",
             reply_markup=_kb_confirm(draft_id), parse_mode="HTML"
         )
 
@@ -260,12 +256,12 @@ def register_channel(dp, bot, mm, ai):
                 pass
             await message.answer_photo(
                 photo=BufferedInputFile(img, filename="prev.jpg"),
-                caption=f"📝 <b>Превью AI-поста</b>\n\n{text[:900]}",
+                caption=f"📝 <b>Превью AI-поста</b>\n\n{html.escape(text[:900])}",
                 reply_markup=_kb_confirm(draft_id), parse_mode="HTML"
             )
         else:
             await status.edit_text(
-                f"📝 <b>Превью AI-поста (без картинки)</b>\n\n{text}",
+                f"📝 <b>Превью AI-поста (без картинки)</b>\n\n{html.escape(text[:3000])}",
                 reply_markup=_kb_confirm(draft_id), parse_mode="HTML"
             )
 
@@ -454,6 +450,18 @@ def register_channel(dp, bot, mm, ai):
             )
         except Exception:
             pass
+
+    @dp.callback_query(F.data == "menu:channel")
+    async def cb_menu_channel(cb: CallbackQuery):
+        if cb.from_user.id != ADMIN_ID:
+            return
+        cid = _cid(mm)
+        status = f"<code>{cid}</code>" if cid else "❌ не задан"
+        await cb.message.edit_text(
+            f"📢 <b>Управление каналом</b>\n<blockquote>Канал: {status}</blockquote>",
+            reply_markup=_kb_main(), parse_mode="HTML"
+        )
+        await cb.answer()
 
     # ===== фоновый планировщик =====
     async def _sched_loop():

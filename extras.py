@@ -20,6 +20,7 @@ from aiogram.types import (
 from openai import AsyncOpenAI
 
 import config
+from fmt import format_text
 from llm_router import router as llm_router
 
 logger = logging.getLogger(__name__)
@@ -309,7 +310,7 @@ def register_extras(dp, bot, mm, ai):
                 await status.delete()
             except Exception:
                 pass
-            await send_animated(message, f"📄 <b>Кратко о ссылке:</b>\n<blockquote>{answer}</blockquote>\n{footer}", reply_markup=share_kb(url))
+            await send_animated(message, f"📄 <b>Кратко о ссылке:</b>\n{format_text(answer)}\n{footer}", reply_markup=share_kb(url))
         except Exception as e:
             await status.edit_text(f"😔 Не смог прочитать: {e}")
 
@@ -345,28 +346,16 @@ def register_extras(dp, bot, mm, ai):
 
     @dp.message(ExtrasStates.pic_wait, F.text)
     async def on_pic_prompt(message: types.Message, state: FSMContext):
-        global _pic_key_dead_until
         await state.clear()
         uid = message.from_user.id
-        left_daily, extra, total = mm.get_requests_left(uid)
-        if total < 2:
+        if not mm.check_and_increment_limit(uid, amount=2):
             await message.answer(
                 "⚠️ <b>Нужно 2 запроса на картинку!</b>\n<blockquote>Крути рулетку 🎰 или купи запросы ⚡.</blockquote>",
                 parse_mode="HTML"
             )
             return
-        u = mm.get_user_data(uid)
-        need = 2
-        if left_daily >= need:
-            u["daily_requests"] += need
-        else:
-            u["daily_requests"] += left_daily
-            u["extra_requests"] -= (need - left_daily)
-        mm.save_memory()
-
-        d = u
+        d = mm.get_user_data(uid)
         prompt = message.text
-        _pic_t0 = time.time()
         status = await message.answer("🎨 Рисую...")
 
         import hashlib as _hl
@@ -393,10 +382,14 @@ def register_extras(dp, bot, mm, ai):
             except Exception:
                 pass
 
-        try:
-            w, h = d.get("pic_size", "1024x1024").split("x")
-        except Exception:
-            w, h = "1024", "1024"
+        style = {
+            "photo": "photorealistic, 8k, sharp focus",
+            "anime": "anime style, vibrant, studio quality",
+            "cyberpunk": "cyberpunk, neon lights, futuristic",
+            "art": "digital art, illustration, detailed",
+            "fast": "fast, simple, quick"
+        }.get(d.get("pic_style", "photo"), "")
+        full = f"{english_prompt}, {style}" if style else english_prompt
 
         style_model = {
             "photo": "flux-realism",
@@ -406,61 +399,25 @@ def register_extras(dp, bot, mm, ai):
             "fast": "turbo"
         }.get(d.get("pic_style", "photo"), "flux")
 
-        async def fetch(use_key: bool, model: str):
-            params = {
-                "width": w, "height": h,
-                "model": model,
-                "seed": str(random.randint(1, 999999)),
-            }
-            if use_key:
-                params["nologo"] = "true"
-            qs = "&".join([f"{k}={v}" for k, v in params.items()])
-            url = f"https://image.pollinations.ai/prompt/{urllib.parse.quote(english_prompt)}?{qs}"
-            headers = {}
-            if use_key:
-                api_key = getattr(config, "POLLINATIONS_API_KEY", "")
-                if api_key:
-                    headers["Authorization"] = f"Bearer {api_key}"
-            async with aiohttp.ClientSession() as s:
-                async with s.get(url, headers=headers, timeout=90) as r:
-                    if r.status != 200:
-                        raise Exception(f"HTTP {r.status}")
-                    return await r.read()
+        try:
+            w, h = d.get("pic_size", "1024x1024").split("x")
+        except Exception:
+            w, h = "1024", "1024"
 
-        data = None
-        used_key = False
-        actual_model = style_model
+        from image_gen import generate_image
+        img_bytes = await generate_image(full, model=style_model, width=int(w), height=int(h))
+        if not img_bytes:
+            await status.edit_text("😔 Не удалось сгенерировать картинку. Попробуй позже.")
+            return
 
-        if time.time() >= _pic_key_dead_until:
-            try:
-                data = await fetch(True, style_model)
-                used_key = True
-            except Exception as e:
-                if any(x in str(e) for x in ("402", "429", "401")):
-                    _pic_key_dead_until = time.time() + 600
-                    used_key = False
-                else:
-                    await status.edit_text(f"😔 Не вышло: {e}")
-                    return
-
-        if data is None:
-            try:
-                actual_model = "flux"
-                data = await fetch(False, actual_model)
-                used_key = False
-            except Exception as e2:
-                await status.edit_text("😔 Лимит картинок. Подожди 45 сек и попробуй снова.")
-                return
-
-        photo = BufferedInputFile(data, filename="pic.jpg")
-        await status.edit_text("📥 Готово!" if used_key else "📥 Готово! (анонимный доступ)")
+        photo = BufferedInputFile(img_bytes, filename="pic.jpg")
+        await status.edit_text("📥 Готово!")
         d["xp"] = d.get("xp", 0) + 1
         mm.save_memory()
-        _think_ms = int((time.time() - _pic_t0) * 1000)
-        footer = build_footer(mm, uid, 1, think_ms=_think_ms, action="pic")
+        footer = build_footer(mm, uid, 1)
         await message.answer_photo(
             photo=photo,
-            caption=f"🎨 <b>{html.escape(prompt[:150])}</b>\n<blockquote>Размер: {w}×{h} | Стиль: {d.get('pic_style')} | Модель: {actual_model}</blockquote>\n{footer}",
+            caption=f"🎨 <b>{html.escape(prompt[:150])}</b>\n<blockquote>Размер: {w}×{h} | Стиль: {d.get('pic_style')} | Модель: {style_model}</blockquote>\n{footer}",
             reply_markup=share_kb(prompt),
             parse_mode="HTML"
         )
@@ -505,7 +462,7 @@ def register_extras(dp, bot, mm, ai):
             footer = build_footer(mm, uid, xp_gain, provider, think_ms=_think_ms)
             await send_animated(
                 message,
-                f"🎤 <i>«{html.escape(text[:200])}»</i>\n<blockquote>{answer}</blockquote>\n{footer}"
+                f"🎤 <i>«{html.escape(text[:200])}»</i>\n{format_text(answer)}\n{footer}"
             )
         except Exception as e:
             await message.answer(f"😔 Не смог разобрать голос: {e}")
