@@ -1,6 +1,8 @@
 import re
 import html
 
+TAGS = ("b", "i", "code", "blockquote", "tg-spoiler")
+
 
 def format_text(text: str) -> str:
     if not text:
@@ -36,3 +38,12 @@ def format_text(text: str) -> str:
     if in_q:
         out.append('</blockquote>')
     return re.sub(r'\n{3,}', '\n\n', '\n'.join(out))
+
+
+def safe_format(text: str) -> str:
+    """Возвращает валидный HTML. Если теги непарные — экранирует всё в plain."""
+    res = format_text(text)
+    for t in TAGS:
+        if res.count(f"<{t}>") != res.count(f"</{t}>"):
+            return html.escape(text or "", quote=False)
+    return res

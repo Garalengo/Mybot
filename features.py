@@ -18,7 +18,7 @@ from aiogram.types import (
 )
 
 import config
-from fmt import format_text
+from fmt import format_text, safe_format
 from llm_router import router as llm_router
 from extras import send_animated, share_kb, build_footer
 
@@ -85,7 +85,7 @@ def register_features(dp, bot, mm, ai):
             id="1",
             title=answer[:64] or "…",
             description=answer[:100],
-            input_message_content=InputTextMessageContent(message_text=format_text(answer[:3500]), parse_mode="HTML"),
+            input_message_content=InputTextMessageContent(message_text=safe_format(answer[:3500]), parse_mode="HTML"),
         )]
         try:
             await query.answer(results, cache_time=30)
@@ -125,7 +125,7 @@ def register_features(dp, bot, mm, ai):
             mm.set_last_response(uid, last.get("p", ""), answer)
             xp_gain = mm.maybe_add_xp(uid)
             footer = build_footer(mm, uid, xp_gain, provider, think_ms=_ms)
-            await send_animated(cb.message, format_text(answer) + "\n" + footer, reply_markup=action_kb(uid))
+            await send_animated(cb.message, safe_format(answer) + "\n" + footer, reply_markup=action_kb(uid))
         except Exception as e:
             await cb.message.answer(f"😔 {e}")
         await cb.answer()

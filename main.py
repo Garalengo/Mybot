@@ -20,6 +20,7 @@ from aiogram.types import (
 from openai import AsyncOpenAI
 
 import config
+from fmt import safe_format
 from smart import smart_prefer, smart_max_tokens, record_metric, get_metrics
 from features import register_features, _feature_prompt_mod, action_kb
 from channel import register_channel
@@ -662,7 +663,7 @@ async def handle_photo(message: types.Message, state: FSMContext):
         record_metric(memory_manager, provider, _ph_think_ms)
         xp_gain = memory_manager.maybe_add_xp(user_id)
         footer = build_footer(memory_manager, user_id, xp_gain, provider, think_ms=_ph_think_ms)
-        await send_animated(message, format_text(answer) + "\n" + footer, reply_markup=action_kb(user_id))
+        await send_animated(message, safe_format(answer) + "\n" + footer, reply_markup=action_kb(user_id))
         memory_manager.set_last_response(user_id, (message.caption or "[фото]"), answer)
     except Exception as e:
         logger.error(f"Ошибка фото: {e}", exc_info=True)
@@ -793,7 +794,7 @@ async def handle_message(message: types.Message, state: FSMContext):
             now = __import__("time").time()
             if sent is None or now - last_edit > 1.2:
                 try:
-                    text = format_text(full) + " ▍"
+                    text = safe_format(full) + " ▍"
                     if sent is None:
                         sent = await message.answer(text, parse_mode="HTML")
                     else:
@@ -811,7 +812,7 @@ async def handle_message(message: types.Message, state: FSMContext):
         record_metric(memory_manager, provider, _hm_think_ms)
         xp_gain = memory_manager.maybe_add_xp(user_id)
         footer = build_footer(memory_manager, user_id, xp_gain, provider, think_ms=_hm_think_ms)
-        final = format_text(full) + "\n" + footer
+        final = safe_format(full) + "\n" + footer
         if sent:
             try:
                 await sent.edit_text(final, parse_mode="HTML", reply_markup=action_kb(user_id))

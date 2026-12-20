@@ -20,7 +20,7 @@ from aiogram.types import (
 from openai import AsyncOpenAI
 
 import config
-from fmt import format_text
+from fmt import format_text, safe_format
 from llm_router import router as llm_router
 
 logger = logging.getLogger(__name__)
@@ -310,7 +310,7 @@ def register_extras(dp, bot, mm, ai):
                 await status.delete()
             except Exception:
                 pass
-            await send_animated(message, f"📄 <b>Кратко о ссылке:</b>\n{format_text(answer)}\n{footer}", reply_markup=share_kb(url))
+            await send_animated(message, f"📄 <b>Кратко о ссылке:</b>\n{safe_format(answer)}\n{footer}", reply_markup=share_kb(url))
         except Exception as e:
             await status.edit_text(f"😔 Не смог прочитать: {e}")
 
@@ -462,7 +462,7 @@ def register_extras(dp, bot, mm, ai):
             footer = build_footer(mm, uid, xp_gain, provider, think_ms=_think_ms)
             await send_animated(
                 message,
-                f"🎤 <i>«{html.escape(text[:200])}»</i>\n{format_text(answer)}\n{footer}"
+                f"🎤 <i>«{html.escape(text[:200])}»</i>\n{safe_format(answer)}\n{footer}"
             )
         except Exception as e:
             await message.answer(f"😔 Не смог разобрать голос: {e}")

@@ -122,7 +122,7 @@ class LLMRouter:
             else:
                 mt = max(mt, 500)
         elif name == "gemini":
-            mt = max(mt, 1000)
+            mt = min(max(mt, 400), 800)
 
         response = await client.chat.completions.create(
             model=model,
