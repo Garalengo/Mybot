@@ -28,7 +28,8 @@ from sentinel import register_sentinel
 from gamification import register_gamification
 from channel_autopost import register_channel_autopost, auto_announce_on_deploy
 from security import register_security, is_too_long, MAX_INPUT_LEN
-from game import register_game, update_streak, check_achievements, ACHIEVEMENTS
+from game import register_game
+from quickmenu import register_quickmenu, update_streak, check_achievements, ACHIEVEMENTS
 from menu_panel import register_menu
 from memory import MemoryManager
 from llm_router import router as llm_router
@@ -753,10 +754,6 @@ async def handle_photo(message: types.Message, state: FSMContext):
             except Exception:
                 await message.answer(_plain, reply_markup=_kb)
         memory_manager.set_last_response(user_id, user_message, full)
-            if _cache_key:
-                memory_manager.cache_set(_cache_key, f"{full}|||{provider}", ttl=3600)
-        except Exception:
-            pass
     except Exception as e:
         logger.error(f"Ошибка: {e}", exc_info=True)
         await message.answer("😔 Че-то у меня башня перегрелась. Попробуй позже.")
@@ -1007,6 +1004,7 @@ async def main():
     register_channel(dp, bot, memory_manager, openai_client)
     register_menu(dp, bot, memory_manager, openai_client)
     register_game(dp, bot, memory_manager, openai_client)
+    register_quickmenu(dp, bot, memory_manager, openai_client)
     register_gamification(dp, bot, memory_manager)
     register_channel_autopost(dp, bot, memory_manager)
     register_security(dp, bot, memory_manager)
