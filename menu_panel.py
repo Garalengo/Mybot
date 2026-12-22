@@ -1,5 +1,6 @@
 import logging
-from aiogram import types, F\nfrom aiogram.filters import Command
+from aiogram import types, F
+from aiogram.filters import Command
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery
 from extras import send_shop_premium, send_shop_requests
 
