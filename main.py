@@ -266,45 +266,53 @@ def build_stats_text() -> str:
     )
 
 
-async def start_health_server():
+async def start_http_server():
+    """HTTP сервер: / (health) + /webhook (Telegram) + /metrics (Prometheus)."""
     from aiohttp import web
+
     async def health(request):
         return web.Response(text="OK")
 
     async def metrics(request):
         lines = []
-        # метрики LLM из Redis
         for p in ("groq", "gemini", "pollinations"):
             try:
                 d = memory_manager.redis.hgetall(f"metric:{p}") or {}
                 def _v(k):
                     val = d.get(k) or d.get(k.encode())
                     return int(val or 0)
-                cnt = _v("count"); ms = _v("time_ms")
-                lines.append(f'bot_llm_requests_total{{provider="{p}"}} {cnt}')
-                lines.append(f'bot_llm_time_ms_total{{provider="{p}"}} {ms}')
+                lines.append(f'bot_llm_requests_total{{provider="{p}"}} {_v("count")}')
+                lines.append(f'bot_llm_time_ms_total{{provider="{p}"}} {_v("time_ms")}')
             except Exception:
                 pass
         try:
             lines.append(f'bot_users_total {memory_manager.get_user_count()}')
         except Exception:
             pass
-        try:
-            from datetime import datetime as _dt
-            uptime_sec = int((_dt.now() - _dt.fromtimestamp(START_TIME)).total_seconds()) if 'START_TIME' in globals() else 0
-            lines.append(f'bot_uptime_seconds {uptime_sec}')
-        except Exception:
-            pass
         return web.Response(text="\n".join(lines) + "\n", content_type="text/plain; version=0.0.4")
+
+    async def webhook(request):
+        secret = os.environ.get("WEBHOOK_SECRET", "")
+        if secret and request.headers.get("X-Telegram-Bot-Api-Secret-Token") != secret:
+            return web.Response(status=403, text="forbidden")
+        try:
+            data = await request.json()
+            update = types.Update.model_validate(data, context={"bot": bot})
+            await dp.feed_update(bot, update)
+        except Exception as e:
+            logger.error(f"webhook: {e}")
+        return web.Response(text="OK")
+
     app = web.Application()
     app.router.add_get("/", health)
     app.router.add_get("/metrics", metrics)
+    app.router.add_post("/webhook", webhook)
     runner = web.AppRunner(app)
     await runner.setup()
     port = int(os.environ.get("PORT", 10000))
     site = web.TCPSite(runner, "0.0.0.0", port)
     await site.start()
-    logger.info(f"Health server started on port {port}")
+    logger.info(f"HTTP server started on port {port}")
 
 
 async def grant_premium(target_id: int, days: int, notify_broadcast=False):
@@ -1275,7 +1283,7 @@ async def main():
     except Exception:
         pass
     await bot.delete_webhook(drop_pending_updates=True)
-    asyncio.create_task(start_health_server())
+    asyncio.create_task(start_http_server())
     asyncio.create_task(auto_announce_on_deploy(bot, memory_manager))
     await dp.start_polling(bot)
 
