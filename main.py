@@ -994,6 +994,175 @@ async def _graceful(bot, logger):
         pass
 
 
+
+
+async def handle_message(message: types.Message, state: FSMContext):
+    user_id = message.from_user.id
+    user_message = message.text or ""
+
+    # пропускаем текстовые кнопки меню
+    if user_message in ("📋 Меню", "💬 Чат с ИИ", "🎨 Нейрокартинки", "👤 Мой профиль", "🎰 Бонус"):
+        return
+
+    # бан/мут
+    try:
+        if memory_manager.is_banned(user_id):
+            await message.answer("🚫 Ты забанен. Обжаловать можно у @idobrynia.")
+            return
+        if memory_manager.is_muted(user_id):
+            return
+    except Exception:
+        pass
+
+    # стрик и ачивки
+    try:
+        update_streak(memory_manager, user_id)
+        new_achs = check_achievements(memory_manager, user_id)
+        for a in new_achs:
+            title, desc = ACHIEVEMENTS.get(a, ("Ачивка", ""))
+            await message.answer(f"🎖 <b>Ачивка!</b> {title}\n<blockquote>{desc}</blockquote>", parse_mode="HTML")
+    except Exception:
+        pass
+
+    # длина
+    try:
+        if is_too_long(user_message):
+            await message.answer(f"⚠️ <b>Слишком длинное сообщение</b>\n<blockquote>Максимум {MAX_INPUT_LEN} символов.</blockquote>", parse_mode="HTML")
+            return
+    except Exception:
+        pass
+
+    # автозапоминание имени
+    try:
+        nm = re.search(r'меня\s+зовут\s+([А-Яа-яA-Za-z0-9_-]+)', user_message, re.IGNORECASE)
+        if nm:
+            memory_manager.set_user_name(user_id, nm.group(1))
+            memory_manager.add_user_fact(user_id, f"Зовут {nm.group(1)}")
+    except Exception:
+        pass
+
+    # лимит
+    if not memory_manager.check_and_increment_limit(user_id):
+        await message.answer(
+            "⚠️ <b>Лимит исчерпан!</b>\n<blockquote>Крути рулетку 🎰, купи запросы ⚡ или позови друзей (/profile).</blockquote>",
+            parse_mode="HTML"
+        )
+        return
+
+    await bot.send_chat_action(message.chat.id, "typing")
+    try:
+        # системный промпт: имя/время через build_system_prompt или get_toxic_prompt
+        try:
+            system_prompt = build_system_prompt(user_id, user_message, message.reply_to_message)
+        except Exception:
+            try:
+                system_prompt = get_toxic_prompt(user_id)
+            except Exception:
+                system_prompt = "Ты — Добрый, злой и смешной ассистент. Отвечай кратко."
+
+        # тема
+        try:
+            memory_manager.ensure_active_topic(user_id, first_text=user_message)
+            history = memory_manager.get_topic_history(user_id, limit=6)
+        except Exception:
+            history = []
+
+        messages = [{"role": "system", "content": system_prompt}]
+        messages.extend(history)
+        messages.append({"role": "user", "content": user_message})
+
+        # умный роутинг
+        try:
+            pref = memory_manager.get_setting("preferred_provider") or smart_prefer(user_message)
+            mt = smart_max_tokens(user_message)
+        except Exception:
+            pref = None
+            mt = 1000
+
+        # стриминг
+        t0 = time.time()
+        first_chunk_t = None
+        full = ""
+        sent = None
+        last_edit = 0
+        provider = "groq"
+        try:
+            stream, provider = await llm_router.chat_stream(messages, max_tokens=mt, prefer=pref)
+        except Exception:
+            ans, provider = await llm_router.chat(messages, max_tokens=mt, prefer=pref)
+            async def _gen_single():
+                yield ans
+            stream = _gen_single()
+
+        async for chunk in stream:
+            if first_chunk_t is None:
+                first_chunk_t = time.time()
+            full += chunk
+            now = time.time()
+            if sent is None or now - last_edit > 1.5:
+                try:
+                    text = repair_html(safe_format(full) + " ▍")
+                    if sent is None:
+                        sent = await message.answer(text, parse_mode="HTML")
+                    else:
+                        await sent.edit_text(text, parse_mode="HTML")
+                    last_edit = now
+                except Exception:
+                    pass
+
+        if not full:
+            raise Exception("Пустой ответ LLM")
+
+        think_ms = int(((first_chunk_t or time.time()) - t0) * 1000)
+        try:
+            record_metric(memory_manager, provider, think_ms)
+        except Exception:
+            pass
+
+        try:
+            memory_manager.add_topic_message(user_id, "user", user_message)
+            memory_manager.add_topic_message(user_id, "assistant", full)
+            memory_manager.set_last_response(user_id, user_message, full)
+        except Exception:
+            pass
+
+        xp_gain = 0
+        try:
+            xp_gain = memory_manager.maybe_add_xp(user_id)
+        except Exception:
+            pass
+
+        try:
+            footer = build_footer(memory_manager, user_id, xp_gain, provider, think_ms=think_ms)
+        except Exception:
+            footer = ""
+
+        final = repair_html(safe_format(full) + ("\n" + footer if footer else ""))
+        try:
+            kb = action_kb(user_id)
+        except Exception:
+            kb = None
+
+        plain = to_plain(re.sub(r"<[^>]+>", "", final))
+        if sent:
+            try:
+                await sent.edit_text(final, parse_mode="HTML", reply_markup=kb)
+            except Exception:
+                try:
+                    await sent.edit_text(plain, reply_markup=kb)
+                except Exception:
+                    pass
+        else:
+            try:
+                await message.answer(final, parse_mode="HTML", reply_markup=kb)
+            except Exception:
+                await message.answer(plain, reply_markup=kb)
+
+    except Exception as e:
+        logger.error(f"Ошибка: {e}", exc_info=True)
+        await message.answer("😔 Че-то у меня башня перегрелась. Попробуй позже.")
+
+
 async def main():
     logger.info("Запуск Мега-Бота...")
     register_extras(dp, bot, memory_manager, openai_client)
