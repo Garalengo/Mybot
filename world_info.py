@@ -73,18 +73,40 @@ async def get_nbrb_rates():
 
 
 async def get_cbr_rates():
+    headers = {"User-Agent": "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36"}
+    # 1) официальный ЦБ РФ (зеркало)
     try:
-        async with aiohttp.ClientSession() as s:
-            async with s.get("https://www.cbr-xml-daily.ru/daily_json.js", timeout=10) as r:
-                if r.status != 200:
-                    return None
-                data = await r.json()
-        usd = data["Valute"]["USD"]["Value"]
-        eur = data["Valute"]["EUR"]["Value"]
-        return f"💵 Курс ЦБ РФ:\nДоллар: {usd:.2f} ₽\nЕвро: {eur:.2f} ₽"
+        async with aiohttp.ClientSession(headers=headers) as s:
+            async with s.get("https://www.cbr-xml-daily.ru/daily_json.js", timeout=15) as r:
+                if r.status == 200:
+                    data = await r.json()
+                    usd = data["Valute"]["USD"]["Value"]
+                    eur = data["Valute"]["EUR"]["Value"]
+                    logger.info(f"cbr ok: USD {usd:.2f} RUB, EUR {eur:.2f} RUB")
+                    return f"💵 Курс ЦБ РФ: доллар {usd:.2f} ₽, евро {eur:.2f} ₽"
+                else:
+                    logger.warning(f"cbr HTTP {r.status}")
     except Exception as e:
-        logger.error(f"cbr: {e}")
-        return None
+        logger.warning(f"cbr fail: {e}")
+
+    # 2) fallback: open.er-api.com (USD -> RUB)
+    try:
+        async with aiohttp.ClientSession(headers=headers) as s:
+            async with s.get("https://open.er-api.com/v6/latest/USD", timeout=15) as r:
+                if r.status == 200:
+                    data = await r.json()
+                    rub = (data.get("rates") or {}).get("RUB")
+                    eur = (data.get("rates") or {}).get("EUR")
+                    if rub:
+                        parts = [f"доллар {rub:.2f} ₽"]
+                        if eur:
+                            parts.append(f"евро {rub/eur:.2f} ₽")
+                        logger.info("cbr fallback (er-api) ok: " + "; ".join(parts))
+                        return "💵 Курс валют (РФ, рыночный): " + ", ".join(parts)
+    except Exception as e:
+        logger.warning(f"er-api RUB fail: {e}")
+
+    return None
 
 
 async def get_weather(city: str):
@@ -173,14 +195,13 @@ async def get_context_for_query(user_message: str) -> str:
         parts.append(get_time_text())
 
     # курсы валют
-    if any(w in u for w in ("курс", "доллар", "евро", "валют", "рубл", "цб", "нбрб")):
+    if any(w in u for w in ("курс", "доллар", "евро", "валют", "рубл", "цб", "нбрб", "бакс", "usd", "eur")):
         nbrb = await get_nbrb_rates()
         if nbrb:
-            parts.append(nbrb + "\n(официальный курс НБРБ, в банках может отличаться на 1–3% )")
-        if "цб рф" in u or "росси" in u or "россия" in u:
-            cbr = await get_cbr_rates()
-            if cbr:
-                parts.append(cbr)
+            parts.append(nbrb + " (официальный НБРБ, Беларусь; в банках может отличаться на 1-3%)")
+        cbr = await get_cbr_rates()
+        if cbr:
+            parts.append(cbr + " (ЦБ РФ, Россия)")
 
     # погода
     if "погод" in u:
