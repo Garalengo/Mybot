@@ -131,6 +131,8 @@ def register_channel(dp, bot, mm, ai):
             return
         cid = _cid(mm)
         status = f"<code>{cid}</code>" if cid else "❌ не задан"
+        from datetime import datetime as _dt
+        status += f"\n🕒 UTC-время: <b>{_dt.utcnow().strftime('%H:%M')}</b> (местное = UTC+3 для Минска)"
         await message.answer(
             f"📢 <b>Управление каналом</b>\n<blockquote>Канал: {status}</blockquote>",
             reply_markup=_kb_main(), parse_mode="HTML"
@@ -341,9 +343,17 @@ def register_channel(dp, bot, mm, ai):
         except Exception:
             await message.answer("❌ Время в формате ЧЧ:ММ")
             return
-        mode = parts[1].lower()
+        mode = parts[1].strip().lower()
         if mode not in ("ai", "text"):
-            await message.answer("❌ Второй параметр: ai или text")
+            await message.answer(
+                "❌ Второй параметр должен быть <b>ai</b> или <b>text</b>.\n"
+                f"<blockquote>Ты прислал: <code>{html.escape(parts[1])}</code>\n\n"
+                "Правильно:\n"
+                "<code>09:00 | ai | что такое ИИ</code>\n"
+                "<code>18:30 | text | Привет всем!</code>\n\n"
+                "⚠️ Время в <b>UTC</b> (сервер). Для 09:00 по Минску пиши 06:00.</blockquote>",
+                parse_mode="HTML"
+            )
             return
         payload = parts[2]
         sched = mm.get_setting("channel_schedule") or []
@@ -457,11 +467,65 @@ def register_channel(dp, bot, mm, ai):
             return
         cid = _cid(mm)
         status = f"<code>{cid}</code>" if cid else "❌ не задан"
+        from datetime import datetime as _dt
+        status += f"\n🕒 UTC-время: <b>{_dt.utcnow().strftime('%H:%M')}</b> (местное = UTC+3 для Минска)"
         await cb.message.edit_text(
             f"📢 <b>Управление каналом</b>\n<blockquote>Канал: {status}</blockquote>",
             reply_markup=_kb_main(), parse_mode="HTML"
         )
         await cb.answer()
+
+
+    @dp.message(Command("sched_run"))
+    async def cmd_sched_run(message: types.Message):
+        if message.from_user.id != ADMIN_ID:
+            return
+        cid = _cid(mm)
+        sched = mm.get_setting("channel_schedule") or []
+        if not cid:
+            await message.answer("❌ Канал не привязан. /channel → 📌 Канал / ID")
+            return
+        if not sched:
+            await message.answer("❌ Автопостов нет. /channel → 📅 Автопосты")
+            return
+        item = sched[0]
+        await message.answer(f"🚀 Форсированный запуск: <b>{item.get('hh'):02d}:{item.get('mm'):02d} ({item.get('mode')})</b>", parse_mode="HTML")
+        text = item.get("text") or ""
+        if item.get("mode") == "ai":
+            try:
+                text = await _make_ai_post(mm, text)
+            except Exception as e:
+                await message.answer(f"❌ LLM: {e}")
+                return
+        img = None
+        try:
+            if item.get("with_image"):
+                img = await _make_image(text[:200])
+        except Exception as e:
+            await message.answer(f"⚠️ Картинка не сгенерирована: {e}")
+        try:
+            msg = await _publish(bot, mm, cid, text, img)
+            await message.answer(f"✅ Опубликовано в канал (msg {msg.message_id if msg else '—'}).")
+        except Exception as e:
+            await message.answer(f"❌ Публикация: {e}")
+
+    @dp.message(Command("sched_reset"))
+    async def cmd_sched_reset(message: types.Message):
+        if message.from_user.id != ADMIN_ID:
+            return
+        from datetime import datetime as _dt
+        today = _dt.now().strftime("%Y-%m-%d")
+        sched = mm.get_setting("channel_schedule") or []
+        cleared = 0
+        for item in sched:
+            key = f"ch_sent:{item.get('id')}:{today}"
+            if mm.cache_get(key):
+                try:
+                    mm.redis.delete(f"cache:{key}")
+                    cleared += 1
+                except Exception:
+                    pass
+        await message.answer(f"♻️ Сброшено кэшей отправки: <b>{cleared}</b>\n<blockquote>Теперь автопост может сработать ещё раз сегодня.</blockquote>", parse_mode="HTML")
 
     # ===== фоновый планировщик =====
     @dp.message(Command("sched_test"))
