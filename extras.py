@@ -39,6 +39,16 @@ poll_ai = AsyncOpenAI(
 )
 
 
+
+
+def pic_kb(prompt: str):
+    import urllib.parse
+    short = urllib.parse.quote(prompt[:60])
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🔁 Другой вариант", callback_data=f"picre:{short}"),
+         InlineKeyboardButton(text="📤 Поделиться", callback_data=f"picsh:{short}")],
+    ])
+
 def share_kb(text=""):
     share = f"https://t.me/share/url?url={urllib.parse.quote(BOT_LINK)}&text={urllib.parse.quote((text or 'Глянь, какой бот!')[:120])}"
     return InlineKeyboardMarkup(inline_keyboard=[
@@ -356,6 +366,10 @@ def register_extras(dp, bot, mm, ai):
             return
         d = mm.get_user_data(uid)
         prompt = message.text
+        _sd = await state.get_data() if state else {}
+        if _sd.get("pic_prompt_override"):
+            prompt = _sd["pic_prompt_override"]
+            await state.update_data(pic_prompt_override=None)
         status = await message.answer("🎨 Рисую...")
 
         import hashlib as _hl
@@ -418,11 +432,41 @@ def register_extras(dp, bot, mm, ai):
         await message.answer_photo(
             photo=photo,
             caption=f"🎨 <b>{html.escape(prompt[:150])}</b>\n<blockquote>Размер: {w}×{h} | Стиль: {d.get('pic_style')} | Модель: {style_model}</blockquote>\n{footer}",
-            reply_markup=share_kb(prompt),
+            reply_markup=pic_kb(prompt),
             parse_mode="HTML"
         )
+        try:
+            mm.add_my_image(uid, prompt)
+        except Exception:
+            pass
 
-    @dp.message(F.voice)
+
+    @dp.callback_query(F.data.startswith("picre:"))
+    async def cb_picre(cb: CallbackQuery, state: FSMContext):
+        import urllib.parse
+        uid = cb.from_user.id
+        prompt = urllib.parse.unquote(cb.data.split(":", 1)[1])
+        d = mm.get_user_data(uid)
+        await state.set_state(ExtrasStates.pic_wait)
+        await state.update_data(pic_prompt_override=prompt)
+        await cb.message.edit_text(
+            f"🔁 <b>Новый вариант</b>\n<blockquote>Промпт: {prompt[:200]}</blockquote>\n"
+            "Отправь любое сообщение — сгенерирую другой вариант с новым seed, или напиши новый промпт.",
+            parse_mode="HTML"
+        )
+        await cb.answer()
+
+    @dp.callback_query(F.data.startswith("picsh:"))
+    async def cb_picsh(cb: CallbackQuery):
+        import urllib.parse
+        prompt = urllib.parse.unquote(cb.data.split(":", 1)[1])
+        share = f"https://t.me/share/url?url=https://t.me/DonbryiBot&text={urllib.parse.quote('Глянь, какую картинку сделал: ' + prompt[:100])}"
+        await cb.message.edit_reply_markup(reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="📤 Поделиться", url=share)]
+        ]))
+        await cb.answer("Открыл меню шаринга")
+
+        @dp.message(F.voice)
     async def on_voice(message: types.Message):
         uid = message.from_user.id
         if not mm.check_and_increment_limit(uid):

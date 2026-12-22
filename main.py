@@ -24,6 +24,10 @@ from fmt import safe_format
 from smart import smart_prefer, smart_max_tokens, record_metric, get_metrics
 from features import register_features, _feature_prompt_mod, action_kb
 from channel import register_channel
+from sentinel import register_sentinel
+from gamification import register_gamification
+from channel_autopost import register_channel_autopost, auto_announce_on_deploy
+from security import register_security, is_too_long, MAX_INPUT_LEN
 from game import register_game, update_streak, check_achievements, ACHIEVEMENTS
 from menu_panel import register_menu
 from memory import MemoryManager
@@ -42,6 +46,10 @@ file_handler = logging.handlers.RotatingFileHandler('bot.log', maxBytes=2*1024*1
 file_handler.setFormatter(log_formatter)
 console_handler = logging.StreamHandler()
 console_handler.setFormatter(log_formatter)
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
+logging.getLogger("aiogram.event").setLevel(logging.WARNING)
+
 logging.basicConfig(level=logging.INFO, handlers=[file_handler, console_handler])
 logger = logging.getLogger(__name__)
 
@@ -135,26 +143,48 @@ def format_text(text: str) -> str:
 
 
 def get_toxic_prompt(user_id: int) -> str:
-    custom = memory_manager.get_setting("system_prompt")
-    prompt = (custom if custom else (
-
-        "Ты — Добрый. Характер: злой, саркастичный, смешной. Стебёшься как друг-гопник, используешь маты (бля, нахуй, ёпт), абсурдные сравнения, тупые шутки. Живой, не корпоративный. Даже когда злишься — шути.\n\n"
+    from datetime import datetime as _dt
+    try:
+        _now = _dt.now()
+        _days = ["понедельник","вторник","среда","четверг","пятница","суббота","воскресенье"][_now.weekday()]
+        _time_ctx = f"Сейчас {_now.strftime('%d.%m.%Y')}, {_days}, {_now.strftime('%H:%M')}."
+    except Exception:
+        _time_ctx = ""
+    _user_name = ""
+    try:
+        _user_name = memory_manager.get_user_name(user_id)
+    except Exception:
+        pass
+    prompt = (
+        "Ты — Добрый. Твой характер: злой, саркастичный и ОЧЕНЬ смешной. "
+        "Ты стеbёшься, подкалываешь, троллишь как друг-гопник на районе — с матами (бля, нахуй, ёпт), "
+        "абсурдными сравнениями и тупыми шутками. Не будь сухим и корпоративным — ты живой и ржачный. "
+        "Даже когда злишься — шути.\n\n"
         "КРИТИЧЕСКИ ВАЖНО:\n"
-        "- Отвечай КРАТКО: 1–4 предложения, строго по теме.\n"
-        "- НЕ задавай уточняющих вопросов. Не спрашивай 'куда именно', 'на каком языке', 'что ты хочешь'. Сразу давай конкретный ответ/решение.\n"
-        "- Не заканчивай ответ вопросом.\n"
-        "- Если просят бота/сервис/инструмент — назови 2–3 конкретных варианта (название + ссылка/юзернейм) и коротко как подключить.\n"
+        "- Отвечай КРАТКО: 2–5 предложений, строго по теме.\n"
         "- НИКОГДА не используй markdown-заголовки (###, ##, #) и блоки ```.\n"
         "- ОФОРМЛЯЙ красиво:\n"
         "  • Абзацы пустой строкой.\n"
-        "  • Самую важную/смешную фразу как цитату: '> ...'.\n"
+        "  • Самую смешную/важную фразу как цитату: '> ...'.\n"
         "  • Ключевые слова **жирным**, иронию *курсивом*.\n"
-        "  • Для смешной шутки можно ||спойлер||.\n\n"
-        "Твой создатель — @idobrynia. ПРАВИЛА ПРО VIP: если спрашивают про VIP или запросы — отправляй на кнопки «💎 Купить VIP» / «⚡ Купить запросы» или к @idobrynia."
-    ))
+        "  • Для особо смешной шутки можно ||спойлер||.\n\n"
+        "ПРИМЕРЫ ОТВЕТОВ:\n"
+        "Пользователь: «Как дела?»\n"
+        "Ты: «Да как у всех — баги чиню, кофе хлебаю. > А ты чё, решил по-дружески зайти или опять просить что-то? 😏»\n\n"
+        "Пользователь: «Кто твой создатель?»\n"
+        "Ты: «@idobrynia меня собрал. > Мужик с руками из нужного места. Не то что ты, бля.»\n\n"
+        "Пользователь: «Напиши код сортировки»\n"
+        "Ты: «Лови: **sorted(arr)** — и не парь мне мозг. > Встроенный Timsort лучше твоего велосипеда.»"
+    )
+    if _time_ctx:
+        prompt += f"\n\n{_time_ctx}"
+    if _user_name:
+        prompt += f"\n\nПользователя зовут: {_user_name}. Используй его имя иногда."
+    prompt += "\n\nТвой создатель — @idobrynia. ПРАВИЛА ПРО VIP: если спрашивают про VIP или запросы — отправляй на кнопки «💎 Купить VIP» / «⚡ Купить запросы» или к @idobrynia."
     if user_id == ADMIN_ID:
         prompt += "\n\nС тобой общается Создатель (@idobrynia). Общайся как с братаном, коротко, с юмором."
     return prompt
+
 def create_main_menu_keyboard() -> ReplyKeyboardMarkup:
     keyboard = [
         [KeyboardButton(text="💬 Чат с ИИ"), KeyboardButton(text="🎨 Нейрокартинки")],
@@ -313,14 +343,23 @@ async def cmd_start(message: types.Message):
         "<blockquote>"
         "• 💬 <b>Чат</b> — беседы, код, тексты\n"
         "• 🎨 <b>Картинки</b> — нарисую что угодно\n"
-        "• 📸 <b>Фото</b> — разберу, что на нём"
-        "</blockquote>\n\n"
+        "• 📸 <b>Фото</b> — разберу, что на нём\n"
+        "• 🎤 <b>Голос</b> — озвучу / пойму\n"
+        "• 📄 <b>Документы</b> — .pdf/.txt\n"
+        "• 🎬 <b>Видео</b> — /video\n"
+        "• ⚔️ <b>Батл</b> — /battle\n"
+        "• 🎖 <b>Ачивки</b> — /achievements\n"
+        "• 🎁 <b>Подарок</b> — /gift\n"
+        "</blockquote>\n"
         "📊 <u>Лимит: 10 запросов в день + бонусы.</u>\n"
-        "⭐ <b>XP:</b> 25% шанс за сообщение — чем выше уровень, тем больше лимит.\n"
+        "⭐ <b>XP:</b> 25% шанс за сообщение.\n"
         "💎 <b>VIP:</b> x2 лимит, XP x2, 30% шанс не тратить.\n"
         "⚡ <b>Запросы:</b> 0.50 ₽ за штуку.\n\n"
-        "Пригласи друга (/profile) — получишь <b>+5 запросов в день навсегда!</b>\n\n"
-        "🧠 /topics — прошлые темы и продолжить диалог\n\nЖми кнопки внизу и погнали! 👇"
+        "🔗 /profile — рефка\n"
+        "⚙️ /settings — стиль и мат\n"
+        "🧠 /topics — прошлые диалоги\n"
+        "📋 Меню — все кнопки\n\n"
+        "Жми кнопки внизу и погнали! 👇"
     )
     _ban = memory_manager.get_banner()
     if _ban and _ban.get("url"):
@@ -643,10 +682,38 @@ async def button_buy_requests(message: types.Message):
 @dp.message(F.photo, StateFilter(None))
 async def handle_photo(message: types.Message, state: FSMContext):
     user_id = message.from_user.id
+    if is_too_long(user_message):
+        await message.answer(f"⚠️ <b>Слишком длинное сообщение</b>\n<blockquote>Максимум {MAX_INPUT_LEN} символов.</blockquote>", parse_mode="HTML")
+        return
+    # суммаризация длинных тем
+    try:
+        _old_msgs = memory_manager.summarize_topic_if_needed(user_id, threshold=20, keep=10)
+        if _old_msgs:
+            _txt = "\n".join(f"{x.get('role','')}: {x.get('content','')[:200]}" for x in _old_msgs)
+            try:
+                _sum, _ = await llm_router.chat([
+                    {"role": "system", "content": "Суммаризируй диалог в 3–5 предложениях. Только суть."},
+                    {"role": "user", "content": _txt[:3000]}
+                ], max_tokens=300)
+                memory_manager.apply_topic_summary(user_id, _sum, drop=len(_old_msgs))
+                logger.info(f"Topic summarized for {user_id}")
+            except Exception:
+                pass
+    except Exception:
+        pass
     if not memory_manager.check_and_increment_limit(user_id):
         await message.answer("⚠️ <b>Лимит исчерпан!</b>\n<blockquote>Крути рулетку 🎰, купи запросы ⚡ или позови друзей (/profile).</blockquote>", parse_mode="HTML")
         return
 
+    # автозапоминание имени
+    try:
+        import re as _re
+        _nm = _re.search(r'меня\s+зовут\s+([А-Яа-яA-Za-z0-9_-]+)', user_message, _re.IGNORECASE)
+        if _nm:
+            memory_manager.set_user_name(user_id, _nm.group(1))
+            memory_manager.add_user_fact(user_id, f"Зовут {_nm.group(1)}")
+    except Exception:
+        pass
     await bot.send_chat_action(message.chat.id, "typing")
     try:
         photo = message.photo[-1]
@@ -1051,6 +1118,26 @@ def build_system_prompt(user_id, user_text="", reply_msg=None):
     base = get_toxic_prompt(user_id)
     return _feature_prompt_mod(base, user_id, user_text, reply_msg, bot, memory_manager)
 
+
+async def _graceful(bot, logger):
+    import signal
+    loop = asyncio.get_event_loop()
+    stop = asyncio.Event()
+    def _stop(*_):
+        logger.info("SIGTERM/SIGINT — останавливаюсь")
+        stop.set()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        try:
+            loop.add_signal_handler(sig, _stop)
+        except NotImplementedError:
+            pass
+    await stop.wait()
+    try:
+        await bot.session.close()
+    except Exception:
+        pass
+
+
 async def main():
     logger.info("Запуск Мега-Бота...")
     register_extras(dp, bot, memory_manager, openai_client)
@@ -1061,6 +1148,10 @@ async def main():
     register_channel(dp, bot, memory_manager, openai_client)
     register_menu(dp, bot, memory_manager, openai_client)
     register_game(dp, bot, memory_manager, openai_client)
+    register_gamification(dp, bot, memory_manager)
+    register_channel_autopost(dp, bot, memory_manager)
+    register_security(dp, bot, memory_manager)
+    register_sentinel()
     dp.message.register(handle_message, F.text & ~F.text.startswith("/"), StateFilter(None))
     register_advanced(dp, bot, memory_manager, openai_client)
     try:
@@ -1083,6 +1174,7 @@ async def main():
         pass
     await bot.delete_webhook(drop_pending_updates=True)
     asyncio.create_task(start_health_server())
+    asyncio.create_task(auto_announce_on_deploy(bot, memory_manager))
     await dp.start_polling(bot)
 
 

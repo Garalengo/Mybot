@@ -29,12 +29,15 @@ _HEARTBEAT_START = time.time()
 
 
 def action_kb(user_id: int):
-    return InlineKeyboardMarkup(inline_keyboard=[
+    rows = [
         [InlineKeyboardButton(text="🔁 Ещё", callback_data=f"act:more:{user_id}"),
          InlineKeyboardButton(text="✂️ Короче", callback_data=f"act:short:{user_id}")],
         [InlineKeyboardButton(text="🌐 Перевести", callback_data=f"act:tr:{user_id}"),
          InlineKeyboardButton(text="📤 Поделиться", callback_data=f"act:share:{user_id}")],
-    ])
+    ]
+    if user_id == ADMIN_ID:
+        rows.append([InlineKeyboardButton(text="📝 В канал", callback_data=f"act:tochan:{user_id}")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def _feature_prompt_mod(base_prompt, user_id, user_text, reply_msg, bot, mm):
@@ -130,7 +133,31 @@ def register_features(dp, bot, mm, ai):
             await cb.message.answer(f"😔 {e}")
         await cb.answer()
 
-    @dp.callback_query(F.data.startswith("act:"))
+
+    @dp.callback_query(F.data.startswith("act:tochan:"))
+    async def cb_tochan(cb: CallbackQuery):
+        uid = cb.from_user.id
+        if uid != ADMIN_ID:
+            await cb.answer("Только для создателя", show_alert=True)
+            return
+        last = mm.get_last_response(uid)
+        if not last:
+            await cb.answer("Нет последнего ответа", show_alert=True)
+            return
+        # Отправляем в канал через channel
+        try:
+            from channel import _cid, _publish
+            cid = _cid(mm)
+            if not cid:
+                await cb.answer("Канал не привязан", show_alert=True)
+                return
+            txt = last.get("a", "")
+            await _publish(bot, mm, cid, txt)
+            await cb.answer("✅ Опубликовано в канал")
+        except Exception as e:
+            await cb.answer(f"Ошибка: {e}", show_alert=True)
+
+        @dp.callback_query(F.data.startswith("act:"))
     async def cb_act(cb: CallbackQuery):
         parts = cb.data.split(":")
         mode = parts[1]

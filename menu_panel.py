@@ -1,5 +1,5 @@
 import logging
-from aiogram import types, F
+from aiogram import types, F\nfrom aiogram.filters import Command
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery
 from extras import send_shop_premium, send_shop_requests
 
@@ -35,6 +35,19 @@ def _settings_kb(s):
 
 
 def register_menu(dp, bot, mm, ai):
+
+    @dp.message(Command("myimages"))
+    async def cmd_myimages(message: types.Message):
+        imgs = mm.get_my_images(message.from_user.id)
+        if not imgs:
+            await message.answer("📷 Ты пока не генерировал картинок.")
+            return
+        lines = [f"🖼 {i+1}. {p['p'][:60]}" for i, p in enumerate(imgs[:10])]
+        await message.answer(
+            "📷 <b>Твои последние картинки</b>\n<blockquote>" + "\n".join(lines) + "</blockquote>",
+            parse_mode="HTML"
+        )
+
     @dp.message(F.text == "📋 Меню")
     async def button_menu(message: types.Message):
         await message.answer(

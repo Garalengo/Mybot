@@ -50,7 +50,8 @@ class MemoryManager:
             "xp": 0, "pic_size": "1024x1024", "pic_style": "photo",
             "bonus_requests": 0, "extra_requests": 0,
             "topics": [], "active_topic": None,
-            "achievements": [], "streak": 0, "last_streak_date": ""
+            "achievements": [], "streak": 0, "last_streak_date": "",
+            "my_images": [], "name": ""
         }
         if user_id not in self.memory:
             self.memory[user_id] = dict(defaults)
@@ -810,6 +811,56 @@ class MemoryManager:
             self.redis.set(f"cache:{key}", value, ex=ttl)
         except Exception:
             pass
+
+    # ---------- ИМЯ ----------
+    def set_user_name(self, uid: int, name: str):
+        u = self.get_user_data(uid)
+        u["name"] = (name or "").strip()[:50]
+        self.save_memory()
+
+    def get_user_name(self, uid: int) -> str:
+        return (self.get_user_data(uid).get("name") or "").strip()
+
+    # ---------- ГАЛЕРЕЯ КАРТИНОК ----------
+    def add_my_image(self, uid: int, prompt: str, url: str = ""):
+        u = self.get_user_data(uid)
+        imgs = u.get("my_images") or []
+        imgs.append({"p": (prompt or "")[:200], "u": url, "t": int(time.time())})
+        if len(imgs) > 10:
+            imgs = imgs[-10:]
+        u["my_images"] = imgs
+        self.save_memory()
+
+    def get_my_images(self, uid: int):
+        return list(reversed(self.get_user_data(uid).get("my_images") or []))
+
+    # ---------- СУММАРИЗАЦИЯ ТЕМЫ ----------
+    def summarize_topic_if_needed(self, uid: int, threshold: int = 20, keep: int = 10):
+        u = self.get_user_data(uid)
+        tid = u.get("active_topic")
+        if not tid:
+            return None
+        for t in u.get("topics", []):
+            if t.get("id") == tid:
+                msgs = t.get("messages") or []
+                if len(msgs) >= threshold:
+                    return msgs[:len(msgs) - keep]
+                return None
+        return None
+
+    def apply_topic_summary(self, uid: int, summary_text: str, drop: int):
+        u = self.get_user_data(uid)
+        tid = u.get("active_topic")
+        if not tid:
+            return
+        for t in u.get("topics", []):
+            if t.get("id") == tid:
+                msgs = t.get("messages") or []
+                if len(msgs) > drop:
+                    new_msgs = [{"role": "system", "content": f"[Краткое содержание прошлых сообщений]: {summary_text[:800]}"}] + msgs[drop:]
+                    t["messages"] = new_msgs
+                    self.save_memory()
+                return
 
     def get_user_count(self) -> int:
         return len(self.memory)

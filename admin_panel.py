@@ -199,6 +199,13 @@ def register_admin(dp, bot, mm, ai):
         try: val = int(message.text.strip())
         except Exception:
             await message.answer("❌ Введи число."); return
+        _sd = await state.get_data() if state else {}
+        _sm = _sd.get("setting_mode")
+        if _sm == "log_chat":
+            mm.set_setting("log_chat_id", (message.text or "").strip())
+            await state.clear()
+            await message.answer(f"✅ Лог-чат установлен: <code>{message.text}</code>", parse_mode="HTML")
+            return
         if act == "vip":
             mm.set_premium(uid, val); mm.admin_log(f"VIP {uid} на {val} дн")
             await message.answer(f"✅ VIP <code>{uid}</code> на {val} дн.", parse_mode="HTML")
@@ -464,6 +471,9 @@ def _topic_admin_handlers(dp, bot, mm):
             await message.answer("❌ Введи числовой ID.")
             return
         await state.clear()
+        u = mm.peek_user(uid) or {}
+        un = u.get("username", "")
+        name = u.get("name", "") or un or f"ID {uid}"
         topics = mm.admin_get_topics(uid)
         if not topics:
             await message.answer(f"🧠 У пользователя <code>{uid}</code> тем нет.", parse_mode="HTML")
@@ -476,7 +486,7 @@ def _topic_admin_handlers(dp, bot, mm):
             )])
         rows.append([InlineKeyboardButton(text="🔙 Назад", callback_data="adm:home")])
         await message.answer(
-            f"🧠 <b>Темы</b> <code>{uid}</code>",
+            f"🧠 <b>Темы</b> {html.escape(name)} (<code>{uid}</code>)",
             reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
             parse_mode="HTML"
         )
@@ -526,7 +536,7 @@ def _topic_admin_handlers(dp, bot, mm):
             )])
         rows.append([InlineKeyboardButton(text="🔙 Назад", callback_data="adm:home")])
         await cb.message.edit_text(
-            f"🧠 <b>Темы</b> <code>{uid}</code>",
+            f"🧠 <b>Темы</b> {html.escape(name)} (<code>{uid}</code>)",
             reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
             parse_mode="HTML"
         )
