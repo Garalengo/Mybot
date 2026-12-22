@@ -4,13 +4,13 @@ import html
 _ALLOWED = ("b", "i", "code", "blockquote", "tg-spoiler")
 
 
-def _parse_tags(s):
+def _tags(s):
     return [(m.group(1), m.group(0).startswith("</")) for m in re.finditer(r"</?([a-zA-Z\-]+)>", s)]
 
 
-def _valid(s: str) -> bool:
+def _valid(s):
     stack = []
-    for tag, is_close in _parse_tags(s):
+    for tag, is_close in _tags(s):
         if tag not in _ALLOWED:
             return False
         if not is_close:
@@ -22,60 +22,53 @@ def _valid(s: str) -> bool:
     return not stack
 
 
-def to_plain(text: str) -> str:
-    return html.escape(text or "", quote=False)
-
-
-def format_text(text: str) -> str:
+def format_text(text):
     if not text:
         return ""
     raw = text
-    text = re.sub(r'^\s{0,3}#{1,6}\s*', '', text, flags=re.MULTILINE)
-    text = text.replace('```', '')
-    text = re.sub(r'^\s*-{3,}\s*$', '', text, flags=re.MULTILINE)
-
-    def _esc(s):
-        return html.escape(s, quote=False)
-
-    def _inline(s):
-        s = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', s)
-        s = re.sub(r'(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)', r'<i>\1</i>', s)
-        s = re.sub(r'`([^`]+)`', r'<code>\1</code>', s)
-        s = re.sub(r'\|\|(.+?)\|\|', r'<tg-spoiler>\1</tg-spoiler>', s)
-        return s
+    s = re.sub(r'^\s{0,3}#{1,6}\s*', '', s := raw, flags=re.MULTILINE)
+    s = s.replace('```', '')
+    s = re.sub(r'^\s*-{3,}\s*$', '', s, flags=re.MULTILINE)
+    s = html.escape(s, quote=False)
+    s = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', s, flags=re.S)
+    s = re.sub(r'(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)', r'<i>\1</i>', s, flags=re.S)
+    s = re.sub(r'`([^`]+)`', r'<code>\1</code>', s, flags=re.S)
+    s = re.sub(r'\|\|(.+?)\|\|', r'<tg-spoiler>\1</tg-spoiler>', s, flags=re.S)
 
     out = []
     in_q = False
-    for line in text.split('\n'):
+    for line in s.split('\n'):
         st = line.lstrip()
         if st.startswith('> '):
             if not in_q:
                 out.append('<blockquote>')
                 in_q = True
-            out.append(_inline(_esc(st[2:])))
+            out.append(st[2:])
         else:
             if in_q:
                 out.append('</blockquote>')
                 in_q = False
-            out.append(_inline(_esc(line)))
+            out.append(line)
     if in_q:
         out.append('</blockquote>')
     res = re.sub(r'\n{3,}', '\n\n', '\n'.join(out))
     if not _valid(res):
-        return _esc(raw)
+        return html.escape(raw, quote=False)
     return res
 
 
-def safe_format(text: str) -> str:
+def safe_format(text):
     return format_text(text)
 
 
-def repair_html(html_text: str) -> str:
-    """Проверяет готовый HTML. Если невалидный — возвращает plain."""
+def repair_html(html_text):
     if not html_text:
         return ""
     if _valid(html_text):
         return html_text
-    # попытка: убрать html и вернуть plain
     plain = re.sub(r"<[^>]+>", "", html_text)
     return html.escape(plain, quote=False)
+
+
+def to_plain(text):
+    return html.escape(text or "", quote=False)

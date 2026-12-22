@@ -266,6 +266,10 @@ def register_extras(dp, bot, mm, ai):
     async def errors_handler(event: types.ErrorEvent):
         try:
             exc = event.exception
+            _s = str(exc).lower()
+            if "no text in the message to edit" in _s or "message to edit not found" in _s or "message can't be edited" in _s:
+                logger.debug(f"edit_text skipped: {exc}")
+                return
             logger.error(f"Global error: {exc}")
             await bot.send_message(
                 ADMIN_ID,

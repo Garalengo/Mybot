@@ -1,6 +1,7 @@
 import html
 import logging
 import os
+import re
 
 from aiogram import types
 from aiogram.filters import Command
@@ -8,20 +9,46 @@ from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
 import config
 from channel import _cid, _publish
-from fmt import safe_format, repair_html, to_plain
+from fmt import safe_format, repair_html
 
 logger = logging.getLogger(__name__)
 ADMIN_ID = 7516994147
 
 
-def _read_changelog(max_lines: int = 20):
+def _latest_changelog_block(max_chars: int = 1400) -> str:
     try:
         with open("CHANGELOG.md", "r", encoding="utf-8") as f:
-            content = f.read()
-        lines = [l for l in content.split("\n") if l.strip()][:max_lines]
-        return "\n".join(lines)
+            text = f.read()
     except Exception:
         return ""
+    # берём первый блок от ## ... до следующего ##
+    parts = re.split(r'(?m)^##\s+', text)
+    if len(parts) < 2:
+        return text.strip()[:max_chars]
+    block = "## " + parts[1]
+    block = block.split("\n## ")[0].strip()
+    return block[:max_chars]
+
+
+def _beautify(block: str) -> str:
+    if not block:
+        return ""
+    lines = block.splitlines()
+    if lines and lines[0].startswith("##"):
+        lines = lines[1:]
+    out = []
+    for ln in lines:
+        s = ln.strip()
+        if not s:
+            out.append("")
+            continue
+        if s.startswith("- ") or s.startswith("* "):
+            out.append(f"• {s[2:].strip()}")
+        elif s.startswith("### "):
+            out.append(f"<b>{s[4:].strip()}</b>")
+        else:
+            out.append(s)
+    return "\n".join(out).strip()
 
 
 def register_channel_autopost(dp, bot, mm):
@@ -31,29 +58,24 @@ def register_channel_autopost(dp, bot, mm):
             return
         text = (message.text or "").replace("/announce_patch", "", 1).strip()
         if not text:
-            text = _read_changelog() or "🆕 Обновление бота! Что-то новое, заходи проверь."
+            text = _beautify(_latest_changelog_block()) or "🆕 Обновление бота! Что-то новое, заходи проверь."
         cid = _cid(mm)
         if not cid:
             await message.answer("❌ Канал не привязан. Сначала /channel → 📌 Канал / ID")
             return
         try:
-            post_text = (
-                "🆕 <b>Обновление бота!</b>\n\n"
+            post = (
+                "🚀 <b>Новый апдейт Доброго!</b>\n\n"
                 f"<blockquote>{safe_format(text)}</blockquote>\n\n"
-                "🚀 <b>Попробуй новое:</b> нажми кнопку ниже"
+                "💡 <b>Что нового:</b> жми кнопку ниже и пробуй."
             )
-            msg = await _publish(bot, mm, cid, post_text)
-            # Добавляем inline-кнопку «Открыть бота»
+            msg = await _publish(bot, mm, cid, post)
             if msg:
                 try:
                     await bot.edit_message_reply_markup(
-                        chat_id=cid,
-                        message_id=msg.message_id,
+                        chat_id=cid, message_id=msg.message_id,
                         reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-                            [InlineKeyboardButton(
-                                text="💬 Открыть бота",
-                                url="https://t.me/DonbryiBot"
-                            )]
+                            [InlineKeyboardButton(text="💬 Открыть бота", url="https://t.me/DonbryiBot")]
                         ])
                     )
                 except Exception:
@@ -68,7 +90,7 @@ def register_channel_autopost(dp, bot, mm):
             return
         text = (message.text or "").replace("/post_to_channel", "", 1).strip()
         if not text:
-            await message.answer("Использование: <code>/post_to_channel текст поста</code>", parse_mode="HTML")
+            await message.answer("Использование: <code>/post_to_channel текст</code>", parse_mode="HTML")
             return
         cid = _cid(mm)
         if not cid:
@@ -84,7 +106,6 @@ def register_channel_autopost(dp, bot, mm):
 
 
 async def auto_announce_on_deploy(bot, mm):
-    """При старте проверяет, изменился ли commit → постит в канал."""
     try:
         cid = _cid(mm)
         if not cid:
@@ -96,11 +117,22 @@ async def auto_announce_on_deploy(bot, mm):
         if commit == last:
             return
         mm.set_setting("last_deployed_commit", commit)
-        changelog = _read_changelog(15)
-        text = f"🆕 <b>Новый деплой!</b>\n<blockquote>Commit: <code>{commit[:7]}</code></blockquote>"
-        if changelog:
-            text += f"\n\n<blockquote>{safe_format(changelog)}</blockquote>"
-        await _publish(bot, mm, cid, text)
+        block = _beautify(_latest_changelog_block())
+        text = f"🚀 <b>Новый деплой!</b> <code>{commit[:7]}</code>"
+        if block:
+            text += f"\n\n<blockquote>{safe_format(block)}</blockquote>"
+        text += "\n\n👇 Жми и пробуй!"
+        msg = await _publish(bot, mm, cid, text)
+        if msg:
+            try:
+                await bot.edit_message_reply_markup(
+                    chat_id=cid, message_id=msg.message_id,
+                    reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                        [InlineKeyboardButton(text="💬 Открыть бота", url="https://t.me/DonbryiBot")]
+                    ])
+                )
+            except Exception:
+                pass
         logger.info(f"✅ Auto-announce: {commit[:7]}")
     except Exception as e:
         logger.error(f"auto_announce: {e}")
