@@ -20,6 +20,10 @@ from aiogram.types import (
 from openai import AsyncOpenAI
 
 import config
+from sub_welcome import register_sub_welcome
+from comment_mod import register_comment_mod
+from vip_ext import register_vip_ext
+from promo_ext import register_promo_ext
 from world_info import register_world_info, get_context_for_query
 from fmt import safe_format, repair_html, to_plain
 from smart import smart_prefer, smart_max_tokens, record_metric, get_metrics
@@ -266,8 +270,35 @@ async def start_health_server():
     from aiohttp import web
     async def health(request):
         return web.Response(text="OK")
+
+    async def metrics(request):
+        lines = []
+        # метрики LLM из Redis
+        for p in ("groq", "gemini", "pollinations"):
+            try:
+                d = memory_manager.redis.hgetall(f"metric:{p}") or {}
+                def _v(k):
+                    val = d.get(k) or d.get(k.encode())
+                    return int(val or 0)
+                cnt = _v("count"); ms = _v("time_ms")
+                lines.append(f'bot_llm_requests_total{{provider="{p}"}} {cnt}')
+                lines.append(f'bot_llm_time_ms_total{{provider="{p}"}} {ms}')
+            except Exception:
+                pass
+        try:
+            lines.append(f'bot_users_total {memory_manager.get_user_count()}')
+        except Exception:
+            pass
+        try:
+            from datetime import datetime as _dt
+            uptime_sec = int((_dt.now() - _dt.fromtimestamp(START_TIME)).total_seconds()) if 'START_TIME' in globals() else 0
+            lines.append(f'bot_uptime_seconds {uptime_sec}')
+        except Exception:
+            pass
+        return web.Response(text="\n".join(lines) + "\n", content_type="text/plain; version=0.0.4")
     app = web.Application()
     app.router.add_get("/", health)
+    app.router.add_get("/metrics", metrics)
     runner = web.AppRunner(app)
     await runner.setup()
     port = int(os.environ.get("PORT", 10000))
@@ -1069,6 +1100,14 @@ async def handle_message(message: types.Message, state: FSMContext):
         except Exception:
             history = []
 
+        # VIP ЭКСПЕРТ режим
+        try:
+            _us = memory_manager.get_user_settings(user_id)
+            if memory_manager.is_premium(user_id) and _us.get("vip_mode"):
+                system_prompt += "\n\n=== VIP ЭКСПЕРТ РЕЖИМ ===\nОтвечай подробно, развёрнуто (4–8 предложений), без матов, без оскорблений. Как консультант-эксперт. Используй **жирный** для ключевых понятий."
+        except Exception:
+            pass
+
         # world context — актуальные данные в промпт
         try:
             world_context = await get_context_for_query(user_message)
@@ -1078,11 +1117,25 @@ async def handle_message(message: types.Message, state: FSMContext):
             system_prompt = system_prompt + "\n\n=== АКТУАЛЬНЫЕ ДАННЫЕ (используй их в ответе, не выдумывай) ===\n" + world_context
 
         # ===== WORLD CONTEXT =====
+        # world_context кэш (15 мин)
+        import hashlib as _hl
+        _wc_key = f"wc:{_hl.md5(user_message.lower().strip().encode()).hexdigest()}"
         try:
-            _wc = await get_context_for_query(user_message)
-        except Exception as _e:
-            logger.warning(f"world_context err: {_e}")
-            _wc = ""
+            _wc = memory_manager.cache_get(_wc_key)
+        except Exception:
+            _wc = None
+        if not _wc:
+            try:
+                _wc = await get_context_for_query(user_message)
+            except Exception as _e:
+                logger.warning(f"world_context err: {_e}")
+                _wc = ""
+            if _wc:
+                try:
+                    memory_manager.cache_set(_wc_key, _wc, ttl=900)
+                except Exception:
+                    pass
+
         if _wc:
             logger.info(f"world_context: {_wc[:200]}")
             system_prompt += (

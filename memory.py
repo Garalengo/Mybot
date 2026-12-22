@@ -406,10 +406,10 @@ class MemoryManager:
         try: self.redis.set("bot_promos", json.dumps(p, ensure_ascii=False))
         except Exception: pass
 
-    def add_promo(self, code, ptype, value, uses):
+    def add_promo(self, code, ptype, value, uses, channel=None):
         p = self.get_promos()
         if code in p: return False
-        p[code] = {"type": ptype, "value": value, "uses_left": uses, "total_uses": uses, "used_by": []}
+        p[code] = {"type": ptype, "value": value, "uses_left": uses, "total_uses": uses, "used_by": [], "channel": channel or ""}
         self.save_promos(p); return True
 
     def delete_promo(self, code):
@@ -861,6 +861,11 @@ class MemoryManager:
                     t["messages"] = new_msgs
                     self.save_memory()
                 return
+
+    def get_user_setting_safe(self, uid: int, key: str, default=None):
+        u = self.get_user_data(uid)
+        s = u.get("user_settings") or {}
+        return s.get(key, default)
 
     def get_user_count(self) -> int:
         return len(self.memory)

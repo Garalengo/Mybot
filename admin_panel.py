@@ -257,7 +257,7 @@ def register_admin(dp, bot, mm, ai):
             parts = message.text.split()
             code, ptype, value, uses = parts[0].upper(), parts[1], int(parts[2]), int(parts[3])
             if ptype not in ("vip", "req"): raise Exception("type")
-            ok = mm.add_promo(code, ptype, value, uses)
+            ok = mm.add_promo(code, ptype, value, uses, channel=(parts[4] if len(parts) > 4 else None))
             if not ok:
                 await message.answer("❌ Такой код уже есть.")
                 return
@@ -265,7 +265,7 @@ def register_admin(dp, bot, mm, ai):
             await state.clear()
             await message.answer(f"✅ Промокод <code>{code}</code> создан.", parse_mode="HTML")
         except Exception:
-            await message.answer("❌ Формат: <code>CODE vip|req value uses</code>", parse_mode="HTML")
+            await message.answer("❌ Формат: <code>CODE vip|req value uses [@channel]</code>", parse_mode="HTML")
 
     @dp.callback_query(F.data == "adm:promo:del")
     async def cb_promo_del(cb: CallbackQuery, state: FSMContext):
