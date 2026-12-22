@@ -466,7 +466,7 @@ def register_extras(dp, bot, mm, ai):
         ]))
         await cb.answer("Открыл меню шаринга")
 
-        @dp.message(F.voice)
+    @dp.message(F.voice)
     async def on_voice(message: types.Message):
         uid = message.from_user.id
         if not mm.check_and_increment_limit(uid):

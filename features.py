@@ -157,7 +157,7 @@ def register_features(dp, bot, mm, ai):
         except Exception as e:
             await cb.answer(f"Ошибка: {e}", show_alert=True)
 
-        @dp.callback_query(F.data.startswith("act:"))
+    @dp.callback_query(F.data.startswith("act:"))
     async def cb_act(cb: CallbackQuery):
         parts = cb.data.split(":")
         mode = parts[1]
