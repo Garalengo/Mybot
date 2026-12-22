@@ -1283,9 +1283,36 @@ async def main():
     except Exception:
         pass
     await bot.delete_webhook(drop_pending_updates=True)
+    use_webhook = (os.environ.get("USE_WEBHOOK", "").lower() in ("1", "true", "yes"))
     asyncio.create_task(start_http_server())
-    asyncio.create_task(auto_announce_on_deploy(bot, memory_manager))
-    await dp.start_polling(bot)
+    await asyncio.sleep(1)
+
+    if use_webhook:
+        webhook_base = os.environ.get("RENDER_EXTERNAL_URL") or os.environ.get("WEBHOOK_URL") or ""
+        if not webhook_base:
+            logger.error("USE_WEBHOOK=true, но RENDER_EXTERNAL_URL не задан — падаю в polling")
+            use_webhook = False
+        else:
+            try:
+                wh_url = webhook_base.rstrip("/") + "/webhook"
+                secret = os.environ.get("WEBHOOK_SECRET", "")
+                await bot.set_webhook(
+                    url=wh_url,
+                    secret_token=secret or None,
+                    drop_pending_updates=True,
+                    allowed_updates=dp.resolve_used_update_types(),
+                )
+                logger.info(f"✅ Webhook установлен: {wh_url}")
+                await asyncio.Event().wait()
+            except Exception as e:
+                logger.error(f"Webhook failed: {e} — падаю в polling")
+                use_webhook = False
+
+    if not use_webhook:
+        await bot.delete_webhook(drop_pending_updates=True)
+        logger.info("📡 Polling mode")
+        await dp.start_polling(bot)
+
 
 
 if __name__ == "__main__":

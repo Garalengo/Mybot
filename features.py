@@ -174,7 +174,7 @@ def register_features(dp, bot, mm, ai):
         await _regen(cb, mode)
 
     # ===== НАСТРОЙКИ =====
-    def _settings_kb(s):
+    def _settings_kb_orig(s):
         return InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(
                 text=("✅ " if s.get("style") == "toxic" else "") + "Токсичный",
@@ -359,3 +359,14 @@ def register_features(dp, bot, mm, ai):
 
     asyncio.create_task(_heartbeat())
     logger.info("✅ Features загружены: inline, кнопки, кэш, факты, /settings, /tts, /video, документы, heartbeat")
+
+
+def _settings_kb(s):
+    kb = _settings_kb_orig(s)
+    try:
+        kb.inline_keyboard.append([
+            InlineKeyboardButton(text="🎩 VIP-режим (Эксперт)", callback_data="settings:vipmode")
+        ])
+    except Exception:
+        pass
+    return kb

@@ -24,7 +24,7 @@ def _menu_kb(is_admin: bool):
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def _settings_kb(s):
+def _settings_kb_orig(s):
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=("✅ " if s.get("style") == "toxic" else "") + "Токсичный", callback_data="set:style:toxic"),
          InlineKeyboardButton(text=("✅ " if s.get("style") == "neutral" else "") + "Нейтральный", callback_data="set:style:neutral")],
@@ -34,6 +34,17 @@ def _settings_kb(s):
          InlineKeyboardButton(text=("✅ " if s.get("length") == "long" else "") + "Подробно", callback_data="set:len:long")],
     ])
 
+
+
+def _settings_kb(s):
+    kb = _settings_kb_orig(s)
+    try:
+        kb.inline_keyboard.append([
+            InlineKeyboardButton(text="🎩 VIP-режим (Эксперт)", callback_data="settings:vipmode")
+        ])
+    except Exception:
+        pass
+    return kb
 
 def register_menu(dp, bot, mm, ai):
 
