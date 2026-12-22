@@ -22,6 +22,21 @@ def _as_list(value, default):
     return [s]
 
 
+
+def _normalize_messages(messages):
+    out = []
+    for m in messages or []:
+        role = m.get("role") or "user"
+        content = m.get("content")
+        if content is None:
+            content = ""
+        elif not isinstance(content, str):
+            content = str(content)
+        out.append({"role": role, "content": content})
+    if not out:
+        out = [{"role": "user", "content": "ping"}]
+    return out
+
 class LLMRouter:
     def __init__(self):
         groq_key = os.getenv("GROQ_API_KEY") or os.getenv("OPENAI_API_KEY", "")
@@ -111,7 +126,7 @@ class LLMRouter:
 
     async def _try_model(self, name, model, messages, max_tokens, vision=False):
         client = self.clients[name]
-        msgs = self._prepare_messages(name, messages, vision)
+        msgs = _normalize_messages(self._prepare_messages(name, messages, vision))
         extra = {}
         mt = max_tokens
 
@@ -209,7 +224,7 @@ class LLMRouter:
             for model in models:
                 try:
                     client = self.clients[name]
-                    msgs = self._prepare_messages(name, messages, vision)
+                    msgs = _normalize_messages(self._prepare_messages(name, messages, vision))
                     extra = {}
                     mt = max_tokens
                     if name == "groq" and "gpt-oss" in model.lower():
