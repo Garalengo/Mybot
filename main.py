@@ -28,8 +28,8 @@ from sentinel import register_sentinel
 from gamification import register_gamification
 from channel_autopost import register_channel_autopost, auto_announce_on_deploy
 from security import register_security, is_too_long, MAX_INPUT_LEN
-from game import register_game
-from quickmenu import register_quickmenu, update_streak, check_achievements, ACHIEVEMENTS
+from game import ACHIEVEMENTS, check_achievements, register_game, update_streak
+from quickmenu import register_quickmenu
 from menu_panel import register_menu
 from memory import MemoryManager
 from llm_router import router as llm_router
