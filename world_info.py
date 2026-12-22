@@ -1,0 +1,204 @@
+import logging
+import re
+import urllib.parse
+from datetime import datetime, timezone, timedelta
+
+import aiohttp
+from bs4 import BeautifulSoup
+from aiogram import types
+from aiogram.filters import Command
+
+logger = logging.getLogger(__name__)
+
+
+def _minsk_now():
+    return datetime.now(timezone(timedelta(hours=3)))
+
+
+def get_time_text():
+    now = _minsk_now()
+    days = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"]
+    return (
+        f"🕒 Сейчас <b>{now.strftime('%d.%m.%Y')} ({days[now.weekday()]}), "
+        f"{now.strftime('%H:%M')}</b> по Минску (UTC+3)"
+    )
+
+
+async def get_nbrb_rates():
+    try:
+        async with aiohttp.ClientSession() as s:
+            async with s.get("https://api.nbrb.by/exrates/rates?periodicity=0", timeout=10) as r:
+                if r.status != 200:
+                    return None
+                data = await r.json()
+        usd = next((x for x in data if x.get("Cur_Abbreviation") == "USD"), None)
+        eur = next((x for x in data if x.get("Cur_Abbreviation") == "EUR"), None)
+        rub = next((x for x in data if x.get("Cur_Abbreviation") == "RUB"), None)
+        lines = []
+        if usd: lines.append(f"🇺🇸 USD: <b>{usd['Cur_OfficialRate']:.4f}</b> BYN")
+        if eur: lines.append(f"🇪🇺 EUR: <b>{eur['Cur_OfficialRate']:.4f}</b> BYN")
+        if rub:
+            scale = rub.get("Cur_Scale") or 100
+            lines.append(f"🇷🇺 {scale} RUB: <b>{rub['Cur_OfficialRate']:.4f}</b> BYN")
+        if not lines:
+            return None
+        return "💵 Курс НБРБ (официальный, Беларусь):\n" + "\n".join(lines)
+    except Exception as e:
+        logger.error(f"nbrb: {e}")
+        return None
+
+
+async def get_cbr_rates():
+    try:
+        async with aiohttp.ClientSession() as s:
+            async with s.get("https://www.cbr-xml-daily.ru/daily_json.js", timeout=10) as r:
+                if r.status != 200:
+                    return None
+                data = await r.json()
+        usd = data["Valute"]["USD"]["Value"]
+        eur = data["Valute"]["EUR"]["Value"]
+        return f"💵 Курс ЦБ РФ:\nДоллар: {usd:.2f} ₽\nЕвро: {eur:.2f} ₽"
+    except Exception as e:
+        logger.error(f"cbr: {e}")
+        return None
+
+
+async def get_weather(city: str):
+    try:
+        async with aiohttp.ClientSession() as s:
+            geo_url = (
+                "https://geocoding-api.open-meteo.com/v1/search?"
+                f"name={urllib.parse.quote(city)}&count=1&language=ru"
+            )
+            async with s.get(geo_url, timeout=10) as r:
+                geo = await r.json()
+            if not geo.get("results"):
+                return None
+            lat = geo["results"][0]["latitude"]
+            lon = geo["results"][0]["longitude"]
+            name = geo["results"][0]["name"]
+            w_url = (
+                f"https://api.open-meteo.com/v1/forecast?"
+                f"latitude={lat}&longitude={lon}&current_weather=true"
+            )
+            async with s.get(w_url, timeout=10) as r:
+                w = await r.json()
+            cw = w.get("current_weather", {})
+            return (
+                f"🌤 Погода в {name}: температура {cw.get('temperature')}°C, "
+                f"ветер {cw.get('windspeed')} км/ч"
+            )
+    except Exception as e:
+        logger.error(f"weather: {e}")
+        return None
+
+
+async def web_search(query: str):
+    try:
+        url = "https://html.duckduckgo.com/html/?q=" + urllib.parse.quote(query)
+        headers = {"User-Agent": "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36"}
+        async with aiohttp.ClientSession(headers=headers) as s:
+            async with s.get(url, timeout=15) as r:
+                html_text = await r.text()
+        soup = BeautifulSoup(html_text, "html.parser")
+        links = []
+        for a in soup.select("a.result__a")[:4]:
+            title = a.get_text(" ", strip=True)
+            href = a.get("href")
+            if href and title:
+                links.append(f"• {title[:120]} — {href}")
+        if links:
+            return "🔍 Результаты поиска:\n" + "\n".join(links)
+    except Exception as e:
+        logger.warning(f"ddg html: {e}")
+
+    try:
+        w_url = (
+            "https://ru.wikipedia.org/w/api.php?action=query&list=search"
+            f"&srsearch={urllib.parse.quote(query)}&format=json&utf8=1&srlimit=4"
+        )
+        async with aiohttp.ClientSession() as s:
+            async with s.get(w_url, timeout=10) as r:
+                data = await r.json()
+        hits = data.get("query", {}).get("search", [])
+        if not hits:
+            return None
+        lines = []
+        for h in hits:
+            snippet = h.get("snippet", "")
+            snippet = re.sub(r"<[^>]+>", "", snippet)[:150]
+            lines.append(f"• {h.get('title')}: {snippet}")
+        return "🔍 Из Википедии:\n" + "\n".join(lines)
+    except Exception as e:
+        logger.error(f"wiki: {e}")
+        return None
+
+
+async def get_context_for_query(user_message: str) -> str:
+    """Определяет интент и возвращает блок актуальных данных для LLM."""
+    u = (user_message or "").lower().strip()
+    parts = []
+
+    # время
+    if any(w in u for w in ("который час", "сколько времени", "текущее время",
+                            "время сейчас", "сейчас времени", "какое сейчас время")):
+        parts.append(get_time_text())
+
+    # курсы валют
+    if any(w in u for w in ("курс", "доллар", "евро", "валют", "рубл", "цб", "нбрб")):
+        nbrb = await get_nbrb_rates()
+        if nbrb:
+            parts.append(nbrb + "\n(официальный курс НБРБ, в банках может отличаться на 1–3% )")
+        if "цб рф" in u or "росси" in u or "россия" in u:
+            cbr = await get_cbr_rates()
+            if cbr:
+                parts.append(cbr)
+
+    # погода
+    if "погод" in u:
+        m = re.search(r'погод\w*\s+(?:в|во|на)?\s*([А-Яа-яA-Za-z\-]+)', user_message)
+        city = m.group(1).strip() if m else "Минск"
+        w = await get_weather(city)
+        if w:
+            parts.append(w)
+
+    # поиск
+    if (u.startswith("найди ") or u.startswith("поиск ") or u.startswith("что такое ")
+            or u.startswith("кто такой ") or u.startswith("кто такая ") or "новости" in u):
+        q = user_message
+        for p in ("найди ", "поиск ", "что такое ", "кто такой ", "кто такая "):
+            if u.startswith(p):
+                q = user_message[len(p):].strip()
+                break
+        s = await web_search(q)
+        if s:
+            parts.append(s)
+
+    return "\n\n".join(parts)
+
+
+def register_world_info(dp, bot):
+    @dp.message(Command("time"))
+    async def cmd_time(message: types.Message):
+        await message.answer(get_time_text(), parse_mode="HTML")
+
+    @dp.message(Command("currency"))
+    async def cmd_currency(message: types.Message):
+        nbrb = await get_nbrb_rates()
+        await message.answer(nbrb or "❌ Не удалось получить курс.", parse_mode="HTML")
+
+    @dp.message(Command("weather"))
+    async def cmd_weather(message: types.Message):
+        parts = (message.text or "").split(maxsplit=1)
+        city = parts[1].strip() if len(parts) > 1 else "Минск"
+        w = await get_weather(city)
+        await message.answer(w or "❌ Не удалось получить погоду.", parse_mode="HTML")
+
+    @dp.message(Command("search"))
+    async def cmd_search(message: types.Message):
+        q = (message.text or "").replace("/search", "", 1).strip()
+        if not q:
+            await message.answer("Использование: <code>/search запрос</code>", parse_mode="HTML")
+            return
+        s = await web_search(q)
+        await message.answer(s or "❌ Ничего не нашёл.", parse_mode="HTML")

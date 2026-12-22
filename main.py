@@ -20,6 +20,7 @@ from aiogram.types import (
 from openai import AsyncOpenAI
 
 import config
+from world_info import register_world_info, get_context_for_query
 from fmt import safe_format, repair_html, to_plain
 from smart import smart_prefer, smart_max_tokens, record_metric, get_metrics
 from features import register_features, _feature_prompt_mod, action_kb
@@ -1066,6 +1067,14 @@ async def handle_message(message: types.Message, state: FSMContext):
             history = memory_manager.get_topic_history(user_id, limit=6)
         except Exception:
             history = []
+
+        # world context — актуальные данные в промпт
+        try:
+            world_context = await get_context_for_query(user_message)
+        except Exception:
+            world_context = ""
+        if world_context:
+            system_prompt = system_prompt + "\n\n=== АКТУАЛЬНЫЕ ДАННЫЕ (используй их в ответе, не выдумывай) ===\n" + world_context
 
         messages = [{"role": "system", "content": system_prompt}]
         messages.extend(history)
