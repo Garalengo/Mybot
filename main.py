@@ -735,174 +735,24 @@ async def handle_photo(message: types.Message, state: FSMContext):
         _ph_think_ms = int((time.time() - _ph_t0) * 1000)
         record_metric(memory_manager, provider, _ph_think_ms)
         xp_gain = memory_manager.maybe_add_xp(user_id)
-        footer = build_footer(memory_manager, user_id, xp_gain, provider, think_ms=_ph_think_ms)
-        await send_animated(message, safe_format(answer) + "\n" + footer, reply_markup=action_kb(user_id))
-        memory_manager.set_last_response(user_id, (message.caption or "[фото]"), answer)
-    except Exception as e:
-        logger.error(f"Ошибка фото: {e}", exc_info=True)
-        await message.answer("😔 Не могу разглядеть картинку, глаза сломались.")
-
-
-async def handle_message(message: types.Message, state: FSMContext):
-    user_id = message.from_user.id
-
-    if memory_manager.is_banned(user_id):
-        await message.answer("🚫 Ты забанен. Обжаловать у @idobrynia."); return
-    if memory_manager.is_muted(user_id):
-        return
-    if adv_contains_stopword(memory_manager, message.text):
-        await message.answer("🚫 Стоп-слово! Сообщение проигнорировано."); return
-    if adv_check_automute(memory_manager, user_id):
-        await message.answer("🔇 Флуд! Мут на 5 минут."); return
-    adv_track_event(memory_manager, user_id, "message")
-
-    if memory_manager.is_banned(user_id):
-        await message.answer("🚫 Ты забанен. Обжаловать можно у @idobrynia.")
-        return
-    if memory_manager.is_muted(user_id):
-        return
-    # mm_ban_check
-    user_message = message.text
-
-    _log_chat = os.environ.get("LOG_CHAT_ID")
-    if _log_chat:
-        try:
-            _uname = message.from_user.username or message.from_user.full_name or "anon"
-            await bot.send_message(int(_log_chat), f"👤 <b>{html.escape(_uname)}</b> (<code>{user_id}</code>):\n<blockquote>{html.escape(user_message[:1000])}</blockquote>", parse_mode="HTML")
-        except Exception:
-            pass
-
-    try:
-        await bot.set_message_reaction(message.chat.id, message.message_id, [ReactionTypeEmoji(emoji="👀")])
-    except Exception:
-        pass
-
-    _pending = memory_manager.pop_pending_ref(user_id)
-    if _pending:
-        try:
-            if memory_manager.add_referral(_pending, user_id):
-                await bot.send_message(_pending, "🎉 <b>Новый реферал!</b>\n<blockquote>По твоей ссылке зашёл новый юзер. +5 запросов в день!</blockquote>", parse_mode="HTML")
-        except Exception:
-            pass
-
-    if user_id == ADMIN_ID:
-        text_lower = user_message.lower().strip()
-        if 'рассылк' in text_lower:
-            parts = re.split(r'рассылк[аиу]?\s*', user_message, maxsplit=1)
-            broadcast_text = parts[1].strip() if len(parts) > 1 else "Привет всем!"
-            await message.answer(f"⏳ Босс, запускаю рассылку:\n<blockquote>{broadcast_text}</blockquote>", parse_mode="HTML")
-            success = 0
-            for uid in list(memory_manager.memory.keys()):
-                try:
-                    await bot.send_message(uid, f"📢 <b>Сообщение от Создателя:</b>\n<blockquote>{broadcast_text}</blockquote>", parse_mode="HTML")
-                    success += 1
-                    await asyncio.sleep(0.05)
-                except Exception:
-                    pass
-            await message.answer(f"✅ Доставлено {success} юзерам.")
-            return
-
-        m_prem = re.search(r'(?:вип|премиум)\s+(\d+)\s+(\d+)', text_lower)
-        if m_prem:
-            target_id, days = int(m_prem.group(1)), int(m_prem.group(2))
-            await grant_premium(target_id, days, notify_broadcast=True)
-            await message.answer(f"✅ Босс, выдал VIP юзеру <code>{target_id}</code> на {days} дней + рассылка.", parse_mode="HTML")
-            return
-
-        m_req = re.search(r'(?:запросы|начисли)\s+(\d+)\s+(\d+)', text_lower)
-        if m_req:
-            target_id, amount = int(m_req.group(1)), int(m_req.group(2))
-            total = await grant_requests(target_id, amount)
-            await message.answer(f"✅ Босс, начислил +{amount} запросов юзеру <code>{target_id}</code> (всего: {total}).", parse_mode="HTML")
-            return
-
-        if 'статистик' in text_lower or 'сколько юзер' in text_lower:
-            await message.answer(build_stats_text(), parse_mode="HTML")
-            return
-
-    if not memory_manager.check_and_increment_limit(user_id):
-        await message.answer("⚠️ <b>Лимит исчерпан!</b>\n<blockquote>Крути рулетку 🎰, купи запросы ⚡ или позови друзей (/profile).</blockquote>", parse_mode="HTML")
-        return
-
-    await bot.send_chat_action(message.chat.id, "typing")
-    try:
-        # ===== cache check =====
-        _cache_key = None
-        try:
-            import hashlib as _hl
-            _us = memory_manager.get_user_settings(user_id)
-            _cache_key = f"u{user_id}:{_us.get('style')}:{_us.get('mat')}:{_us.get('length')}:{_hl.md5(user_message.lower().strip().encode()).hexdigest()}"
-            _cached = memory_manager.cache_get(_cache_key)
-            if _cached and "|||" in _cached:
-                _ct, _cp = _cached.split("|||", 1)
-                memory_manager.add_topic_message(user_id, "user", user_message)
-                memory_manager.add_topic_message(user_id, "assistant", _ct)
-                memory_manager.set_last_response(user_id, user_message, _ct)
-                _footer = build_footer(memory_manager, user_id, 0, _cp)
-                await send_animated(message, safe_format(_ct) + "\n" + _footer, reply_markup=action_kb(user_id))
-                return
-        except Exception:
-            _cache_key = None
-        # ===== end cache =====
-        system_prompt = build_system_prompt(user_id, user_message, message.reply_to_message)
-        memory_manager.ensure_active_topic(user_id, first_text=user_message)
-        history = memory_manager.get_topic_history(user_id, limit=3)
-        messages = [{"role": "system", "content": system_prompt}]
-        messages.extend(history)
-        messages.append({"role": "user", "content": user_message})
-
-        _hm_t0 = time.time()
-        _hm_first = None
-        _pref = memory_manager.get_setting("preferred_provider") or smart_prefer(user_message)
-        _mt = smart_max_tokens(user_message)
-        stream, provider = await llm_router.chat_stream(messages, max_tokens=_mt, prefer=_pref)
-        sent = None
-        full = ""
-        last_edit = 0
-        async for chunk in stream:
-            if _hm_first is None:
-                _hm_first = time.time()
-            full += chunk
-            now = __import__("time").time()
-            if sent is None or now - last_edit > 1.2:
-                try:
-                    text = safe_format(full) + " ▍"
-                    if sent is None:
-                        sent = await message.answer(text, parse_mode="HTML")
-                    else:
-                        await sent.edit_text(text, parse_mode="HTML")
-                    last_edit = now
-                except Exception:
-                    pass
-
-        if not full:
-            raise Exception("Пустой ответ LLM")
-
-        memory_manager.add_topic_message(user_id, "user", user_message)
-        memory_manager.add_topic_message(user_id, "assistant", full)
-        _hm_think_ms = int(((_hm_first or time.time()) - _hm_t0) * 1000)
-        record_metric(memory_manager, provider, _hm_think_ms)
-        xp_gain = memory_manager.maybe_add_xp(user_id)
         footer = build_footer(memory_manager, user_id, xp_gain, provider, think_ms=_hm_think_ms)
         final = repair_html(safe_format(full) + "\n" + footer)
+        _kb = action_kb(user_id)
+        _plain = to_plain(re.sub(r"<[^>]+>", "", final))
         if sent:
             try:
+                await sent.edit_text(final, parse_mode="HTML", reply_markup=_kb)
+            except Exception:
                 try:
-                    await sent.edit_text(final, parse_mode="HTML", reply_markup=action_kb(user_id))
+                    await sent.edit_text(_plain, reply_markup=_kb)
                 except Exception:
-                    await sent.edit_text(to_plain(re.sub(r"<[^>]+>", "", final)), reply_markup=action_kb(user_id))
-            except Exception:
-                try:
-                await message.answer(final, parse_mode="HTML", reply_markup=action_kb(user_id))
-            except Exception:
-                await message.answer(to_plain(re.sub(r"<[^>]+>", "", final)), reply_markup=action_kb(user_id))
+                    pass
         else:
             try:
-                await message.answer(final, parse_mode="HTML", reply_markup=action_kb(user_id))
+                await message.answer(final, parse_mode="HTML", reply_markup=_kb)
             except Exception:
-                await message.answer(to_plain(re.sub(r"<[^>]+>", "", final)), reply_markup=action_kb(user_id))
-        try:
-            memory_manager.set_last_response(user_id, user_message, full)
+                await message.answer(_plain, reply_markup=_kb)
+        memory_manager.set_last_response(user_id, user_message, full)
             if _cache_key:
                 memory_manager.cache_set(_cache_key, f"{full}|||{provider}", ttl=3600)
         except Exception:
