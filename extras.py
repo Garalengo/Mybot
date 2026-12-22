@@ -20,7 +20,7 @@ from aiogram.types import (
 from openai import AsyncOpenAI
 
 import config
-from fmt import format_text, safe_format
+from fmt import safe_format, format_text, safe_format
 from llm_router import router as llm_router
 
 logger = logging.getLogger(__name__)

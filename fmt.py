@@ -4,9 +4,24 @@ import html
 TAGS = ("b", "i", "code", "blockquote", "tg-spoiler")
 
 
+def _valid_html(s: str) -> bool:
+    stack = []
+    for m in re.finditer(r"</?([a-zA-Z\-]+)>", s):
+        tag = m.group(1)
+        is_close = m.group(0).startswith("</")
+        if not is_close:
+            stack.append(tag)
+        else:
+            if not stack or stack[-1] != tag:
+                return False
+            stack.pop()
+    return not stack
+
+
 def format_text(text: str) -> str:
     if not text:
         return ""
+    raw = text
     text = re.sub(r'^\s{0,3}#{1,6}\s*', '', text, flags=re.MULTILINE)
     text = text.replace('```', '')
     text = re.sub(r'^\s*-{3,}\s*$', '', text, flags=re.MULTILINE)
@@ -37,13 +52,12 @@ def format_text(text: str) -> str:
             out.append(_inline(_esc(line)))
     if in_q:
         out.append('</blockquote>')
-    return re.sub(r'\n{3,}', '\n\n', '\n'.join(out))
+    res = re.sub(r'\n{3,}', '\n\n', '\n'.join(out))
+
+    if not _valid_html(res):
+        return html.escape(raw, quote=False)
+    return res
 
 
 def safe_format(text: str) -> str:
-    """Возвращает валидный HTML. Если теги непарные — экранирует всё в plain."""
-    res = format_text(text)
-    for t in TAGS:
-        if res.count(f"<{t}>") != res.count(f"</{t}>"):
-            return html.escape(text or "", quote=False)
-    return res
+    return format_text(text)

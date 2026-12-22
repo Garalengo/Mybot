@@ -106,7 +106,7 @@ def get_level_progress(xp: int):
     bar = "█" * bars + "░" * (10 - bars)
     return level, progress, need_step, need_next, bar
 
-def format_text(text: str) -> str:
+def safe_format(text: str) -> str:
     if not text:
         return ""
     text = re.sub(r'^\s{0,3}#{1,6}\s*', '', text, flags=re.MULTILINE)
@@ -839,7 +839,7 @@ async def handle_message(message: types.Message, state: FSMContext):
                 memory_manager.add_topic_message(user_id, "assistant", _ct)
                 memory_manager.set_last_response(user_id, user_message, _ct)
                 _footer = build_footer(memory_manager, user_id, 0, _cp)
-                await send_animated(message, format_text(_ct) + "\n" + _footer, reply_markup=action_kb(user_id))
+                await send_animated(message, safe_format(_ct) + "\n" + _footer, reply_markup=action_kb(user_id))
                 return
         except Exception:
             _cache_key = None

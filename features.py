@@ -18,7 +18,7 @@ from aiogram.types import (
 )
 
 import config
-from fmt import format_text, safe_format
+from fmt import safe_format, format_text, safe_format
 from llm_router import router as llm_router
 from extras import send_animated, share_kb, build_footer
 

@@ -19,7 +19,7 @@ from aiogram.types import (
 )
 
 import config
-from fmt import format_text
+from fmt import safe_format, format_text
 from image_gen import generate_image
 from llm_router import router as llm_router
 
@@ -101,8 +101,8 @@ async def _make_ai_post(mm, topic: str) -> str:
 
 async def _publish(bot, mm, cid, text: str, image_bytes=None):
     sig = mm.get_setting("channel_signature") or ""
-    safe_text = format_text((text or "")[:3500])
-    safe_sig = format_text(sig) if sig else ""
+    safe_text = safe_format((text or "")[:3500])
+    safe_sig = safe_format(sig) if sig else ""
     full = safe_text + ("\n\n" + safe_sig if safe_sig else "")
     msg = None
     if image_bytes:
@@ -464,6 +464,21 @@ def register_channel(dp, bot, mm, ai):
         await cb.answer()
 
     # ===== фоновый планировщик =====
+    @dp.message(Command("sched_test"))
+    async def cmd_sched_test(message: types.Message):
+        if message.from_user.id != ADMIN_ID:
+            return
+        cid = _cid(mm)
+        sched = mm.get_setting("channel_schedule") or []
+        await message.answer(
+            f"🧪 <b>Диагностика автопостов</b>\n<blockquote>"
+            f"Канал: <code>{cid or 'НЕ ПРИВЯЗАН'}</code>\n"
+            f"Задач в расписании: <b>{len(sched)}</b>\n"
+            f"{chr(10).join(f'• {x.get(chr(104)+chr(104),0):02d}:{x.get(chr(109)+chr(109),0):02d} — {x.get(chr(116)+chr(101)+chr(120)+chr(116),str())[:40]}' for x in sched) or 'пусто'}"
+            f"</blockquote>",
+            parse_mode="HTML"
+        )
+
     async def _sched_loop():
         while True:
             try:
@@ -485,8 +500,10 @@ def register_channel(dp, bot, mm, ai):
                                     logger.error(f"sched ai: {e}")
                                     continue
                             img = await _make_image(text[:200]) if item.get("with_image") else None
+                            logger.info(f"sched debug: триггер {item.get('hh')}:{item.get('mm')} в канал {cid}")
                             try:
                                 await _publish(bot, mm, cid, text, img)
+                                logger.info("sched debug: пост отправлен")
                                 mm.cache_set(key, "1", ttl=86400 * 2)
                             except Exception as e:
                                 logger.error(f"sched publish: {e}")

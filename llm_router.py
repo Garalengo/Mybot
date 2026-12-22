@@ -152,7 +152,7 @@ class LLMRouter:
                 status = getattr(e, "status_code", None)
                 s = str(e).lower()
                 logger.warning(f"LLM {name}/{model} ошибка: {e}")
-                if status in (401, 403):
+                if status in (401, 403, 404, 503):
                     self._set_cooldown(name, 600)
                     raise
                 if status == 429 or "rate limit" in s:
