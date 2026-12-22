@@ -19,7 +19,7 @@ from aiogram.types import (
 )
 
 import config
-from fmt import safe_format, format_text
+from fmt import safe_format, format_text, repair_html, to_plain
 from image_gen import generate_image
 from llm_router import router as llm_router
 
@@ -103,7 +103,7 @@ async def _publish(bot, mm, cid, text: str, image_bytes=None):
     sig = mm.get_setting("channel_signature") or ""
     safe_text = safe_format((text or "")[:3500])
     safe_sig = safe_format(sig) if sig else ""
-    full = safe_text + ("\n\n" + safe_sig if safe_sig else "")
+    full = repair_html(safe_text + ("\n\n" + safe_sig if safe_sig else ""))
     msg = None
     if image_bytes:
         photo = BufferedInputFile(image_bytes, filename="p.jpg")
@@ -473,6 +473,7 @@ def register_channel(dp, bot, mm, ai):
         await message.answer(
             f"🧪 <b>Диагностика автопостов</b>\n<blockquote>"
             f"Канал: <code>{cid or 'НЕ ПРИВЯЗАН'}</code>\n"
+            f"Админ в канале: <b>проверь через /channel → 📊 Статистика</b>\n"
             f"Задач в расписании: <b>{len(sched)}</b>\n"
             f"{chr(10).join(f'• {x.get(chr(104)+chr(104),0):02d}:{x.get(chr(109)+chr(109),0):02d} — {x.get(chr(116)+chr(101)+chr(120)+chr(116),str())[:40]}' for x in sched) or 'пусто'}"
             f"</blockquote>",

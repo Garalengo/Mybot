@@ -20,7 +20,7 @@ from aiogram.types import (
 from openai import AsyncOpenAI
 
 import config
-from fmt import safe_format, format_text, safe_format
+from fmt import safe_format, format_text, repair_html, to_plain, safe_format
 from llm_router import router as llm_router
 
 logger = logging.getLogger(__name__)
@@ -225,11 +225,12 @@ async def send_animated(message, html_text, reply_markup=None, delay=0.4, steps=
         except Exception:
             pass
     await asyncio.sleep(delay * 0.6)
+    _safe_html = repair_html(html_text)
     try:
-        await sent.edit_text(html_text, parse_mode="HTML", reply_markup=reply_markup)
+        await sent.edit_text(_safe_html, parse_mode="HTML", reply_markup=reply_markup)
     except Exception:
         try:
-            await sent.edit_text(plain, reply_markup=reply_markup)
+            await sent.edit_text(to_plain(re.sub(r"<[^>]+>", "", html_text)), reply_markup=reply_markup)
         except Exception:
             pass
     return sent

@@ -1,14 +1,18 @@
 import re
 import html
 
-TAGS = ("b", "i", "code", "blockquote", "tg-spoiler")
+_ALLOWED = ("b", "i", "code", "blockquote", "tg-spoiler")
 
 
-def _valid_html(s: str) -> bool:
+def _parse_tags(s):
+    return [(m.group(1), m.group(0).startswith("</")) for m in re.finditer(r"</?([a-zA-Z\-]+)>", s)]
+
+
+def _valid(s: str) -> bool:
     stack = []
-    for m in re.finditer(r"</?([a-zA-Z\-]+)>", s):
-        tag = m.group(1)
-        is_close = m.group(0).startswith("</")
+    for tag, is_close in _parse_tags(s):
+        if tag not in _ALLOWED:
+            return False
         if not is_close:
             stack.append(tag)
         else:
@@ -16,6 +20,10 @@ def _valid_html(s: str) -> bool:
                 return False
             stack.pop()
     return not stack
+
+
+def to_plain(text: str) -> str:
+    return html.escape(text or "", quote=False)
 
 
 def format_text(text: str) -> str:
@@ -53,11 +61,21 @@ def format_text(text: str) -> str:
     if in_q:
         out.append('</blockquote>')
     res = re.sub(r'\n{3,}', '\n\n', '\n'.join(out))
-
-    if not _valid_html(res):
-        return html.escape(raw, quote=False)
+    if not _valid(res):
+        return _esc(raw)
     return res
 
 
 def safe_format(text: str) -> str:
     return format_text(text)
+
+
+def repair_html(html_text: str) -> str:
+    """Проверяет готовый HTML. Если невалидный — возвращает plain."""
+    if not html_text:
+        return ""
+    if _valid(html_text):
+        return html_text
+    # попытка: убрать html и вернуть plain
+    plain = re.sub(r"<[^>]+>", "", html_text)
+    return html.escape(plain, quote=False)

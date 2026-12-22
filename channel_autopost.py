@@ -8,7 +8,7 @@ from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
 import config
 from channel import _cid, _publish
-from fmt import safe_format
+from fmt import safe_format, repair_html, to_plain
 
 logger = logging.getLogger(__name__)
 ADMIN_ID = 7516994147

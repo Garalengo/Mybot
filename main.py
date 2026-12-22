@@ -20,7 +20,7 @@ from aiogram.types import (
 from openai import AsyncOpenAI
 
 import config
-from fmt import safe_format
+from fmt import safe_format, repair_html, to_plain
 from smart import smart_prefer, smart_max_tokens, record_metric, get_metrics
 from features import register_features, _feature_prompt_mod, action_kb
 from channel import register_channel
@@ -884,14 +884,23 @@ async def handle_message(message: types.Message, state: FSMContext):
         record_metric(memory_manager, provider, _hm_think_ms)
         xp_gain = memory_manager.maybe_add_xp(user_id)
         footer = build_footer(memory_manager, user_id, xp_gain, provider, think_ms=_hm_think_ms)
-        final = safe_format(full) + "\n" + footer
+        final = repair_html(safe_format(full) + "\n" + footer)
         if sent:
             try:
-                await sent.edit_text(final, parse_mode="HTML", reply_markup=action_kb(user_id))
+                try:
+                    await sent.edit_text(final, parse_mode="HTML", reply_markup=action_kb(user_id))
+                except Exception:
+                    await sent.edit_text(to_plain(re.sub(r"<[^>]+>", "", final)), reply_markup=action_kb(user_id))
             except Exception:
+                try:
                 await message.answer(final, parse_mode="HTML", reply_markup=action_kb(user_id))
+            except Exception:
+                await message.answer(to_plain(re.sub(r"<[^>]+>", "", final)), reply_markup=action_kb(user_id))
         else:
-            await message.answer(final, parse_mode="HTML", reply_markup=action_kb(user_id))
+            try:
+                await message.answer(final, parse_mode="HTML", reply_markup=action_kb(user_id))
+            except Exception:
+                await message.answer(to_plain(re.sub(r"<[^>]+>", "", final)), reply_markup=action_kb(user_id))
         try:
             memory_manager.set_last_response(user_id, user_message, full)
             if _cache_key:
