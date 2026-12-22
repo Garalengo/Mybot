@@ -25,27 +25,51 @@ def get_time_text():
 
 
 async def get_nbrb_rates():
+    headers = {"User-Agent": "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36",
+               "Accept": "application/json"}
+    # 1) официальный НБРБ
     try:
-        async with aiohttp.ClientSession() as s:
-            async with s.get("https://api.nbrb.by/exrates/rates?periodicity=0", timeout=10) as r:
-                if r.status != 200:
-                    return None
-                data = await r.json()
-        usd = next((x for x in data if x.get("Cur_Abbreviation") == "USD"), None)
-        eur = next((x for x in data if x.get("Cur_Abbreviation") == "EUR"), None)
-        rub = next((x for x in data if x.get("Cur_Abbreviation") == "RUB"), None)
-        lines = []
-        if usd: lines.append(f"🇺🇸 USD: <b>{usd['Cur_OfficialRate']:.4f}</b> BYN")
-        if eur: lines.append(f"🇪🇺 EUR: <b>{eur['Cur_OfficialRate']:.4f}</b> BYN")
-        if rub:
-            scale = rub.get("Cur_Scale") or 100
-            lines.append(f"🇷🇺 {scale} RUB: <b>{rub['Cur_OfficialRate']:.4f}</b> BYN")
-        if not lines:
-            return None
-        return "💵 Курс НБРБ (официальный, Беларусь):\n" + "\n".join(lines)
+        async with aiohttp.ClientSession(headers=headers) as s:
+            async with s.get("https://api.nbrb.by/exrates/rates?periodicity=0", timeout=15) as r:
+                if r.status == 200:
+                    data = await r.json()
+                    usd = next((x for x in data if x.get("Cur_Abbreviation") == "USD"), None)
+                    eur = next((x for x in data if x.get("Cur_Abbreviation") == "EUR"), None)
+                    rub = next((x for x in data if x.get("Cur_Abbreviation") == "RUB"), None)
+                    lines = []
+                    if usd: lines.append(f"USD: {usd['Cur_OfficialRate']:.4f} BYN")
+                    if eur: lines.append(f"EUR: {eur['Cur_OfficialRate']:.4f} BYN")
+                    if rub:
+                        scale = rub.get("Cur_Scale") or 100
+                        lines.append(f"{scale} RUB: {rub['Cur_OfficialRate']:.4f} BYN")
+                    if lines:
+                        logger.info("nbrb ok: " + "; ".join(lines))
+                        return "💵 Курс НБРБ (Беларусь): " + "; ".join(lines)
+                else:
+                    logger.warning(f"nbrb HTTP {r.status}")
     except Exception as e:
-        logger.error(f"nbrb: {e}")
-        return None
+        logger.warning(f"nbrb fail: {e}")
+
+    # 2) запасной: open.er-api.com (USD -> BYN)
+    try:
+        async with aiohttp.ClientSession(headers=headers) as s:
+            async with s.get("https://open.er-api.com/v6/latest/USD", timeout=15) as r:
+                if r.status == 200:
+                    data = await r.json()
+                    rates = data.get("rates") or {}
+                    byn = rates.get("BYN")
+                    eur = rates.get("EUR")
+                    if byn:
+                        parts = [f"USD: {byn:.4f} BYN"]
+                        if eur:
+                            eur_byn = byn / eur
+                            parts.append(f"EUR: {eur_byn:.4f} BYN")
+                        logger.info("er-api ok: " + "; ".join(parts))
+                        return "💵 Курс валют (Беларусь, рыночный): " + "; ".join(parts)
+    except Exception as e:
+        logger.warning(f"er-api fail: {e}")
+
+    return None
 
 
 async def get_cbr_rates():

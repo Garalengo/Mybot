@@ -1077,6 +1077,19 @@ async def handle_message(message: types.Message, state: FSMContext):
         if world_context:
             system_prompt = system_prompt + "\n\n=== АКТУАЛЬНЫЕ ДАННЫЕ (используй их в ответе, не выдумывай) ===\n" + world_context
 
+        # ===== WORLD CONTEXT =====
+        try:
+            _wc = await get_context_for_query(user_message)
+        except Exception as _e:
+            logger.warning(f"world_context err: {_e}")
+            _wc = ""
+        if _wc:
+            logger.info(f"world_context: {_wc[:200]}")
+            system_prompt += (
+                "\n\n=== АКТУАЛЬНЫЕ ДАННЫЕ (используй ТОЧНО эти цифры в ответе, не говори что не знаешь) ===\n"
+                + _wc
+            )
+
         messages = [{"role": "system", "content": system_prompt}]
         messages.extend(history)
         messages.append({"role": "user", "content": user_message})
