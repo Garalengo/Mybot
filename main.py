@@ -147,9 +147,10 @@ def safe_format(text: str) -> str:
 def get_toxic_prompt(user_id: int) -> str:
     from datetime import datetime as _dt
     try:
-        _now = _dt.now()
+        from datetime import timezone as _tz, timedelta as _td
+        _now = _dt.now(_tz(_td(hours=3)))
         _days = ["понедельник","вторник","среда","четверг","пятница","суббота","воскресенье"][_now.weekday()]
-        _time_ctx = f"Сейчас {_now.strftime('%d.%m.%Y')}, {_days}, {_now.strftime('%H:%M')}."
+        _time_ctx = f"Сейчас {_now.strftime('%d.%m.%Y')}, {_days}, {_now.strftime('%H:%M')} по Минску (UTC+3)."
     except Exception:
         _time_ctx = ""
     _user_name = ""

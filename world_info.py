@@ -140,8 +140,12 @@ async def get_context_for_query(user_message: str) -> str:
     parts = []
 
     # время
-    if any(w in u for w in ("который час", "сколько времени", "текущее время",
-                            "время сейчас", "сейчас времени", "какое сейчас время")):
+    _time_match = (
+        any(w in u for w in ("который час", "текущее время", "время сейчас",
+                             "сколько времени", "какое сейчас время"))
+        or (("час" in u or "врем" in u) and any(w in u for w in ("сколько", "котор", "щас", "сейчас", "какое")))
+    )
+    if _time_match:
         parts.append(get_time_text())
 
     # курсы валют
