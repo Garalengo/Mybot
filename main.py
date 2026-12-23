@@ -726,20 +726,21 @@ async def handle_photo(message: types.Message, state: FSMContext):
     user_id = message.from_user.id
     user_message = (message.caption or "").strip()
     if is_too_long(user_message):
-        await message.answer("⚠️ Слишком длинное сообщение", parse_mode="HTML")
+        await message.answer("⚠️ Слишком длинное сообщение")
         return
     if not memory_manager.check_and_increment_limit(user_id):
-        await message.answer("⚠️ Лимит исчерпан! Крути рулетку или купи запросы.", parse_mode="HTML")
+        await message.answer("⚠️ Лимит исчерпан! Крути рулетку 🎰 или купи запросы ⚡.")
         return
     await bot.send_chat_action(message.chat.id, "typing")
-    status = await message.answer("Смотрю на фото...")
+    status = await message.answer("👀 Смотрю на фото...")
     try:
         photo = message.photo[-1]
         file = await bot.get_file(photo.file_id)
         file_bytes = await bot.download_file(file.file_path)
         base64_image = base64.b64encode(file_bytes.read()).decode("utf-8")
-        text = message.caption if message.caption else "Опиши картинку."
+        text = message.caption if message.caption else "Что ты видишь на этой картинке? Опиши подробно."
         system_prompt = build_system_prompt(user_id, text, message.reply_to_message)
+        
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": [
@@ -747,10 +748,37 @@ async def handle_photo(message: types.Message, state: FSMContext):
                 {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64_image}}
             ]}
         ]
+        
         t0 = time.time()
-        pref = smart_prefer(text, vision=True)
-        mt = smart_max_tokens(text, vision=True)
-        answer, provider = await llm_router.chat(messages, max_tokens=mt, vision=True, prefer=pref)
+        answer = None
+        provider = "fallback"
+        
+        # 1. Пробуем основной роутер (Gemini/Groq)
+        try:
+            answer, provider = await llm_router.chat(messages, max_tokens=1000, vision=True)
+        except Exception as e_router:
+            logger.warning(f"Vision router failed: {e_router}")
+            answer = None
+
+        # 2. Если роутер упал (429 / cooldown / нет vision) — пробуем напрямую через ProxyAPI / OpenAI
+        if not answer:
+            try:
+                resp = await openai_client.chat.completions.create(
+                    model=config.OPENAI_MODEL,
+                    messages=messages,
+                    max_tokens=1000
+                )
+                answer = resp.choices[0].message.content
+                provider = "proxyapi"
+            except Exception as e_openai:
+                logger.warning(f"OpenAI vision fallback failed: {e_openai}")
+                answer = None
+
+        # 3. Если даже OpenAI не смог — честно говорим, что не видим (но без бреда про Wi-Fi)
+        if not answer:
+            await status.edit_text("😔 Сейчас не могу посмотреть картинку (лимит провайдера). Попробуй через минуту.")
+            return
+
         think_ms = int((time.time() - t0) * 1000)
         record_metric(memory_manager, provider, think_ms)
         xp_gain = memory_manager.maybe_add_xp(user_id)
@@ -758,19 +786,22 @@ async def handle_photo(message: types.Message, state: FSMContext):
         full = answer or ""
         final = repair_html(safe_format(full) + footer)
         kb = action_kb(user_id)
+        
         try:
             await status.edit_text(final, parse_mode="HTML", reply_markup=kb)
         except Exception:
             await message.answer(to_plain(final), reply_markup=kb)
+            
         try:
             memory_manager.add_topic_message(user_id, "user", user_message or "[фото]")
             memory_manager.add_topic_message(user_id, "assistant", full)
             memory_manager.set_last_response(user_id, user_message, full)
         except Exception:
             pass
+            
     except Exception as e:
         logger.error(f"Photo error: {e}", exc_info=True)
-        await message.answer("Ошибка обработки фото.")
+        await message.answer("😔 Ошибка при обработке фото. Попробуй ещё раз.")
 
 
 @dp.message(Command("users"))
