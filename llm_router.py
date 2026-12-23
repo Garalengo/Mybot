@@ -30,7 +30,7 @@ def _normalize_messages(messages):
         content = m.get("content")
         if content is None:
             content = ""
-        elif not isinstance(content, str):
+        elif not isinstance(content, (str, list)):
             content = str(content)
         out.append({"role": role, "content": content})
     if not out:
@@ -265,3 +265,123 @@ class LLMRouter:
 
 
 router = LLMRouter()
+
+
+# ================= PATCHED ROUTER (22.12.2026) =================
+def _parse_retry(s):
+    i = s.find("try again in ")
+    if i == -1:
+        return 0
+    part = s[i+13:].strip()
+    mins = secs = 0
+    if "m" in part:
+        a, _, b = part.partition("m")
+        try: mins = int(a)
+        except Exception: mins = 0
+        part = b
+    if "s" in part:
+        b = part.split("s")[0]
+        try: secs = int(b)
+        except Exception: secs = 0
+    return mins * 60 + secs
+
+
+async def _patched_try(self, name, messages, max_tokens, vision=False):
+    last_err = None
+    retry_after = 0
+    for model in self.models[name]:
+        try:
+            text = await self._try_model(name, model, messages, max_tokens, vision)
+            self.fail_count[name] = 0
+            self.cooldown_until[name] = 0
+            return text
+        except Exception as e:
+            last_err = e
+            status = getattr(e, "status_code", None)
+            s = str(e).lower()
+            logger.warning(f"LLM {name}/{model} ошибка: {e}")
+            if status in (401, 403):
+                self._set_cooldown(name, 600)
+                raise
+            if status == 429 or "rate limit" in s:
+                ra = _parse_retry(str(e))
+                retry_after = max(retry_after, ra if ra else 60)
+                continue
+            if status in (400, 404):
+                continue
+            continue
+    if retry_after:
+        self._set_cooldown(name, retry_after)
+    else:
+        self._set_cooldown(name, 15)
+    raise last_err or Exception(f"{name}: все модели недоступны")
+
+
+async def _patched_chat_stream(self, messages, max_tokens=1000, prefer=None, vision=False):
+    order = self._order(prefer, vision)
+    last_err = None
+    for name in order:
+        if not self._is_available(name):
+            continue
+        models = self.models.get(name) or []
+        if isinstance(models, str):
+            models = [models]
+        retry_after = 0
+        for model in models:
+            try:
+                client = self.clients[name]
+                msgs = self._prepare_messages(name, messages, vision)
+                extra = {}
+                mt = max_tokens
+                if name == "groq" and "gpt-oss" in model.lower():
+                    extra["reasoning_effort"] = "low"
+                    mt = max(mt, 2000)
+                elif name == "groq":
+                    mt = max(mt, 500)
+                elif name == "gemini":
+                    mt = max(mt, 1000)
+                resp = await client.chat.completions.create(
+                    model=model, messages=msgs, max_tokens=mt, stream=True, **extra
+                )
+                self.last_model = model
+                async def _gen(r=resp):
+                    async for chunk in r:
+                        delta = chunk.choices[0].delta.content if chunk.choices else None
+                        if delta:
+                            yield delta
+                return _gen(), name
+            except Exception as e:
+                last_err = e
+                status = getattr(e, "status_code", None)
+                s = str(e).lower()
+                logger.warning(f"LLM stream {name}/{model} ошибка: {e}")
+                if status in (401, 403):
+                    self._set_cooldown(name, 600)
+                    break
+                if status == 429 or "rate limit" in s:
+                    ra = _parse_retry(str(e))
+                    retry_after = max(retry_after, ra if ra else 60)
+                    continue
+                if status in (400, 404):
+                    continue
+                continue
+        if retry_after:
+            self._set_cooldown(name, retry_after)
+    text, name = await self.chat(messages, max_tokens=max(max_tokens, 1000), prefer=prefer, vision=vision)
+    async def _gen_single():
+        yield text
+    return _gen_single(), name
+
+
+LLMRouter._try = _patched_try
+LLMRouter.chat_stream = _patched_chat_stream
+
+# Принудительно правим списки моделей
+try:
+    router.models["gemini"] = ["gemini-2.0-flash", "gemini-flash-latest"]
+    groq_models = list(router.models.get("groq") or [])
+    if "llama-3.1-8b-instant" not in groq_models:
+        groq_models.append("llama-3.1-8b-instant")
+    router.models["groq"] = groq_models
+except Exception as _e:
+    print("router models patch warn:", _e)

@@ -37,14 +37,15 @@ def _settings_kb_orig(s):
 
 
 def _settings_kb(s):
-    kb = _settings_kb_orig(s)
-    try:
-        kb.inline_keyboard.append([
-            InlineKeyboardButton(text="🎩 VIP-режим (Эксперт)", callback_data="settings:vipmode")
-        ])
-    except Exception:
-        pass
-    return kb
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=("✅ " if s.get("style") == "toxic" else "") + "Токсичный", callback_data="set:style:toxic"),
+         InlineKeyboardButton(text=("✅ " if s.get("style") == "neutral" else "") + "Нейтральный", callback_data="set:style:neutral")],
+        [InlineKeyboardButton(text=("✅ " if s.get("mat", True) else "") + "Мат вкл", callback_data="set:mat:on"),
+         InlineKeyboardButton(text=("✅ " if not s.get("mat", True) else "") + "Мат выкл", callback_data="set:mat:off")],
+        [InlineKeyboardButton(text=("✅ " if s.get("length") == "short" else "") + "Коротко", callback_data="set:len:short"),
+         InlineKeyboardButton(text=("✅ " if s.get("length") == "long" else "") + "Подробно", callback_data="set:len:long")],
+        [InlineKeyboardButton(text="🎩 VIP-режим (Эксперт)", callback_data="settings:vipmode")],
+    ])
 
 def register_menu(dp, bot, mm, ai):
 
