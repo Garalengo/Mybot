@@ -47,7 +47,7 @@ class LLMRouter:
             "groq": AsyncOpenAI(
                 api_key=groq_key,
                 base_url=os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
-                timeout=600.0.0,
+                timeout=600.0,
             ),
             "gemini": AsyncOpenAI(
                 api_key=gemini_key,
@@ -55,7 +55,7 @@ class LLMRouter:
                     "GEMINI_BASE_URL",
                     "https://generativelanguage.googleapis.com/v1beta/openai"
                 ).rstrip("/"),
-                timeout=600.0.0,
+                timeout=600.0,
             ),
             "pollinations": AsyncOpenAI(
                 api_key=poll_key,
@@ -63,7 +63,7 @@ class LLMRouter:
                     "POLLINATIONS_BASE_URL",
                     getattr(config, "POLLINATIONS_BASE_URL", "https://gen.pollinations.ai/v1")
                 ),
-                timeout=600.0.0,
+                timeout=600.0,
             ),
         }
 
