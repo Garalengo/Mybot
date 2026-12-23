@@ -88,6 +88,8 @@ def register_admin(dp, bot, mm, ai):
         await state.clear()
         await message.answer("✅ Действие отменено.", reply_markup=_home_kb())
 
+    _topic_admin_handlers(dp, bot, mm)
+
     @dp.callback_query(F.data == "adm:home")
     async def cb_home(cb: CallbackQuery, state: FSMContext):
         if cb.from_user.id != ADMIN_ID: return
