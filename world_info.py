@@ -141,13 +141,14 @@ async def get_weather(city: str):
 
 async def wiki_search(query: str, lang: str = "ru"):
     """Поиск в Википедии + выдержки из статей."""
+    headers = {"User-Agent": "DonbryiBot/1.0 (https://t.me/DonbryiBot; contact: @idobrynia)"}
     try:
         # 1) поиск статей
         s_url = (
             f"https://{lang}.wikipedia.org/w/api.php?action=query&list=search"
             f"&srsearch={urllib.parse.quote(query)}&format=json&srlimit=3"
         )
-        async with aiohttp.ClientSession() as s:
+        async with aiohttp.ClientSession(headers=headers) as s:
             async with s.get(s_url, timeout=10) as r:
                 data = await r.json()
         hits = data.get("query", {}).get("search", [])
@@ -162,7 +163,7 @@ async def wiki_search(query: str, lang: str = "ru"):
                 f"https://{lang}.wikipedia.org/w/api.php?action=query&prop=extracts"
                 f"&exintro&explaintext&titles={urllib.parse.quote(title)}&format=json"
             )
-            async with aiohttp.ClientSession() as s:
+            async with aiohttp.ClientSession(headers=headers) as s:
                 async with s.get(e_url, timeout=10) as r:
                     ed = await r.json()
             pages = ed.get("query", {}).get("pages", {})
