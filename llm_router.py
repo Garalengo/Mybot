@@ -385,3 +385,35 @@ try:
     router.models["groq"] = groq_models
 except Exception as _e:
     print("router models patch warn:", _e)
+
+
+# SPEED_PATCH_24
+import asyncio as _asyncio
+from openai import AsyncOpenAI as _AOAI
+
+router.models["gemini"] = ["gemini-flash-lite-latest", "gemini-2.5-flash-lite", "gemini-flash-latest"]
+router.models["groq"] = ["llama-3.3-70b-versatile", "openai/gpt-oss-120b"]
+router.models["pollinations"] = ["openai-fast", "openai"]
+router.order = ["groq", "gemini", "pollinations"]
+
+router.clients["gemini"] = _AOAI(
+    api_key=os.getenv("GEMINI_API_KEY", ""),
+    base_url=os.getenv("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/"),
+    timeout=12.0, max_retries=0,
+)
+router.clients["groq"] = _AOAI(
+    api_key=os.getenv("GROQ_API_KEY") or os.getenv("OPENAI_API_KEY", ""),
+    base_url=os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
+    timeout=15.0, max_retries=0,
+)
+router.clients["pollinations"] = _AOAI(
+    api_key=os.getenv("POLLINATIONS_API_KEY") or getattr(config, "POLLINATIONS_API_KEY", "") or "empty",
+    base_url=os.getenv("POLLINATIONS_BASE_URL", getattr(config, "POLLINATIONS_BASE_URL", "https://gen.pollinations.ai/v1")),
+    timeout=10.0, max_retries=0,
+)
+
+_orig_try_model = router._try_model
+async def _fast_try_model(name, model, messages, max_tokens, vision=False):
+    t = 10.0 if name == "pollinations" else (12.0 if name == "gemini" else 15.0)
+    return await _asyncio.wait_for(_orig_try_model(name, model, messages, max_tokens, vision), timeout=t)
+router._try_model = _fast_try_model

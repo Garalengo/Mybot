@@ -140,43 +140,35 @@ async def get_weather(city: str):
 
 
 async def wiki_search(query: str, lang: str = "ru"):
-    """Поиск в Википедии + выдержки из статей."""
     headers = {"User-Agent": "DonbryiBot/1.0 (https://t.me/DonbryiBot; contact: @idobrynia)"}
     try:
-        # 1) поиск статей
         s_url = (
             f"https://{lang}.wikipedia.org/w/api.php?action=query&list=search"
-            f"&srsearch={urllib.parse.quote(query)}&format=json&srlimit=3"
+            f"&srsearch={urllib.parse.quote(query)}&format=json&srlimit=1"
         )
         async with aiohttp.ClientSession(headers=headers) as s:
-            async with s.get(s_url, timeout=10) as r:
+            async with s.get(s_url, timeout=5) as r:
                 data = await r.json()
         hits = data.get("query", {}).get("search", [])
         if not hits:
             return None
-
-        lines = []
-        for h in hits:
-            title = h.get("title")
-            # 2) получаем краткое содержание (intro)
-            e_url = (
-                f"https://{lang}.wikipedia.org/w/api.php?action=query&prop=extracts"
-                f"&exintro&explaintext&titles={urllib.parse.quote(title)}&format=json"
-            )
-            async with aiohttp.ClientSession(headers=headers) as s:
-                async with s.get(e_url, timeout=10) as r:
-                    ed = await r.json()
-            pages = ed.get("query", {}).get("pages", {})
-            extract = ""
-            for p in pages.values():
-                extract = p.get("extract", "")[:300]
-                break
+        title = hits[0].get("title")
+        e_url = (
+            f"https://{lang}.wikipedia.org/w/api.php?action=query&prop=extracts"
+            f"&exintro&explaintext&titles={urllib.parse.quote(title)}&format=json"
+        )
+        async with aiohttp.ClientSession(headers=headers) as s:
+            async with s.get(e_url, timeout=5) as r:
+                ed = await r.json()
+        pages = ed.get("query", {}).get("pages", {})
+        for p in pages.values():
+            extract = p.get("extract", "")[:300]
             if extract:
-                lines.append(f"• <b>{title}</b>: {extract}")
-            else:
-                snippet = re.sub(r"<[^>]+>", "", h.get("snippet", ""))[:150]
-                lines.append(f"• <b>{title}</b>: {snippet}")
-        return "📚 Из Википедии:\n" + "\n".join(lines)
+                return f"📚 Из Википедии:\n• <b>{title}</b>: {extract}"
+        return None
+    except Exception as e:
+        logger.error(f"wiki_search: {e}")
+        return None
     except Exception as e:
         logger.error(f"wiki_search: {e}")
         return None
