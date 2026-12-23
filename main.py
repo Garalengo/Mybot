@@ -726,8 +726,8 @@ async def handle_photo(message: types.Message, state: FSMContext):
     user_id = message.from_user.id
     user_message = (message.caption or "").strip()
     if is_too_long(user_message):
-        await message.answer(f"⚠️ <b>Слишком длинное сообщение</b>
-<blockquote>Максимум {MAX_INPUT_LEN} символов.</blockquote>", parse_mode="HTML")
+        await message.answer("⚠️ <b>Слишком длинное сообщение</b>\n<blockquote>Максимум " + str(MAX_INPUT_LEN) + " символов.</blockquote>", parse_mode="HTML")
+
         return
     if not memory_manager.check_and_increment_limit(user_id):
         await message.answer("⚠️ <b>Лимит исчерпан!</b>
