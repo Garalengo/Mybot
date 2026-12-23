@@ -52,18 +52,12 @@ class LLMRouter:
             ),
             "gemini": AsyncOpenAI(
                 api_key=gemini_key,
-                base_url=os.getenv(
-                    "GEMINI_BASE_URL",
-                    "https://generativelanguage.googleapis.com/v1beta/openai"
-                ).rstrip("/"),
+                base_url=os.getenv("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai").rstrip("/"),
                 timeout=600.0,
             ),
             "pollinations": AsyncOpenAI(
                 api_key=poll_key,
-                base_url=os.getenv(
-                    "POLLINATIONS_BASE_URL",
-                    getattr(config, "POLLINATIONS_BASE_URL", "https://gen.pollinations.ai/v1")
-                ),
+                base_url=os.getenv("POLLINATIONS_BASE_URL", getattr(config, "POLLINATIONS_BASE_URL", "https://gen.pollinations.ai/v1")),
                 timeout=600.0,
             ),
             "openai": AsyncOpenAI(
@@ -94,8 +88,7 @@ class LLMRouter:
         logger.warning(f"LLM {name} в кулдауне на {seconds} сек")
 
     def _prepare_messages(self, name, messages, vision=False):
-        # 1. Groq не умеет vision в этой связке -> вырезаем картинки
-        if vision and name == "groq":
+        if vision and name in ("groq", "pollinations"):
             out = []
             for m in messages:
                 c = m.get("content")
@@ -105,39 +98,20 @@ class LLMRouter:
                 else:
                     out.append({"role": m["role"], "content": c or ""})
             return out
-
-        # 2. Pollinations -> тоже только текст
-        if vision and name == "pollinations":
-            out = []
-            for m in messages:
-                c = m.get("content")
-                if isinstance(c, list):
-                    texts = [x.get("text", "") for x in c if x.get("type") == "text"]
-                    out.append({"role": m["role"], "content": " ".join(texts).strip() or "[фото]"})
-                else:
-                    out.append({"role": m["role"], "content": c or ""})
-            return out
-
         return messages
-
-    def _clean_error(self, e):
-        s = str(e)
-        return s[:300]
 
     async def _try_provider(self, name, messages, max_tokens, vision):
         client = self.clients[name]
         models = self.models.get(name) or []
         last_err = None
-
         for model in models:
             try:
                 prep = self._prepare_messages(name, messages, vision=vision)
-                kwargs = {
-                    "model": model,
-                    "messages": prep,
-                    "max_tokens": max_tokens,
-                }
-                resp = await client.chat.completions.create(**kwargs)
+                resp = await client.chat.completions.create(
+                    model=model,
+                    messages=prep,
+                    max_tokens=max_tokens,
+                )
                 text = resp.choices[0].message.content or ""
                 self.fail_count[name] = 0
                 self.last_model = f"{name}:{model}"
@@ -155,7 +129,6 @@ class LLMRouter:
                 self.fail_count[name] += 1
                 self._set_cooldown(name, 15)
                 break
-
         if last_err:
             raise last_err
         raise Exception(f"{name}: нет доступных моделей")
@@ -173,19 +146,15 @@ class LLMRouter:
         for name in providers:
             if not self._is_available(name):
                 continue
-            # Если vision=True, сначала пробуем только тех, кто реально умеет vision
             if vision and name in ("groq", "pollinations"):
                 continue
             try:
                 text = await self._try_provider(name, messages, max_tokens, vision)
                 if text:
-                    logger.info(f"LLM ответил через {name} ({self.last_model})")
                     return text, name
             except Exception as e:
                 last_error = e
-                logger.warning(f"Провайдер {name} не сработал: {self._clean_error(e)}")
 
-        # Если vision был, но никто из vision-провайдеров не смог — пробуем текстовый фоллбэк
         if vision:
             for name in providers:
                 if not self._is_available(name):
@@ -202,10 +171,8 @@ class LLMRouter:
         raise Exception("Все LLM-провайдеры в кулдауне или недоступны")
 
     async def chat_stream(self, messages, max_tokens=1000, vision=False, prefer=None):
-        # Простое решение: получаем полный ответ и отдаём как генератор
         text, provider = await self.chat(messages, max_tokens=max_tokens, vision=vision, prefer=prefer)
         async def _gen():
-            # Отдаём по частям, чтобы main.py мог обновлять сообщение
             step = max(1, len(text) // 8)
             for i in range(0, len(text), step):
                 yield text[i:i+step]

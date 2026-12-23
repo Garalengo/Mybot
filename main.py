@@ -98,7 +98,6 @@ def get_rank(level: int) -> str:
 
 
 def get_level_progress(xp: int):
-    # Triangular progression: cumulative XP for level N = 5*N*(N-1)
     level = 1
     while 5 * level * (level + 1) <= xp:
         level += 1
@@ -740,7 +739,6 @@ async def handle_photo(message: types.Message, state: FSMContext):
         base64_image = base64.b64encode(file_bytes.read()).decode("utf-8")
         text = message.caption if message.caption else "Что ты видишь на этой картинке? Опиши подробно."
         system_prompt = build_system_prompt(user_id, text, message.reply_to_message)
-
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": [
@@ -748,19 +746,13 @@ async def handle_photo(message: types.Message, state: FSMContext):
                 {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64_image}}
             ]}
         ]
-
         t0 = time.time()
         answer = None
-        provider = "fallback"
-
-        # 1. llm_router (Gemini/Groq/Pollinations)
+        provider = "gemini"
         try:
             answer, provider = await llm_router.chat(messages, max_tokens=1000, vision=True)
-        except Exception as e_router:
-            logger.warning(f"Vision router failed: {e_router}")
-            answer = None
-
-        # 2. Прямой OpenAI/ProxyAPI fallback (только vision-сообщение, если поддерживает)
+        except Exception as e:
+            logger.warning(f"Vision primary failed: {e}")
         if not answer:
             try:
                 resp = await openai_client.chat.completions.create(
@@ -770,38 +762,31 @@ async def handle_photo(message: types.Message, state: FSMContext):
                     timeout=600.0
                 )
                 answer = resp.choices[0].message.content
-                provider = "openai-fallback"
-            except Exception as e_openai:
-                logger.warning(f"OpenAI vision fallback failed: {e_openai}")
-                answer = None
-
-        # 3. Если vision вообще недоступен — не несём бред, а честно говорим
+                provider = "openai"
+            except Exception as e:
+                logger.warning(f"Vision fallback failed: {e}")
         if not answer:
-            await status.edit_text("😔 Сейчас не могу посмотреть картинку (лимит провайдеров). Попробуй через минуту.")
+            await status.edit_text("😔 Не могу посмотреть картинку (лимит провайдеров). Попробуй через минуту.")
             return
-
         think_ms = int((time.time() - t0) * 1000)
         record_metric(memory_manager, provider, think_ms)
         xp_gain = memory_manager.maybe_add_xp(user_id)
         footer = build_footer(memory_manager, user_id, xp_gain, provider, think_ms=think_ms)
-        full = answer or ""
-        final = repair_html(safe_format(full) + footer)
+        final = repair_html(safe_format(answer) + footer)
         kb = action_kb(user_id)
-
         try:
             await status.edit_text(final, parse_mode="HTML", reply_markup=kb)
         except Exception:
             await message.answer(to_plain(final), reply_markup=kb)
-
         try:
             memory_manager.add_topic_message(user_id, "user", user_message or "[фото]")
-            memory_manager.add_topic_message(user_id, "assistant", full)
-            memory_manager.set_last_response(user_id, user_message, full)
+            memory_manager.add_topic_message(user_id, "assistant", answer)
+            memory_manager.set_last_response(user_id, user_message, answer)
         except Exception:
             pass
     except Exception as e:
         logger.error(f"Photo error: {e}", exc_info=True)
-        await message.answer("😔 Ошибка при обработке фото. Попробуй ещё раз.")
+        await message.answer("😔 Ошибка при обработке фото.")
 
 
 @dp.message(Command("users"))
@@ -1044,12 +1029,8 @@ async def _graceful(bot, logger):
 async def handle_message(message: types.Message, state: FSMContext):
     user_id = message.from_user.id
     user_message = message.text or ""
-
-    # пропускаем текстовые кнопки меню
     if user_message in ("📋 Меню", "💬 Чат с ИИ", "🎨 Нейрокартинки", "👤 Мой профиль", "🎰 Бонус"):
         return
-
-    # бан/мут
     try:
         if memory_manager.is_banned(user_id):
             await message.answer("🚫 Ты забанен. Обжаловать можно у @idobrynia.")
@@ -1058,8 +1039,6 @@ async def handle_message(message: types.Message, state: FSMContext):
             return
     except Exception:
         pass
-
-    # стрик и ачивки
     try:
         update_streak(memory_manager, user_id)
         new_achs = check_achievements(memory_manager, user_id)
@@ -1068,16 +1047,12 @@ async def handle_message(message: types.Message, state: FSMContext):
             await message.answer(f"🎖 <b>Ачивка!</b> {title}\n<blockquote>{desc}</blockquote>", parse_mode="HTML")
     except Exception:
         pass
-
-    # длина
     try:
         if is_too_long(user_message):
             await message.answer(f"⚠️ <b>Слишком длинное сообщение</b>\n<blockquote>Максимум {MAX_INPUT_LEN} символов.</blockquote>", parse_mode="HTML")
             return
     except Exception:
         pass
-
-    # автозапоминание имени
     try:
         nm = re.search(r'меня\s+зовут\s+([А-Яа-яA-Za-z0-9_-]+)', user_message, re.IGNORECASE)
         if nm:
@@ -1085,8 +1060,6 @@ async def handle_message(message: types.Message, state: FSMContext):
             memory_manager.add_user_fact(user_id, f"Зовут {nm.group(1)}")
     except Exception:
         pass
-
-    # лимит
     if not memory_manager.check_and_increment_limit(user_id):
         await message.answer(
             "⚠️ <b>Лимит исчерпан!</b>\n<blockquote>Крути рулетку 🎰, купи запросы ⚡ или позови друзей (/profile).</blockquote>",
@@ -1096,7 +1069,6 @@ async def handle_message(message: types.Message, state: FSMContext):
 
     await bot.send_chat_action(message.chat.id, "typing")
     try:
-        # системный промпт: имя/время через build_system_prompt или get_toxic_prompt
         try:
             system_prompt = build_system_prompt(user_id, user_message, message.reply_to_message)
         except Exception:
@@ -1104,32 +1076,23 @@ async def handle_message(message: types.Message, state: FSMContext):
                 system_prompt = get_toxic_prompt(user_id)
             except Exception:
                 system_prompt = "Ты — Добрый, злой и смешной ассистент. Отвечай кратко."
-
-        # тема
         try:
             memory_manager.ensure_active_topic(user_id, first_text=user_message)
             history = memory_manager.get_topic_history(user_id, limit=6)
         except Exception:
             history = []
-
-        # VIP ЭКСПЕРТ режим
         try:
             _us = memory_manager.get_user_settings(user_id)
             if memory_manager.is_premium(user_id) and _us.get("vip_mode"):
                 system_prompt += "\n\n=== VIP ЭКСПЕРТ РЕЖИМ ===\nОтвечай подробно, развёрнуто (4–8 предложений), без матов, без оскорблений. Как консультант-эксперт. Используй **жирный** для ключевых понятий."
         except Exception:
             pass
-
-        # world context — актуальные данные в промпт
         try:
             world_context = await asyncio.wait_for(get_context_for_query((message.text or message.caption or "")), timeout=20.0)
         except Exception:
             world_context = ""
         if world_context:
             system_prompt = system_prompt + "\n\n=== АКТУАЛЬНЫЕ ДАННЫЕ (используй их в ответе, не выдумывай) ===\n" + world_context
-
-        # ===== WORLD CONTEXT =====
-        # world_context кэш (15 мин)
         import hashlib as _hl
         _wc_key = f"wc:{_hl.md5(user_message.lower().strip().encode()).hexdigest()}"
         try:
@@ -1158,16 +1121,12 @@ async def handle_message(message: types.Message, state: FSMContext):
         messages = [{"role": "system", "content": system_prompt}]
         messages.extend(history)
         messages.append({"role": "user", "content": user_message})
-
-        # умный роутинг
         try:
             pref = memory_manager.get_setting("preferred_provider") or smart_prefer(user_message)
             mt = smart_max_tokens(user_message)
         except Exception:
             pref = None
             mt = 1000
-
-        # стриминг
         t0 = time.time()
         first_chunk_t = None
         full = ""
