@@ -726,27 +726,25 @@ async def handle_photo(message: types.Message, state: FSMContext):
     user_id = message.from_user.id
     user_message = (message.caption or "").strip()
     if is_too_long(user_message):
-        await message.answer("⚠️ <b>Слишком длинное сообщение</b>\n<blockquote>Максимум " + str(MAX_INPUT_LEN) + " символов.</blockquote>", parse_mode="HTML")
-
+        await message.answer("⚠️ Слишком длинное сообщение", parse_mode="HTML")
         return
     if not memory_manager.check_and_increment_limit(user_id):
-        await message.answer("⚠️ <b>Лимит исчерпан!</b>
-<blockquote>Крути рулетку 🎰, купи запросы ⚡ или позови друзей (/profile).</blockquote>", parse_mode="HTML")
+        await message.answer("⚠️ Лимит исчерпан! Крути рулетку или купи запросы.", parse_mode="HTML")
         return
     await bot.send_chat_action(message.chat.id, "typing")
-    status = await message.answer("👀 Смотрю на фото...")
+    status = await message.answer("Смотрю на фото...")
     try:
         photo = message.photo[-1]
         file = await bot.get_file(photo.file_id)
         file_bytes = await bot.download_file(file.file_path)
         base64_image = base64.b64encode(file_bytes.read()).decode("utf-8")
-        text = message.caption if message.caption else "Что ты видишь на этой картинке? Опиши подробно."
+        text = message.caption if message.caption else "Опиши картинку."
         system_prompt = build_system_prompt(user_id, text, message.reply_to_message)
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": [
                 {"type": "text", "text": text},
-                {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{base64_image}"}}
+                {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64_image}}
             ]}
         ]
         t0 = time.time()
@@ -758,17 +756,12 @@ async def handle_photo(message: types.Message, state: FSMContext):
         xp_gain = memory_manager.maybe_add_xp(user_id)
         footer = build_footer(memory_manager, user_id, xp_gain, provider, think_ms=think_ms)
         full = answer or ""
-        final = repair_html(safe_format(full) + "
-" + footer)
+        final = repair_html(safe_format(full) + footer)
         kb = action_kb(user_id)
-        plain = to_plain(re.sub(r"<[^>]+>", "", final))
         try:
             await status.edit_text(final, parse_mode="HTML", reply_markup=kb)
         except Exception:
-            try:
-                await status.edit_text(plain, reply_markup=kb)
-            except Exception:
-                await message.answer(plain, reply_markup=kb)
+            await message.answer(to_plain(final), reply_markup=kb)
         try:
             memory_manager.add_topic_message(user_id, "user", user_message or "[фото]")
             memory_manager.add_topic_message(user_id, "assistant", full)
@@ -777,10 +770,7 @@ async def handle_photo(message: types.Message, state: FSMContext):
             pass
     except Exception as e:
         logger.error(f"Photo error: {e}", exc_info=True)
-        try:
-            await status.edit_text("😔 Че-то у меня башня перегрелась. Попробуй позже.")
-        except Exception:
-            await message.answer("😔 Че-то у меня башня перегрелась. Попробуй позже.")
+        await message.answer("Ошибка обработки фото.")
 
 
 @dp.message(Command("users"))
