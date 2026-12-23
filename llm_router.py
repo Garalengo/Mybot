@@ -81,9 +81,9 @@ class LLMRouter:
             if m not in gemini_models:
                 gemini_models.append(m)
         # убираем всё, что не gemini (на случай, если в env попала модель Groq)
-        gemini_models = [m for m in gemini_models if "gemini" in m.lower()]
+        gemini_models = ["gemini-3.8-flash", "gemini-flash-latest"]
         if not gemini_models:
-            gemini_models = ["gemini-2.0-flash"]
+            gemini_models = ["gemini-3.8-flash", "gemini-flash-latest"]
 
         poll_models = _as_list(
             os.getenv("POLLINATIONS_MODEL", getattr(config, "POLLINATIONS_MODEL", "openai")),
