@@ -35,7 +35,7 @@ _pic_key_dead_until = 0
 poll_ai = AsyncOpenAI(
     api_key=getattr(config, "POLLINATIONS_API_KEY", "") or "empty",
     base_url=getattr(config, "POLLINATIONS_BASE_URL", "https://gen.pollinations.ai/v1"),
-    timeout=60.0,
+    timeout=600.0,
 )
 
 
@@ -262,7 +262,7 @@ def register_extras(dp, bot, mm, ai):
 
     dp.message.outer_middleware(FloodMiddleware())
 
-    @dp.errors()
+        @dp.errors()
     async def errors_handler(event: types.ErrorEvent):
         try:
             exc = event.exception
@@ -271,13 +271,31 @@ def register_extras(dp, bot, mm, ai):
                 logger.debug(f"edit_text skipped: {exc}")
                 return
             logger.error(f"Global error: {exc}")
-            await bot.send_message(
-                ADMIN_ID,
-                f"⚠️ <b>Ошибка в боте</b>\n<blockquote><code>{type(exc).__name__}: {html.escape(str(exc)[:300])}</code></blockquote>",
-                parse_mode="HTML"
-            )
+            _update = getattr(event, "update", None)
+            _msg = getattr(_update, "message", None) if _update else None
+            _cb = getattr(_update, "callback_query", None) if _update else None
+            if _msg:
+                try:
+                    await _msg.answer("⚠️ Произошла ошибка. Попробуй ещё раз.")
+                except Exception:
+                    pass
+            elif _cb:
+                try:
+                    await _cb.answer("⚠️ Произошла ошибка", show_alert=True)
+                except Exception:
+                    pass
+            try:
+                await bot.send_message(
+                    ADMIN_ID,
+                    f"⚠️ <b>Ошибка в боте</b>
+<blockquote><code>{type(exc).__name__}: {html.escape(str(exc)[:300])}</code></blockquote>",
+                    parse_mode="HTML"
+                )
+            except Exception:
+                pass
         except Exception:
             pass
+
 
     @dp.message(Command("premium"))
     async def cmd_premium(message: types.Message):

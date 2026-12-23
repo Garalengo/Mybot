@@ -724,80 +724,63 @@ async def button_buy_requests(message: types.Message):
 @dp.message(F.photo, StateFilter(None))
 async def handle_photo(message: types.Message, state: FSMContext):
     user_id = message.from_user.id
+    user_message = (message.caption or "").strip()
     if is_too_long(user_message):
-        await message.answer(f"⚠️ <b>Слишком длинное сообщение</b>\n<blockquote>Максимум {MAX_INPUT_LEN} символов.</blockquote>", parse_mode="HTML")
+        await message.answer(f"⚠️ <b>Слишком длинное сообщение</b>
+<blockquote>Максимум {MAX_INPUT_LEN} символов.</blockquote>", parse_mode="HTML")
         return
-    # суммаризация длинных тем
-    try:
-        _old_msgs = memory_manager.summarize_topic_if_needed(user_id, threshold=20, keep=10)
-        if _old_msgs:
-            _txt = "\n".join(f"{x.get('role','')}: {x.get('content','')[:200]}" for x in _old_msgs)
-            try:
-                _sum, _ = await llm_router.chat([
-                    {"role": "system", "content": "Суммаризируй диалог в 3–5 предложениях. Только суть."},
-                    {"role": "user", "content": _txt[:3000]}
-                ], max_tokens=300)
-                memory_manager.apply_topic_summary(user_id, _sum, drop=len(_old_msgs))
-                logger.info(f"Topic summarized for {user_id}")
-            except Exception:
-                pass
-    except Exception:
-        pass
     if not memory_manager.check_and_increment_limit(user_id):
-        await message.answer("⚠️ <b>Лимит исчерпан!</b>\n<blockquote>Крути рулетку 🎰, купи запросы ⚡ или позови друзей (/profile).</blockquote>", parse_mode="HTML")
+        await message.answer("⚠️ <b>Лимит исчерпан!</b>
+<blockquote>Крути рулетку 🎰, купи запросы ⚡ или позови друзей (/profile).</blockquote>", parse_mode="HTML")
         return
-
-    # автозапоминание имени
-    try:
-        import re as _re
-        _nm = _re.search(r'меня\s+зовут\s+([А-Яа-яA-Za-z0-9_-]+)', user_message, _re.IGNORECASE)
-        if _nm:
-            memory_manager.set_user_name(user_id, _nm.group(1))
-            memory_manager.add_user_fact(user_id, f"Зовут {_nm.group(1)}")
-    except Exception:
-        pass
     await bot.send_chat_action(message.chat.id, "typing")
+    status = await message.answer("👀 Смотрю на фото...")
     try:
         photo = message.photo[-1]
         file = await bot.get_file(photo.file_id)
         file_bytes = await bot.download_file(file.file_path)
-        base64_image = base64.b64encode(file_bytes.read()).decode('utf-8')
+        base64_image = base64.b64encode(file_bytes.read()).decode("utf-8")
         text = message.caption if message.caption else "Что ты видишь на этой картинке? Опиши подробно."
+        system_prompt = build_system_prompt(user_id, text, message.reply_to_message)
         messages = [
-            {"role": "system", "content": build_system_prompt(user_id, message.caption or "", message.reply_to_message)},
+            {"role": "system", "content": system_prompt},
             {"role": "user", "content": [
                 {"type": "text", "text": text},
                 {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{base64_image}"}}
             ]}
         ]
-        _ph_t0 = time.time()
-        _pref = smart_prefer(message.caption or "", vision=True)
-        _mt = smart_max_tokens(message.caption or "", vision=True)
-        answer, provider = await llm_router.chat(messages, max_tokens=_mt, vision=True, prefer=_pref)
-        _ph_think_ms = int((time.time() - _ph_t0) * 1000)
-        record_metric(memory_manager, provider, _ph_think_ms)
+        t0 = time.time()
+        pref = smart_prefer(text, vision=True)
+        mt = smart_max_tokens(text, vision=True)
+        answer, provider = await llm_router.chat(messages, max_tokens=mt, vision=True, prefer=pref)
+        think_ms = int((time.time() - t0) * 1000)
+        record_metric(memory_manager, provider, think_ms)
         xp_gain = memory_manager.maybe_add_xp(user_id)
-        footer = build_footer(memory_manager, user_id, xp_gain, provider, think_ms=_hm_think_ms)
-        final = repair_html(safe_format(full) + "\n" + footer)
-        _kb = action_kb(user_id)
-        _plain = to_plain(re.sub(r"<[^>]+>", "", final))
-        if sent:
+        footer = build_footer(memory_manager, user_id, xp_gain, provider, think_ms=think_ms)
+        full = answer or ""
+        final = repair_html(safe_format(full) + "
+" + footer)
+        kb = action_kb(user_id)
+        plain = to_plain(re.sub(r"<[^>]+>", "", final))
+        try:
+            await status.edit_text(final, parse_mode="HTML", reply_markup=kb)
+        except Exception:
             try:
-                await sent.edit_text(final, parse_mode="HTML", reply_markup=_kb)
+                await status.edit_text(plain, reply_markup=kb)
             except Exception:
-                try:
-                    await sent.edit_text(_plain, reply_markup=_kb)
-                except Exception:
-                    pass
-        else:
-            try:
-                await message.answer(final, parse_mode="HTML", reply_markup=_kb)
-            except Exception:
-                await message.answer(_plain, reply_markup=_kb)
-        memory_manager.set_last_response(user_id, user_message, full)
+                await message.answer(plain, reply_markup=kb)
+        try:
+            memory_manager.add_topic_message(user_id, "user", user_message or "[фото]")
+            memory_manager.add_topic_message(user_id, "assistant", full)
+            memory_manager.set_last_response(user_id, user_message, full)
+        except Exception:
+            pass
     except Exception as e:
-        logger.error(f"Ошибка: {e}", exc_info=True)
-        await message.answer("😔 Че-то у меня башня перегрелась. Попробуй позже.")
+        logger.error(f"Photo error: {e}", exc_info=True)
+        try:
+            await status.edit_text("😔 Че-то у меня башня перегрелась. Попробуй позже.")
+        except Exception:
+            await message.answer("😔 Че-то у меня башня перегрелась. Попробуй позже.")
 
 
 @dp.message(Command("users"))
@@ -1118,7 +1101,7 @@ async def handle_message(message: types.Message, state: FSMContext):
 
         # world context — актуальные данные в промпт
         try:
-            world_context = await asyncio.wait_for(get_context_for_query((message.text or message.caption or "")))
+            world_context = await asyncio.wait_for(get_context_for_query((message.text or message.caption or "")), timeout=20.0)
         except Exception:
             world_context = ""
         if world_context:
@@ -1134,7 +1117,7 @@ async def handle_message(message: types.Message, state: FSMContext):
             _wc = None
         if not _wc:
             try:
-                _wc = await asyncio.wait_for(get_context_for_query((message.text or message.caption or "")))
+                _wc = await asyncio.wait_for(get_context_for_query((message.text or message.caption or "")), timeout=20.0)
             except Exception as _e:
                 logger.warning(f"world_context err: {_e}")
                 _wc = ""
