@@ -740,7 +740,7 @@ async def handle_photo(message: types.Message, state: FSMContext):
         base64_image = base64.b64encode(file_bytes.read()).decode("utf-8")
         text = message.caption if message.caption else "Что ты видишь на этой картинке? Опиши подробно."
         system_prompt = build_system_prompt(user_id, text, message.reply_to_message)
-        
+
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": [
@@ -748,35 +748,36 @@ async def handle_photo(message: types.Message, state: FSMContext):
                 {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64_image}}
             ]}
         ]
-        
+
         t0 = time.time()
         answer = None
         provider = "fallback"
-        
-        # 1. Пробуем основной роутер (Gemini/Groq)
+
+        # 1. llm_router (Gemini/Groq/Pollinations)
         try:
             answer, provider = await llm_router.chat(messages, max_tokens=1000, vision=True)
         except Exception as e_router:
             logger.warning(f"Vision router failed: {e_router}")
             answer = None
 
-        # 2. Если роутер упал (429 / cooldown / нет vision) — пробуем напрямую через ProxyAPI / OpenAI
+        # 2. Прямой OpenAI/ProxyAPI fallback (только vision-сообщение, если поддерживает)
         if not answer:
             try:
                 resp = await openai_client.chat.completions.create(
                     model=config.OPENAI_MODEL,
                     messages=messages,
-                    max_tokens=1000
+                    max_tokens=1000,
+                    timeout=600.0
                 )
                 answer = resp.choices[0].message.content
-                provider = "proxyapi"
+                provider = "openai-fallback"
             except Exception as e_openai:
                 logger.warning(f"OpenAI vision fallback failed: {e_openai}")
                 answer = None
 
-        # 3. Если даже OpenAI не смог — честно говорим, что не видим (но без бреда про Wi-Fi)
+        # 3. Если vision вообще недоступен — не несём бред, а честно говорим
         if not answer:
-            await status.edit_text("😔 Сейчас не могу посмотреть картинку (лимит провайдера). Попробуй через минуту.")
+            await status.edit_text("😔 Сейчас не могу посмотреть картинку (лимит провайдеров). Попробуй через минуту.")
             return
 
         think_ms = int((time.time() - t0) * 1000)
@@ -786,19 +787,18 @@ async def handle_photo(message: types.Message, state: FSMContext):
         full = answer or ""
         final = repair_html(safe_format(full) + footer)
         kb = action_kb(user_id)
-        
+
         try:
             await status.edit_text(final, parse_mode="HTML", reply_markup=kb)
         except Exception:
             await message.answer(to_plain(final), reply_markup=kb)
-            
+
         try:
             memory_manager.add_topic_message(user_id, "user", user_message or "[фото]")
             memory_manager.add_topic_message(user_id, "assistant", full)
             memory_manager.set_last_response(user_id, user_message, full)
         except Exception:
             pass
-            
     except Exception as e:
         logger.error(f"Photo error: {e}", exc_info=True)
         await message.answer("😔 Ошибка при обработке фото. Попробуй ещё раз.")

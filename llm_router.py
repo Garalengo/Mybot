@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 import time
@@ -8,7 +9,6 @@ logger = logging.getLogger(__name__)
 
 
 def _as_list(value, default):
-    """Всегда возвращает список строк, даже если пришла одна строка."""
     if not value:
         return list(default)
     if isinstance(value, (list, tuple)):
@@ -20,7 +20,6 @@ def _as_list(value, default):
     if "," in s:
         return [x.strip() for x in s.split(",") if x.strip()]
     return [s]
-
 
 
 def _normalize_messages(messages):
@@ -37,11 +36,13 @@ def _normalize_messages(messages):
         out = [{"role": "user", "content": "ping"}]
     return out
 
+
 class LLMRouter:
     def __init__(self):
         groq_key = os.getenv("GROQ_API_KEY") or os.getenv("OPENAI_API_KEY", "")
         gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("OPENAI_API_KEY", "")
         poll_key = os.getenv("POLLINATIONS_API_KEY") or getattr(config, "POLLINATIONS_API_KEY", "") or "empty"
+        openai_key = os.getenv("OPENAI_API_KEY", "")
 
         self.clients = {
             "groq": AsyncOpenAI(
@@ -65,359 +66,151 @@ class LLMRouter:
                 ),
                 timeout=600.0,
             ),
+            "openai": AsyncOpenAI(
+                api_key=openai_key,
+                base_url=os.getenv("OPENAI_BASE_URL", "https://api.proxyapi.ru/openai/v1"),
+                timeout=600.0,
+            ),
         }
-
-        groq_models = _as_list(
-            os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
-            ["openai/gpt-oss-120b"],
-        )
-
-        gemini_models = _as_list(
-            os.getenv("GEMINI_MODEL", "gemini-2.0-flash"),
-            ["gemini-2.0-flash"],
-        )
-        # запасные варианты, если основной вернёт 404
-        for m in ("gemini-2.0-flash", "gemini-flash-latest", "gemini-2.0-flash"):
-            if m not in gemini_models:
-                gemini_models.append(m)
-        # убираем всё, что не gemini (на случай, если в env попала модель Groq)
-        gemini_models = ["gemini-3.8-flash", "gemini-flash-latest"]
-        if not gemini_models:
-            gemini_models = ["gemini-3.8-flash", "gemini-flash-latest"]
-
-        poll_models = _as_list(
-            os.getenv("POLLINATIONS_MODEL", getattr(config, "POLLINATIONS_MODEL", "openai")),
-            ["openai"],
-        )
 
         self.models = {
-            "groq": groq_models,
-            "gemini": gemini_models,
-            "pollinations": poll_models,
+            "groq": _as_list(os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"), ["openai/gpt-oss-120b"]),
+            "gemini": ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"],
+            "pollinations": _as_list(os.getenv("POLLINATIONS_MODEL", getattr(config, "POLLINATIONS_MODEL", "openai")), ["openai"]),
+            "openai": [os.getenv("OPENAI_MODEL", getattr(config, "OPENAI_MODEL", "gpt-4o-mini"))],
         }
-        self.order = ["groq", "gemini", "pollinations"]
 
+        self.order = ["groq", "gemini", "pollinations", "openai"]
         self.cooldown_until = {k: 0.0 for k in self.clients}
-        self.cooldown = self.cooldown_until  # алиас для совместимости
+        self.cooldown = self.cooldown_until
         self.fail_count = {k: 0 for k in self.clients}
         self.last_model = ""
 
     def _is_available(self, name):
-        return time.time() >= self.cooldown_until[name]
+        return time.time() >= self.cooldown_until.get(name, 0.0)
 
     def _set_cooldown(self, name, seconds):
         self.cooldown_until[name] = time.time() + seconds
         logger.warning(f"LLM {name} в кулдауне на {seconds} сек")
 
     def _prepare_messages(self, name, messages, vision=False):
+        # 1. Groq не умеет vision в этой связке -> вырезаем картинки
+        if vision and name == "groq":
+            out = []
+            for m in messages:
+                c = m.get("content")
+                if isinstance(c, list):
+                    texts = [x.get("text", "") for x in c if x.get("type") == "text"]
+                    out.append({"role": m["role"], "content": " ".join(texts).strip() or "[фото]"})
+                else:
+                    out.append({"role": m["role"], "content": c or ""})
+            return out
+
+        # 2. Pollinations -> тоже только текст
         if vision and name == "pollinations":
             out = []
             for m in messages:
-                if m.get("role") == "user" and isinstance(m.get("content"), list):
-                    texts = [c.get("text", "") for c in m["content"] if c.get("type") == "text"]
-                    out.append({
-                        "role": "user",
-                        "content": "Пользователь прислал изображение, но провайдер не поддерживает просмотр. Текст: " + " ".join(texts),
-                    })
+                c = m.get("content")
+                if isinstance(c, list):
+                    texts = [x.get("text", "") for x in c if x.get("type") == "text"]
+                    out.append({"role": m["role"], "content": " ".join(texts).strip() or "[фото]"})
                 else:
-                    out.append(m)
+                    out.append({"role": m["role"], "content": c or ""})
             return out
+
         return messages
 
-    async def _try_model(self, name, model, messages, max_tokens, vision=False):
+    def _clean_error(self, e):
+        s = str(e)
+        return s[:300]
+
+    async def _try_provider(self, name, messages, max_tokens, vision):
         client = self.clients[name]
-        msgs = _normalize_messages(self._prepare_messages(name, messages, vision))
-        extra = {}
-        mt = max_tokens
-
-        if name == "groq":
-            if "gpt-oss" in model.lower():
-                extra["reasoning_effort"] = "low"
-                mt = max(mt, 2000)
-            else:
-                mt = max(mt, 500)
-        elif name == "gemini":
-            mt = min(max(mt, 400), 800)
-
-        response = await client.chat.completions.create(
-            model=model,
-            messages=msgs,
-            max_tokens=mt,
-            **extra,
-        )
-        text = response.choices[0].message.content
-        if not text or not text.strip():
-            raise Exception("empty response")
-        self.last_model = model
-        return text
-
-    async def _try(self, name, messages, max_tokens, vision=False):
         models = self.models.get(name) or []
-        if isinstance(models, str):
-            models = [models]
         last_err = None
+
         for model in models:
             try:
-                text = await self._try_model(name, model, messages, max_tokens, vision)
+                prep = self._prepare_messages(name, messages, vision=vision)
+                kwargs = {
+                    "model": model,
+                    "messages": prep,
+                    "max_tokens": max_tokens,
+                }
+                resp = await client.chat.completions.create(**kwargs)
+                text = resp.choices[0].message.content or ""
                 self.fail_count[name] = 0
-                self.cooldown_until[name] = 0
-                return text
+                self.last_model = f"{name}:{model}"
+                return text.strip()
             except Exception as e:
                 last_err = e
-                status = getattr(e, "status_code", None)
-                s = str(e).lower()
-                logger.warning(f"LLM {name}/{model} ошибка: {e}")
-                if status in (401, 403, 404, 503):
-                    self._set_cooldown(name, 600)
-                    raise
-                if status == 429 or "rate limit" in s:
-                    self._set_cooldown(name, 30 if name == "groq" else 60)
-                    raise
-                continue
-        self._set_cooldown(name, 15)
-        raise last_err or Exception(f"{name}: все модели недоступны")
-
-    def _order(self, prefer=None, vision=False):
-        order = self.order[:]
-        if vision and "gemini" in order:
-            order.remove("gemini")
-            order.insert(0, "gemini")
-        if prefer and prefer in self.clients:
-            order.remove(prefer)
-            order.insert(0, prefer)
-        return order
-
-    async def chat(self, messages, max_tokens=2000, prefer=None, vision=False):
-        order = self._order(prefer, vision)
-        last_err = None
-        for name in order:
-            if not self._is_available(name):
-                continue
-            try:
-                text = await self._try(name, messages, max_tokens, vision)
-                logger.info(f"LLM ответил через {name} ({self.last_model})")
-                return text, name
-            except Exception as e:
-                last_err = e
-                continue
-        for name in order:
-            if self._is_available(name):
-                continue
-            try:
-                text = await self._try(name, messages, max_tokens, vision)
-                logger.info(f"LLM ответил через {name} ({self.last_model}) после кулдауна")
-                return text, name
-            except Exception as e:
-                last_err = e
-                continue
-        raise last_err or Exception("Все LLM недоступны")
-
-    async def chat_stream(self, messages, max_tokens=1000, prefer=None, vision=False):
-        order = self._order(prefer, vision)
-        last_err = None
-        for name in order:
-            if not self._is_available(name):
-                continue
-            models = self.models.get(name) or []
-            if isinstance(models, str):
-                models = [models]
-            for model in models:
-                try:
-                    client = self.clients[name]
-                    msgs = _normalize_messages(self._prepare_messages(name, messages, vision))
-                    extra = {}
-                    mt = max_tokens
-                    if name == "groq" and "gpt-oss" in model.lower():
-                        extra["reasoning_effort"] = "low"
-                        mt = max(mt, 2000)
-                    elif name == "groq":
-                        mt = max(mt, 500)
-                    elif name == "gemini":
-                        mt = max(mt, 1000)
-                    resp = await client.chat.completions.create(
-                        model=model,
-                        messages=msgs,
-                        max_tokens=mt,
-                        stream=True,
-                        **extra,
-                    )
-                    self.last_model = model
-                    async def _gen(r=resp):
-                        async for chunk in r:
-                            delta = chunk.choices[0].delta.content if chunk.choices else None
-                            if delta:
-                                yield delta
-                    return _gen(), name
-                except Exception as e:
-                    last_err = e
-                    status = getattr(e, "status_code", None)
-                    if status in (401, 403):
-                        self._set_cooldown(name, 600)
-                        break
-                    if status == 429:
-                        self._set_cooldown(name, 30 if name == "groq" else 60)
-                        break
+                err_s = str(e)
+                logger.warning(f"LLM {name}/{model} ошибка: {err_s[:200]}")
+                if "429" in err_s or "rate limit" in err_s.lower():
+                    self._set_cooldown(name, 60)
+                    self.fail_count[name] += 1
+                    break
+                if "404" in err_s or "not found" in err_s.lower() or "invalid model" in err_s.lower():
                     continue
-        text, name = await self.chat(messages, max_tokens=max(max_tokens, 1000), prefer=prefer, vision=vision)
-        async def _gen_single():
-            yield text
-        return _gen_single(), name
+                self.fail_count[name] += 1
+                self._set_cooldown(name, 15)
+                break
+
+        if last_err:
+            raise last_err
+        raise Exception(f"{name}: нет доступных моделей")
+
+    async def chat(self, messages, max_tokens=1000, vision=False, prefer=None):
+        messages = _normalize_messages(messages)
+        providers = []
+        if prefer and prefer in self.clients:
+            providers.append(prefer)
+        for p in self.order:
+            if p not in providers:
+                providers.append(p)
+
+        last_error = None
+        for name in providers:
+            if not self._is_available(name):
+                continue
+            # Если vision=True, сначала пробуем только тех, кто реально умеет vision
+            if vision and name in ("groq", "pollinations"):
+                continue
+            try:
+                text = await self._try_provider(name, messages, max_tokens, vision)
+                if text:
+                    logger.info(f"LLM ответил через {name} ({self.last_model})")
+                    return text, name
+            except Exception as e:
+                last_error = e
+                logger.warning(f"Провайдер {name} не сработал: {self._clean_error(e)}")
+
+        # Если vision был, но никто из vision-провайдеров не смог — пробуем текстовый фоллбэк
+        if vision:
+            for name in providers:
+                if not self._is_available(name):
+                    continue
+                try:
+                    text = await self._try_provider(name, messages, max_tokens, False)
+                    if text:
+                        return text, name
+                except Exception as e:
+                    last_error = e
+
+        if last_error:
+            raise last_error
+        raise Exception("Все LLM-провайдеры в кулдауне или недоступны")
+
+    async def chat_stream(self, messages, max_tokens=1000, vision=False, prefer=None):
+        # Простое решение: получаем полный ответ и отдаём как генератор
+        text, provider = await self.chat(messages, max_tokens=max_tokens, vision=vision, prefer=prefer)
+        async def _gen():
+            # Отдаём по частям, чтобы main.py мог обновлять сообщение
+            step = max(1, len(text) // 8)
+            for i in range(0, len(text), step):
+                yield text[i:i+step]
+                await asyncio.sleep(0.02)
+        return _gen(), provider
 
 
 router = LLMRouter()
-
-
-# ================= PATCHED ROUTER (22.12.2026) =================
-def _parse_retry(s):
-    i = s.find("try again in ")
-    if i == -1:
-        return 0
-    part = s[i+13:].strip()
-    mins = secs = 0
-    if "m" in part:
-        a, _, b = part.partition("m")
-        try: mins = int(a)
-        except Exception: mins = 0
-        part = b
-    if "s" in part:
-        b = part.split("s")[0]
-        try: secs = int(b)
-        except Exception: secs = 0
-    return mins * 60 + secs
-
-
-async def _patched_try(self, name, messages, max_tokens, vision=False):
-    last_err = None
-    retry_after = 0
-    for model in self.models[name]:
-        try:
-            text = await self._try_model(name, model, messages, max_tokens, vision)
-            self.fail_count[name] = 0
-            self.cooldown_until[name] = 0
-            return text
-        except Exception as e:
-            last_err = e
-            status = getattr(e, "status_code", None)
-            s = str(e).lower()
-            logger.warning(f"LLM {name}/{model} ошибка: {e}")
-            if status in (401, 403):
-                self._set_cooldown(name, 600)
-                raise
-            if status == 429 or "rate limit" in s:
-                ra = _parse_retry(str(e))
-                retry_after = max(retry_after, ra if ra else 60)
-                continue
-            if status in (400, 404):
-                continue
-            continue
-    if retry_after:
-        self._set_cooldown(name, retry_after)
-    else:
-        self._set_cooldown(name, 15)
-    raise last_err or Exception(f"{name}: все модели недоступны")
-
-
-async def _patched_chat_stream(self, messages, max_tokens=1000, prefer=None, vision=False):
-    order = self._order(prefer, vision)
-    last_err = None
-    for name in order:
-        if not self._is_available(name):
-            continue
-        models = self.models.get(name) or []
-        if isinstance(models, str):
-            models = [models]
-        retry_after = 0
-        for model in models:
-            try:
-                client = self.clients[name]
-                msgs = self._prepare_messages(name, messages, vision)
-                extra = {}
-                mt = max_tokens
-                if name == "groq" and "gpt-oss" in model.lower():
-                    extra["reasoning_effort"] = "low"
-                    mt = max(mt, 2000)
-                elif name == "groq":
-                    mt = max(mt, 500)
-                elif name == "gemini":
-                    mt = max(mt, 1000)
-                resp = await client.chat.completions.create(
-                    model=model, messages=msgs, max_tokens=mt, stream=True, **extra
-                )
-                self.last_model = model
-                async def _gen(r=resp):
-                    async for chunk in r:
-                        delta = chunk.choices[0].delta.content if chunk.choices else None
-                        if delta:
-                            yield delta
-                return _gen(), name
-            except Exception as e:
-                last_err = e
-                status = getattr(e, "status_code", None)
-                s = str(e).lower()
-                logger.warning(f"LLM stream {name}/{model} ошибка: {e}")
-                if status in (401, 403):
-                    self._set_cooldown(name, 600)
-                    break
-                if status == 429 or "rate limit" in s:
-                    ra = _parse_retry(str(e))
-                    retry_after = max(retry_after, ra if ra else 60)
-                    continue
-                if status in (400, 404):
-                    continue
-                continue
-        if retry_after:
-            self._set_cooldown(name, retry_after)
-    text, name = await self.chat(messages, max_tokens=max(max_tokens, 1000), prefer=prefer, vision=vision)
-    async def _gen_single():
-        yield text
-    return _gen_single(), name
-
-
-LLMRouter._try = _patched_try
-LLMRouter.chat_stream = _patched_chat_stream
-
-# Принудительно правим списки моделей
-try:
-    router.models["gemini"] = ["gemini-2.0-flash", "gemini-flash-latest"]
-    groq_models = list(router.models.get("groq") or [])
-    if "llama-3.1-8b-instant" not in groq_models:
-        groq_models.append("llama-3.1-8b-instant")
-    router.models["groq"] = groq_models
-except Exception as _e:
-    print("router models patch warn:", _e)
-
-# FINAL_SPEED_PATCH
-import asyncio as _asyncio
-from openai import AsyncOpenAI as _AOAI
-
-# Порядок: Gemini основной, Groq резерв, Pollinations последний
-router.order = ["gemini", "groq", "pollinations"]
-
-# Модели
-router.models["gemini"] = ["gemini-3.8-flash", "gemini-2.5-flash"]
-router.models["groq"] = ["openai/gpt-oss-20b", "openai/gpt-oss-120b"]
-router.models["pollinations"] = ["openai"]  # бесплатная, без -fast
-
-# Клиенты с таймаутами и без ретраев SDK
-router.clients["gemini"] = _AOAI(
-    api_key=os.getenv("GEMINI_API_KEY", ""),
-    base_url=os.getenv("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/"),
-    timeout=15.0, max_retries=0,
-)
-router.clients["groq"] = _AOAI(
-    api_key=os.getenv("GROQ_API_KEY") or os.getenv("OPENAI_API_KEY", ""),
-    base_url=os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
-    timeout=15.0, max_retries=0,
-)
-router.clients["pollinations"] = _AOAI(
-    api_key=os.getenv("POLLINATIONS_API_KEY") or getattr(config, "POLLINATIONS_API_KEY", "") or "empty",
-    base_url=os.getenv("POLLINATIONS_BASE_URL", getattr(config, "POLLINATIONS_BASE_URL", "https://gen.pollinations.ai/v1")),
-    timeout=10.0, max_retries=0,
-)
-
-# Жёсткий таймаут на каждый запрос
-_orig_try_model = router._try_model
-async def _fast_try_model(name, model, messages, max_tokens, vision=False):
-    t = 10.0 if name == "pollinations" else 15.0
-    return await _asyncio.wait_for(_orig_try_model(name, model, messages, max_tokens, vision), timeout=t)
-router._try_model = _fast_try_model
