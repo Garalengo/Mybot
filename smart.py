@@ -1,27 +1,43 @@
 import logging
+import re
+
 logger = logging.getLogger(__name__)
 
 COMPLEX_MARKERS = (
-    "код", "python", "функция", "ошибка", "traceback", "sql", "алгоритм",
-    "реши", "докажи", "анализ", "сравни", "почему", "объясни", "debug",
-    "напиши код", "рефактор", "класс ", "import ", "def "
+    "код", "python", "javascript", "функция", "ошибка", "traceback", "sql",
+    "алгоритм", "реши", "докажи", "анализ", "сравни", "почему", "объясни",
+    "debug", "напиши код", "рефактор", "import ", "def ", "класс ", "класс,",
+    "объясни подробно", "что такое", "как работает", "в чем разница",
 )
 
-def smart_prefer(text: str, vision: bool = False):
+
+def detect_mode(text: str, vision: bool = False) -> str:
+    """Возвращает: 'vision' | 'smart' | 'fast'."""
     if vision:
-        return "gemini"
+        return "vision"
     t = (text or "").lower()
-    if len(t) > 180 or any(m in t for m in COMPLEX_MARKERS):
+    if len(t) > 180:
+        return "smart"
+    if any(m in t for m in COMPLEX_MARKERS):
+        return "smart"
+    return "fast"
+
+
+def smart_prefer(text: str, vision: bool = False) -> str:
+    mode = detect_mode(text, vision)
+    if mode in ("smart", "vision"):
         return "gemini"
     return "groq"
 
+
 def smart_max_tokens(text: str, vision: bool = False) -> int:
-    if vision:
+    mode = detect_mode(text, vision)
+    if mode == "vision":
         return 1000
-    t = (text or "").lower()
-    if len(t) > 180 or any(m in t for m in COMPLEX_MARKERS):
+    if mode == "smart":
         return 1500
-    return 600
+    return 500
+
 
 def record_metric(mm, provider: str, ms: int):
     if not getattr(mm, "redis", None):
@@ -33,6 +49,7 @@ def record_metric(mm, provider: str, ms: int):
         mm.redis.expire(key, 86400 * 7)
     except Exception:
         pass
+
 
 def get_metrics(mm):
     out = {}

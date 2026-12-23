@@ -386,25 +386,27 @@ try:
 except Exception as _e:
     print("router models patch warn:", _e)
 
-
-# SPEED_PATCH_24
+# BALANCE_PATCH_25 — умно + быстро
 import asyncio as _asyncio
 from openai import AsyncOpenAI as _AOAI
 
-router.models["gemini"] = ["gemini-flash-lite-latest", "gemini-2.5-flash-lite", "gemini-flash-latest"]
+# Модели по приоритету
 router.models["groq"] = ["llama-3.3-70b-versatile", "openai/gpt-oss-120b"]
-router.models["pollinations"] = ["openai-fast", "openai"]
+router.models["gemini"] = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-flash-lite-latest"]
+router.models["pollinations"] = ["openai-fast"]
+
 router.order = ["groq", "gemini", "pollinations"]
 
-router.clients["gemini"] = _AOAI(
-    api_key=os.getenv("GEMINI_API_KEY", ""),
-    base_url=os.getenv("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/"),
-    timeout=12.0, max_retries=0,
-)
+# Клиенты с жёсткими таймаутами и без ретраев SDK
 router.clients["groq"] = _AOAI(
     api_key=os.getenv("GROQ_API_KEY") or os.getenv("OPENAI_API_KEY", ""),
     base_url=os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
     timeout=15.0, max_retries=0,
+)
+router.clients["gemini"] = _AOAI(
+    api_key=os.getenv("GEMINI_API_KEY", ""),
+    base_url=os.getenv("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/"),
+    timeout=12.0, max_retries=0,
 )
 router.clients["pollinations"] = _AOAI(
     api_key=os.getenv("POLLINATIONS_API_KEY") or getattr(config, "POLLINATIONS_API_KEY", "") or "empty",
@@ -412,6 +414,20 @@ router.clients["pollinations"] = _AOAI(
     timeout=10.0, max_retries=0,
 )
 
+# _order с учётом prefer
+_orig_order = router._order
+def _smart_order(prefer=None, vision=False):
+    order = router.order[:]
+    if vision and "gemini" in order:
+        order.remove("gemini")
+        order.insert(0, "gemini")
+    if prefer and prefer in router.clients:
+        order.remove(prefer)
+        order.insert(0, prefer)
+    return order
+router._order = _smart_order
+
+# Жёсткий wait_for поверх _try_model
 _orig_try_model = router._try_model
 async def _fast_try_model(name, model, messages, max_tokens, vision=False):
     t = 10.0 if name == "pollinations" else (12.0 if name == "gemini" else 15.0)
