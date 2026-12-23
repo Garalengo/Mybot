@@ -1284,6 +1284,7 @@ async def main():
         pass
     await bot.delete_webhook(drop_pending_updates=True)
     use_webhook = (os.environ.get("USE_WEBHOOK", "").lower() in ("1", "true", "yes"))
+    register_vip_ext(dp, bot, memory_manager)
     asyncio.create_task(start_http_server())
     await asyncio.sleep(1)
 
