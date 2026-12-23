@@ -139,7 +139,55 @@ async def get_weather(city: str):
         return None
 
 
+async def wiki_search(query: str, lang: str = "ru"):
+    """Поиск в Википедии + выдержки из статей."""
+    try:
+        # 1) поиск статей
+        s_url = (
+            f"https://{lang}.wikipedia.org/w/api.php?action=query&list=search"
+            f"&srsearch={urllib.parse.quote(query)}&format=json&srlimit=3"
+        )
+        async with aiohttp.ClientSession() as s:
+            async with s.get(s_url, timeout=10) as r:
+                data = await r.json()
+        hits = data.get("query", {}).get("search", [])
+        if not hits:
+            return None
+
+        lines = []
+        for h in hits:
+            title = h.get("title")
+            # 2) получаем краткое содержание (intro)
+            e_url = (
+                f"https://{lang}.wikipedia.org/w/api.php?action=query&prop=extracts"
+                f"&exintro&explaintext&titles={urllib.parse.quote(title)}&format=json"
+            )
+            async with aiohttp.ClientSession() as s:
+                async with s.get(e_url, timeout=10) as r:
+                    ed = await r.json()
+            pages = ed.get("query", {}).get("pages", {})
+            extract = ""
+            for p in pages.values():
+                extract = p.get("extract", "")[:300]
+                break
+            if extract:
+                lines.append(f"• <b>{title}</b>: {extract}")
+            else:
+                snippet = re.sub(r"<[^>]+>", "", h.get("snippet", ""))[:150]
+                lines.append(f"• <b>{title}</b>: {snippet}")
+        return "📚 Из Википедии:\n" + "\n".join(lines)
+    except Exception as e:
+        logger.error(f"wiki_search: {e}")
+        return None
+
+
 async def web_search(query: str):
+    # 1) сначала Википедия (для вопросов "кто такой", "что такое", "найди")
+    wiki = await wiki_search(query)
+    if wiki:
+        return wiki
+
+    # 2) fallback: DuckDuckGo HTML
     try:
         url = "https://html.duckduckgo.com/html/?q=" + urllib.parse.quote(query)
         headers = {"User-Agent": "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36"}
@@ -157,27 +205,7 @@ async def web_search(query: str):
             return "🔍 Результаты поиска:\n" + "\n".join(links)
     except Exception as e:
         logger.warning(f"ddg html: {e}")
-
-    try:
-        w_url = (
-            "https://ru.wikipedia.org/w/api.php?action=query&list=search"
-            f"&srsearch={urllib.parse.quote(query)}&format=json&utf8=1&srlimit=4"
-        )
-        async with aiohttp.ClientSession() as s:
-            async with s.get(w_url, timeout=10) as r:
-                data = await r.json()
-        hits = data.get("query", {}).get("search", [])
-        if not hits:
-            return None
-        lines = []
-        for h in hits:
-            snippet = h.get("snippet", "")
-            snippet = re.sub(r"<[^>]+>", "", snippet)[:150]
-            lines.append(f"• {h.get('title')}: {snippet}")
-        return "🔍 Из Википедии:\n" + "\n".join(lines)
-    except Exception as e:
-        logger.error(f"wiki: {e}")
-        return None
+    return None
 
 
 async def get_context_for_query(user_message: str) -> str:
