@@ -386,27 +386,28 @@ try:
 except Exception as _e:
     print("router models patch warn:", _e)
 
-# BALANCE_PATCH_25 — умно + быстро
+# FINAL_SPEED_PATCH
 import asyncio as _asyncio
 from openai import AsyncOpenAI as _AOAI
 
-# Модели по приоритету
-router.models["groq"] = ["llama-3.3-70b-versatile", "openai/gpt-oss-120b"]
-router.models["gemini"] = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-flash-lite-latest"]
-router.models["pollinations"] = ["openai-fast"]
+# Порядок: Gemini основной, Groq резерв, Pollinations последний
+router.order = ["gemini", "groq", "pollinations"]
 
-router.order = ["groq", "gemini", "pollinations"]
+# Модели
+router.models["gemini"] = ["gemini-3.8-flash", "gemini-2.5-flash"]
+router.models["groq"] = ["openai/gpt-oss-20b", "openai/gpt-oss-120b"]
+router.models["pollinations"] = ["openai"]  # бесплатная, без -fast
 
-# Клиенты с жёсткими таймаутами и без ретраев SDK
+# Клиенты с таймаутами и без ретраев SDK
+router.clients["gemini"] = _AOAI(
+    api_key=os.getenv("GEMINI_API_KEY", ""),
+    base_url=os.getenv("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/"),
+    timeout=15.0, max_retries=0,
+)
 router.clients["groq"] = _AOAI(
     api_key=os.getenv("GROQ_API_KEY") or os.getenv("OPENAI_API_KEY", ""),
     base_url=os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
     timeout=15.0, max_retries=0,
-)
-router.clients["gemini"] = _AOAI(
-    api_key=os.getenv("GEMINI_API_KEY", ""),
-    base_url=os.getenv("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/"),
-    timeout=12.0, max_retries=0,
 )
 router.clients["pollinations"] = _AOAI(
     api_key=os.getenv("POLLINATIONS_API_KEY") or getattr(config, "POLLINATIONS_API_KEY", "") or "empty",
@@ -414,22 +415,9 @@ router.clients["pollinations"] = _AOAI(
     timeout=10.0, max_retries=0,
 )
 
-# _order с учётом prefer
-_orig_order = router._order
-def _smart_order(prefer=None, vision=False):
-    order = router.order[:]
-    if vision and "gemini" in order:
-        order.remove("gemini")
-        order.insert(0, "gemini")
-    if prefer and prefer in router.clients:
-        order.remove(prefer)
-        order.insert(0, prefer)
-    return order
-router._order = _smart_order
-
-# Жёсткий wait_for поверх _try_model
+# Жёсткий таймаут на каждый запрос
 _orig_try_model = router._try_model
 async def _fast_try_model(name, model, messages, max_tokens, vision=False):
-    t = 10.0 if name == "pollinations" else (12.0 if name == "gemini" else 15.0)
+    t = 10.0 if name == "pollinations" else 15.0
     return await _asyncio.wait_for(_orig_try_model(name, model, messages, max_tokens, vision), timeout=t)
 router._try_model = _fast_try_model

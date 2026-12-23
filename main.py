@@ -1118,7 +1118,7 @@ async def handle_message(message: types.Message, state: FSMContext):
 
         # world context — актуальные данные в промпт
         try:
-            world_context = await asyncio.wait_for(get_context_for_query((message.text or message.caption or ""), timeout=6))
+            world_context = await asyncio.wait_for(get_context_for_query((message.text or message.caption or "")))
         except Exception:
             world_context = ""
         if world_context:
@@ -1134,7 +1134,7 @@ async def handle_message(message: types.Message, state: FSMContext):
             _wc = None
         if not _wc:
             try:
-                _wc = await asyncio.wait_for(get_context_for_query((message.text or message.caption or ""), timeout=6))
+                _wc = await asyncio.wait_for(get_context_for_query((message.text or message.caption or "")))
             except Exception as _e:
                 logger.warning(f"world_context err: {_e}")
                 _wc = ""
