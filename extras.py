@@ -35,7 +35,7 @@ _pic_key_dead_until = 0
 poll_ai = AsyncOpenAI(
     api_key=getattr(config, "POLLINATIONS_API_KEY", "") or "empty",
     base_url=getattr(config, "POLLINATIONS_BASE_URL", "https://gen.pollinations.ai/v1"),
-    timeout=600.0,
+    timeout=60.0,
 )
 
 
