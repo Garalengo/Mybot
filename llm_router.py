@@ -68,8 +68,8 @@ class LLMRouter:
         }
 
         self.models = {
-            "groq": _as_list(os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"), ["openai/gpt-oss-120b"]),
-            "gemini": ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"],
+            "groq": ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
+            "gemini": ["gemini-2.0-flash", "gemini-flash-latest"],
             "pollinations": _as_list(os.getenv("POLLINATIONS_MODEL", getattr(config, "POLLINATIONS_MODEL", "openai")), ["openai"]),
             "openai": [os.getenv("OPENAI_MODEL", getattr(config, "OPENAI_MODEL", "gpt-4o-mini"))],
         }
@@ -104,6 +104,7 @@ class LLMRouter:
         client = self.clients[name]
         models = self.models.get(name) or []
         last_err = None
+
         for model in models:
             try:
                 prep = self._prepare_messages(name, messages, vision=vision)
@@ -120,15 +121,23 @@ class LLMRouter:
                 last_err = e
                 err_s = str(e)
                 logger.warning(f"LLM {name}/{model} ошибка: {err_s[:200]}")
+
+                # 429 — пробуем следующую модель Groq, но не вешаем весь провайдер
                 if "429" in err_s or "rate limit" in err_s.lower():
+                    if name == "groq":
+                        continue
                     self._set_cooldown(name, 60)
                     self.fail_count[name] += 1
                     break
+
+                # 404 — просто берём следующую модель
                 if "404" in err_s or "not found" in err_s.lower() or "invalid model" in err_s.lower():
                     continue
+
                 self.fail_count[name] += 1
                 self._set_cooldown(name, 15)
                 break
+
         if last_err:
             raise last_err
         raise Exception(f"{name}: нет доступных моделей")
