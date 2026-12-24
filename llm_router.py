@@ -70,12 +70,12 @@ class LLMRouter:
         # Рабочие модели Gemini без 404 (можешь дополнить из шага 1)
         self.models = {
             "groq": ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
-            "gemini": ["gemini-2.0-flash", "gemini-1.5-flash", "gemini-flash-latest"],
+            "gemini": ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-flash-latest"],
             "pollinations": _as_list(os.getenv("POLLINATIONS_MODEL", getattr(config, "POLLINATIONS_MODEL", "openai")), ["openai"]),
             "openai": [os.getenv("OPENAI_MODEL", getattr(config, "OPENAI_MODEL", "gpt-4o-mini"))],
         }
 
-        self.order = ["groq", "gemini", "pollinations", "openai"]
+        self.order = ["gemini", "groq", "openai", "pollinations"]
         self.cooldown_until = {k: 0.0 for k in self.clients}
         self.cooldown = self.cooldown_until
         self.fail_count = {k: 0 for k in self.clients}
