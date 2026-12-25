@@ -7,7 +7,9 @@ import config
 
 logger = logging.getLogger(__name__)
 
+
 def _as_list(value, default):
+    """Гарантированно возвращает список строк."""
     if not value:
         return list(default)
     if isinstance(value, (list, tuple)):
@@ -19,6 +21,7 @@ def _as_list(value, default):
     if "," in s:
         return [x.strip() for x in s.split(",") if x.strip()]
     return [s]
+
 
 def _normalize_messages(messages):
     out = []
@@ -34,6 +37,7 @@ def _normalize_messages(messages):
         out = [{"role": "user", "content": "ping"}]
     return out
 
+
 class LLMRouter:
     def __init__(self):
         groq_key = os.getenv("GROQ_API_KEY") or os.getenv("OPENAI_API_KEY", "")
@@ -43,7 +47,7 @@ class LLMRouter:
         self.clients = {
             "gemini": AsyncOpenAI(
                 api_key=gemini_key,
-                base_url="https://generativelanguage.googleapis.com/v1beta/openai",
+                base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
                 timeout=600.0,
             ),
             "groq": AsyncOpenAI(
@@ -58,10 +62,17 @@ class LLMRouter:
             ),
         }
 
-        # ЖЁСТКО: только рабочие модели, никаких env для Gemini
+        # ЖЁСТКИЕ СПИСКИ: никакие строки и env сюда не попадут
         self.models = {
-            "gemini": ["gemini-3.5-flash-lite", "gemini-flash-latest"],
-            "groq": ["openai/gpt-oss-20b", "openai/gpt-oss-120b"],
+            "gemini": [
+                "gemini-3.5-flash-lite",
+                "gemini-3.5-flash",
+                "gemini-flash-latest",
+            ],
+            "groq": [
+                "openai/gpt-oss-20b",
+                "openai/gpt-oss-120b",
+            ],
             "pollinations": ["openai"],
         }
 
@@ -93,8 +104,9 @@ class LLMRouter:
 
     async def _try_provider(self, name, messages, max_tokens, vision):
         client = self.clients[name]
-        models = self.models.get(name) or []
+        models = _as_list(self.models.get(name), [])
         last_err = None
+
         for model in models:
             try:
                 prep = self._prepare_messages(name, messages, vision=vision)
@@ -111,15 +123,21 @@ class LLMRouter:
                 last_err = e
                 err_s = str(e)
                 logger.warning(f"LLM {name}/{model} ошибка: {err_s[:200]}")
+
+                # 429 на Groq — пробуем следующую модель, но не вешаем весь провайдер
                 if "429" in err_s or "rate limit" in err_s.lower():
                     if name == "groq":
                         continue
                     self._set_cooldown(name, 60)
                     break
-                if "404" in err_s or "not found" in err_s.lower():
+
+                # 404 — просто берём следующую модель
+                if "404" in err_s or "not found" in err_s.lower() or "invalid model" in err_s.lower():
                     continue
+
                 self._set_cooldown(name, 15)
                 break
+
         if last_err:
             raise last_err
         raise Exception(f"{name}: нет доступных моделей")
@@ -169,5 +187,6 @@ class LLMRouter:
                 yield text[i:i+step]
                 await asyncio.sleep(0.02)
         return _gen(), provider
+
 
 router = LLMRouter()
