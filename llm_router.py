@@ -7,7 +7,6 @@ import config
 
 logger = logging.getLogger(__name__)
 
-
 def _as_list(value, default):
     if not value:
         return list(default)
@@ -20,7 +19,6 @@ def _as_list(value, default):
     if "," in s:
         return [x.strip() for x in s.split(",") if x.strip()]
     return [s]
-
 
 def _normalize_messages(messages):
     out = []
@@ -36,46 +34,38 @@ def _normalize_messages(messages):
         out = [{"role": "user", "content": "ping"}]
     return out
 
-
 class LLMRouter:
     def __init__(self):
         groq_key = os.getenv("GROQ_API_KEY") or os.getenv("OPENAI_API_KEY", "")
         gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("OPENAI_API_KEY", "")
         poll_key = os.getenv("POLLINATIONS_API_KEY") or getattr(config, "POLLINATIONS_API_KEY", "") or "empty"
-        openai_key = os.getenv("OPENAI_API_KEY", "")
 
         self.clients = {
-            "groq": AsyncOpenAI(
-                api_key=groq_key,
-                base_url=os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
-                timeout=600.0,
-            ),
             "gemini": AsyncOpenAI(
                 api_key=gemini_key,
-                base_url=os.getenv("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai").rstrip("/"),
+                base_url="https://generativelanguage.googleapis.com/v1beta/openai",
+                timeout=600.0,
+            ),
+            "groq": AsyncOpenAI(
+                api_key=groq_key,
+                base_url="https://api.groq.com/openai/v1",
                 timeout=600.0,
             ),
             "pollinations": AsyncOpenAI(
                 api_key=poll_key,
-                base_url=os.getenv("POLLINATIONS_BASE_URL", getattr(config, "POLLINATIONS_BASE_URL", "https://gen.pollinations.ai/v1")),
-                timeout=600.0,
-            ),
-            "openai": AsyncOpenAI(
-                api_key=openai_key,
-                base_url=os.getenv("OPENAI_BASE_URL", "https://api.proxyapi.ru/openai/v1"),
+                base_url=os.getenv("POLLINATIONS_BASE_URL", "https://gen.pollinations.ai/v1"),
                 timeout=600.0,
             ),
         }
 
-        # Рабочие модели Gemini без 404 (можешь дополнить из шага 1)
+        # ЖЁСТКО: только рабочие модели, никаких env для Gemini
         self.models = {
-            "groq": _as_list(os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"), ["openai/gpt-oss-120b"]),
             "gemini": ["gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-3.8-flash", "gemini-2.0-flash"],
-            "pollinations": _as_list(os.getenv("POLLINATIONS_MODEL", getattr(config, "POLLINATIONS_MODEL", "openai")), ["openai"]),
-            "openai": [os.getenv("OPENAI_MODEL", getattr(config, "OPENAI_MODEL", "gpt-4o-mini"))],
+            "groq": ["openai/gpt-oss-20b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
+            "pollinations": ["openai"],
         }
 
-        self.order = ["gemini", "groq", "openai", "pollinations"]
+        self.order = ["gemini", "groq", "pollinations"]
         self.cooldown_until = {k: 0.0 for k in self.clients}
         self.cooldown = self.cooldown_until
         self.fail_count = {k: 0 for k in self.clients}
@@ -89,7 +79,6 @@ class LLMRouter:
         logger.warning(f"LLM {name} в кулдауне на {seconds} сек")
 
     def _prepare_messages(self, name, messages, vision=False):
-        # Groq/Pollinations не умеют vision -> шлём только текст
         if vision and name in ("groq", "pollinations"):
             out = []
             for m in messages:
@@ -106,7 +95,6 @@ class LLMRouter:
         client = self.clients[name]
         models = self.models.get(name) or []
         last_err = None
-
         for model in models:
             try:
                 prep = self._prepare_messages(name, messages, vision=vision)
@@ -123,22 +111,15 @@ class LLMRouter:
                 last_err = e
                 err_s = str(e)
                 logger.warning(f"LLM {name}/{model} ошибка: {err_s[:200]}")
-
                 if "429" in err_s or "rate limit" in err_s.lower():
                     if name == "groq":
                         continue
                     self._set_cooldown(name, 60)
-                    self.fail_count[name] += 1
                     break
-
-                if "404" in err_s or "not found" in err_s.lower() or "invalid model" in err_s.lower():
-                    # модель недоступна — пробуем следующую
+                if "404" in err_s or "not found" in err_s.lower():
                     continue
-
-                self.fail_count[name] += 1
                 self._set_cooldown(name, 15)
                 break
-
         if last_err:
             raise last_err
         raise Exception(f"{name}: нет доступных моделей")
@@ -188,6 +169,5 @@ class LLMRouter:
                 yield text[i:i+step]
                 await asyncio.sleep(0.02)
         return _gen(), provider
-
 
 router = LLMRouter()
