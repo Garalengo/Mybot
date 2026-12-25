@@ -3,3 +3,4 @@ memory.json
 bot.log
 __pycache__/
 *.pyc
+neurogate/
