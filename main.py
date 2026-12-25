@@ -20,6 +20,7 @@ from aiogram.types import (
 from openai import AsyncOpenAI
 
 import config
+import photo_edit
 from sub_welcome import register_sub_welcome
 from comment_mod import register_comment_mod
 from vip_ext import register_vip_ext
@@ -734,20 +735,29 @@ async def button_buy_requests(message: types.Message):
 async def handle_photo(message: types.Message, state: FSMContext):
     user_id = message.from_user.id
     user_message = (message.caption or "").strip()
+    NL = chr(10)
     if is_too_long(user_message):
         await message.answer("⚠️ Слишком длинное сообщение")
         return
-    if not memory_manager.check_and_increment_limit(user_id):
+    if not memory_manager.check_and_increment_limit(user_id, amount=2 if photo_edit.is_edit_instruction(user_message) else 1):
         await message.answer("⚠️ Лимит исчерпан! Крути рулетку 🎰 или купи запросы ⚡.")
         return
     await bot.send_chat_action(message.chat.id, "typing")
     status = await message.answer("👀 Смотрю на фото...")
     try:
         photo = message.photo[-1]
+        photo_edit._last_photo[user_id] = photo.file_id
         file = await bot.get_file(photo.file_id)
         file_bytes = await bot.download_file(file.file_path)
-        base64_image = base64.b64encode(file_bytes.read()).decode("utf-8")
-        text = message.caption if message.caption else "Что ты видишь на этой картинке? Опиши подробно."
+        raw_bytes = file_bytes.read()
+
+        if photo_edit.is_edit_instruction(user_message):
+            await status.edit_text("🪄 <i>Изменяю фото...</i>", parse_mode="HTML")
+            await photo_edit._send_edited(message, user_id, raw_bytes, user_message, status)
+            return
+
+        base64_image = base64.b64encode(raw_bytes).decode("utf-8")
+        text = user_message if user_message else "Что ты видишь на этой картинке? Опиши подробно."
         system_prompt = build_system_prompt(user_id, text, message.reply_to_message)
         messages = [
             {"role": "system", "content": system_prompt},
@@ -757,46 +767,34 @@ async def handle_photo(message: types.Message, state: FSMContext):
             ]}
         ]
         t0 = time.time()
-        answer = None
-        provider = "gemini"
-        try:
-            answer, provider = await llm_router.chat(messages, max_tokens=1000, vision=True)
-        except Exception as e:
-            logger.warning(f"Vision primary failed: {e}")
-        if not answer:
-            try:
-                resp = await openai_client.chat.completions.create(
-                    model=config.OPENAI_MODEL,
-                    messages=messages,
-                    max_tokens=1000,
-                    timeout=600.0
-                )
-                answer = resp.choices[0].message.content
-                provider = "openai"
-            except Exception as e:
-                logger.warning(f"Vision fallback failed: {e}")
-        if not answer:
-            await status.edit_text("😔 Не могу посмотреть картинку (лимит провайдеров). Попробуй через минуту.")
-            return
+        pref = smart_prefer(text, vision=True)
+        mt = smart_max_tokens(text, vision=True)
+        answer, provider = await llm_router.chat(messages, max_tokens=mt, vision=True, prefer=pref)
         think_ms = int((time.time() - t0) * 1000)
         record_metric(memory_manager, provider, think_ms)
+        photo_edit._last_desc[user_id] = (answer or "")[:400]
         xp_gain = memory_manager.maybe_add_xp(user_id)
         footer = build_footer(memory_manager, user_id, xp_gain, provider, think_ms=think_ms)
-        final = repair_html(safe_format(answer) + footer)
+        full = answer or ""
+        final = repair_html(safe_format(full) + NL + footer)
         kb = action_kb(user_id)
+        edit_kb = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="🪄 Изменить фото", callback_data=f"editph:use:{user_id}")]
+        ])
+        plain = to_plain(re.sub(r"<[^>]+>", "", final))
         try:
-            await status.edit_text(final, parse_mode="HTML", reply_markup=kb)
+            await status.edit_text(final, parse_mode="HTML", reply_markup=edit_kb)
         except Exception:
-            await message.answer(to_plain(final), reply_markup=kb)
+            await message.answer(plain, reply_markup=edit_kb)
         try:
             memory_manager.add_topic_message(user_id, "user", user_message or "[фото]")
-            memory_manager.add_topic_message(user_id, "assistant", answer)
-            memory_manager.set_last_response(user_id, user_message, answer)
+            memory_manager.add_topic_message(user_id, "assistant", full)
+            memory_manager.set_last_response(user_id, user_message, full)
         except Exception:
             pass
     except Exception as e:
         logger.error(f"Photo error: {e}", exc_info=True)
-        await message.answer("😔 Ошибка при обработке фото.")
+        await message.answer("😔 Ошибка при обработке фото. Попробуй ещё раз.")
 
 
 @dp.message(Command("users"))
@@ -1223,6 +1221,7 @@ async def handle_message(message: types.Message, state: FSMContext):
 async def main():
     logger.info("Запуск Мега-Бота...")
     register_extras(dp, bot, memory_manager, openai_client)
+    register_photo_edit(dp, bot, memory_manager)
     register_admin(dp, bot, memory_manager, openai_client)
     register_admin2(dp, bot, memory_manager, openai_client)
     register_provider_admin(dp, memory_manager)
