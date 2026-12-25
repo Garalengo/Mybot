@@ -83,21 +83,24 @@ class LLMRouter:
                 api_key=gemini_key,
                 base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
                 timeout=600.0,
+                max_retries=0,
             ),
             "groq": AsyncOpenAI(
                 api_key=groq_key,
                 base_url=os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
                 timeout=600.0,
+                max_retries=0,
             ),
             "pollinations": AsyncOpenAI(
                 api_key=poll_key,
                 base_url=os.getenv("POLLINATIONS_BASE_URL", getattr(config, "POLLINATIONS_BASE_URL", "https://gen.pollinations.ai/v1")),
                 timeout=600.0,
+                max_retries=0,
             ),
         }
 
         self.models = {
-            "gemini": list(GEMINI_SMART),
+            "gemini": list(GEMINI_FAST),
             "groq": ["openai/gpt-oss-120b", "openai/gpt-oss-20b"],
             "pollinations": _as_list(getattr(config, "POLLINATIONS_MODEL", "openai"), ["openai"]),
         }
@@ -245,6 +248,8 @@ class LLMRouter:
             else:
                 self._set_cooldown(name, 300)
                 self._set_model_cooldown(name, model, 300)
+        elif "503" in err_s or "500" in err_s or "unavailable" in low or "overloaded" in low:
+            self._set_model_cooldown(name, model, 45)
         else:
             self._set_model_cooldown(name, model, 20)
             self.fail_count[name] += 1
@@ -282,9 +287,9 @@ class LLMRouter:
                 tier = GEMINI_FAST + [m for m in GEMINI_SMART if m not in GEMINI_FAST]
 
         if vision:
-            for m in override:
-                add("gemini", m)
             for m in tier:
+                add("gemini", m)
+            for m in override:
                 add("gemini", m)
             return candidates
 
@@ -310,10 +315,16 @@ class LLMRouter:
                 add("groq", m)
             return candidates
 
-        for m in override:
-            add("gemini", m)
-        for m in tier:
-            add("gemini", m)
+        if prefer in ("gemini_smart", "gemini_fast") or max_tokens >= 1200:
+            for m in override:
+                add("gemini", m)
+            for m in tier:
+                add("gemini", m)
+        else:
+            for m in tier:
+                add("gemini", m)
+            for m in override:
+                add("gemini", m)
         for m in _as_list(self.models.get("groq"), ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]):
             add("groq", m)
         for m in _as_list(self.models.get("pollinations"), ["openai"]):
@@ -337,10 +348,11 @@ class LLMRouter:
                 prep = self._prepare_messages(name, messages, vision=vision)
                 t0 = time.time()
                 client = self.clients[name]
+                req_max = max(int(max_tokens or 1000), 1000) if name == "gemini" else max_tokens
                 resp = await client.chat.completions.create(
                     model=model,
                     messages=prep,
-                    max_tokens=max_tokens,
+                    max_tokens=req_max,
                 )
                 ms = int((time.time() - t0) * 1000)
                 text = (resp.choices[0].message.content or "").strip()
@@ -374,10 +386,11 @@ class LLMRouter:
                 prep = self._prepare_messages(name, messages, vision=vision)
                 t0 = time.time()
                 client = self.clients[name]
+                req_max = max(int(max_tokens or 1000), 1000) if name == "gemini" else max_tokens
                 stream_resp = await client.chat.completions.create(
                     model=model,
                     messages=prep,
-                    max_tokens=max_tokens,
+                    max_tokens=req_max,
                     stream=True,
                 )
                 first_text = None
@@ -392,7 +405,7 @@ class LLMRouter:
                                 first_text = txt
                                 return
 
-                await asyncio.wait_for(_read_first(), timeout=25.0)
+                await asyncio.wait_for(_read_first(), timeout=8.0)
                 if not first_text:
                     raise Exception("empty stream")
                 ms = int((time.time() - t0) * 1000)

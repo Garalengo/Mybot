@@ -1216,7 +1216,7 @@ async def handle_message(message: types.Message, state: FSMContext):
         messages.extend(history)
         messages.append({"role": "user", "content": user_message})
         try:
-            pref = memory_manager.get_setting("preferred_provider") or "gemini"
+            pref = memory_manager.get_setting("preferred_provider") or "gemini_fast"
             mt = smart_max_tokens(user_message)
         except Exception:
             pref = None
