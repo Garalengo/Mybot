@@ -96,14 +96,15 @@ async def horde_img2img(image_bytes: bytes, prompt: str):
     img_b64 = base64.b64encode(image_bytes).decode("utf-8")
     payload = {
         "prompt": prompt,
+        "source_image": img_b64,
+        "source_processing": "img2img",
         "params": {
             "width": 512,
             "height": 512,
             "steps": 20,
             "cfg_scale": 7,
             "sampler_name": "k_euler",
-            "denoising_strength": 0.58,
-            "source_image": img_b64,
+            "denoising_strength": 0.55,
         },
         "models": ["stable_diffusion"],
         "nsfw": False,
@@ -134,6 +135,25 @@ async def horde_img2img(image_bytes: bytes, prompt: str):
         logger.warning(f"Horde img2img err: {e}")
     return None
 
+async def hf_img2img(image_bytes: bytes, prompt: str):
+    token = os.getenv("HF_TOKEN")
+    if not token:
+        return None
+    url = "https://router.huggingface.co/models/stabilityai/stable-diffusion-xl-base-1.0"
+    headers = {"Authorization": f"Bearer {token}"}
+    form = aiohttp.FormData()
+    form.add_field("inputs", prompt)
+    form.add_field("image", image_bytes, filename="image.jpg", content_type="image/jpeg")
+    try:
+        async with aiohttp.ClientSession() as s:
+            async with s.post(url, headers=headers, data=form, timeout=60) as r:
+                if r.status == 200:
+                    return await r.read()
+                logger.warning(f"HF img2img HTTP {r.status}")
+    except Exception as e:
+        logger.warning(f"HF img2img err: {e}")
+    return None
+
 
 async def translate_instruction(text: str) -> str:
     try:
@@ -158,6 +178,10 @@ async def edit_photo_pipeline(image_bytes: bytes, instruction: str, uid: int):
     en_instr = await translate_instruction(instruction)
     desc = _last_desc.get(uid, "")
     horde_prompt = (desc + ", " if desc else "") + en_instr + ", photorealistic, keep original subject, high detail"
+    img = await hf_img2img(image_bytes, en_instr)
+    if img:
+        return img, "HF SDXL Img2Img", time.time() - t0
+
     img = await horde_img2img(image_bytes, horde_prompt)
     if img:
         return img, "AI Horde Img2Img", time.time() - t0
