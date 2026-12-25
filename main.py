@@ -241,15 +241,12 @@ def build_stats_text() -> str:
         total_referrals += refs
         top_ref.append((refs, uid))
         top_today.append((dr if last_date == today else 0, uid))
-
     top_ref.sort(reverse=True)
     top_today.sort(reverse=True)
     top_ref_text = NL.join([f'{i+1}. ID {uid} — {refs}' for i, (refs, uid) in enumerate(top_ref[:5]) if refs > 0]) or 'нет'
     top_today_text = NL.join([f'{i+1}. ID {uid} — {cnt}' for i, (cnt, uid) in enumerate(top_today[:5]) if cnt > 0]) or 'нет'
     uptime_sec = int(time.time() - START_TIME)
     hours, minutes = uptime_sec // 3600, (uptime_sec % 3600) // 60
-
-    # Провайдеры
     try:
         snap = llm_router.get_stats_snapshot()
     except Exception:
@@ -258,7 +255,6 @@ def build_stats_text() -> str:
         pers = get_metrics(memory_manager) or {}
     except Exception:
         pers = {}
-
     groq_reset = 0
     try:
         from datetime import timezone as _tz, timedelta as _td
@@ -267,7 +263,6 @@ def build_stats_text() -> str:
         groq_reset = int((nxt - now_utc).total_seconds())
     except Exception:
         groq_reset = 0
-
     def _fmt_sec(sec):
         sec = max(0, int(sec))
         if sec < 60:
@@ -275,7 +270,6 @@ def build_stats_text() -> str:
         if sec < 3600:
             return f'{sec // 60}м {sec % 60}с'
         return f'{sec // 3600}ч {(sec % 3600) // 60}м'
-
     prov_lines = []
     ranking_data = []
     for p in snap.get('providers', []):
@@ -306,20 +300,31 @@ def build_stats_text() -> str:
         if name == 'groq':
             lim_txt = f'📅 Сегодня: {day_calls}/100 (сброс {_fmt_sec(groq_reset)})'
         elif name == 'gemini':
-            lim_txt = f'📅 Сегодня: {day_calls} · Free tier (RPM)'
+            lim_txt = f'📅 Сегодня: {day_calls} · Free tier'
         else:
             lim_txt = f'📅 Сегодня: {day_calls} · Free'
         speed_txt = f'{eff_avg / 1000:.2f}с' if eff_avg else '—'
-        fail_txt = f' · fails: {p["fail_count"]}' if p['fail_count'] else ''
+        fail_txt = f' · fails: {p["fail_count"]}' if p.get('fail_count') else ''
         prov_lines.append(f'• <b>{name}</b> — {status}{fail_txt}')
         prov_lines.append(f'  ⚡ Ср. скорость: <b>{speed_txt}</b> · 📊 Запросов: <b>{total_all}</b> (OK: {ok}, ERR: {err})')
         prov_lines.append(f'  {lim_txt}')
         if p.get('last_err'):
-            prov_lines.append(f'  ⚠️ Последняя ошибка: <code>{html.escape(str(p["last_err"])[:80])}</code>')
+            prov_lines.append(f'  ⚠️ Последняя ошибка: <code>{html.escape(str(p["last_err"])[:90])}</code>')
         if total_all > 0:
             rate = (ok / total_p) if total_p > 0 else (1.0 if ok > 0 else 0.0)
             ranking_data.append((name, total_all, eff_avg, rate, ok))
-
+        if name == 'gemini' and p.get('models'):
+            good_m = []
+            bad_m = []
+            for m in p['models']:
+                if m.get('cooldown_sec', 0) > 0:
+                    bad_m.append(f"{m['model']} ({_fmt_sec(m['cooldown_sec'])})")
+                else:
+                    good_m.append(m['model'])
+            if good_m:
+                prov_lines.append('  🟢 Модели: ' + ', '.join(good_m[:4]))
+            if bad_m:
+                prov_lines.append('  🟡 Кулдаун моделей: ' + ', '.join(bad_m[:4]))
     prov_text = NL.join(prov_lines) or 'нет данных'
     rank_lines = []
     if ranking_data:
@@ -333,7 +338,6 @@ def build_stats_text() -> str:
         if reliable:
             rank_lines.append(f'🛡 Самый надёжный: <b>{reliable[0]}</b> (успех {int(reliable[3] * 100)}%)')
     rank_text = NL.join(rank_lines) or 'пока нет статистики'
-
     return NL.join([
         '📊 <b>Статистика бота</b>',
         '',
@@ -849,7 +853,7 @@ async def handle_photo(message: types.Message, state: FSMContext):
             ]}
         ]
         t0 = time.time()
-        pref = smart_prefer(text, vision=True)
+        pref = memory_manager.get_setting("preferred_provider") or "gemini_smart"
         mt = smart_max_tokens(text, vision=True)
         answer, provider = await llm_router.chat(messages, max_tokens=mt, vision=True, prefer=pref)
         think_ms = int((time.time() - t0) * 1000)
@@ -1212,7 +1216,7 @@ async def handle_message(message: types.Message, state: FSMContext):
         messages.extend(history)
         messages.append({"role": "user", "content": user_message})
         try:
-            pref = memory_manager.get_setting("preferred_provider") or smart_prefer(user_message)
+            pref = memory_manager.get_setting("preferred_provider") or "gemini"
             mt = smart_max_tokens(user_message)
         except Exception:
             pref = None
