@@ -212,7 +212,7 @@ def create_main_menu_keyboard() -> ReplyKeyboardMarkup:
 
 
 def build_stats_text() -> str:
-    today = datetime.now().strftime("%Y-%m-%d")
+    today = datetime.now().strftime('%Y-%m-%d')
     users = memory_manager.memory
     total = len(users)
     active_today = 0
@@ -222,59 +222,138 @@ def build_stats_text() -> str:
     top_ref = []
     top_today = []
     now = datetime.now()
-
     for uid, data in users.items():
-        last_date = data.get("last_request_date", "")
-        dr = data.get("daily_requests", 0)
+        last_date = data.get('last_request_date', '')
+        dr = data.get('daily_requests', 0)
         if last_date == today:
             active_today += 1
             requests_today += dr
-        premium = data.get("premium_until")
+        premium = data.get('premium_until')
         if premium:
             try:
-                if datetime.strptime(premium, "%Y-%m-%d %H:%M:%S") > now:
+                if datetime.strptime(premium, '%Y-%m-%d %H:%M:%S') > now:
                     premium_active += 1
             except Exception:
                 pass
-        refs = data.get("referrals", 0)
+        refs = data.get('referrals', 0)
         total_referrals += refs
         top_ref.append((refs, uid))
         top_today.append((dr if last_date == today else 0, uid))
 
     top_ref.sort(reverse=True)
     top_today.sort(reverse=True)
-    top_ref_text = "\n".join([f"{i+1}. ID {uid} — {refs}" for i, (refs, uid) in enumerate(top_ref[:5]) if refs > 0]) or "нет"
-    top_today_text = "\n".join([f"{i+1}. ID {uid} — {cnt}" for i, (cnt, uid) in enumerate(top_today[:5]) if cnt > 0]) or "нет"
-
+    top_ref_text = NL.join([f'{i+1}. ID {uid} — {refs}' for i, (refs, uid) in enumerate(top_ref[:5]) if refs > 0]) or 'нет'
+    top_today_text = NL.join([f'{i+1}. ID {uid} — {cnt}' for i, (cnt, uid) in enumerate(top_today[:5]) if cnt > 0]) or 'нет'
     uptime_sec = int(time.time() - START_TIME)
     hours, minutes = uptime_sec // 3600, (uptime_sec % 3600) // 60
 
+    # Провайдеры
     try:
-        _mets = get_metrics(memory_manager)
-        _mlines = []
-        for _p, (_c, _avg) in _mets.items():
-            if _c:
-                _mlines.append(f"{_p}: {_c} запр., ср. {_avg:.0f} мс")
-        metrics_text = "\n".join(_mlines) or "нет данных"
+        snap = llm_router.get_stats_snapshot()
     except Exception:
-        metrics_text = "—"
+        snap = {'providers': []}
+    try:
+        pers = get_metrics(memory_manager) or {}
+    except Exception:
+        pers = {}
 
-    return (
-        f"📊 <b>Статистика бота</b>\n\n"
-        f"<blockquote>"
-        f"👥 Пользователей: <b>{total}</b>\n"
-        f"🔥 Активных сегодня: <b>{active_today}</b>\n"
-        f"📈 Запросов сегодня: <b>{requests_today}</b>\n"
-        f"💎 VIP активных: <b>{premium_active}</b>\n"
-        f"👥 Рефералов: <b>{total_referrals}</b>"
-        f"</blockquote>\n\n"
-        f"🏆 <b>Топ по рефералам:</b>\n<blockquote>{top_ref_text}</blockquote>\n"
-        f"📊 <b>Топ по запросам сегодня:</b>\n<blockquote>{top_today_text}</blockquote>\n"
-        f"📊 <b>Метрики:</b>\n<blockquote>{metrics_text}</blockquote>\n"
-        f"⏱ Аптайм: <b>{hours}ч {minutes}м</b>\n"
-        f"🤖 Модель: <code>{config.OPENAI_MODEL}</code>"
-    )
+    groq_reset = 0
+    try:
+        from datetime import timezone as _tz, timedelta as _td
+        now_utc = datetime.now(_tz.utc)
+        nxt = (now_utc + _td(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+        groq_reset = int((nxt - now_utc).total_seconds())
+    except Exception:
+        groq_reset = 0
 
+    def _fmt_sec(sec):
+        sec = max(0, int(sec))
+        if sec < 60:
+            return f'{sec}с'
+        if sec < 3600:
+            return f'{sec // 60}м {sec % 60}с'
+        return f'{sec // 3600}ч {(sec % 3600) // 60}м'
+
+    prov_lines = []
+    ranking_data = []
+    for p in snap.get('providers', []):
+        name = p['name']
+        cd = p['cooldown_sec']
+        ok = p['ok']
+        total_p = p['total']
+        err = p['err']
+        day_calls = p['day_calls']
+        avg_ms = p['avg_ms']
+        p_pers = pers.get(name)
+        pers_count = 0
+        pers_avg = 0
+        if isinstance(p_pers, (list, tuple)) and len(p_pers) >= 2:
+            pers_count = int(p_pers[0] or 0)
+            pers_avg = int(p_pers[1] or 0)
+        elif isinstance(p_pers, dict):
+            pers_count = int(p_pers.get('count', 0) or 0)
+            pers_avg = int(p_pers.get('avg_ms', 0) or 0)
+        total_all = max(total_p, pers_count)
+        eff_avg = avg_ms if ok > 0 else pers_avg
+        if cd > 0:
+            status = f'🟡 кулдаун {_fmt_sec(cd)}'
+        elif name == 'groq' and day_calls >= 100:
+            status = f'🟡 лимит 100/100 · сброс {_fmt_sec(groq_reset)}'
+        else:
+            status = '🟢 активен'
+        if name == 'groq':
+            lim_txt = f'📅 Сегодня: {day_calls}/100 (сброс {_fmt_sec(groq_reset)})'
+        elif name == 'gemini':
+            lim_txt = f'📅 Сегодня: {day_calls} · Free tier (RPM)'
+        else:
+            lim_txt = f'📅 Сегодня: {day_calls} · Free'
+        speed_txt = f'{eff_avg / 1000:.2f}с' if eff_avg else '—'
+        fail_txt = f' · fails: {p["fail_count"]}' if p['fail_count'] else ''
+        prov_lines.append(f'• <b>{name}</b> — {status}{fail_txt}')
+        prov_lines.append(f'  ⚡ Ср. скорость: <b>{speed_txt}</b> · 📊 Запросов: <b>{total_all}</b> (OK: {ok}, ERR: {err})')
+        prov_lines.append(f'  {lim_txt}')
+        if p.get('last_err'):
+            prov_lines.append(f'  ⚠️ Последняя ошибка: <code>{html.escape(str(p["last_err"])[:80])}</code>')
+        if total_all > 0:
+            rate = (ok / total_p) if total_p > 0 else (1.0 if ok > 0 else 0.0)
+            ranking_data.append((name, total_all, eff_avg, rate, ok))
+
+    prov_text = NL.join(prov_lines) or 'нет данных'
+    rank_lines = []
+    if ranking_data:
+        fastest = min([x for x in ranking_data if x[2] > 0], key=lambda x: x[2], default=None)
+        most_used = max(ranking_data, key=lambda x: x[1], default=None)
+        reliable = max(ranking_data, key=lambda x: (x[3], x[4]), default=None)
+        if fastest:
+            rank_lines.append(f'⚡ Самый быстрый: <b>{fastest[0]}</b> ({fastest[2] / 1000:.2f}с)')
+        if most_used:
+            rank_lines.append(f'👑 Чаще всего используется: <b>{most_used[0]}</b> ({most_used[1]} запр.)')
+        if reliable:
+            rank_lines.append(f'🛡 Самый надёжный: <b>{reliable[0]}</b> (успех {int(reliable[3] * 100)}%)')
+    rank_text = NL.join(rank_lines) or 'пока нет статистики'
+
+    return NL.join([
+        '📊 <b>Статистика бота</b>',
+        '',
+        '<blockquote>',
+        f'👥 Пользователей: <b>{total}</b>',
+        f'🔥 Активных сегодня: <b>{active_today}</b>',
+        f'📈 Запросов сегодня: <b>{requests_today}</b>',
+        f'💎 VIP активных: <b>{premium_active}</b>',
+        f'👥 Рефералов: <b>{total_referrals}</b>',
+        '</blockquote>',
+        '',
+        '📡 <b>Провайдеры ИИ</b>',
+        f'<blockquote>{prov_text}</blockquote>',
+        '',
+        '🏆 <b>Рейтинг провайдеров:</b>',
+        f'<blockquote>{rank_text}</blockquote>',
+        '',
+        f'🏆 <b>Топ по рефералам:</b>' + NL + f'<blockquote>{top_ref_text}</blockquote>',
+        f'📊 <b>Топ по запросам сегодня:</b>' + NL + f'<blockquote>{top_today_text}</blockquote>',
+        f'⏱ Аптайм: <b>{hours}ч {minutes}м</b>',
+        f'🤖 Модель: <code>{config.OPENAI_MODEL}</code>',
+    ])
 
 async def start_http_server():
     """HTTP сервер: / (health) + /webhook (Telegram) + /metrics (Prometheus)."""
