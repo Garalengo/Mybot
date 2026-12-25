@@ -1,3 +1,4 @@
+from fmt import safe_truncate_html
 import asyncio
 import html
 import json
@@ -513,7 +514,7 @@ def _topic_admin_handlers(dp, bot, mm):
                 content = html.escape((m.get("content") or "")[:600])
                 parts_txt.append(f"<b>{who}:</b>\n<blockquote>{content}</blockquote>")
             body = "\n".join(parts_txt)
-            if len(body) > 3500: body = body[-3500:]
+            if len(body) > 3500: body = safe_truncate_html(body, 3500)
         kb = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="✍️ Ответить", callback_data=f"adm:tr:{uid}:{tid}")],
             [InlineKeyboardButton(text="🔙 К темам", callback_data=f"adm:tl:{uid}")],
@@ -577,7 +578,7 @@ def _topic_admin_handlers(dp, bot, mm):
         try:
             await bot.send_message(
                 uid,
-                f"👑 <b>Создатель ответил в теме «{html.escape(title)}»:</b>\n<blockquote>{html.escape(text[:1500])}</blockquote>",
+                f"👑 <b>Создатель ответил в теме «{html.escape(title)}»:</b>\n<blockquote>{html.escape(safe_truncate_html(text, 1500))}</blockquote>",
                 parse_mode="HTML"
             )
         except Exception:

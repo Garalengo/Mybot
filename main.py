@@ -933,7 +933,7 @@ async def admin_topic_view(cb: CallbackQuery):
             parts.append(f"<b>{who}:</b>\n<blockquote>{content}</blockquote>")
         body = "\n".join(parts)
         if len(body) > 3500:
-            body = body[-3500:]
+            body = safe_truncate_html(body, 3500)
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="✍️ Ответить", callback_data=f"areply:{uid}:{tid}")],
         [InlineKeyboardButton(text="🔙 К темам", callback_data=f"atopics:{uid}")],
