@@ -369,68 +369,121 @@ class LLMRouter:
     async def chat_stream(self, messages, max_tokens=1000, vision=False, prefer=None):
         messages = _normalize_messages(messages)
         candidates = self._build_candidates(vision=vision, prefer=prefer, max_tokens=max_tokens, messages=messages)
-        last_error = None
-        for name, model in candidates:
-            if not self._is_model_available(name, model):
-                continue
-            stream_resp = None
+        usable = [(n, m) for (n, m) in candidates if self._is_model_available(n, m)]
+        if not usable:
+            raise Exception('Все LLM-провайдеры в кулдауне или недоступны')
+
+        opened = []
+
+        async def _start_one(name, model):
+            prep = self._prepare_messages(name, messages, vision=vision)
+            t0 = time.time()
+            client = self.clients[name]
+            req_max = max(int(max_tokens or 900), 900) if name == 'gemini' else max_tokens
+            stream_resp = await client.chat.completions.create(
+                model=model,
+                messages=prep,
+                max_tokens=req_max,
+                stream=True,
+            )
+            opened.append(stream_resp)
+            it = stream_resp.__aiter__()
+            first_text = ''
+            while True:
+                ch = await asyncio.wait_for(it.__anext__(), timeout=6.0)
+                if ch.choices:
+                    delta = ch.choices[0].delta
+                    txt = getattr(delta, 'content', None)
+                    if txt:
+                        first_text = txt
+                        break
+            ms = int((time.time() - t0) * 1000)
+            return {
+                'name': name,
+                'model': model,
+                'ms': ms,
+                'stream': stream_resp,
+                'first': first_text,
+            }
+
+        tasks = []
+        t_map = {}
+        first_name, first_model = usable[0]
+        t1 = asyncio.create_task(_start_one(first_name, first_model))
+        tasks.append(t1)
+        t_map[t1] = (first_name, first_model)
+
+        done, pending = await asyncio.wait(tasks, timeout=0.45, return_when=asyncio.FIRST_COMPLETED)
+
+        if not done:
+            for name, model in usable[1:4]:
+                if not self._is_model_available(name, model):
+                    continue
+                tk = asyncio.create_task(_start_one(name, model))
+                tasks.append(tk)
+                t_map[tk] = (name, model)
+            done, pending = await asyncio.wait(tasks, timeout=5.5, return_when=asyncio.FIRST_COMPLETED)
+
+        winner = None
+        last_err = None
+        for tk in list(done):
             try:
-                prep = self._prepare_messages(name, messages, vision=vision)
-                t0 = time.time()
-                client = self.clients[name]
-                req_max = max(int(max_tokens or 1000), 1000) if name == "gemini" else max_tokens
-                stream_resp = await client.chat.completions.create(
-                    model=model,
-                    messages=prep,
-                    max_tokens=req_max,
-                    stream=True,
-                                    )
-                first_text = None
-
-                async def _read_first():
-                    nonlocal first_text
-                    async for ch in stream_resp:
-                        if ch.choices:
-                            delta = ch.choices[0].delta
-                            txt = getattr(delta, "content", None)
-                            if txt:
-                                first_text = txt
-                                return
-
-                await asyncio.wait_for(_read_first(), timeout=8.0)
-                if not first_text:
-                    raise Exception("empty stream")
-                ms = int((time.time() - t0) * 1000)
-                self._record_success(name, model, ms)
-                logger.info(f"LLM stream стартовал через {name}:{model} за {ms}мс")
-
-                async def _gen(resp=stream_resp, ft=first_text, pname=name, m=model):
-                    yield ft
-                    try:
-                        async for ch in resp:
-                            if ch.choices:
-                                delta = ch.choices[0].delta
-                                txt = getattr(delta, "content", None)
-                                if txt:
-                                    yield txt
-                    except Exception as e:
-                        logger.warning(f"stream mid error {pname}/{m}: {e}")
-
-                return _gen(), name
+                winner = tk.result()
+                break
             except Exception as e:
-                last_error = e
-                err_s = str(e)
-                logger.warning(f"LLM stream {name}/{model} ошибка: {err_s[:200]}")
-                self._record_error(name, model, err_s)
-                if stream_resp is not None:
-                    try:
-                        await stream_resp.close()
-                    except Exception:
-                        pass
-                continue
-        if last_error:
-            raise last_error
-        raise Exception("Все LLM-провайдеры в кулдауне или недоступны")
+                last_err = e
+                n, m = t_map.get(tk, ('unknown', 'unknown'))
+                self._record_error(n, m, str(e))
+
+        if winner is None and pending:
+            done2, _ = await asyncio.wait(pending, timeout=4.0, return_when=asyncio.FIRST_COMPLETED)
+            for tk in done2:
+                try:
+                    winner = tk.result()
+                    break
+                except Exception as e:
+                    last_err = e
+                    n, m = t_map.get(tk, ('unknown', 'unknown'))
+                    self._record_error(n, m, str(e))
+
+        for tk in tasks:
+            if not tk.done():
+                tk.cancel()
+
+        if winner is None:
+            for st in opened:
+                try:
+                    await st.close()
+                except Exception:
+                    pass
+            text, prov = await self.chat(messages, max_tokens=max_tokens, vision=vision, prefer=prefer)
+            async def _gen_fb(t=text):
+                yield t
+            return _gen_fb(), prov
+
+        for st in opened:
+            if st is not winner['stream']:
+                try:
+                    await st.close()
+                except Exception:
+                    pass
+
+        self._record_success(winner['name'], winner['model'], winner['ms'])
+        logger.info(f"LLM stream стартовал через {winner['name']}:{winner['model']} за {winner['ms']}мс")
+
+        async def _gen(w=winner):
+            yield w['first']
+            try:
+                async for ch in w['stream']:
+                    if ch.choices:
+                        delta = ch.choices[0].delta
+                        txt = getattr(delta, 'content', None)
+                        if txt:
+                            yield txt
+            except Exception as e:
+                logger.warning(f"stream mid error {w['name']}/{w['model']}: {e}")
+
+        return _gen(), winner['name']
 
     def get_stats_snapshot(self):
         now = time.time()

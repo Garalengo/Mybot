@@ -63,6 +63,41 @@ logger = logging.getLogger(__name__)
 
 START_TIME = time.time()
 ADMIN_ID = 7516994147
+_orig_get_context_for_query = get_context_for_query
+_WC_CACHE = {'ts': 0.0, 'text': '', 'task': None}
+
+async def _refresh_world_cache():
+    try:
+        txt = await asyncio.wait_for(_orig_get_context_for_query('курс валют доллар евро погода Минск'), timeout=5.0)
+        if txt:
+            _WC_CACHE['text'] = txt
+            _WC_CACHE['ts'] = time.time()
+    except Exception as e:
+        logger.warning(f'world_cache bg err: {e}')
+    finally:
+        _WC_CACHE['task'] = None
+
+def _needs_world_info(text: str) -> bool:
+    t = (text or '').lower()
+    return any(k in t for k in ('курс', 'доллар', 'евро', 'валют', 'рубл', 'погод', 'беларус', 'минск', 'byn', 'usd', 'eur', 'новост'))
+
+async def get_context_for_query(query, *args, **kwargs):
+    now = time.time()
+    if now - _WC_CACHE['ts'] < 3600 and _WC_CACHE['text']:
+        return _WC_CACHE['text']
+    if _WC_CACHE['task'] is None:
+        try:
+            _WC_CACHE['task'] = asyncio.create_task(_refresh_world_cache())
+        except Exception:
+            _WC_CACHE['task'] = None
+    if _needs_world_info(query) and _WC_CACHE['task'] is not None:
+        try:
+            await asyncio.wait_for(asyncio.shield(_WC_CACHE['task']), timeout=0.5)
+        except Exception:
+            pass
+        return _WC_CACHE['text']
+    return _WC_CACHE['text'] or ''
+
 
 bot = Bot(token=config.TELEGRAM_BOT_TOKEN)
 dp = Dispatcher(storage=MemoryStorage())
@@ -827,7 +862,10 @@ async def handle_photo(message: types.Message, state: FSMContext):
     if not memory_manager.check_and_increment_limit(user_id, amount=2 if photo_edit.is_edit_instruction(user_message) else 1):
         await message.answer("⚠️ Лимит исчерпан! Крути рулетку 🎰 или купи запросы ⚡.")
         return
-    await bot.send_chat_action(message.chat.id, "typing")
+    try:
+        asyncio.create_task(bot.send_chat_action(message.chat.id, "typing"))
+    except Exception:
+        pass
     status = await message.answer("👀 Смотрю на фото...")
     try:
         photo = message.photo[-1]
@@ -1120,6 +1158,22 @@ async def _graceful(bot, logger):
 
 
 
+
+_WC_CACHE = {'ts': 0.0, 'text': ''}
+_WC_TASK = None
+
+async def _update_world_cache_bg():
+    global _WC_TASK
+    try:
+        txt = await asyncio.wait_for(get_context_for_query('курс валют доллар евро погода'), timeout=6.0)
+        if txt:
+            _WC_CACHE['text'] = txt
+            _WC_CACHE['ts'] = time.time()
+    except Exception as e:
+        logger.warning(f'world_cache bg err: {e}')
+    finally:
+        _WC_TASK = None
+
 async def handle_message(message: types.Message, state: FSMContext):
     user_id = message.from_user.id
     user_message = message.text or ""
@@ -1161,7 +1215,10 @@ async def handle_message(message: types.Message, state: FSMContext):
         )
         return
 
-    await bot.send_chat_action(message.chat.id, "typing")
+    try:
+        asyncio.create_task(bot.send_chat_action(message.chat.id, "typing"))
+    except Exception:
+        pass
     try:
         try:
             system_prompt = build_system_prompt(user_id, user_message, message.reply_to_message)
@@ -1172,7 +1229,7 @@ async def handle_message(message: types.Message, state: FSMContext):
                 system_prompt = "Ты — Добрый, злой и смешной ассистент. Отвечай кратко."
         try:
             memory_manager.ensure_active_topic(user_id, first_text=user_message)
-            history = memory_manager.get_topic_history(user_id, limit=6)
+            history = memory_manager.get_topic_history(user_id, limit=3)
         except Exception:
             history = []
         try:
@@ -1181,43 +1238,18 @@ async def handle_message(message: types.Message, state: FSMContext):
                 system_prompt += "\n\n=== VIP ЭКСПЕРТ РЕЖИМ ===\nОтвечай подробно, развёрнуто (4–8 предложений), без матов, без оскорблений. Как консультант-эксперт. Используй **жирный** для ключевых понятий."
         except Exception:
             pass
-        try:
-            world_context = await asyncio.wait_for(get_context_for_query((message.text or message.caption or "")), timeout=20.0)
-        except Exception:
-            world_context = ""
-        if world_context:
-            system_prompt = system_prompt + "\n\n=== АКТУАЛЬНЫЕ ДАННЫЕ (используй их в ответе, не выдумывай) ===\n" + world_context
-        import hashlib as _hl
-        _wc_key = f"wc:{_hl.md5(user_message.lower().strip().encode()).hexdigest()}"
-        try:
-            _wc = memory_manager.cache_get(_wc_key)
-        except Exception:
-            _wc = None
-        if not _wc:
-            try:
-                _wc = await asyncio.wait_for(get_context_for_query((message.text or message.caption or "")), timeout=20.0)
-            except Exception as _e:
-                logger.warning(f"world_context err: {_e}")
-                _wc = ""
-            if _wc:
-                try:
-                    memory_manager.cache_set(_wc_key, _wc, ttl=900)
-                except Exception:
-                    pass
-
+        _wc = await get_context_for_query(user_message) if _needs_world_info(user_message) else (_WC_CACHE.get('text') or '')
         if _wc:
-            logger.info(f"world_context: {_wc[:200]}")
-            system_prompt += (
-                "\n\n=== АКТУАЛЬНЫЕ ДАННЫЕ (используй ТОЧНО эти цифры в ответе, не говори что не знаешь) ===\n"
-                + _wc
-            )
+            system_prompt = system_prompt + NL + NL + '=== АКТУАЛЬНЫЕ ДАННЫЕ ===' + NL + _wc
+
+        messages = [{"role": "system", "content": system_prompt}]
 
         messages = [{"role": "system", "content": system_prompt}]
         messages.extend(history)
         messages.append({"role": "user", "content": user_message})
         try:
             pref = "gemini_fast"
-            mt = smart_max_tokens(user_message)
+            mt = 450 if len(user_message or '') < 120 else 800
         except Exception:
             pref = None
             mt = 1000
@@ -1240,7 +1272,7 @@ async def handle_message(message: types.Message, state: FSMContext):
                 first_chunk_t = time.time()
             full += chunk
             now = time.time()
-            if sent is None or now - last_edit > 1.5:
+            if sent is None or now - last_edit > 1.0:
                 try:
                     text = repair_html(safe_format(full) + " ▍")
                     if sent is None:
