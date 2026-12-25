@@ -60,8 +60,8 @@ class LLMRouter:
 
         # ЖЁСТКО: только рабочие модели, никаких env для Gemini
         self.models = {
-            "gemini": ["gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-3.8-flash", "gemini-2.0-flash"],
-            "groq": ["openai/gpt-oss-20b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
+            "gemini": ["gemini-3.5-flash-lite", "gemini-flash-latest"],
+            "groq": ["openai/gpt-oss-20b", "openai/gpt-oss-120b"],
             "pollinations": ["openai"],
         }
 
