@@ -40,25 +40,17 @@ def _normalize_messages(messages):
 GEMINI_FAST = [
     "gemini-3.5-flash-lite",
     "gemini-flash-lite-latest",
+    "gemini-2.0-flash",
     "gemini-3.1-flash-lite",
     "gemini-3.5-flash",
-    "gemini-flash-latest",
-    "gemini-3.8-flash",
-    "gemini-3.7-flash",
-    "gemini-2.0-flash",
 ]
 
 GEMINI_SMART = [
-    "gemini-3.5-flash",
-    "gemini-3.8-flash",
-    "gemini-flash-latest",
-    "gemini-3.7-flash",
-    "gemini-3.6-flash",
-    "gemini-3.1-pro-preview",
-    "gemini-pro-latest",
     "gemini-3.5-flash-lite",
     "gemini-flash-lite-latest",
     "gemini-2.0-flash",
+    "gemini-3.5-flash",
+    "gemini-3.8-flash",
 ]
 
 GEMINI_VISION = [
@@ -287,9 +279,9 @@ class LLMRouter:
                 tier = GEMINI_FAST + [m for m in GEMINI_SMART if m not in GEMINI_FAST]
 
         if vision:
-            for m in tier:
+            for m in GEMINI_VISION:
                 add("gemini", m)
-            for m in override:
+            for m in tier:
                 add("gemini", m)
             return candidates
 
@@ -349,10 +341,12 @@ class LLMRouter:
                 t0 = time.time()
                 client = self.clients[name]
                 req_max = max(int(max_tokens or 1000), 1000) if name == "gemini" else max_tokens
+                extra = {"thinking_level": "MINIMAL"} if name == "gemini" else None
                 resp = await client.chat.completions.create(
                     model=model,
                     messages=prep,
                     max_tokens=req_max,
+                    extra_body=extra,
                 )
                 ms = int((time.time() - t0) * 1000)
                 text = (resp.choices[0].message.content or "").strip()
@@ -387,11 +381,13 @@ class LLMRouter:
                 t0 = time.time()
                 client = self.clients[name]
                 req_max = max(int(max_tokens or 1000), 1000) if name == "gemini" else max_tokens
+                extra = {"thinking_level": "MINIMAL"} if name == "gemini" else None
                 stream_resp = await client.chat.completions.create(
                     model=model,
                     messages=prep,
                     max_tokens=req_max,
                     stream=True,
+                    extra_body=extra,
                 )
                 first_text = None
 
