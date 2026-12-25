@@ -96,41 +96,47 @@ async def gemini_edit_image(image_bytes: bytes, instruction: str):
         logger.warning('Gemini image edit в кулдауне на 10 мин (429)')
     return None
 
+
 async def cloudflare_img2img(image_bytes: bytes, prompt: str):
-    account_id = os.getenv('CF_ACCOUNT_ID')
-    token = os.getenv('CF_API_TOKEN')
+    account_id = os.getenv("CF_ACCOUNT_ID")
+    token = os.getenv("CF_API_TOKEN")
     if not account_id or not token:
         return None
-    model = '@cf/runwayml/stable-diffusion-v1-5-img2img'
-    url = f'https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{model}'
-    headers = {'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'}
-    payload = {
-        'prompt': prompt,
-        'negative_prompt': 'blurry, low quality, distorted face, ugly, bad anatomy, extra limbs',
-        'image': list(image_bytes),
-        'strength': 0.55,
-        'guidance': 7.5,
-        'num_steps': 20,
-    }
+
+    # Используем FLUX.2 [dev] — он поддерживает редактирование по референсу
+    model = "@cf/black-forest-labs/flux-2-dev"
+    url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{model}"
+    headers = {"Authorization": f"Bearer {token}"}
+
+    form = aiohttp.FormData()
+    form.add_field("prompt", prompt)
+    form.add_field("width", "1024")
+    form.add_field("height", "1024")
+    form.add_field("steps", "25")
+    form.add_field(
+        "input_image_0",
+        image_bytes,
+        filename="reference.jpg",
+        content_type="image/jpeg",
+    )
+
     try:
         async with aiohttp.ClientSession() as s:
-            async with s.post(url, json=payload, headers=headers, timeout=60) as r:
+            async with s.post(url, data=form, headers=headers, timeout=90) as r:
                 if r.status == 200:
-                    ct = r.headers.get('Content-Type', '')
-                    if 'image' in ct:
-                        return await r.read()
                     data = await r.json()
-                    b64 = (data.get('result') or {}).get('image')
-                    if b64:
-                        return base64.b64decode(b64)
-                    logger.warning(f'CF img2img non-image: {str(data)[:200]}')
+                    image_b64 = (data.get("result") or {}).get("image")
+                    if image_b64:
+                        return base64.b64decode(image_b64)
+                    logger.warning(f"CF img2img non-image: {str(data)[:200]}")
                     return None
                 body = await r.text()
-                logger.warning(f'CF img2img HTTP {r.status}: {body[:200]}')
+                logger.warning(f"CF img2img HTTP {r.status}: {body[:200]}")
                 return None
     except Exception as e:
-        logger.warning(f'CF img2img err: {e}')
+        logger.warning(f"CF img2img err: {e}")
         return None
+
 
 async def hf_img2img(image_bytes: bytes, prompt: str):
     token = os.getenv('HF_TOKEN')
@@ -250,14 +256,6 @@ async def edit_photo_pipeline(image_bytes: bytes, instruction: str, uid: int):
     img = await horde_img2img(image_bytes, cf_prompt)
     if img:
         return img, 'AI Horde Img2Img', time.time() - t0
-
-    desc = await describe_current_photo(image_bytes)
-    if desc:
-        _last_desc[uid] = desc[:400]
-    full_prompt = 'Photorealistic image: ' + (desc or 'a person photo') + '. Modification: ' + en_instr + ', high quality, detailed.'
-    img, provider, elapsed = await generate_image_meta(full_prompt, width=1024, height=1024)
-    if img:
-        return img, str(provider) + ' (по мотивам)', time.time() - t0
 
     return None, None, time.time() - t0
 
