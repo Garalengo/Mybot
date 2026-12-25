@@ -1221,7 +1221,7 @@ async def handle_message(message: types.Message, state: FSMContext):
 async def main():
     logger.info("Запуск Мега-Бота...")
     register_extras(dp, bot, memory_manager, openai_client)
-    photo_edit.photo_edit.register_photo_edit(dp, bot, memory_manager)
+    photo_edit.register_photo_edit(dp, bot, memory_manager)
     register_admin(dp, bot, memory_manager, openai_client)
     register_admin2(dp, bot, memory_manager, openai_client)
     register_provider_admin(dp, memory_manager)
