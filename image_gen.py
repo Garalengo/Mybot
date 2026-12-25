@@ -17,17 +17,19 @@ async def gemini_image(prompt: str):
     key = os.getenv("GEMINI_API_KEY") or ""
     if not key:
         return None
-    models = ["gemini-2.5-flash-image", "gemini-2.0-flash-preview-image-generation"]
+    models = ["gemini-2.5-flash-image"]
     for model in models:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        payload = {"contents": [{"parts": [{"text": prompt}]}],
-                   "generationConfig": {"responseModalities": ["IMAGE"]}}
-        headers = {"x-goog-api-key": key, "Content-Type": "application/json"}
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+        payload = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {"responseModalities": ["IMAGE"]}
+        }
+        headers = {"Content-Type": "application/json"}
         try:
             async with aiohttp.ClientSession() as s:
-                async with s.post(url, json=payload, headers=headers, timeout=15) as r:
-                    if r.status in (404, 429, 403, 401):
-                        logger.warning(f"gemini image {model}: HTTP {r.status} — отключаю на 1ч")
+                async with s.post(url, json=payload, headers=headers, timeout=30) as r:
+                    if r.status == 429:
+                        logger.warning(f"gemini image {model}: HTTP 429 — отключаю на 1ч")
                         _gemini_dead_until = time.time() + 3600
                         return None
                     if r.status != 200:
@@ -45,35 +47,27 @@ async def gemini_image(prompt: str):
     return None
 
 
-async def pollinations_image(prompt: str, model=None, width=1024, height=1024):
-    # Бесплатный эндпоинт Pollinations теперь отдаёт модель sana и имеет лимит 45 сек/IP
-    # Если есть ключ — можно использовать authenticated endpoint и другие модели (flux, zimage и т.д.)
-    key = os.getenv("POLLINATIONS_API_KEY") or ""
-    params = {"width": width, "height": height, "nologo": "true", "seed": str(random.randint(1, 999999))}
-    
-    if key:
-        # Платный/аутентифицированный режим
-        params["model"] = model or "flux"
-        base = "https://gen.pollinations.ai/image"
-        headers = {"Authorization": f"Bearer {key}"}
-    else:
-        # Бесплатный режим — используем sana (или flux, если он ещё работает)
-        params["model"] = model or "sana"
-        base = "https://image.pollinations.ai/prompt"
-        headers = {}
+async def pollinations_image(prompt: str, model="sana", width=768, height=768):
+    """Бесплатный классический эндпоинт Pollinations. Модель sana, лимит 45 сек/IP."""
+    params = {
+        "width": width,
+        "height": height,
+        "model": model,
+        "seed": str(random.randint(1, 999999)),
+    }
+    # nologo не передаём — в бесплатном режиме он может вызывать 400
+    qs = "&".join(f"{k}={v}" for k, v in params.items())
+    url = f"https://image.pollinations.ai/prompt/{urllib.parse.quote(prompt)}?{qs}"
 
-    url = f"{base}/{urllib.parse.quote(prompt)}?{'&'.join(f'{k}={v}' for k, v in params.items())}"
-    
     try:
         async with aiohttp.ClientSession() as s:
-            async with s.get(url, headers=headers, timeout=60) as r:
+            async with s.get(url, timeout=60) as r:
                 if r.status == 200:
-                    content_type = r.headers.get("Content-Type", "")
-                    if "image" in content_type:
+                    ct = r.headers.get("Content-Type", "")
+                    if "image" in ct:
                         return await r.read()
                     else:
-                        # Pollinations может вернуть JSON с ошибкой под видом JPEG
-                        logger.warning(f"pollinations вернул не изображение: {content_type}")
+                        logger.warning(f"pollinations returned non-image: {ct}")
                         return None
                 else:
                     logger.warning(f"pollinations HTTP {r.status}")
@@ -83,8 +77,10 @@ async def pollinations_image(prompt: str, model=None, width=1024, height=1024):
         return None
 
 
-async def generate_image(prompt: str, model: str = "flux", width=1024, height=1024):
+async def generate_image(prompt: str, model: str = "sana", width=768, height=768):
+    # Сначала пробуем Pollinations (бесплатно)
     img = await pollinations_image(prompt, model=model, width=width, height=height)
     if img:
         return img
+    # Если Pollinations не сработал — пробуем Gemini (если есть квота)
     return await gemini_image(prompt)
