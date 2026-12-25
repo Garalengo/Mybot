@@ -12,22 +12,14 @@ _gemini_dead_until = 0.0
 
 
 async def cloudflare_image(prompt: str, steps: int = 4):
-    """Cloudflare Workers AI — FLUX.1 schnell. Исправленный формат запроса."""
     account_id = os.getenv("CF_ACCOUNT_ID")
     token = os.getenv("CF_API_TOKEN")
     if not account_id or not token:
         return None
-
     model = "@cf/black-forest-labs/flux-1-schnell"
     url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{model}"
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Content-Type": "application/json",
-    }
-    payload = {
-        "prompt": prompt,
-        "steps": steps,
-    }
+    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+    payload = {"prompt": prompt, "steps": steps}
     try:
         async with aiohttp.ClientSession() as s:
             async with s.post(url, json=payload, headers=headers, timeout=90) as r:
@@ -35,24 +27,20 @@ async def cloudflare_image(prompt: str, steps: int = 4):
                     ct = r.headers.get("Content-Type", "")
                     if "image" in ct:
                         return await r.read()
-                    # Иногда CF возвращает JSON с base64
                     data = await r.json()
                     image_b64 = data.get("result", {}).get("image")
                     if image_b64:
                         return base64.b64decode(image_b64)
-                    logger.warning(f"CF non-image response: {str(data)[:200]}")
                     return None
-                else:
-                    body = await r.text()
-                    logger.warning(f"CF HTTP {r.status}: {body[:200]}")
-                    return None
+                body = await r.text()
+                logger.warning(f"CF HTTP {r.status}: {body[:200]}")
+                return None
     except Exception as e:
         logger.warning(f"CF err: {e}")
         return None
 
 
-async def pollinations_image(prompt: str, model="sana", width=768, height=768, retries=3):
-    """Бесплатный Pollinations с повторными попытками при 503."""
+async def pollinations_image(prompt: str, model="sana", width=768, height=768, retries=2):
     params = {
         "width": width,
         "height": height,
@@ -61,7 +49,6 @@ async def pollinations_image(prompt: str, model="sana", width=768, height=768, r
     }
     qs = "&".join(f"{k}={v}" for k, v in params.items())
     url = f"https://image.pollinations.ai/prompt/{urllib.parse.quote(prompt)}?{qs}"
-
     for attempt in range(retries):
         try:
             async with aiohttp.ClientSession() as s:
@@ -70,28 +57,23 @@ async def pollinations_image(prompt: str, model="sana", width=768, height=768, r
                         ct = r.headers.get("Content-Type", "")
                         if "image" in ct:
                             return await r.read()
-                        logger.warning(f"pollinations non-image: {ct}")
                         return None
-                    elif r.status == 503:
-                        wait = 10 * (attempt + 1)
-                        logger.warning(f"pollinations 503, retry in {wait}s")
-                        await asyncio.sleep(wait)
+                    if r.status == 503 and attempt + 1 < retries:
+                        await asyncio.sleep(3)
                         continue
-                    else:
-                        logger.warning(f"pollinations HTTP {r.status}")
-                        return None
+                    logger.warning(f"pollinations HTTP {r.status}")
+                    return None
         except Exception as e:
             logger.warning(f"pollinations err: {e}")
-            await asyncio.sleep(5)
+            if attempt + 1 < retries:
+                await asyncio.sleep(3)
     return None
 
 
 async def ai_horde_image(prompt: str, width=512, height=512):
-    """AI Horde — бесплатно, без ключа. Может быть очередь."""
     api_key = os.getenv("AI_HORDE_KEY", "0000000000")
     base = "https://aihorde.net/api/v2"
     headers = {"apikey": api_key, "Content-Type": "application/json"}
-
     payload = {
         "prompt": prompt,
         "params": {
@@ -105,19 +87,16 @@ async def ai_horde_image(prompt: str, width=512, height=512):
         "nsfw": False,
         "censor_nsfw": True,
     }
-
     try:
         async with aiohttp.ClientSession() as s:
             async with s.post(f"{base}/generate/async", json=payload, headers=headers, timeout=30) as r:
                 if r.status != 202:
-                    logger.warning(f"Horde async HTTP {r.status}")
                     return None
                 data = await r.json()
                 job_id = data.get("id")
                 if not job_id:
                     return None
-
-            for _ in range(30):
+            for _ in range(20):
                 await asyncio.sleep(3)
                 async with s.get(f"{base}/generate/check/{job_id}", headers=headers) as r2:
                     status = await r2.json()
@@ -125,10 +104,8 @@ async def ai_horde_image(prompt: str, width=512, height=512):
                         async with s.get(f"{base}/generate/status/{job_id}", headers=headers) as r3:
                             result = await r3.json()
                             gens = result.get("generations", [])
-                            if gens:
-                                img_b64 = gens[0].get("img")
-                                if img_b64:
-                                    return base64.b64decode(img_b64)
+                            if gens and gens[0].get("img"):
+                                return base64.b64decode(gens[0]["img"])
                         break
     except Exception as e:
         logger.warning(f"Horde err: {e}")
@@ -136,7 +113,6 @@ async def ai_horde_image(prompt: str, width=512, height=512):
 
 
 async def gemini_image(prompt: str):
-    """Gemini image (если есть квота)."""
     global _gemini_dead_until
     if time.time() < _gemini_dead_until:
         return None
@@ -170,21 +146,28 @@ async def gemini_image(prompt: str):
     return None
 
 
-async def generate_image(prompt: str, model=None, width=1024, height=1024):
-    # 1. Cloudflare Workers AI (FLUX.1 schnell) — лучшее качество
+async def generate_image_meta(prompt: str, model=None, width=1024, height=1024):
+    t0 = time.time()
+
     img = await cloudflare_image(prompt)
     if img:
-        return img
+        return img, "Cloudflare FLUX", time.time() - t0
 
-    # 2. AI Horde (без ключа, но может быть очередь)
-    img = await ai_horde_image(prompt, width=512, height=512)
-    if img:
-        return img
-
-    # 3. Pollinations (с retry при 503)
     img = await pollinations_image(prompt, model="sana", width=768, height=768)
     if img:
-        return img
+        return img, "Pollinations", time.time() - t0
 
-    # 4. Gemini (если есть квота)
-    return await gemini_image(prompt)
+    img = await ai_horde_image(prompt, width=512, height=512)
+    if img:
+        return img, "AI Horde", time.time() - t0
+
+    img = await gemini_image(prompt)
+    if img:
+        return img, "Gemini", time.time() - t0
+
+    return None, None, time.time() - t0
+
+
+async def generate_image(prompt: str, model=None, width=1024, height=1024):
+    img, _, _ = await generate_image_meta(prompt, model=model, width=width, height=height)
+    return img

@@ -716,8 +716,8 @@ async def button_spin(message: types.Message):
 
 
 @dp.message(F.text == "🎨 Нейрокартинки")
-async def button_pic(message: types.Message):
-    await start_pic_flow(message)
+async def button_pic(message: types.Message, state: FSMContext):
+    await start_pic_flow(message, state)
 
 
 @dp.message(F.text == "💎 Купить VIP")
