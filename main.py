@@ -1,3 +1,4 @@
+NL = chr(10)
 import asyncio
 import base64
 import html
@@ -212,6 +213,7 @@ def create_main_menu_keyboard() -> ReplyKeyboardMarkup:
 
 
 def build_stats_text() -> str:
+    NL = chr(10)
     today = datetime.now().strftime('%Y-%m-%d')
     users = memory_manager.memory
     total = len(users)
@@ -1370,3 +1372,5 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
+
+# NL_STATS_FIX_V2
