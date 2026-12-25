@@ -127,7 +127,8 @@ class LLMRouter:
                 # 429 на Groq — пробуем следующую модель, но не вешаем весь провайдер
                 if "429" in err_s or "rate limit" in err_s.lower():
                     if name == "groq":
-                        continue
+                        self._set_cooldown(name, 3600)
+                        break
                     self._set_cooldown(name, 60)
                     break
 

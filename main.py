@@ -747,6 +747,7 @@ async def handle_photo(message: types.Message, state: FSMContext):
     try:
         photo = message.photo[-1]
         photo_edit._last_photo[user_id] = photo.file_id
+        photo_edit._last_desc.pop(user_id, None)
         file = await bot.get_file(photo.file_id)
         file_bytes = await bot.download_file(file.file_path)
         raw_bytes = file_bytes.read()
