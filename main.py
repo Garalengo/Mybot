@@ -65,7 +65,17 @@ ADMIN_ID = 7516994147
 bot = Bot(token=config.TELEGRAM_BOT_TOKEN)
 dp = Dispatcher(storage=MemoryStorage())
 memory_manager = MemoryManager()
-openai_client = AsyncOpenAI(api_key=config.OPENAI_API_KEY, base_url=config.OPENAI_BASE_URL, timeout=60.0)
+_safe_openai_key = (
+    config.OPENAI_API_KEY
+    or os.getenv("GEMINI_API_KEY")
+    or os.getenv("GROQ_API_KEY")
+    or "not-needed"
+)
+openai_client = AsyncOpenAI(
+    api_key=_safe_openai_key,
+    base_url=config.OPENAI_BASE_URL,
+    timeout=60.0,
+)
 
 RANKS = [
     (1, "Новичок 🐣"),
