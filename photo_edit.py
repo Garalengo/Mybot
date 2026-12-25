@@ -184,44 +184,46 @@ async def edit_photo_pipeline(image_bytes: bytes, instruction: str, uid: int):
     return None, None, time.time() - t0
 
 
-def register_photo_edit(dp, bot, mm):
 
-    async def _send_edited(message_or_cb_msg, uid: int, image_bytes: bytes, instruction: str, status_msg):
-        if not mm.check_and_increment_limit(uid, amount=2):
-            txt = "⚠️ <b>Нужно 2 запроса на редактирование фото!</b>" + NL + "<blockquote>Крути рулетку 🎰 или купи запросы ⚡.</blockquote>"
-            await status_msg.edit_text(txt, parse_mode="HTML")
-            return
-        img, provider, elapsed = await edit_photo_pipeline(image_bytes, instruction, uid)
-        if not img:
-            await status_msg.edit_text("😔 <i>Не удалось изменить фото. Попробуй ещё раз чуть позже.</i>", parse_mode="HTML")
-            return
-        try:
-            from extras import build_footer
-            footer = build_footer(mm, uid, 1)
-        except Exception:
-            footer = ""
-        elapsed_txt = f"{elapsed:.1f}с" if elapsed < 10 else f"{elapsed:.0f}с"
-        lines = [
-            f"🪄 <b>{html.escape(instruction[:200])}</b>",
-            "",
-            f"<blockquote>✨ <b>{html.escape(str(provider))}</b> · ⏱ <b>{elapsed_txt}</b></blockquote>",
-        ]
-        if footer:
-            lines.append(footer)
-        caption = NL.join(lines)
-        photo = BufferedInputFile(img, filename="edited.jpg")
-        try:
-            await status_msg.delete()
-        except Exception:
-            pass
-        kb = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="🔁 Ещё раз", callback_data=f"editph:use:{uid}"),
-             InlineKeyboardButton(text="📤 Поделиться", url="https://t.me/DonbryiBot")]
-        ])
-        await bot.send_photo(chat_id=message_or_cb_msg.chat.id, photo=photo, caption=caption, reply_markup=kb, parse_mode="HTML")
-        d = mm.get_user_data(uid)
-        d["xp"] = d.get("xp", 0) + 1
-        mm.save_memory()
+async def send_edited_photo(bot, mm, chat_id, uid, image_bytes, instruction, status_msg):
+    if not mm.check_and_increment_limit(uid, amount=2):
+        txt = "⚠️ <b>Нужно 2 запроса на редактирование фото!</b>" + NL + "<blockquote>Крути рулетку 🎰 или купи запросы ⚡.</blockquote>"
+        await status_msg.edit_text(txt, parse_mode="HTML")
+        return
+    img, provider, elapsed = await edit_photo_pipeline(image_bytes, instruction, uid)
+    if not img:
+        await status_msg.edit_text("😔 <i>Не удалось изменить фото. Попробуй ещё раз чуть позже.</i>", parse_mode="HTML")
+        return
+    try:
+        from extras import build_footer
+        footer = build_footer(mm, uid, 1)
+    except Exception:
+        footer = ""
+    elapsed_txt = f"{elapsed:.1f}с" if elapsed < 10 else f"{elapsed:.0f}с"
+    lines = [
+        f"🪄 <b>{html.escape(instruction[:200])}</b>",
+        "",
+        f"<blockquote>✨ <b>{html.escape(str(provider))}</b> · ⏱ <b>{elapsed_txt}</b></blockquote>",
+    ]
+    if footer:
+        lines.append(footer)
+    caption = NL.join(lines)
+    photo = BufferedInputFile(img, filename="edited.jpg")
+    try:
+        await status_msg.delete()
+    except Exception:
+        pass
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🔁 Ещё раз", callback_data=f"editph:use:{uid}"),
+         InlineKeyboardButton(text="📤 Поделиться", url="https://t.me/DonbryiBot")]
+    ])
+    await bot.send_photo(chat_id=chat_id, photo=photo, caption=caption, reply_markup=kb, parse_mode="HTML")
+    d = mm.get_user_data(uid)
+    d["xp"] = d.get("xp", 0) + 1
+    mm.save_memory()
+
+
+def register_photo_edit(dp, bot, mm):
 
     @dp.callback_query(F.data.startswith("editph:"))
     async def cb_edit_photo(cb: CallbackQuery, state: FSMContext):
@@ -251,7 +253,7 @@ def register_photo_edit(dp, bot, mm):
             file = await bot.get_file(file_id)
             fb = await bot.download_file(file.file_path)
             image_bytes = fb.read()
-            await _send_edited(message, uid, image_bytes, instruction, status)
+            await send_edited_photo(bot, mm, message.chat.id, uid, image_bytes, instruction, status)
         except Exception as e:
             logger.error(f"edit instruction err: {e}")
             await status.edit_text("😔 Ошибка при обработке фото.")

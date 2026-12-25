@@ -753,7 +753,7 @@ async def handle_photo(message: types.Message, state: FSMContext):
 
         if photo_edit.is_edit_instruction(user_message):
             await status.edit_text("🪄 <i>Изменяю фото...</i>", parse_mode="HTML")
-            await photo_edit._send_edited(message, user_id, raw_bytes, user_message, status)
+            await photo_edit.send_edited_photo(bot, memory_manager, message.chat.id, user_id, raw_bytes, user_message, status)
             return
 
         base64_image = base64.b64encode(raw_bytes).decode("utf-8")
@@ -1221,7 +1221,7 @@ async def handle_message(message: types.Message, state: FSMContext):
 async def main():
     logger.info("Запуск Мега-Бота...")
     register_extras(dp, bot, memory_manager, openai_client)
-    register_photo_edit(dp, bot, memory_manager)
+    photo_edit.photo_edit.register_photo_edit(dp, bot, memory_manager)
     register_admin(dp, bot, memory_manager, openai_client)
     register_admin2(dp, bot, memory_manager, openai_client)
     register_provider_admin(dp, memory_manager)

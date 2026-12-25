@@ -29,6 +29,52 @@ ADMIN_USERNAME = "idobrynia"
 BOT_LINK = "https://t.me/DonbryiBot"
 
 NL = chr(10)
+
+
+async def _translate_pic_prompt(mm, prompt: str) -> str:
+    if not prompt:
+        return prompt
+    non_ascii = sum(1 for c in prompt if ord(c) > 127)
+    if non_ascii == 0:
+        return prompt
+    try:
+        import hashlib
+        tr_key = f"tr_v2:{hashlib.md5(prompt.lower().encode()).hexdigest()}"
+        cached = mm.cache_get(tr_key) if mm else None
+        if cached and sum(1 for c in cached if ord(c) > 127) == 0:
+            return cached
+        ans = ""
+        try:
+            ans, _ = await asyncio.wait_for(
+                llm_router.chat([
+                    {"role": "system", "content": "Translate the user's image prompt to English for an AI image generator. Keep names and places in English transliteration. Output ONLY the English prompt, no quotes, no explanations."},
+                    {"role": "user", "content": prompt}
+                ], max_tokens=200),
+                timeout=15,
+            )
+        except Exception:
+            ans = ""
+        ans = (ans or "").strip().strip('"').strip("'")
+        if not ans or sum(1 for c in ans if ord(c) > 127) > 0:
+            try:
+                ans2, _ = await llm_router.chat([
+                    {"role": "user", "content": "Translate to English only, no extra words: " + prompt}
+                ], max_tokens=200, prefer="gemini")
+                ans = (ans2 or ans).strip().strip('"').strip("'")
+            except Exception:
+                pass
+        if ans and sum(1 for c in ans if ord(c) > 127) == 0:
+            if mm:
+                try:
+                    mm.cache_set(tr_key, ans, ttl=86400 * 7)
+                except Exception:
+                    pass
+            return ans
+        return prompt
+    except Exception:
+        return prompt
+
+
 _feed = {}
 _warn = {}
 _pic_cache = {}
@@ -387,29 +433,7 @@ def register_extras(dp, bot, mm, ai):
         if status_msg is None:
             status_msg = await bot.send_message(chat_id, "🎨 <i>Рисую...</i>", parse_mode="HTML")
 
-        english_prompt = prompt
-        try:
-            import hashlib
-            tr_key = f"tr:{hashlib.md5(prompt.lower().encode()).hexdigest()}"
-            cached_tr = mm.cache_get(tr_key)
-            if cached_tr:
-                english_prompt = cached_tr
-            else:
-                trans = await asyncio.wait_for(
-                    poll_ai.chat.completions.create(
-                        model=config.POLLINATIONS_MODEL,
-                        messages=[{"role": "user", "content": (
-                            "Translate to English ONLY for image generation. Keep proper names. "
-                            "Return ONLY translated text: " + prompt
-                        )}],
-                        max_completion_tokens=150,
-                    ),
-                    timeout=12,
-                )
-                english_prompt = (trans.choices[0].message.content or prompt).strip()
-                mm.cache_set(tr_key, english_prompt, ttl=86400 * 7)
-        except Exception:
-            english_prompt = prompt
+        english_prompt = await _translate_pic_prompt(mm, prompt)
 
         try:
             from image_gen import generate_image_meta
