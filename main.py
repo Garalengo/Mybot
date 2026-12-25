@@ -25,7 +25,7 @@ from comment_mod import register_comment_mod
 from vip_ext import register_vip_ext
 from promo_ext import register_promo_ext
 from world_info import register_world_info, get_context_for_query
-from fmt import safe_format, repair_html, to_plain
+from fmt import safe_truncate_html,  safe_format, repair_html, to_plain
 from smart import smart_prefer, smart_max_tokens, record_metric, get_metrics
 from features import register_features, _feature_prompt_mod, action_kb
 from channel import register_channel
@@ -984,7 +984,7 @@ async def admin_topic_reply_send(message: types.Message, state: FSMContext):
     try:
         await bot.send_message(
             uid,
-            f"👑 <b>Создатель ответил в теме «{html.escape(title)}»:</b>\n<blockquote>{html.escape(text[:1500])}</blockquote>",
+            f"👑 <b>Создатель ответил в теме «{html.escape(title)}»:</b>\n<blockquote>{html.escape(safe_truncate_html(text, 1500))}</blockquote>",
             parse_mode="HTML"
         )
     except Exception:

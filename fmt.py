@@ -72,3 +72,45 @@ def repair_html(html_text):
 
 def to_plain(text):
     return html.escape(text or "", quote=False)
+
+
+def safe_truncate_html(text: str, max_len: int = 3500) -> str:
+    """Обрезает HTML-текст, не разрывая теги, и закрывает открытые теги."""
+    if not text:
+        return ""
+    if len(text) <= max_len:
+        return text
+
+    # Обрезаем с запасом, чтобы не попасть в середину тега
+    cut = text[:max_len]
+    last_lt = cut.rfind("<")
+    last_gt = cut.rfind(">")
+    if last_lt > last_gt:
+        cut = cut[:last_lt]
+
+    # Собираем стек открытых тегов
+    stack = []
+    i = 0
+    while i < len(cut):
+        if cut[i] == "<":
+            j = cut.find(">", i)
+            if j == -1:
+                break
+            tag = cut[i+1:j].strip()
+            if tag.startswith("/"):
+                name = tag[1:].strip()
+                if stack and stack[-1] == name:
+                    stack.pop()
+            elif tag and not tag.startswith("!"):
+                name = tag.split()[0].strip("/")
+                if name:
+                    stack.append(name)
+            i = j + 1
+        else:
+            i += 1
+
+    # Закрываем оставшиеся теги в обратном порядке
+    for name in reversed(stack):
+        cut += f"</{name}>"
+
+    return cut

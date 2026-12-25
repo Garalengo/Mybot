@@ -488,7 +488,7 @@ def _topic_admin_handlers(dp, bot, mm):
             )])
         rows.append([InlineKeyboardButton(text="🔙 Назад", callback_data="adm:home")])
         await message.answer(
-            f"🧠 <b>Темы</b> {html.escape(name)} (<code>{uid}</code>)",
+            f"🧠 <b>Темы</b> пользователя <code>{uid}</code>",
             reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
             parse_mode="HTML"
         )
@@ -538,7 +538,7 @@ def _topic_admin_handlers(dp, bot, mm):
             )])
         rows.append([InlineKeyboardButton(text="🔙 Назад", callback_data="adm:home")])
         await cb.message.edit_text(
-            f"🧠 <b>Темы</b> {html.escape(name)} (<code>{uid}</code>)",
+            f"🧠 <b>Темы</b> пользователя <code>{uid}</code>",
             reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
             parse_mode="HTML"
         )
