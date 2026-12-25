@@ -341,13 +341,11 @@ class LLMRouter:
                 t0 = time.time()
                 client = self.clients[name]
                 req_max = max(int(max_tokens or 1000), 1000) if name == "gemini" else max_tokens
-                extra = {"thinking_level": "MINIMAL"} if name == "gemini" else None
                 resp = await client.chat.completions.create(
                     model=model,
                     messages=prep,
                     max_tokens=req_max,
-                    extra_body=extra,
-                )
+                                    )
                 ms = int((time.time() - t0) * 1000)
                 text = (resp.choices[0].message.content or "").strip()
                 if not text:
@@ -381,14 +379,12 @@ class LLMRouter:
                 t0 = time.time()
                 client = self.clients[name]
                 req_max = max(int(max_tokens or 1000), 1000) if name == "gemini" else max_tokens
-                extra = {"thinking_level": "MINIMAL"} if name == "gemini" else None
                 stream_resp = await client.chat.completions.create(
                     model=model,
                     messages=prep,
                     max_tokens=req_max,
                     stream=True,
-                    extra_body=extra,
-                )
+                                    )
                 first_text = None
 
                 async def _read_first():
