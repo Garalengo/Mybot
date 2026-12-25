@@ -45,28 +45,42 @@ async def gemini_image(prompt: str):
     return None
 
 
-async def pollinations_image(prompt: str, model="flux", width=1024, height=1024):
-    params = {"width": width, "height": height, "model": model,
-              "nologo": "true", "seed": str(random.randint(1, 999999))}
-    qs = "&".join(f"{k}={v}" for k, v in params.items())
-    url = f"https://image.pollinations.ai/prompt/{urllib.parse.quote(prompt)}?{qs}"
+async def pollinations_image(prompt: str, model=None, width=1024, height=1024):
+    # Бесплатный эндпоинт Pollinations теперь отдаёт модель sana и имеет лимит 45 сек/IP
+    # Если есть ключ — можно использовать authenticated endpoint и другие модели (flux, zimage и т.д.)
     key = os.getenv("POLLINATIONS_API_KEY") or ""
+    params = {"width": width, "height": height, "nologo": "true", "seed": str(random.randint(1, 999999))}
+    
     if key:
-        try:
-            async with aiohttp.ClientSession() as s:
-                async with s.get(url, headers={"Authorization": f"Bearer {key}"}, timeout=60) as r:
-                    if r.status == 200:
-                        return await r.read()
-        except Exception as e:
-            logger.warning(f"pollinations key err: {e}")
+        # Платный/аутентифицированный режим
+        params["model"] = model or "flux"
+        base = "https://gen.pollinations.ai/image"
+        headers = {"Authorization": f"Bearer {key}"}
+    else:
+        # Бесплатный режим — используем sana (или flux, если он ещё работает)
+        params["model"] = model or "sana"
+        base = "https://image.pollinations.ai/prompt"
+        headers = {}
+
+    url = f"{base}/{urllib.parse.quote(prompt)}?{'&'.join(f'{k}={v}' for k, v in params.items())}"
+    
     try:
         async with aiohttp.ClientSession() as s:
-            async with s.get(url, timeout=60) as r:
+            async with s.get(url, headers=headers, timeout=60) as r:
                 if r.status == 200:
-                    return await r.read()
+                    content_type = r.headers.get("Content-Type", "")
+                    if "image" in content_type:
+                        return await r.read()
+                    else:
+                        # Pollinations может вернуть JSON с ошибкой под видом JPEG
+                        logger.warning(f"pollinations вернул не изображение: {content_type}")
+                        return None
+                else:
+                    logger.warning(f"pollinations HTTP {r.status}")
+                    return None
     except Exception as e:
-        logger.warning(f"pollinations anon err: {e}")
-    return None
+        logger.warning(f"pollinations err: {e}")
+        return None
 
 
 async def generate_image(prompt: str, model: str = "flux", width=1024, height=1024):

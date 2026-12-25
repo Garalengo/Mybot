@@ -42,11 +42,12 @@ poll_ai = AsyncOpenAI(
 
 
 def pic_kb(prompt: str):
-    import urllib.parse
-    short = urllib.parse.quote(prompt[:60])
+    import hashlib
+    # Используем короткий хеш вместо длинного промпта, чтобы не превысить 64 байта
+    short_hash = hashlib.md5(prompt.encode("utf-8")).hexdigest()[:16]
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🔁 Другой вариант", callback_data=f"picre:{short}"),
-         InlineKeyboardButton(text="📤 Поделиться", callback_data=f"picsh:{short}")],
+        [InlineKeyboardButton(text="🔁 Другой вариант", callback_data=f"picre:{short_hash}"),
+         InlineKeyboardButton(text="📤 Поделиться", callback_data=f"picsh:{short_hash}")],
     ])
 
 def share_kb(text=""):
