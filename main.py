@@ -82,17 +82,18 @@ def _needs_world_info(text: str) -> bool:
     return any(k in t for k in ('курс', 'доллар', 'евро', 'валют', 'рубл', 'погод', 'беларус', 'минск', 'byn', 'usd', 'eur', 'новост'))
 
 async def get_context_for_query(query, *args, **kwargs):
+    _WC_CACHE.setdefault('task', None)
     now = time.time()
     if now - _WC_CACHE['ts'] < 3600 and _WC_CACHE['text']:
         return _WC_CACHE['text']
-    if _WC_CACHE['task'] is None:
+    if _WC_CACHE.get('task') is None:
         try:
             _WC_CACHE['task'] = asyncio.create_task(_refresh_world_cache())
         except Exception:
             _WC_CACHE['task'] = None
-    if _needs_world_info(query) and _WC_CACHE['task'] is not None:
+    if _needs_world_info(query) and _WC_CACHE.get('task') is not None:
         try:
-            await asyncio.wait_for(asyncio.shield(_WC_CACHE['task']), timeout=0.5)
+            await asyncio.wait_for(asyncio.shield(_WC_CACHE.get('task')), timeout=0.5)
         except Exception:
             pass
         return _WC_CACHE['text']
@@ -1159,11 +1160,10 @@ async def _graceful(bot, logger):
 
 
 
-_WC_CACHE = {'ts': 0.0, 'text': ''}
-_WC_TASK = None
+_WC_CACHE = {'ts': 0.0, 'text': '', 'task': None}
+_WC_CACHE['task'] = None
 
 async def _update_world_cache_bg():
-    global _WC_TASK
     try:
         txt = await asyncio.wait_for(get_context_for_query('курс валют доллар евро погода'), timeout=6.0)
         if txt:
@@ -1172,7 +1172,7 @@ async def _update_world_cache_bg():
     except Exception as e:
         logger.warning(f'world_cache bg err: {e}')
     finally:
-        _WC_TASK = None
+        _WC_CACHE['task'] = None
 
 async def handle_message(message: types.Message, state: FSMContext):
     user_id = message.from_user.id
