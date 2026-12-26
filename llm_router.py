@@ -410,7 +410,7 @@ class LLMRouter:
         tasks.append(t1)
         t_map[t1] = (first_name, first_model)
 
-        done, pending = await asyncio.wait(tasks, timeout=0.45, return_when=asyncio.FIRST_COMPLETED)
+        done, pending = await asyncio.wait(tasks, timeout=0.8, return_when=asyncio.FIRST_COMPLETED)
 
         if not done:
             for name, model in usable[1:4]:
@@ -430,7 +430,8 @@ class LLMRouter:
             except Exception as e:
                 last_err = e
                 n, m = t_map.get(tk, ('unknown', 'unknown'))
-                self._record_error(n, m, str(e))
+                if n != 'gemini':
+                    logger.info(f'hedged task {n}/{m} skipped: {e}')
 
         if winner is None and pending:
             done2, _ = await asyncio.wait(pending, timeout=4.0, return_when=asyncio.FIRST_COMPLETED)

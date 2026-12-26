@@ -21,6 +21,7 @@ from aiogram.types import (
 from openai import AsyncOpenAI
 
 import config
+from wiki import register_wiki, get_wiki_context
 import photo_edit
 from sub_welcome import register_sub_welcome
 from comment_mod import register_comment_mod
@@ -234,6 +235,7 @@ def get_toxic_prompt(user_id: int) -> str:
         prompt += f"\n\n{_time_ctx}"
     if _user_name:
         prompt += f"\n\nПользователя зовут: {_user_name}. Используй его имя иногда."
+    prompt += "\n\nЕсли есть блок ВИКИПЕДИЯ — используй факты оттуда уверенно и точно, не говори что не знаешь."
     prompt += "\n\nТвой создатель — @idobrynia. ПРАВИЛА ПРО VIP: если спрашивают про VIP или запросы — отправляй на кнопки «💎 Купить VIP» / «⚡ Купить запросы» или к @idobrynia."
     if user_id == ADMIN_ID:
         prompt += "\n\nС тобой общается Создатель (@idobrynia). Общайся как с братаном, коротко, с юмором."
@@ -1242,6 +1244,13 @@ async def handle_message(message: types.Message, state: FSMContext):
         if _wc:
             system_prompt = system_prompt + NL + NL + '=== АКТУАЛЬНЫЕ ДАННЫЕ ===' + NL + _wc
 
+        try:
+            _wk = await get_wiki_context(user_message, memory_manager)
+            if _wk:
+                system_prompt = system_prompt + NL + NL + '=== ВИКИПЕДИЯ (ТОЧНЫЕ ФАКТЫ, ИСПОЛЬЗУЙ ИХ) ===' + NL + _wk
+        except Exception:
+            pass
+
         messages = [{"role": "system", "content": system_prompt}]
 
         messages = [{"role": "system", "content": system_prompt}]
@@ -1339,6 +1348,7 @@ async def handle_message(message: types.Message, state: FSMContext):
 async def main():
     logger.info("Запуск Мега-Бота...")
     register_extras(dp, bot, memory_manager, openai_client)
+    register_wiki(dp, bot, memory_manager)
     photo_edit.register_photo_edit(dp, bot, memory_manager)
     register_admin(dp, bot, memory_manager, openai_client)
     register_admin2(dp, bot, memory_manager, openai_client)
