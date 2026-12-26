@@ -1245,7 +1245,7 @@ async def handle_message(message: types.Message, state: FSMContext):
             system_prompt = system_prompt + NL + NL + '=== АКТУАЛЬНЫЕ ДАННЫЕ ===' + NL + _wc
 
         try:
-            _wk = await asyncio.wait_for(get_wiki_context(user_message, memory_manager), timeout=0.7)
+            _wk = await asyncio.wait_for(get_wiki_context(user_message, memory_manager), timeout=0.4)
             if _wk:
                 system_prompt = system_prompt + NL + NL + '=== ВИКИПЕДИЯ (ТОЧНЫЕ ФАКТЫ, ИСПОЛЬЗУЙ ИХ) ===' + NL + _wk
         except Exception:
@@ -1257,13 +1257,11 @@ async def handle_message(message: types.Message, state: FSMContext):
         messages.extend(history)
         messages.append({"role": "user", "content": user_message})
         try:
-            _low = (user_message or "").lower()
-            _complex = (
-                len(user_message or "") > 180
-                or any(k in _low for k in ("код", "напиши код", "функци", "ошибк", "traceback", "анализ", "сравни", "почему", "объясни подробно", "сочинение", "план", "стратег"))
-            )
-            pref = "gemini_smart" if _complex else "gemini_fast"
-            mt = 1400 if _complex else 500
+            pref = "gemini_fast"
+            mt = 500 if len(user_message or "") < 180 else 900
+        except Exception:
+            pref = "gemini_fast"
+            mt = 600
         except Exception:
             pref = "gemini_fast"
             mt = 600

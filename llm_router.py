@@ -8,26 +8,19 @@ import config
 
 logger = logging.getLogger(__name__)
 
+# ТОЛЬКО быстрые lite-модели (0.4–1.2 сек). Никаких 3.5-flash/3.8-flash/pro в автоподборе!
 GEMINI_FAST = [
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
     "gemini-flash-lite-latest",
-    "gemini-3.5-flash",
 ]
 
-GEMINI_SMART = [
-    "gemini-3.5-flash",
-    "gemini-3.8-flash",
-    "gemini-flash-latest",
-    "gemini-3.1-pro-preview",
-    "gemini-3.5-flash-lite",
-]
-
+# Для фото тоже сначала пробуем быструю lite, потом 3.5-flash как резерв
 GEMINI_VISION = [
-    "gemini-3.5-flash",
     "gemini-3.5-flash-lite",
-    "gemini-flash-latest",
-    "gemini-3.8-flash",
+    "gemini-3.1-flash-lite",
+    "gemini-flash-lite-latest",
+    "gemini-3.5-flash",
 ]
 
 GROQ_MODELS = [
@@ -77,32 +70,18 @@ class LLMRouter:
     def __init__(self):
         groq_key = os.getenv("GROQ_API_KEY") or os.getenv("OPENAI_API_KEY", "")
         gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("OPENAI_API_KEY", "")
-        poll_key = (
-            os.getenv("POLLINATIONS_API_KEY")
-            or getattr(config, "POLLINATIONS_API_KEY", "")
-            or "empty"
-        )
 
         self.clients = {
             "gemini": AsyncOpenAI(
                 api_key=gemini_key,
                 base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
-                timeout=600.0,
+                timeout=60.0,
                 max_retries=0,
             ),
             "groq": AsyncOpenAI(
                 api_key=groq_key,
                 base_url=os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
-                timeout=600.0,
-                max_retries=0,
-            ),
-            "pollinations": AsyncOpenAI(
-                api_key=poll_key,
-                base_url=os.getenv(
-                    "POLLINATIONS_BASE_URL",
-                    getattr(config, "POLLINATIONS_BASE_URL", "https://gen.pollinations.ai/v1"),
-                ),
-                timeout=600.0,
+                timeout=60.0,
                 max_retries=0,
             ),
         }
@@ -110,12 +89,10 @@ class LLMRouter:
         self.models = {
             "gemini": list(GEMINI_FAST),
             "groq": list(GROQ_MODELS),
-            "pollinations": _as_list(
-                getattr(config, "POLLINATIONS_MODEL", "openai"), ["openai"]
-            ),
         }
 
-        self.order = ["gemini", "groq", "pollinations"]
+        # Pollinations убран (402), порядок: Gemini -> Groq
+        self.order = ["gemini", "groq"]
         self.cooldown_until = {k: 0.0 for k in self.clients}
         self.cooldown = self.cooldown_until
         self.fail_count = {k: 0 for k in self.clients}
@@ -170,15 +147,13 @@ class LLMRouter:
         logger.warning(f"LLM {key} в кулдауне на {seconds} сек")
 
     def _prepare_messages(self, name, messages, vision=False):
-        if vision and name in ("groq", "pollinations"):
+        if vision and name == "groq":
             out = []
             for m in messages:
                 c = m.get("content")
                 if isinstance(c, list):
                     texts = [x.get("text", "") for x in c if x.get("type") == "text"]
-                    out.append(
-                        {"role": m["role"], "content": " ".join(texts).strip() or "[фото]"}
-                    )
+                    out.append({"role": m["role"], "content": " ".join(texts).strip() or "[фото]"})
                 else:
                     out.append({"role": m["role"], "content": c or ""})
             return out
@@ -195,16 +170,7 @@ class LLMRouter:
         st["last_err"] = ""
         msd = self.model_stats.setdefault(
             self._mkey(name, model),
-            {
-                "provider": name,
-                "model": model,
-                "total": 0,
-                "ok": 0,
-                "err": 0,
-                "total_ms": 0,
-                "last_err": "",
-                "last_err_ts": 0.0,
-            },
+            {"provider": name, "model": model, "total": 0, "ok": 0, "err": 0, "total_ms": 0, "last_err": "", "last_err_ts": 0.0},
         )
         msd["total"] += 1
         msd["ok"] += 1
@@ -225,16 +191,7 @@ class LLMRouter:
         st["last_err_ts"] = now
         msd = self.model_stats.setdefault(
             self._mkey(name, model),
-            {
-                "provider": name,
-                "model": model,
-                "total": 0,
-                "ok": 0,
-                "err": 0,
-                "total_ms": 0,
-                "last_err": "",
-                "last_err_ts": 0.0,
-            },
+            {"provider": name, "model": model, "total": 0, "ok": 0, "err": 0, "total_ms": 0, "last_err": "", "last_err_ts": 0.0},
         )
         msd["total"] += 1
         msd["err"] += 1
@@ -244,28 +201,19 @@ class LLMRouter:
         low = err_s.lower()
         if "429" in err_s or "rate limit" in low or "quota" in low or "too many requests" in low:
             if name == "groq":
-                wait = _seconds_to_utc_midnight()
-                self._set_cooldown("groq", wait)
+                self._set_cooldown("groq", _seconds_to_utc_midnight())
                 self.fail_count["groq"] += 1
-            elif name == "gemini":
-                self._set_model_cooldown(name, model, 60)
             else:
-                self._set_cooldown(name, 60)
-                self._set_model_cooldown(name, model, 60)
+                self._set_model_cooldown(name, model, 45)
         elif "404" in err_s or "not found" in low or "does not exist" in low or "invalid model" in low:
             self._set_model_cooldown(name, model, 86400)
-        elif "403" in err_s or "401" in err_s or "unauthorized" in low or "402" in err_s:
-            if name == "gemini":
-                self._set_model_cooldown(name, model, 600)
-            else:
-                self._set_cooldown(name, 300)
         elif "503" in err_s or "500" in err_s or "unavailable" in low or "overloaded" in low:
-            self._set_model_cooldown(name, model, 30)
+            self._set_model_cooldown(name, model, 20)
         else:
-            self._set_model_cooldown(name, model, 15)
+            self._set_model_cooldown(name, model, 10)
             self.fail_count[name] += 1
 
-    def _build_candidates(self, vision=False, prefer=None, max_tokens=1000, messages=None):
+    def _build_candidates(self, vision=False, prefer=None, max_tokens=500, messages=None):
         candidates = []
         seen = set()
 
@@ -275,54 +223,25 @@ class LLMRouter:
                 seen.add(key)
                 candidates.append(key)
 
-        text_len = 0
-        for m in messages or []:
-            c = m.get("content")
-            if isinstance(c, str):
-                text_len += len(c)
-            elif isinstance(c, list):
-                for part in c:
-                    if isinstance(part, dict) and part.get("type") == "text":
-                        text_len += len(part.get("text", ""))
-
-        if vision:
-            tier = GEMINI_VISION
-        elif prefer == "gemini_smart" or max_tokens >= 1100 or text_len > 450:
-            tier = GEMINI_SMART
-        else:
-            tier = GEMINI_FAST + [m for m in GEMINI_SMART if m not in GEMINI_FAST]
+        tier = GEMINI_VISION if vision else GEMINI_FAST
 
         if prefer == "groq":
             for m in GROQ_MODELS:
                 add("groq", m)
             for m in tier:
                 add("gemini", m)
-            for m in _as_list(self.models.get("pollinations"), ["openai"]):
-                add("pollinations", m)
             return candidates
 
-        if prefer == "pollinations":
-            for m in _as_list(self.models.get("pollinations"), ["openai"]):
-                add("pollinations", m)
-            for m in tier:
-                add("gemini", m)
-            for m in GROQ_MODELS:
-                add("groq", m)
-            return candidates
-
+        # ВСЕГДА сначала быстрые lite-модели Gemini
         for m in tier:
             add("gemini", m)
         for m in _as_list(self.models.get("groq"), GROQ_MODELS):
             add("groq", m)
-        for m in _as_list(self.models.get("pollinations"), ["openai"]):
-            add("pollinations", m)
         return candidates
 
-    async def chat(self, messages, max_tokens=1000, vision=False, prefer=None):
+    async def chat(self, messages, max_tokens=600, vision=False, prefer=None):
         messages = _normalize_messages(messages)
-        candidates = self._build_candidates(
-            vision=vision, prefer=prefer, max_tokens=max_tokens, messages=messages
-        )
+        candidates = self._build_candidates(vision=vision, prefer=prefer, max_tokens=max_tokens, messages=messages)
         last_error = None
         for name, model in candidates:
             if not self._is_model_available(name, model):
@@ -331,7 +250,7 @@ class LLMRouter:
                 prep = self._prepare_messages(name, messages, vision=vision)
                 t0 = time.time()
                 client = self.clients[name]
-                req_max = max(int(max_tokens or 1000), 1000) if name == "gemini" else max_tokens
+                req_max = max(int(max_tokens or 600), 600) if name == "gemini" else max_tokens
                 resp = await client.chat.completions.create(
                     model=model,
                     messages=prep,
@@ -353,11 +272,9 @@ class LLMRouter:
             raise last_error
         raise Exception("Все LLM-провайдеры в кулдауне или недоступны")
 
-    async def chat_stream(self, messages, max_tokens=1000, vision=False, prefer=None):
+    async def chat_stream(self, messages, max_tokens=600, vision=False, prefer=None):
         messages = _normalize_messages(messages)
-        candidates = self._build_candidates(
-            vision=vision, prefer=prefer, max_tokens=max_tokens, messages=messages
-        )
+        candidates = self._build_candidates(vision=vision, prefer=prefer, max_tokens=max_tokens, messages=messages)
         usable = [(n, m) for (n, m) in candidates if self._is_model_available(n, m)]
         if not usable:
             raise Exception("Все LLM-провайдеры в кулдауне или недоступны")
@@ -368,7 +285,7 @@ class LLMRouter:
             prep = self._prepare_messages(name, messages, vision=vision)
             t0 = time.time()
             client = self.clients[name]
-            req_max = max(int(max_tokens or 1000), 1000) if name == "gemini" else max_tokens
+            req_max = max(int(max_tokens or 600), 600) if name == "gemini" else max_tokens
             stream_resp = await client.chat.completions.create(
                 model=model,
                 messages=prep,
@@ -379,7 +296,7 @@ class LLMRouter:
             it = stream_resp.__aiter__()
             first_text = ""
             while True:
-                ch = await asyncio.wait_for(it.__anext__(), timeout=5.5)
+                ch = await asyncio.wait_for(it.__anext__(), timeout=3.5)
                 if ch.choices:
                     delta = ch.choices[0].delta
                     txt = getattr(delta, "content", None)
@@ -387,15 +304,8 @@ class LLMRouter:
                         first_text = txt
                         break
             ms = int((time.time() - t0) * 1000)
-            return {
-                "name": name,
-                "model": model,
-                "ms": ms,
-                "stream": stream_resp,
-                "first": first_text,
-            }
+            return {"name": name, "model": model, "ms": ms, "stream": stream_resp, "first": first_text}
 
-        # Гонка только среди Gemini (быстрые модели), чтобы не жечь Groq
         gemini_usable = [(n, m) for (n, m) in usable if n == "gemini"]
         race_pool = gemini_usable[:2] if gemini_usable else usable[:2]
 
@@ -406,40 +316,31 @@ class LLMRouter:
         tasks.append(t1)
         t_map[t1] = (first_name, first_model)
 
-        done, pending = await asyncio.wait(
-            tasks, timeout=0.6, return_when=asyncio.FIRST_COMPLETED
-        )
+        done, pending = await asyncio.wait(tasks, timeout=0.55, return_when=asyncio.FIRST_COMPLETED)
 
         if not done and len(race_pool) > 1:
             second_name, second_model = race_pool[1]
             t2 = asyncio.create_task(_start_one(second_name, second_model))
             tasks.append(t2)
             t_map[t2] = (second_name, second_model)
-            done, pending = await asyncio.wait(
-                tasks, timeout=3.5, return_when=asyncio.FIRST_COMPLETED
-            )
+            done, pending = await asyncio.wait(tasks, timeout=2.5, return_when=asyncio.FIRST_COMPLETED)
 
         winner = None
-        last_err = None
         for tk in list(done):
             try:
                 winner = tk.result()
                 break
             except Exception as e:
-                last_err = e
                 n, m = t_map.get(tk, ("unknown", "unknown"))
                 self._record_error(n, m, str(e))
 
         if winner is None and pending:
-            done2, _ = await asyncio.wait(
-                pending, timeout=2.5, return_when=asyncio.FIRST_COMPLETED
-            )
+            done2, _ = await asyncio.wait(pending, timeout=2.0, return_when=asyncio.FIRST_COMPLETED)
             for tk in done2:
                 try:
                     winner = tk.result()
                     break
                 except Exception as e:
-                    last_err = e
                     n, m = t_map.get(tk, ("unknown", "unknown"))
                     self._record_error(n, m, str(e))
 
@@ -453,13 +354,9 @@ class LLMRouter:
                     await st.close()
                 except Exception:
                     pass
-            text, prov = await self.chat(
-                messages, max_tokens=max_tokens, vision=vision, prefer=prefer
-            )
-
+            text, prov = await self.chat(messages, max_tokens=max_tokens, vision=vision, prefer=prefer)
             async def _gen_fb(t=text):
                 yield t
-
             return _gen_fb(), prov
 
         for st in opened:
@@ -470,9 +367,7 @@ class LLMRouter:
                     pass
 
         self._record_success(winner["name"], winner["model"], winner["ms"])
-        logger.info(
-            f"LLM stream стартовал через {winner['name']}:{winner['model']} за {winner['ms']}мс"
-        )
+        logger.info(f"LLM stream стартовал через {winner['name']}:{winner['model']} за {winner['ms']}мс")
 
         async def _gen(w=winner):
             yield w["first"]
@@ -507,53 +402,36 @@ class LLMRouter:
                     mcd = max(0, int(self.model_cooldown.get(mk, 0.0) - now))
                     mok = int(mv.get("ok", 0))
                     mavg = int(mv.get("total_ms", 0) / mok) if mok > 0 else 0
-                    models_list.append(
-                        {
-                            "model": mv["model"],
-                            "cooldown_sec": mcd,
-                            "available": mcd <= 0,
-                            "total": int(mv.get("total", 0)),
-                            "ok": mok,
-                            "err": int(mv.get("err", 0)),
-                            "avg_ms": mavg,
-                            "last_err": mv.get("last_err", ""),
-                        }
-                    )
+                    models_list.append({
+                        "model": mv["model"],
+                        "cooldown_sec": mcd,
+                        "available": mcd <= 0,
+                        "total": int(mv.get("total", 0)),
+                        "ok": mok,
+                        "err": int(mv.get("err", 0)),
+                        "avg_ms": mavg,
+                        "last_err": mv.get("last_err", ""),
+                    })
             configured = list(self.models.get(name, []))
             seen_m = {m["model"] for m in models_list}
             for cm in configured:
                 if cm not in seen_m:
                     mk = f"{name}:{cm}"
                     mcd = max(0, int(self.model_cooldown.get(mk, 0.0) - now))
-                    models_list.append(
-                        {
-                            "model": cm,
-                            "cooldown_sec": mcd,
-                            "available": mcd <= 0,
-                            "total": 0,
-                            "ok": 0,
-                            "err": 0,
-                            "avg_ms": 0,
-                            "last_err": "",
-                        }
-                    )
-            providers.append(
-                {
-                    "name": name,
-                    "cooldown_sec": cd,
-                    "available": cd <= 0,
-                    "fail_count": int(self.fail_count.get(name, 0)),
-                    "total": total,
-                    "ok": ok,
-                    "err": err,
-                    "avg_ms": avg_ms,
-                    "day_calls": int(st.get("day_calls", 0)),
-                    "last_used": float(st.get("last_used", 0.0)),
-                    "last_err": st.get("last_err", ""),
-                    "models": models_list,
-                    "success_rate": (ok / total) if total > 0 else 0.0,
-                }
-            )
+                    models_list.append({
+                        "model": cm, "cooldown_sec": mcd, "available": mcd <= 0,
+                        "total": 0, "ok": 0, "err": 0, "avg_ms": 0, "last_err": "",
+                    })
+            providers.append({
+                "name": name, "cooldown_sec": cd, "available": cd <= 0,
+                "fail_count": int(self.fail_count.get(name, 0)),
+                "total": total, "ok": ok, "err": err, "avg_ms": avg_ms,
+                "day_calls": int(st.get("day_calls", 0)),
+                "last_used": float(st.get("last_used", 0.0)),
+                "last_err": st.get("last_err", ""),
+                "models": models_list,
+                "success_rate": (ok / total) if total > 0 else 0.0,
+            })
         return {"providers": providers, "now": now, "last_model": self.last_model}
 
 
