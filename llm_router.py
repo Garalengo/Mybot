@@ -122,11 +122,11 @@ class LLMRouter:
         return time.strftime("%Y-%m-%d", time.gmtime())
 
     def _touch_day(self, name):
+        today = time.strftime('%Y-%m-%d', time.gmtime())
         st = self.stats[name]
-        today = self._today_utc()
-        if st.get("day") != today:
-            st["day"] = today
-            st["day_calls"] = 0
+        if st.get('day') != today:
+            st['day'] = today
+            st['day_calls'] = 0
 
     def _is_available(self, name):
         return time.time() >= self.cooldown_until.get(name, 0.0)
@@ -222,7 +222,12 @@ class LLMRouter:
         low = err_s.lower()
         if "429" in err_s or "rate limit" in low or "quota" in low or "too many requests" in low:
             if name == "groq":
-                self._set_cooldown("groq", 14400)
+                # Вычисляем, сколько секунд осталось до полуночи UTC
+                import datetime as _dt
+                _now = _dt.datetime.now(_dt.timezone.utc)
+                _midnight = (_now + _dt.timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+                _wait_sec = int((_midnight - _now).total_seconds())
+                self._set_cooldown("groq", _wait_sec)
                 self.fail_count["groq"] += 1
                 self._set_model_cooldown(name, model, 3600)
             elif name == "gemini":
