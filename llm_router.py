@@ -98,6 +98,7 @@ class LLMRouter:
         self.cooldown_until = {k: 0.0 for k in self.clients}
         self.cooldown = self.cooldown_until
         self.fail_count = {k: 0 for k in self.clients}
+        self.model_cooldown = {}
         self.last_model = ""
 
         self.model_cooldown = {}
@@ -221,7 +222,7 @@ class LLMRouter:
         low = err_s.lower()
         if "429" in err_s or "rate limit" in low or "quota" in low or "too many requests" in low:
             if name == "groq":
-                self._set_cooldown("groq", 3600)
+                self._set_cooldown("groq", 14400)
                 self.fail_count["groq"] += 1
                 self._set_model_cooldown(name, model, 3600)
             elif name == "gemini":
