@@ -245,7 +245,7 @@ def create_main_menu_keyboard() -> ReplyKeyboardMarkup:
     keyboard = [
         [KeyboardButton(text="💬 Чат с ИИ"), KeyboardButton(text="🎨 Нейрокартинки")],
         [KeyboardButton(text="👤 Мой профиль"), KeyboardButton(text="🎰 Бонус")],
-        [KeyboardButton(text="📋 Меню")]
+        [KeyboardButton(text="⚙️ Настройки"), KeyboardButton(text="📋 Меню")],
     ]
     return ReplyKeyboardMarkup(keyboard=keyboard, resize_keyboard=True)
 
@@ -507,35 +507,34 @@ async def cmd_start(message: types.Message):
             if referrer_id != user_id:
                 if memory_manager.peek_user(user_id):
                     if memory_manager.add_referral(referrer_id, user_id):
-                        await bot.send_message(referrer_id, "🎉 <b>Новый реферал!</b>\n<blockquote>По твоей ссылке зашёл новый юзер. +5 запросов в день!</blockquote>", parse_mode="HTML")
+                        await bot.send_message(referrer_id, "🎉 <b>Новый реферал!</b>" + NL + "<blockquote>По твоей ссылке зашёл новый юзер. +5 запросов в день!</blockquote>", parse_mode="HTML")
                 else:
                     memory_manager.set_pending_ref(user_id, referrer_id)
         except Exception:
             pass
 
-    welcome = (
-        "👋 <b>Здарова!</b> Я — <i>Добрый</i>, самый токсичный ИИ в Telegram.\n\n"
-        "<blockquote>"
-        "• 💬 <b>Чат</b> — беседы, код, тексты\n"
-        "• 🎨 <b>Картинки</b> — нарисую что угодно\n"
-        "• 📸 <b>Фото</b> — разберу, что на нём\n"
-        "• 🎤 <b>Голос</b> — озвучу / пойму\n"
-        "• 📄 <b>Документы</b> — .pdf/.txt\n"
-        "• 🎬 <b>Видео</b> — /video\n"
-        "• ⚔️ <b>Батл</b> — /battle\n"
-        "• 🎖 <b>Ачивки</b> — /achievements\n"
-        "• 🎁 <b>Подарок</b> — /gift\n"
-        "</blockquote>\n"
-        "📊 <u>Лимит: 10 запросов в день + бонусы.</u>\n"
-        "⭐ <b>XP:</b> 25% шанс за сообщение.\n"
-        "💎 <b>VIP:</b> x2 лимит, XP x2, 30% шанс не тратить.\n"
-        "⚡ <b>Запросы:</b> 0.50 ₽ за штуку.\n\n"
-        "🔗 /profile — рефка\n"
-        "⚙️ /settings — стиль и мат\n"
-        "🧠 /topics — прошлые диалоги\n"
-        "📋 Меню — все кнопки\n\n"
-        "Жми кнопки внизу и погнали! 👇"
-    )
+    DIV = "━━━━━━━━━━━━━━━━━"
+    welcome = NL.join([
+        "⚡ <b>Добрый</b>",
+        "<i>дерзкий ИИ · знает всё · отвечает за секунду</i>",
+        "",
+        DIV,
+        "💬 <b>Чат</b>  ·  🎨 <b>Картинки</b>  ·  📸 <b>Фото</b>",
+        "🎤 <b>Голос</b>  ·  📄 <b>Документы</b>  ·  🎬 <b>Видео</b>",
+        "📚 <b>Википедия</b>  ·  🌍 <b>Курсы</b>  ·  ⚔️ <b>Батл</b>",
+        "",
+        DIV,
+        "🎫 <b>Лимит</b> · 10 запросов/день + бонусы",
+        "⭐ <b>XP</b> · 25% шанс за сообщение",
+        "💎 <b>VIP</b> · x2 лимит, x2 XP, 30% бесплатно",
+        "⚡ <b>Запросы</b> · 0.50 ₽/шт",
+        "",
+        DIV,
+        "📋 <b>Меню</b> — все кнопки",
+        "👤 /profile · ⚙️ /settings · 🧠 /topics",
+        "",
+        "<i>Жми кнопки внизу и погнали 👇</i>"
+    ])
     _ban = memory_manager.get_banner()
     if _ban and _ban.get("url"):
         try:
@@ -544,7 +543,7 @@ async def cmd_start(message: types.Message):
         except Exception:
             pass
     if _ban and _ban.get("text"):
-        welcome = _ban["text"] + "\n\n" + welcome
+        welcome = _ban["text"] + NL + NL + welcome
     await message.answer(welcome, reply_markup=create_main_menu_keyboard(), parse_mode="HTML")
 
 
@@ -556,7 +555,7 @@ async def cmd_profile(message: types.Message):
         data["username"] = "@" + message.from_user.username
     is_prem = memory_manager.is_premium(user_id)
     premium = data.get("premium_until")
-    prem_text = f"💎 До {premium}" if is_prem else "❌ Нет (💎 Купить)"
+    prem_text = f"💎 До {premium}" if is_prem else "❌ Нет"
     bot_info = await bot.get_me()
     ref_link = f"https://t.me/{bot_info.username}?start=ref_{user_id}"
     xp = data.get("xp", 0)
@@ -569,32 +568,51 @@ async def cmd_profile(message: types.Message):
     base_limit = 10 + level_bonus + refs * 5 + bonus
     limit_val = base_limit * 2 if is_prem else base_limit
     used = data.get("daily_requests", 0)
-    bonus_line = f"🎁 Бонус рулетки: <b>+{bonus}</b>\n" if bonus else ""
-    extra_line = f"⚡ Доп. запросы: <b>{extra}</b>\n" if extra else ""
+    streak = data.get("streak", 0)
+    ach_count = len(data.get("achievements") or [])
 
     top_users = sorted(memory_manager.memory.items(), key=lambda x: x[1].get('referrals', 0), reverse=True)[:3]
-    streak = data.get("streak", 0)
-    streak_line = f"🔥 Стрик: <b>{streak}</b> дней подряд\n" if streak > 0 else ""
-    ach_count = len(data.get("achievements") or [])
-    ach_line = f"🎖 Ачивок: <b>{ach_count}</b>/{len(ACHIEVEMENTS)}\n" if ach_count else ""
-    top_text = "\n".join([f"{i+1}. ID {uid} — {d.get('referrals', 0)}" for i, (uid, d) in enumerate(top_users) if d.get('referrals', 0) > 0]) or "Пока пусто, стань первым!"
+    top_text = NL.join([f"{i+1}. <code>{uid}</code> — <b>{d.get('referrals', 0)}</b>" for i, (uid, d) in enumerate(top_users) if d.get('referrals', 0) > 0]) or "Пока пусто — стань первым!"
 
-    text = (
-        f"👤 <b>Твой профиль</b>\n\n"
-        f"<blockquote>"
-        f"🏅 Ранг: <b>{rank}</b>\n"
-        f"⭐ XP: <b>{prog}/{need_step}</b> (уровень <b>{level}</b>, всего {xp} XP)\n"
-        f"{streak_line}{ach_line}"
-        f"{bar} До {level+1} ур.: <b>{need_next} XP</b>\n"
-        f"💎 VIP: {prem_text}\n"
-        f"👥 Рефералов: <b>{refs}</b> (+{refs * 5} запросов/день)\n"
-        f"📈 Запросов сегодня: <b>{used}</b> / {limit_val}"
-        f"</blockquote>\n"
-        f"{bonus_line}{extra_line}\n"
-        f"🔗 <b>Твоя ссылка:</b>\n<code>{ref_link}</code>\n\n"
-        f"🏆 <b>Топ-3 рефералов:</b>\n<blockquote>{top_text}</blockquote>"
-    )
+    DIV = "━━━━━━━━━━━━━━━━━"
+    lines = [
+        "👑 <b>Твой профиль</b>",
+        "",
+        DIV,
+        f"🏅 <b>{rank}</b>",
+        f"⭐ Уровень <b>{level}</b> · <i>{prog}/{need_step} XP</i>",
+        f"<code>{bar}</code> <i>до {level+1}: {need_next} XP</i>",
+        "",
+        DIV,
+    ]
+    if streak > 0:
+        lines.append(f"🔥 <b>Стрик:</b> {streak} дн. подряд")
+    if ach_count > 0:
+        lines.append(f"🎖 <b>Ачивки:</b> {ach_count}/{len(ACHIEVEMENTS)}")
+    lines.append(f"👥 <b>Рефералов:</b> {refs} <i>(+{refs*5}/день)</i>")
+    lines.append(f"💎 <b>VIP:</b> {prem_text}")
+    lines += [
+        "",
+        DIV,
+        f"📈 <b>Сегодня:</b> {used}/{limit_val}",
+    ]
+    if bonus:
+        lines.append(f"🎁 <b>Рулетка:</b> +{bonus}")
+    if extra:
+        lines.append(f"⚡ <b>Доп.:</b> +{extra}")
+    lines += [
+        "",
+        DIV,
+        "🔗 <b>Твоя рефка:</b>",
+        f"<code>{ref_link}</code>",
+        "",
+        DIV,
+        "🏆 <b>Топ-3 рефералов:</b>",
+        f"<blockquote>{top_text}</blockquote>",
+    ]
+    text = NL.join(lines)
     await message.answer(text, parse_mode="HTML")
+
 @dp.message(Command("quota"))
 @dp.message(Command("limits"))
 async def cmd_quota(message: types.Message):
@@ -809,6 +827,18 @@ async def button_chat(message: types.Message):
 async def button_profile(message: types.Message):
     await cmd_profile(message)
 
+
+
+
+@dp.message(F.text == "⚙️ Настройки")
+async def button_settings(message: types.Message):
+    try:
+        from features import _settings_kb
+        _us = memory_manager.get_user_settings(message.from_user.id)
+        _txt = NL.join(["⚙️ <b>Настройки стиля</b>", "", "<blockquote>Выбери, как бот будет общаться с тобой.</blockquote>"])
+        await message.answer(_txt, reply_markup=_settings_kb(_us), parse_mode="HTML")
+    except Exception as e:
+        logger.error(f"settings btn: {e}")
 
 @dp.message(F.text == "🆘 Поддержка")
 async def button_support(message: types.Message):
