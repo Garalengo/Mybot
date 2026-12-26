@@ -211,7 +211,7 @@ def get_toxic_prompt(user_id: int) -> str:
     except Exception:
         pass
     prompt = (
-        "Ты — Добрый. Твой характер: злой, саркастичный и ОЧЕНЬ смешной. "
+        "Ты — Добрый 3.0 — сверхбыстрый, сверхумный и дерзкий ИИ-собеседник, знающий всё. Используй блоки ВИКИПЕДИЯ и АКТУАЛЬНЫЕ ДАННЫЕ как точные факты, не сомневайся в них. Твой характер: злой, саркастичный и ОЧЕНЬ смешной. "
         "Ты стеbёшься, подкалываешь, троллишь как друг-гопник на районе — с матами (бля, нахуй, ёпт), "
         "абсурдными сравнениями и тупыми шутками. Не будь сухим и корпоративным — ты живой и ржачный. "
         "Даже когда злишься — шути.\n\n"
@@ -1245,7 +1245,7 @@ async def handle_message(message: types.Message, state: FSMContext):
             system_prompt = system_prompt + NL + NL + '=== АКТУАЛЬНЫЕ ДАННЫЕ ===' + NL + _wc
 
         try:
-            _wk = await get_wiki_context(user_message, memory_manager)
+            _wk = await asyncio.wait_for(get_wiki_context(user_message, memory_manager), timeout=0.7)
             if _wk:
                 system_prompt = system_prompt + NL + NL + '=== ВИКИПЕДИЯ (ТОЧНЫЕ ФАКТЫ, ИСПОЛЬЗУЙ ИХ) ===' + NL + _wk
         except Exception:
@@ -1257,11 +1257,16 @@ async def handle_message(message: types.Message, state: FSMContext):
         messages.extend(history)
         messages.append({"role": "user", "content": user_message})
         try:
-            pref = "gemini_fast"
-            mt = 450 if len(user_message or '') < 120 else 800
+            _low = (user_message or "").lower()
+            _complex = (
+                len(user_message or "") > 180
+                or any(k in _low for k in ("код", "напиши код", "функци", "ошибк", "traceback", "анализ", "сравни", "почему", "объясни подробно", "сочинение", "план", "стратег"))
+            )
+            pref = "gemini_smart" if _complex else "gemini_fast"
+            mt = 1400 if _complex else 500
         except Exception:
-            pref = None
-            mt = 1000
+            pref = "gemini_fast"
+            mt = 600
         t0 = time.time()
         first_chunk_t = None
         full = ""
