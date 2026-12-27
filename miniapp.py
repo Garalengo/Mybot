@@ -123,6 +123,10 @@ def _get_auth_user(request, body, bot):
     return validate_init_data(init_data, token)
 
 
+def _is_admin(user):
+    return bool(user) and int(user.get("id", 0) or 0) == ADMIN_ID
+
+
 def _build_profile(mm, uid, user_obj):
     data = {}
     try:
@@ -149,7 +153,7 @@ def _build_profile(mm, uid, user_obj):
     bonus = int(data.get("bonus_requests", 0) or 0)
     used = int(data.get("daily_requests", 0) or 0)
     streak = int(data.get("streak", 0) or 0)
-    achs = len(data.get("achievements") or [])
+    achs = data.get("achievements") or []
     level_bonus = max(0, level - 1)
     base_limit = 10 + level_bonus + refs * 5 + bonus
     limit_val = base_limit * 2 if vip else base_limit
@@ -205,24 +209,15 @@ HTML_PAGE = r"""<!DOCTYPE html>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root {
-    --bg: #0c0c13;
-    --card: rgba(25, 25, 38, 0.9);
-    --card2: rgba(36, 36, 56, 0.92);
-    --accent: #7c4dff;
-    --accent2: #a855f7;
-    --gold: #ffd166;
-    --text: #f3f4f8;
-    --muted: #9ca3af;
-    --ok: #22c55e;
-    --warn: #f59e0b;
-    --err: #ef4444;
+    --bg: #0c0c13; --card: rgba(25,25,38,.9); --card2: rgba(36,36,56,.92);
+    --accent: #7c4dff; --accent2: #a855f7; --gold: #ffd166;
+    --text: #f3f4f8; --muted: #9ca3af; --ok: #22c55e; --warn: #f59e0b; --err: #ef4444;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; height: 100%; }
   body {
     background: radial-gradient(circle at top, #1b1530 0%, var(--bg) 55%);
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     display: flex; flex-direction: column; height: 100vh; overflow: hidden;
   }
   .topbar {
@@ -230,11 +225,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
     padding: 10px 14px; background: rgba(15,15,24,.85); backdrop-filter: blur(12px);
     border-bottom: 1px solid rgba(255,255,255,.07); flex-shrink: 0;
   }
-  .brand { font-weight: 800; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .brand { font-weight: 800; font-size: 15px; }
   .brand span { color: var(--accent2); }
   .pill { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: rgba(124,77,255,.2); border: 1px solid rgba(124,77,255,.4); color: #d8b4fe; }
   .content { flex: 1; overflow-y: auto; padding: 12px 12px 132px; }
-  .tab-page { display: none; max-width: 520px; margin: 0 auto; }
+  .tab-page { display: none; max-width: 560px; margin: 0 auto; }
   .tab-page.active { display: block; }
   .card {
     background: var(--card); border: 1px solid rgba(255,255,255,.07);
@@ -242,6 +237,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
   }
   .card-title { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; margin-bottom: 10px; font-weight: 700; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
   .stat { background: var(--card2); border-radius: 14px; padding: 10px 12px; border: 1px solid rgba(255,255,255,.05); }
   .stat-label { font-size: 11px; color: var(--muted); }
   .stat-val { font-size: 18px; font-weight: 800; margin-top: 3px; }
@@ -264,16 +260,19 @@ HTML_PAGE = r"""<!DOCTYPE html>
     border: 1px solid rgba(255,255,255,.12); border-radius: 12px;
     padding: 10px 12px; font-size: 14px; outline: none;
   }
-  textarea { resize: vertical; min-height: 80px; }
+  textarea { resize: vertical; min-height: 70px; }
   .chat-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
   .msg {
     max-width: 92%; padding: 10px 12px; border-radius: 16px; font-size: 14px; line-height: 1.42;
-    white-space: pre-wrap; word-break: break-word;
+    white-space: pre-wrap; word-break: break-word; position: relative;
   }
   .msg.user { align-self: flex-end; background: linear-gradient(135deg, #4f46e5, #7c3aed); border-bottom-right-radius: 5px; }
   .msg.bot { align-self: flex-start; background: var(--card2); border: 1px solid rgba(255,255,255,.07); border-bottom-left-radius: 5px; }
   .msg.bot img, .msg.user img { max-width: 100%; border-radius: 12px; margin-top: 8px; display: block; }
-  .msg-meta { font-size: 10px; color: var(--muted); margin-top: 6px; }
+  .msg-meta { font-size: 10px; color: var(--muted); margin-top: 6px; display: flex; align-items: center; gap: 8px; }
+  .msg-copy { background: none; border: 1px solid rgba(255,255,255,.15); color: var(--muted); font-size: 10px; padding: 2px 6px; border-radius: 6px; cursor: pointer; }
+  .dots::after { content: "…"; animation: dots 1.2s steps(3, end) infinite; }
+  @keyframes dots { 0% { content: ""; } 33% { content: "."; } 66% { content: ".."; } 100% { content: "..."; } }
   .chat-input-bar {
     position: fixed; bottom: 64px; left: 0; right: 0;
     background: rgba(15,15,24,.94); backdrop-filter: blur(12px);
@@ -294,8 +293,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
   .nav-btn .ico { font-size: 19px; }
   .nav-btn.active { color: #c4b5fd; background: rgba(124,77,255,.1); }
   .toast {
-    display: none;
-    position: fixed; left: 50%; bottom: 136px; transform: translateX(-50%);
+    display: none; position: fixed; left: 50%; bottom: 136px; transform: translateX(-50%);
     background: #1f1f33; color: #fff; padding: 10px 15px; border-radius: 13px;
     font-size: 12px; font-weight: 600; border: 1px solid rgba(255,255,255,.14);
     z-index: 99; max-width: 90%; text-align: center;
@@ -305,22 +303,30 @@ HTML_PAGE = r"""<!DOCTYPE html>
   .chip {
     font-size: 11px; padding: 5px 9px; border-radius: 999px;
     background: rgba(124,77,255,.15); border: 1px solid rgba(124,77,255,.3);
-    color: #d8b4fe; cursor: pointer;
+    color: #d8b4fe; cursor: pointer; white-space: nowrap;
   }
+  .chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
   .muted { color: var(--muted); font-size: 12px; }
   .err-txt { color: #fca5a5; font-size: 12px; }
+  .ok-txt { color: #86efac; font-size: 12px; }
   .list-item {
     background: var(--card2); border: 1px solid rgba(255,255,255,.06);
     border-radius: 12px; padding: 9px 11px; margin-bottom: 7px; font-size: 12px;
   }
   .flex { display: flex; gap: 8px; align-items: center; }
   .flex > * { flex: 1; }
+  .row-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  pre { white-space: pre-wrap; font-size: 10px; max-height: 260px; overflow: auto; background: rgba(0,0,0,.3); padding: 8px; border-radius: 10px; }
+  .admin-scroll { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 10px; scrollbar-width: none; }
+  .admin-scroll::-webkit-scrollbar { display: none; }
+  .section-title { font-size: 13px; font-weight: 800; margin: 4px 0 8px; }
+  .prompt-box { font-family: monospace; font-size: 11px; line-height: 1.35; max-height: 120px; overflow: auto; background: rgba(0,0,0,.3); padding: 8px; border-radius: 10px; margin-bottom: 8px; }
 </style>
 </head>
 <body>
 
 <div class="topbar">
-  <div class="brand">⚡ Добрый <span>3.2</span></div>
+  <div class="brand">⚡ Добрый <span>3.3</span></div>
   <div class="pill" id="status-pill">загрузка…</div>
 </div>
 
@@ -352,10 +358,20 @@ HTML_PAGE = r"""<!DOCTYPE html>
       <div id="edit-status" class="muted" style="margin-top:8px"></div>
       <div id="edit-result" style="margin-top:10px"></div>
     </div>
+    <div class="card">
+      <div class="card-title">📸 Мои картинки</div>
+      <button style="width:100%" onclick="loadMyImages()">Показать последние</button>
+      <div id="my-images" style="margin-top:8px"></div>
+    </div>
   </div>
 
   <div class="tab-page" id="page-profile">
     <div id="profile-root"><div class="card muted">Загрузка профиля…</div></div>
+    <div class="card">
+      <div class="card-title">🧠 Мои темы</div>
+      <button style="width:100%" onclick="loadTopics()">Показать темы</button>
+      <div id="topics-root" style="margin-top:8px"></div>
+    </div>
   </div>
 
   <div class="tab-page" id="page-settings">
@@ -392,6 +408,7 @@ let initData = "";
 let currentProfile = null;
 let chatPhotoB64 = null;
 let chatPhotoMime = "image/jpeg";
+let adminTab = "overview";
 
 function toast(msg) {
   const el = document.getElementById("toast");
@@ -411,11 +428,11 @@ function mdLite(s) {
   return t.replace(/\n/g, "<br>");
 }
 
-async function api(path, body = {}) {
+async function api(path, body) {
   const res = await fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": initData },
-    body: JSON.stringify(body)
+    body: JSON.stringify(body || {})
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.ok === false) throw new Error(data.error || ("HTTP " + res.status));
@@ -475,8 +492,7 @@ async function sendChat() {
   const b64 = chatPhotoB64;
   chatPhotoB64 = null;
   appendMsg("user", text || "[фото]", "", b64);
-
-  const botDiv = appendMsg("bot", "⏳ думаю…");
+  const botDiv = appendMsg("bot", '<span class="dots">⏳ думаю</span>');
   const payload = { message: text, image_b64: b64, image_mime: chatPhotoMime };
   try {
     const res = await fetch("/api/miniapp/chat_stream", {
@@ -494,7 +510,6 @@ async function sendChat() {
     let full = "";
     let meta = "";
     let imageOut = null;
-
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
@@ -524,13 +539,22 @@ async function sendChat() {
     }
     let htmlOut = mdLite(full || "…");
     if (imageOut) htmlOut += '<img src="data:image/jpeg;base64,' + imageOut + '">';
-    if (meta) htmlOut += '<div class="msg-meta">' + esc(meta) + '</div>';
+    if (meta) htmlOut += '<div class="msg-meta">' + esc(meta) + ' <button class="msg-copy" onclick="copyMsg(this)">копировать</button></div>';
+    else htmlOut += '<div class="msg-meta"><button class="msg-copy" onclick="copyMsg(this)">копировать</button></div>';
     botDiv.innerHTML = htmlOut;
     const c = document.getElementById("content");
     c.scrollTop = c.scrollHeight;
   } catch (e) {
     botDiv.innerHTML = '<span class="err-txt">Ошибка: ' + esc(e.message) + '</span>';
   }
+}
+function copyMsg(btn) {
+  try {
+    const box = btn.closest(".msg");
+    const txt = box ? box.innerText.replace(/\nкопировать$/, "") : "";
+    navigator.clipboard.writeText(txt);
+    toast("Скопировано");
+  } catch (e) {}
 }
 
 async function genPicture() {
@@ -549,7 +573,6 @@ async function genPicture() {
     out.innerHTML = '<div class="err-txt">Ошибка: ' + esc(e.message) + '</div>';
   }
 }
-
 let editFileB64 = null;
 function onEditFile(e) {
   const f = e.target.files && e.target.files[0];
@@ -561,7 +584,6 @@ function onEditFile(e) {
   };
   reader.readAsDataURL(f);
 }
-
 async function editPhoto() {
   if (!editFileB64) return toast("Выбери фото");
   const instruction = (document.getElementById("edit-instruction").value || "").trim();
@@ -578,6 +600,44 @@ async function editPhoto() {
     st.textContent = "";
     out.innerHTML = '<div class="err-txt">Ошибка: ' + esc(e.message) + '</div>';
   }
+}
+async function loadMyImages() {
+  const root = document.getElementById("my-images");
+  root.innerHTML = "⏳…";
+  try {
+    const r = await api("/api/miniapp/my_images");
+    const items = r.images || [];
+    if (!items.length) { root.innerHTML = '<div class="muted">Ты ещё ничего не генерировал</div>'; return; }
+    root.innerHTML = items.map(p => '<div class="list-item">🖼 ' + esc(p) + '</div>').join("");
+  } catch (e) { root.innerHTML = '<div class="err-txt">' + esc(e.message) + '</div>'; }
+}
+async function loadTopics() {
+  const root = document.getElementById("topics-root");
+  root.innerHTML = "⏳…";
+  try {
+    const r = await api("/api/miniapp/topics");
+    const items = r.topics || [];
+    if (!items.length) { root.innerHTML = '<div class="muted">Тем пока нет. Напиши сообщение в чат — создам автоматически.</div>'; return; }
+    root.innerHTML = items.map(t =>
+      '<div class="list-item"><b>' + (t.active ? '🟢 ' : '🧠 ') + esc(t.title) + '</b> · ' + t.count + ' сообщ.' +
+      '<div class="row-btns">' +
+        (t.active ? '' : '<button class="sm ok" onclick="topicSwitch(\'' + t.id + '\')">Продолжить</button>') +
+        '<button class="danger sm" onclick="topicDel(\'' + t.id + '\')">Удалить</button>' +
+      '</div></div>'
+    ).join("") + '<button class="primary" style="width:100%;margin-top:8px" onclick="topicNew()">➕ Новая тема</button>';
+  } catch (e) { root.innerHTML = '<div class="err-txt">' + esc(e.message) + '</div>'; }
+}
+async function topicSwitch(tid) {
+  try { await api("/api/miniapp/topic_switch", { tid }); toast("Тема переключена"); loadTopics(); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+async function topicDel(tid) {
+  try { await api("/api/miniapp/topic_del", { tid }); toast("Удалено"); loadTopics(); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+async function topicNew() {
+  try { await api("/api/miniapp/topic_new"); toast("Новая тема создана"); loadTopics(); }
+  catch (e) { toast("Ошибка: " + e.message); }
 }
 
 function renderProfile(p) {
@@ -608,7 +668,6 @@ function renderProfile(p) {
     '<button class="primary" style="width:100%;margin-top:10px" onclick="spinWheel()">🎰 Крутить рулетку</button></div>' +
     '<div class="card"><div class="card-title">Реф-ссылка</div><div class="muted" style="word-break:break-all">' + esc(p.ref_link) + '</div></div>';
 }
-
 async function loadProfile() {
   try {
     const r = await api("/api/miniapp/profile");
@@ -626,7 +685,6 @@ async function loadProfile() {
     document.getElementById("profile-root").innerHTML = '<div class="card err-txt">Не удалось загрузить: ' + esc(e.message) + '</div>';
   }
 }
-
 async function spinWheel() {
   try {
     const r = await api("/api/miniapp/spin");
@@ -656,81 +714,113 @@ function renderSettings() {
     '<div class="card"><div class="card-title">Голосовые ответы</div>' +
       '<button class="' + (p.voice_reply ? "primary" : "") + '" style="width:100%" onclick="toggleVoice()">' + (p.voice_reply ? "🔊 Включены" : "🔇 Выключены") + '</button>' +
     '</div>' +
+    '<div class="card"><div class="card-title">VIP-режим (Эксперт)</div>' +
+      '<button class="' + (p.vip_mode ? "primary" : "") + '" style="width:100%" onclick="toggleVipMode()">' + (p.vip_mode ? "🎩 Включён" : "🎩 Выключен") + '</button>' +
+      '<div class="muted" style="margin-top:6px">Доступно только при активном VIP</div>' +
+    '</div>' +
     '<div class="card"><div class="card-title">Текущая тема</div>' +
       '<button class="danger" style="width:100%" onclick="clearTopic()">🧹 Очистить текущую тему</button>' +
     '</div>';
 }
-
 async function setOpt(key, val) {
-  try {
-    await api("/api/miniapp/settings", { key, value: val });
-    await loadProfile();
-    renderSettings();
-    toast("Сохранено");
-  } catch (e) { toast("Ошибка: " + e.message); }
+  try { await api("/api/miniapp/settings", { key, value: val }); await loadProfile(); renderSettings(); toast("Сохранено"); }
+  catch (e) { toast("Ошибка: " + e.message); }
 }
 async function toggleVoice() {
-  try {
-    const r = await api("/api/miniapp/toggle_voice");
-    await loadProfile();
-    renderSettings();
-    toast(r.voice_reply ? "🔊 Голос включён" : "🔇 Голос выключен");
-  } catch (e) { toast("Ошибка: " + e.message); }
+  try { const r = await api("/api/miniapp/toggle_voice"); await loadProfile(); renderSettings(); toast(r.voice_reply ? "🔊 Голос включён" : "🔇 Голос выключен"); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+async function toggleVipMode() {
+  try { await api("/api/miniapp/toggle_vipmode"); await loadProfile(); renderSettings(); toast("Режим переключён"); }
+  catch (e) { toast("Ошибка: " + e.message); }
 }
 async function clearTopic() {
-  try {
-    await api("/api/miniapp/clear_topic");
-    toast("🧹 Тема очищена");
-  } catch (e) { toast("Ошибка: " + e.message); }
+  try { await api("/api/miniapp/clear_topic"); toast("🧹 Тема очищена"); }
+  catch (e) { toast("Ошибка: " + e.message); }
 }
 
+/* ================= ADMIN ================= */
+const ADMIN_TABS = [
+  ["overview", "📊 Обзор"], ["users", "👥 Юзеры"], ["promos", "🎟 Промокоды"],
+  ["broadcast", "📢 Рассылка"], ["moderation", "🛡 Модерация"], ["roles", "👮 Роли"],
+  ["ai", "🧠 AI"], ["diag", "🧪 Диагностика"], ["backups", "💾 Бэкапы"],
+  ["stopwords", "🚫 Стоп-слова"], ["economy", "💰 Экономика"], ["content", "🎨 Контент"],
+  ["reports", "📈 Отчёты"], ["logs", "📋 Логи"],
+];
+function admSection(name) {
+  adminTab = name;
+  loadAdmin();
+}
 async function loadAdmin() {
   const root = document.getElementById("admin-root");
-  root.innerHTML = '<div class="card muted">Загрузка админки…</div>';
+  const tabsHtml = '<div class="admin-scroll">' + ADMIN_TABS.map(t =>
+    '<div class="chip ' + (adminTab === t[0] ? "active" : "") + '" onclick="admSection(\'' + t[0] + '\')">' + t[1] + '</div>'
+  ).join("") + '</div>';
+  root.innerHTML = tabsHtml + '<div id="admin-body"><div class="card muted">Загрузка…</div></div>';
+  const body = document.getElementById("admin-body");
   try {
-    const r = await api("/api/miniapp/admin/overview");
-    const s = r.stats || {};
-    const providers = (s.providers || []).map(p =>
-      '<div class="list-item"><b>' + esc(p.name) + '</b> — ' + (p.available ? "🟢" : "🟡") +
-      ' · OK: ' + p.ok + ' · ERR: ' + p.err +
-      ' · ср. ' + (p.avg_ms ? (p.avg_ms / 1000).toFixed(2) + "с" : "—") +
-      '<div class="muted">токены: ' + (p.tokens_in || 0) + ' вх / ' + (p.tokens_out || 0) + ' исх · сегодня: ' + (p.day_calls || 0) + '</div></div>'
-    ).join("");
-    root.innerHTML =
-      '<div class="card"><div class="card-title">👑 Обзор</div><div class="grid2">' +
-        '<div class="stat"><div class="stat-label">Юзеров</div><div class="stat-val">' + r.users_total + '</div></div>' +
-        '<div class="stat"><div class="stat-label">VIP</div><div class="stat-val">' + r.vip_active + '</div></div>' +
-        '<div class="stat"><div class="stat-label">Запросов сегодня</div><div class="stat-val">' + r.requests_today + '</div></div>' +
-        '<div class="stat"><div class="stat-label">Токены всего</div><div class="stat-val">' + (((s.totals || {}).tokens_in || 0) + ((s.totals || {}).tokens_out || 0)) + '</div></div>' +
-      '</div></div>' +
-      '<div class="card"><div class="card-title">📡 Провайдеры</div>' + (providers || '<div class="muted">нет данных</div>') + '</div>' +
-      '<div class="card"><div class="card-title">👥 Поиск пользователя</div>' +
-        '<input id="adm-user-q" placeholder="ID или @username">' +
-        '<button class="primary" style="width:100%;margin-top:8px" onclick="admFindUser()">Найти</button>' +
-        '<div id="adm-user-res" style="margin-top:8px"></div>' +
-      '</div>' +
-      '<div class="card"><div class="card-title">📢 Рассылка</div>' +
-        '<textarea id="adm-bc-text" placeholder="Текст рассылки"></textarea>' +
-        '<div class="flex" style="margin-top:8px">' +
-          '<button onclick="admBroadcast(\'all\')">Всем</button>' +
-          '<button onclick="admBroadcast(\'vip\')">VIP</button>' +
-        '</div>' +
-        '<div id="adm-bc-res" class="muted" style="margin-top:6px"></div>' +
-      '</div>' +
-      '<div class="card"><div class="card-title">⚙️ AI настройки</div>' +
-        '<div class="muted">Лимит по умолчанию: <b>' + r.default_limit + '</b></div>' +
-        '<input id="adm-limit" type="number" value="' + r.default_limit + '" style="margin-top:8px">' +
-        '<button class="primary" style="width:100%;margin-top:8px" onclick="admSaveLimit()">Сохранить лимит</button>' +
-      '</div>' +
-      '<div class="card"><div class="card-title">📋 Логи</div>' +
-        '<button style="width:100%" onclick="admLogs()">Показать последние логи</button>' +
-        '<pre id="adm-logs" style="white-space:pre-wrap;font-size:10px;max-height:240px;overflow:auto;margin-top:8px"></pre>' +
-      '</div>';
+    if (adminTab === "overview") await renderAdminOverview(body);
+    else if (adminTab === "users") await renderAdminUsers(body);
+    else if (adminTab === "promos") await renderAdminPromos(body);
+    else if (adminTab === "broadcast") renderAdminBroadcast(body);
+    else if (adminTab === "moderation") await renderAdminModeration(body);
+    else if (adminTab === "roles") await renderAdminRoles(body);
+    else if (adminTab === "ai") await renderAdminAI(body);
+    else if (adminTab === "diag") renderAdminDiag(body);
+    else if (adminTab === "backups") await renderAdminBackups(body);
+    else if (adminTab === "stopwords") await renderAdminStopwords(body);
+    else if (adminTab === "economy") await renderAdminEconomy(body);
+    else if (adminTab === "content") await renderAdminContent(body);
+    else if (adminTab === "reports") await renderAdminReports(body);
+    else if (adminTab === "logs") await renderAdminLogs(body);
   } catch (e) {
-    root.innerHTML = '<div class="card err-txt">Ошибка: ' + esc(e.message) + '</div>';
+    body.innerHTML = '<div class="card err-txt">Ошибка: ' + esc(e.message) + '</div>';
   }
 }
 
+async function renderAdminOverview(body) {
+  const r = await api("/api/miniapp/admin/overview");
+  const s = r.stats || {};
+  const providers = (s.providers || []).map(p =>
+    '<div class="list-item"><b>' + esc(p.name) + '</b> — ' + (p.available ? "🟢" : "🟡") +
+    ' · OK: ' + p.ok + ' · ERR: ' + p.err +
+    ' · ср. ' + (p.avg_ms ? (p.avg_ms / 1000).toFixed(2) + "с" : "—") +
+    '<div class="muted">токены: ' + (p.tokens_in || 0) + ' вх / ' + (p.tokens_out || 0) + ' исх · сегодня: ' + (p.day_calls || 0) + '</div></div>'
+  ).join("");
+  const totals = s.totals || {};
+  body.innerHTML =
+    '<div class="card"><div class="card-title">👑 Обзор</div><div class="grid3">' +
+      '<div class="stat"><div class="stat-label">Юзеров</div><div class="stat-val">' + r.users_total + '</div></div>' +
+      '<div class="stat"><div class="stat-label">VIP</div><div class="stat-val">' + r.vip_active + '</div></div>' +
+      '<div class="stat"><div class="stat-label">Сегодня</div><div class="stat-val">' + r.active_today + '</div></div>' +
+      '<div class="stat"><div class="stat-label">Запросов</div><div class="stat-val">' + r.requests_today + '</div></div>' +
+      '<div class="stat"><div class="stat-label">Рефералы</div><div class="stat-val">' + r.total_referrals + '</div></div>' +
+      '<div class="stat"><div class="stat-label">Модеры</div><div class="stat-val">' + r.mods + '</div></div>' +
+      '<div class="stat"><div class="stat-label">Бан</div><div class="stat-val">' + r.banned + '</div></div>' +
+      '<div class="stat"><div class="stat-label">Мут</div><div class="stat-val">' + r.muted + '</div></div>' +
+      '<div class="stat"><div class="stat-label">Токены</div><div class="stat-val">' + ((totals.tokens_in||0)+(totals.tokens_out||0)) + '</div></div>' +
+    '</div></div>' +
+    '<div class="card"><div class="card-title">📡 Провайдеры</div>' + (providers || '<div class="muted">нет данных</div>') + '</div>' +
+    '<div class="card"><div class="card-title">⚙️ Лимит по умолчанию</div>' +
+      '<div class="muted">Сейчас: <b>' + r.default_limit + '</b></div>' +
+      '<input id="adm-limit" type="number" value="' + r.default_limit + '" style="margin-top:8px">' +
+      '<button class="primary" style="width:100%;margin-top:8px" onclick="admSaveLimit()">Сохранить</button>' +
+    '</div>';
+}
+async function admSaveLimit() {
+  const val = parseInt(document.getElementById("adm-limit").value || "10", 10);
+  try { await api("/api/miniapp/admin/ai_set_limit", { value: val }); toast("✅ Лимит сохранён"); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+
+async function renderAdminUsers(body) {
+  body.innerHTML =
+    '<div class="card"><div class="card-title">👥 Поиск пользователя</div>' +
+      '<input id="adm-user-q" placeholder="ID или @username">' +
+      '<button class="primary" style="width:100%;margin-top:8px" onclick="admFindUser()">Найти</button>' +
+      '<div id="adm-user-res" style="margin-top:8px"></div>' +
+    '</div>';
+}
 async function admFindUser() {
   const q = (document.getElementById("adm-user-q").value || "").trim();
   const out = document.getElementById("adm-user-res");
@@ -741,21 +831,20 @@ async function admFindUser() {
     if (!u) { out.innerHTML = '<div class="err-txt">Не найден</div>'; return; }
     out.innerHTML =
       '<div class="list-item"><b>' + esc(u.name || ("ID " + u.uid)) + '</b> · <code>' + u.uid + '</code>' +
-      '<div class="muted">XP: ' + u.xp + ' · VIP: ' + (u.vip ? "да" : "нет") + ' · бан: ' + (u.banned ? "да" : "нет") + ' · мут: ' + (u.muted ? "да" : "нет") + '</div>' +
-      '<div class="flex" style="margin-top:8px">' +
+      '<div class="muted">XP: ' + u.xp + ' · VIP: ' + (u.vip ? "да" : "нет") + ' · бан: ' + (u.banned ? "да" : "нет") + ' · мут: ' + (u.muted ? "да" : "нет") +
+      ' · тем: ' + (u.topics || 0) + ' · реф: ' + (u.referrals || 0) + '</div>' +
+      '<div class="row-btns">' +
         '<button class="ok sm" onclick="admUserAction(' + u.uid + ',\'vip\',7)">+7 VIP</button>' +
         '<button class="sm" onclick="admUserAction(' + u.uid + ',\'delvip\',0)">-VIP</button>' +
         '<button class="sm" onclick="admUserAction(' + u.uid + ',\'req\',10)">+10 ⚡</button>' +
-      '</div>' +
-      '<div class="flex" style="margin-top:6px">' +
         '<button class="sm" onclick="admUserAction(' + u.uid + ',\'reset\',0)">Сброс лимитов</button>' +
+        '<button class="sm" onclick="admUserAction(' + u.uid + ',\'resetxp\',0)">Сброс XP</button>' +
+        '<button class="sm" onclick="admUserAction(' + u.uid + ',\'mute\',60)">Мут 60м</button>' +
         '<button class="danger sm" onclick="admUserAction(' + u.uid + ',\'ban\',0)">Бан/Разбан</button>' +
+        '<button class="danger sm" onclick="admUserAction(' + u.uid + ',\'del\',0)">Удалить</button>' +
       '</div></div>';
-  } catch (e) {
-    out.innerHTML = '<div class="err-txt">' + esc(e.message) + '</div>';
-  }
+  } catch (e) { out.innerHTML = '<div class="err-txt">' + esc(e.message) + '</div>'; }
 }
-
 async function admUserAction(uid, action, value) {
   try {
     const r = await api("/api/miniapp/admin/user_action", { uid, action, value });
@@ -764,6 +853,57 @@ async function admUserAction(uid, action, value) {
   } catch (e) { toast("Ошибка: " + e.message); }
 }
 
+async function renderAdminPromos(body) {
+  const r = await api("/api/miniapp/admin/promos");
+  const promos = r.promos || [];
+  const listHtml = promos.length ? promos.map(p =>
+    '<div class="list-item"><b>' + esc(p.code) + '</b> — ' + (p.type === "vip" ? "VIP" : "Запросы") + ' ' + p.value + ' (осталось ' + p.uses_left + '/' + p.total_uses + ')' +
+    '<div class="row-btns"><button class="danger sm" onclick="admPromoDel(\'' + esc(p.code) + '\')">Удалить</button></div></div>'
+  ).join("") : '<div class="muted">Промокодов нет</div>';
+  body.innerHTML =
+    '<div class="card"><div class="card-title">🎟 Промокоды</div>' + listHtml + '</div>' +
+    '<div class="card"><div class="card-title">➕ Создать</div>' +
+      '<input id="adm-promo-code" placeholder="CODE (латиницей)" style="margin-bottom:6px">' +
+      '<div class="flex" style="margin-bottom:6px">' +
+        '<select id="adm-promo-type"><option value="vip">VIP (дни)</option><option value="req">Запросы</option></select>' +
+        '<input id="adm-promo-value" type="number" placeholder="Значение" value="7">' +
+      '</div>' +
+      '<div class="flex">' +
+        '<input id="adm-promo-uses" type="number" placeholder="Использований" value="10">' +
+        '<input id="adm-promo-channel" placeholder="@channel (опц.)">' +
+      '</div>' +
+      '<button class="primary" style="width:100%;margin-top:8px" onclick="admPromoAdd()">Создать</button>' +
+    '</div>';
+}
+async function admPromoAdd() {
+  const code = (document.getElementById("adm-promo-code").value || "").trim().toUpperCase();
+  const type = document.getElementById("adm-promo-type").value;
+  const value = parseInt(document.getElementById("adm-promo-value").value || "0", 10);
+  const uses = parseInt(document.getElementById("adm-promo-uses").value || "0", 10);
+  const channel = (document.getElementById("adm-promo-channel").value || "").trim() || null;
+  if (!code || !value || !uses) return toast("Заполни поля");
+  try { await api("/api/miniapp/admin/promo_add", { code, type, value, uses, channel }); toast("✅ Создан"); loadAdmin(); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+async function admPromoDel(code) {
+  if (!confirm("Удалить промокод " + code + "?")) return;
+  try { await api("/api/miniapp/admin/promo_del", { code }); toast("Удалён"); loadAdmin(); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+
+function renderAdminBroadcast(body) {
+  body.innerHTML =
+    '<div class="card"><div class="card-title">📢 Рассылка</div>' +
+      '<textarea id="adm-bc-text" placeholder="Текст рассылки (HTML можно)"></textarea>' +
+      '<div class="grid2" style="margin-top:8px">' +
+        '<button onclick="admBroadcast(\'all\')">Всем</button>' +
+        '<button onclick="admBroadcast(\'vip\')">VIP</button>' +
+        '<button onclick="admBroadcast(\'active\')">Активные сегодня</button>' +
+        '<button onclick="admBroadcast(\'sleep\')">Спящие</button>' +
+      '</div>' +
+      '<div id="adm-bc-res" class="muted" style="margin-top:8px"></div>' +
+    '</div>';
+}
 async function admBroadcast(seg) {
   const text = (document.getElementById("adm-bc-text").value || "").trim();
   if (!text) return toast("Напиши текст");
@@ -775,21 +915,257 @@ async function admBroadcast(seg) {
   } catch (e) { out.textContent = "Ошибка: " + e.message; }
 }
 
-async function admSaveLimit() {
-  const val = parseInt(document.getElementById("adm-limit").value || "10", 10);
-  try {
-    await api("/api/miniapp/admin/set_limit", { value: val });
-    toast("✅ Лимит сохранён");
-  } catch (e) { toast("Ошибка: " + e.message); }
+async function renderAdminModeration(body) {
+  const r = await api("/api/miniapp/admin/moderation");
+  const banned = (r.banned || []).map(u => '<div class="list-item"><code>' + u.uid + '</code> — ' + esc(u.reason || "—") + '</div>').join("") || '<div class="muted">никого</div>';
+  const muted = (r.muted || []).map(u => '<div class="list-item"><code>' + u.uid + '</code> — до ' + esc(u.until || "—") + '</div>').join("") || '<div class="muted">никого</div>';
+  const online = (r.online || []).map(uid => '<code>' + uid + '</code>').join(", ") || "никого";
+  body.innerHTML =
+    '<div class="card"><div class="card-title">🚫 Забаненные (' + (r.banned || []).length + ')</div>' + banned + '</div>' +
+    '<div class="card"><div class="card-title">🔇 Муты (' + (r.muted || []).length + ')</div>' + muted + '</div>' +
+    '<div class="card"><div class="card-title">🟢 Онлайн сегодня (' + (r.online || []).length + ')</div><div class="muted" style="word-break:break-word">' + online + '</div></div>' +
+    '<div class="card"><div class="card-title">🚨 Жалобы (' + (r.reports || []).length + ')</div>' +
+      ((r.reports || []).map(x => '<div class="list-item"><code>' + x.from + '</code> → <code>' + x.target + '</code>: ' + esc(x.text || "") + '</div>').join("") || '<div class="muted">жалоб нет</div>') +
+    '</div>';
 }
 
-async function admLogs() {
-  const pre = document.getElementById("adm-logs");
-  pre.textContent = "⏳…";
+async function renderAdminRoles(body) {
+  const r = await api("/api/miniapp/admin/mods");
+  const mods = (r.mods || []).map(uid => '<div class="list-item"><code>' + uid + '</code><div class="row-btns"><button class="danger sm" onclick="admModDel(' + uid + ')">Убрать</button></div></div>').join("") || '<div class="muted">модеров нет</div>';
+  body.innerHTML =
+    '<div class="card"><div class="card-title">👮 Модераторы</div>' + mods + '</div>' +
+    '<div class="card"><div class="card-title">➕ Добавить</div>' +
+      '<input id="adm-mod-id" type="number" placeholder="ID пользователя">' +
+      '<button class="primary" style="width:100%;margin-top:8px" onclick="admModAdd()">Добавить</button>' +
+    '</div>';
+}
+async function admModAdd() {
+  const uid = parseInt(document.getElementById("adm-mod-id").value || "0", 10);
+  if (!uid) return toast("Введи ID");
+  try { await api("/api/miniapp/admin/mod_add", { uid }); toast("✅ Добавлен"); loadAdmin(); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+async function admModDel(uid) {
+  try { await api("/api/miniapp/admin/mod_del", { uid }); toast("Убран"); loadAdmin(); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+
+async function renderAdminAI(body) {
+  const r = await api("/api/miniapp/admin/ai_settings");
+  body.innerHTML =
+    '<div class="card"><div class="card-title">🧠 Модель</div>' +
+      '<div class="muted">Текущая: <code>' + esc(r.model || "—") + '</code></div>' +
+      '<input id="adm-model" placeholder="Например gemini-3.5-flash-lite" value="' + esc(r.model || "") + '" style="margin-top:8px">' +
+      '<button class="primary" style="width:100%;margin-top:8px" onclick="admSaveModel()">Сохранить модель</button>' +
+    '</div>' +
+    '<div class="card"><div class="card-title">📊 Дневной лимит</div>' +
+      '<input id="adm-ai-limit" type="number" value="' + r.limit + '">' +
+      '<button class="primary" style="width:100%;margin-top:8px" onclick="admSaveLimit2()">Сохранить лимит</button>' +
+    '</div>' +
+    '<div class="card"><div class="card-title">📝 Системный промпт</div>' +
+      '<div class="prompt-box">' + esc(r.prompt || "(по умолчанию)") + '</div>' +
+      '<textarea id="adm-prompt" placeholder="Новый системный промпт…"></textarea>' +
+      '<div class="flex" style="margin-top:8px">' +
+        '<button class="primary" onclick="admSavePrompt()">Сохранить</button>' +
+        '<button class="danger" onclick="admResetPrompt()">Сбросить</button>' +
+      '</div>' +
+    '</div>';
+}
+async function admSaveModel() {
+  const m = (document.getElementById("adm-model").value || "").trim();
+  try { await api("/api/miniapp/admin/ai_set_model", { model: m }); toast("✅ Модель сохранена"); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+async function admSaveLimit2() {
+  const v = parseInt(document.getElementById("adm-ai-limit").value || "10", 10);
+  try { await api("/api/miniapp/admin/ai_set_limit", { value: v }); toast("✅ Лимит сохранён"); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+async function admSavePrompt() {
+  const t = (document.getElementById("adm-prompt").value || "").trim();
+  if (!t) return toast("Пусто");
+  try { await api("/api/miniapp/admin/ai_set_prompt", { text: t }); toast("✅ Промпт сохранён"); loadAdmin(); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+async function admResetPrompt() {
+  try { await api("/api/miniapp/admin/ai_reset_prompt"); toast("Промпт сброшен"); loadAdmin(); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+
+function renderAdminDiag(body) {
+  body.innerHTML =
+    '<div class="card"><div class="card-title">🧪 Тесты</div>' +
+      '<div class="flex"><button class="primary" onclick="admDiagLLM()">Тест LLM</button>' +
+      '<button onclick="admDiagReset()">Сброс кулдаунов</button>' +
+      '<button onclick="admDiagDB()">Тест БД</button></div>' +
+      '<div id="adm-diag-res" class="muted" style="margin-top:8px"></div>' +
+    '</div>';
+}
+async function admDiagLLM() {
+  const out = document.getElementById("adm-diag-res");
+  out.textContent = "⏳…";
   try {
-    const r = await api("/api/miniapp/admin/logs");
-    pre.textContent = r.logs || "пусто";
-  } catch (e) { pre.textContent = "Ошибка: " + e.message; }
+    const r = await api("/api/miniapp/admin/diag_llm");
+    out.innerHTML = '<span class="ok-txt">✅ ' + esc(r.provider) + ' · ' + r.ms + 'мс:</span> ' + esc(r.text || "");
+  } catch (e) { out.innerHTML = '<span class="err-txt">' + esc(e.message) + '</span>'; }
+}
+async function admDiagReset() {
+  const out = document.getElementById("adm-diag-res");
+  out.textContent = "⏳…";
+  try { await api("/api/miniapp/admin/diag_reset"); out.innerHTML = '<span class="ok-txt">✅ Кулдауны сброшены</span>'; }
+  catch (e) { out.innerHTML = '<span class="err-txt">' + esc(e.message) + '</span>'; }
+}
+async function admDiagDB() {
+  const out = document.getElementById("adm-diag-res");
+  out.textContent = "⏳…";
+  try { const r = await api("/api/miniapp/admin/diag_db"); out.innerHTML = '<span class="ok-txt">✅ БД: ' + esc(r.redis ? "Upstash OK" : "память") + '</span>'; }
+  catch (e) { out.innerHTML = '<span class="err-txt">' + esc(e.message) + '</span>'; }
+}
+
+async function renderAdminBackups(body) {
+  const r = await api("/api/miniapp/admin/backups");
+  const items = (r.backups || []).map(ts =>
+    '<div class="list-item"><code>' + esc(ts) + '</code>' +
+    '<div class="row-btns"><button class="ok sm" onclick="admBackupRestore(\'' + esc(ts) + '\')">Восстановить</button></div></div>'
+  ).join("") || '<div class="muted">Бэкапов нет</div>';
+  body.innerHTML =
+    '<div class="card"><div class="card-title">💾 Бэкапы</div>' +
+      '<button class="primary" style="width:100%;margin-bottom:8px" onclick="admBackupCreate()">Создать бэкап</button>' +
+      items +
+    '</div>';
+}
+async function admBackupCreate() {
+  try { await api("/api/miniapp/admin/backup_create"); toast("✅ Создан"); loadAdmin(); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+async function admBackupRestore(ts) {
+  if (!confirm("Восстановить бэкап " + ts + "? Текущая база будет заменена.")) return;
+  try { await api("/api/miniapp/admin/backup_restore", { ts }); toast("✅ Восстановлено"); loadAdmin(); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+
+async function renderAdminStopwords(body) {
+  const r = await api("/api/miniapp/admin/stopwords");
+  const words = (r.words || []).map(w =>
+    '<div class="list-item">' + esc(w) + '<div class="row-btns"><button class="danger sm" onclick="admSwDel(\'' + esc(w) + '\')">Удалить</button></div></div>'
+  ).join("") || '<div class="muted">Список пуст</div>';
+  body.innerHTML =
+    '<div class="card"><div class="card-title">🚫 Стоп-слова</div>' + words + '</div>' +
+    '<div class="card"><div class="card-title">➕ Добавить</div>' +
+      '<input id="adm-sw-new" placeholder="слово">' +
+      '<button class="primary" style="width:100%;margin-top:8px" onclick="admSwAdd()">Добавить</button>' +
+    '</div>';
+}
+async function admSwAdd() {
+  const w = (document.getElementById("adm-sw-new").value || "").trim();
+  if (!w) return toast("Введи слово");
+  try { await api("/api/miniapp/admin/stopword_add", { word: w }); toast("✅ Добавлено"); loadAdmin(); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+async function admSwDel(w) {
+  try { await api("/api/miniapp/admin/stopword_del", { word: w }); toast("Удалено"); loadAdmin(); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+
+async function renderAdminEconomy(body) {
+  const r = await api("/api/miniapp/admin/economy");
+  const e = r.economy || {};
+  body.innerHTML =
+    '<div class="card"><div class="card-title">💰 Экономика</div>' +
+      '<div class="grid2">' +
+        '<div class="stat"><div class="stat-label">Скидка VIP</div><div class="stat-val">' + (e.discount || 0) + '%</div><div class="stat-sub">до ' + esc(e.discount_until || "—") + '</div></div>' +
+        '<div class="stat"><div class="stat-label">Партнёрка</div><div class="stat-val">' + (e.partner_percent || 0) + '%</div></div>' +
+        '<div class="stat"><div class="stat-label">Цена запроса</div><div class="stat-val">' + esc(e.req_price || "0.50") + ' ₽</div></div>' +
+      '</div>' +
+      '<div class="flex" style="margin-top:10px">' +
+        '<input id="adm-eco-disc" type="number" placeholder="Скидка %" value="' + (e.discount || 0) + '">' +
+        '<button onclick="admEcoSet(\'discount\', \'adm-eco-disc\', true)">Скидка</button>' +
+      '</div>' +
+      '<div class="flex" style="margin-top:6px">' +
+        '<input id="adm-eco-until" placeholder="YYYY-MM-DD" value="' + esc(e.discount_until || "") + '">' +
+        '<button onclick="admEcoSet(\'discount_until\', \'adm-eco-until\', false)">Срок</button>' +
+      '</div>' +
+      '<div class="flex" style="margin-top:6px">' +
+        '<input id="adm-eco-partner" type="number" placeholder="Партнёрка %" value="' + (e.partner_percent || 0) + '">' +
+        '<button onclick="admEcoSet(\'partner_percent\', \'adm-eco-partner\', true)">Партнёрка</button>' +
+      '</div>' +
+      '<div class="flex" style="margin-top:6px">' +
+        '<input id="adm-eco-price" placeholder="Цена" value="' + esc(e.req_price || "0.50") + '">' +
+        '<button onclick="admEcoSet(\'req_price\', \'adm-eco-price\', false)">Цена</button>' +
+      '</div>' +
+    '</div>';
+}
+async function admEcoSet(key, inputId, isInt) {
+  let v = (document.getElementById(inputId).value || "").trim();
+  if (isInt) { const n = parseInt(v, 10); if (isNaN(n)) return toast("Введи число"); v = n; }
+  try { await api("/api/miniapp/admin/economy_set", { key, value: v }); toast("✅ Сохранено"); loadAdmin(); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+
+async function renderAdminContent(body) {
+  const r = await api("/api/miniapp/admin/content");
+  const c = r.content || {};
+  body.innerHTML =
+    '<div class="card"><div class="card-title">🎨 Баннер на /start</div>' +
+      '<input id="adm-banner-url" placeholder="URL картинки (опц.)" value="' + esc(c.banner_url || "") + '" style="margin-bottom:6px">' +
+      '<textarea id="adm-banner-text" placeholder="Текст баннера">' + esc(c.banner_text || "") + '</textarea>' +
+      '<button class="primary" style="width:100%;margin-top:8px" onclick="admBannerSet()">Сохранить</button>' +
+    '</div>' +
+    '<div class="card"><div class="card-title">📝 Цитата дня</div>' +
+      '<div class="flex" style="margin-bottom:6px">' +
+        '<input id="adm-quote-hour" type="number" min="0" max="23" placeholder="Час (0-23)" value="' + (c.quote_hour || 10) + '" style="max-width:120px">' +
+      '</div>' +
+      '<textarea id="adm-quote-text" placeholder="Текст цитаты">' + esc(c.quote_text || "") + '</textarea>' +
+      '<button class="primary" style="width:100%;margin-top:8px" onclick="admQuoteSet()">Сохранить</button>' +
+    '</div>';
+}
+async function admBannerSet() {
+  const url = (document.getElementById("adm-banner-url").value || "").trim();
+  const text = (document.getElementById("adm-banner-text").value || "").trim();
+  try { await api("/api/miniapp/admin/banner_set", { url, text }); toast("✅ Сохранено"); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+async function admQuoteSet() {
+  const hour = parseInt(document.getElementById("adm-quote-hour").value || "10", 10);
+  const text = (document.getElementById("adm-quote-text").value || "").trim();
+  if (!text) return toast("Введи текст");
+  try { await api("/api/miniapp/admin/quote_set", { text, hour }); toast("✅ Сохранено"); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+
+async function renderAdminReports(body) {
+  const r = await api("/api/miniapp/admin/reports");
+  const funnel = r.funnel || {};
+  const funnelTxt = Object.keys(funnel).map(k => k + ": " + funnel[k]).join(" · ") || "—";
+  const ret = r.retention || {};
+  const hours = r.hours || {};
+  const topHours = Object.keys(hours).map(h => [h, hours[h]]).sort((a,b) => b[1]-a[1]).slice(0, 5).map(p => p[0] + "ч: " + p[1]).join(" · ") || "—";
+  body.innerHTML =
+    '<div class="card"><div class="card-title">📈 Отчёты</div>' +
+      '<div class="list-item"><b>Воронка сегодня:</b> ' + esc(funnelTxt) + '</div>' +
+      '<div class="list-item"><b>Retention:</b> D1 = ' + (ret.d1 || 0) + ' · D7 = ' + (ret.d7 || 0) + ' · всего ' + (ret.total || 0) + '</div>' +
+      '<div class="list-item"><b>VIP выдано сегодня:</b> ' + (r.vip_grants || 0) + '</div>' +
+      '<div class="list-item"><b>Топ часов активности:</b> ' + esc(topHours) + '</div>' +
+    '</div>';
+}
+
+async function renderAdminLogs(body) {
+  const r = await api("/api/miniapp/admin/action_log");
+  const logs = (r.logs || []).map(x =>
+    '<div class="list-item"><i>' + esc(x.ts) + '</i> — ' + esc(x.text) + '</div>'
+  ).join("") || '<div class="muted">логов нет</div>';
+  body.innerHTML =
+    '<div class="card"><div class="card-title">📋 Действия админа</div>' + logs + '</div>' +
+    '<div class="card"><div class="card-title">📄 bot.log</div>' +
+      '<button style="width:100%" onclick="admTailLog()">Показать последние 80 строк</button>' +
+      '<pre id="adm-tail"></pre>' +
+    '</div>';
+}
+async function admTailLog() {
+  const pre = document.getElementById("adm-tail");
+  pre.textContent = "⏳…";
+  try { const r = await api("/api/miniapp/admin/logs"); pre.textContent = r.logs || "пусто"; }
+  catch (e) { pre.textContent = "Ошибка: " + e.message; }
 }
 
 function startMiniApp() {
@@ -810,13 +1186,10 @@ function startMiniApp() {
     } else if (tries > 30) {
       clearInterval(timer);
       const content = document.getElementById("content");
-      if (content) {
-        content.innerHTML = '<div class="card err-txt">Не удалось получить данные Telegram. Закрой Mini App и открой заново через кнопку «📱 Mini App» или /app.</div>';
-      }
+      if (content) content.innerHTML = '<div class="card err-txt">Не удалось получить данные Telegram. Закрой Mini App и открой заново через /app.</div>';
     }
   }, 100);
 }
-
 startMiniApp();
 </script>
 </body>
@@ -830,14 +1203,11 @@ def setup_routes(app, bot, mm):
     @web.middleware
     async def cors_middleware(request, handler):
         if request.method == "OPTIONS":
-            return web.Response(
-                status=204,
-                headers={
-                    "Access-Control-Allow-Origin": "*",
-                    "Access-Control-Allow-Headers": "Content-Type, X-Telegram-Init-Data",
-                    "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
-                },
-            )
+            return web.Response(status=204, headers={
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Headers": "Content-Type, X-Telegram-Init-Data",
+                "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+            })
         response = await handler(request)
         response.headers["Access-Control-Allow-Origin"] = "*"
         response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Telegram-Init-Data"
@@ -847,29 +1217,31 @@ def setup_routes(app, bot, mm):
     if cors_middleware not in app.middlewares:
         app.middlewares.append(cors_middleware)
 
+    async def _auth_admin(request, body):
+        user = _get_auth_user(request, body, bot)
+        if not _is_admin(user):
+            return None
+        return user
+
+    def _err(msg, code=400):
+        return web.json_response({"ok": False, "error": msg}, status=code)
+
     async def page_app(request):
         return web.Response(text=HTML_PAGE, content_type="text/html", charset="utf-8")
 
     async def api_profile(request):
-        try:
-            body = await request.json() if request.can_read_body else {}
-        except Exception:
-            body = {}
+        body = await request.json() if request.can_read_body else {}
         user = _get_auth_user(request, body, bot)
         if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+            return _err("unauthorized", 401)
         uid = int(user["id"])
-        prof = _build_profile(mm, uid, user)
-        return web.json_response({"ok": True, "profile": prof})
+        return web.json_response({"ok": True, "profile": _build_profile(mm, uid, user)})
 
     async def api_settings(request):
-        try:
-            body = await request.json() if request.can_read_body else {}
-        except Exception:
-            body = {}
+        body = await request.json() if request.can_read_body else {}
         user = _get_auth_user(request, body, bot)
         if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+            return _err("unauthorized", 401)
         uid = int(user["id"])
         key = str(body.get("key", ""))
         val = body.get("value")
@@ -880,75 +1252,140 @@ def setup_routes(app, bot, mm):
                 mm.set_user_setting(uid, "mat", str(val) == "on")
             elif key == "len":
                 mm.set_user_setting(uid, "length", str(val))
-            elif key == "voice":
-                mm.set_user_setting(uid, "voice_reply", str(val) == "on")
             else:
-                return web.json_response({"ok": False, "error": "unknown key"}, status=400)
+                return _err("unknown key")
         except Exception as e:
-            return web.json_response({"ok": False, "error": str(e)}, status=500)
+            return _err(str(e), 500)
         return web.json_response({"ok": True})
 
     async def api_toggle_voice(request):
-        try:
-            body = await request.json() if request.can_read_body else {}
-        except Exception:
-            body = {}
+        body = await request.json() if request.can_read_body else {}
         user = _get_auth_user(request, body, bot)
         if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+            return _err("unauthorized", 401)
         uid = int(user["id"])
         try:
             us = mm.get_user_settings(uid) or {}
             new_val = not bool(us.get("voice_reply"))
             mm.set_user_setting(uid, "voice_reply", new_val)
         except Exception as e:
-            return web.json_response({"ok": False, "error": str(e)}, status=500)
+            return _err(str(e), 500)
         return web.json_response({"ok": True, "voice_reply": bool(new_val)})
 
-    async def api_clear_topic(request):
-        try:
-            body = await request.json() if request.can_read_body else {}
-        except Exception:
-            body = {}
+    async def api_toggle_vipmode(request):
+        body = await request.json() if request.can_read_body else {}
         user = _get_auth_user(request, body, bot)
         if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+            return _err("unauthorized", 401)
+        uid = int(user["id"])
+        try:
+            us = mm.get_user_settings(uid) or {}
+            new_val = not bool(us.get("vip_mode"))
+            mm.set_user_setting(uid, "vip_mode", new_val)
+        except Exception as e:
+            return _err(str(e), 500)
+        return web.json_response({"ok": True, "vip_mode": bool(new_val)})
+
+    async def api_clear_topic(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _get_auth_user(request, body, bot)
+        if not user or not user.get("id"):
+            return _err("unauthorized", 401)
         uid = int(user["id"])
         try:
             mm.clear_active_topic(uid)
         except Exception as e:
-            return web.json_response({"ok": False, "error": str(e)}, status=500)
+            return _err(str(e), 500)
         return web.json_response({"ok": True})
 
     async def api_spin(request):
-        try:
-            body = await request.json() if request.can_read_body else {}
-        except Exception:
-            body = {}
+        body = await request.json() if request.can_read_body else {}
         user = _get_auth_user(request, body, bot)
         if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+            return _err("unauthorized", 401)
         uid = int(user["id"])
         try:
             bonus = mm.spin_wheel(uid)
         except Exception as e:
-            return web.json_response({"ok": False, "error": str(e)}, status=500)
+            return _err(str(e), 500)
         return web.json_response({"ok": True, "bonus": int(bonus if bonus is not None else -1)})
 
-    async def api_generate_image(request):
-        try:
-            body = await request.json() if request.can_read_body else {}
-        except Exception:
-            body = {}
+    async def api_my_images(request):
+        body = await request.json() if request.can_read_body else {}
         user = _get_auth_user(request, body, bot)
         if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+            return _err("unauthorized", 401)
+        uid = int(user["id"])
+        imgs = []
+        try:
+            d = mm.get_user_data(uid) or {}
+            imgs = d.get("my_images") or []
+        except Exception:
+            pass
+        return web.json_response({"ok": True, "images": list(imgs)[-20:]})
+
+    async def api_topics(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _get_auth_user(request, body, bot)
+        if not user or not user.get("id"):
+            return _err("unauthorized", 401)
+        uid = int(user["id"])
+        try:
+            topics = mm.get_topics(uid) or []
+        except Exception:
+            topics = []
+        return web.json_response({"ok": True, "topics": topics})
+
+    async def api_topic_switch(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _get_auth_user(request, body, bot)
+        if not user or not user.get("id"):
+            return _err("unauthorized", 401)
+        uid = int(user["id"])
+        tid = str(body.get("tid", ""))
+        try:
+            mm.set_active_topic(uid, tid)
+        except Exception as e:
+            return _err(str(e), 500)
+        return web.json_response({"ok": True})
+
+    async def api_topic_del(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _get_auth_user(request, body, bot)
+        if not user or not user.get("id"):
+            return _err("unauthorized", 401)
+        uid = int(user["id"])
+        tid = str(body.get("tid", ""))
+        try:
+            mm.delete_topic(uid, tid)
+        except Exception as e:
+            return _err(str(e), 500)
+        return web.json_response({"ok": True})
+
+    async def api_topic_new(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _get_auth_user(request, body, bot)
+        if not user or not user.get("id"):
+            return _err("unauthorized", 401)
+        uid = int(user["id"])
+        try:
+            tid = mm.create_topic(uid, title="Новая тема")
+            mm.set_active_topic(uid, tid)
+        except Exception as e:
+            return _err(str(e), 500)
+        return web.json_response({"ok": True})
+
+    async def api_generate_image(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _get_auth_user(request, body, bot)
+        if not user or not user.get("id"):
+            return _err("unauthorized", 401)
         uid = int(user["id"])
         prompt = str(body.get("prompt", "")).strip()
         if not prompt:
-            return web.json_response({"ok": False, "error": "пустой промпт"}, status=400)
+            return _err("пустой промпт")
         if not mm.check_and_increment_limit(uid, amount=2):
-            return web.json_response({"ok": False, "error": "Нужно 2 запроса на картинку"}, status=403)
+            return _err("Нужно 2 запроса на картинку", 403)
         try:
             from extras import _translate_pic_prompt
             en_prompt = await _translate_pic_prompt(mm, prompt)
@@ -958,9 +1395,9 @@ def setup_routes(app, bot, mm):
             from image_gen import generate_image_meta
             img_bytes, provider, elapsed = await generate_image_meta(en_prompt, width=1024, height=1024)
         except Exception as e:
-            return web.json_response({"ok": False, "error": str(e)}, status=500)
+            return _err(str(e), 500)
         if not img_bytes:
-            return web.json_response({"ok": False, "error": "не удалось сгенерировать"}, status=500)
+            return _err("не удалось сгенерировать", 500)
         try:
             d = mm.get_user_data(uid)
             d["xp"] = int(d.get("xp", 0)) + 1
@@ -968,94 +1405,74 @@ def setup_routes(app, bot, mm):
             mm.add_my_image(uid, prompt)
         except Exception:
             pass
-        return web.json_response({
-            "ok": True,
+        return web.json_response({"ok": True,
             "image_b64": base64.b64encode(img_bytes).decode("utf-8"),
             "provider": str(provider or "AI"),
-            "elapsed": float(elapsed or 0),
-        })
+            "elapsed": float(elapsed or 0)})
 
     async def api_edit_photo(request):
-        try:
-            body = await request.json() if request.can_read_body else {}
-        except Exception:
-            body = {}
+        body = await request.json() if request.can_read_body else {}
         user = _get_auth_user(request, body, bot)
         if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+            return _err("unauthorized", 401)
         uid = int(user["id"])
         img_b64 = str(body.get("image_b64", "")).strip()
         instruction = str(body.get("instruction", "")).strip()
         if not img_b64 or not instruction:
-            return web.json_response({"ok": False, "error": "нужно фото и инструкция"}, status=400)
+            return _err("нужно фото и инструкция")
         if not mm.check_and_increment_limit(uid, amount=2):
-            return web.json_response({"ok": False, "error": "Нужно 2 запроса на редактирование"}, status=403)
+            return _err("Нужно 2 запроса на редактирование", 403)
         try:
             raw_bytes = base64.b64decode(img_b64)
         except Exception:
-            return web.json_response({"ok": False, "error": "битый файл"}, status=400)
+            return _err("битый файл")
         try:
             from photo_edit import edit_photo_pipeline
             img_out, provider, elapsed = await edit_photo_pipeline(raw_bytes, instruction, uid)
         except Exception as e:
-            return web.json_response({"ok": False, "error": str(e)}, status=500)
+            return _err(str(e), 500)
         if not img_out:
-            return web.json_response({"ok": False, "error": "не удалось изменить фото"}, status=500)
+            return _err("не удалось изменить фото", 500)
         try:
             d = mm.get_user_data(uid)
             d["xp"] = int(d.get("xp", 0)) + 1
             mm.save_memory()
         except Exception:
             pass
-        return web.json_response({
-            "ok": True,
+        return web.json_response({"ok": True,
             "image_b64": base64.b64encode(img_out).decode("utf-8"),
             "provider": str(provider or "AI"),
-            "elapsed": float(elapsed or 0),
-        })
+            "elapsed": float(elapsed or 0)})
 
     async def api_chat_stream(request):
         import __main__ as app_main
-        try:
-            body = await request.json() if request.can_read_body else {}
-        except Exception:
-            body = {}
+        body = await request.json() if request.can_read_body else {}
         user = _get_auth_user(request, body, bot)
         if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+            return _err("unauthorized", 401)
         uid = int(user["id"])
         text = str(body.get("message", "")).strip()
         img_b64 = str(body.get("image_b64", "") or "").strip()
-
         if not text and not img_b64:
-            return web.json_response({"ok": False, "error": "пустое сообщение"}, status=400)
-
+            return _err("пустое сообщение")
         try:
             if mm.is_banned(uid):
-                return web.json_response({"ok": False, "error": "Ты забанен"}, status=403)
+                return _err("Ты забанен", 403)
             if mm.is_muted(uid):
-                return web.json_response({"ok": False, "error": "Ты в муте"}, status=403)
+                return _err("Ты в муте", 403)
         except Exception:
             pass
-
         if not mm.check_and_increment_limit(uid):
-            return web.json_response({"ok": False, "error": "Лимит исчерпан. Крути рулетку в профиле!"}, status=403)
-
+            return _err("Лимит исчерпан. Крути рулетку в профиле!", 403)
         try:
             import smart_memory
             smart_memory.auto_extract(mm, uid, text)
         except Exception:
             pass
 
-        resp = web.StreamResponse(
-            status=200,
-            reason="OK",
-            headers={
-                "Content-Type": "text/event-stream; charset=utf-8",
-                "Cache-Control": "no-cache",
-                "X-Accel-Buffering": "no",
-            },
-        )
+        resp = web.StreamResponse(status=200, reason="OK", headers={
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
         await resp.prepare(request)
 
         async def send_ev(obj):
@@ -1073,20 +1490,17 @@ def setup_routes(app, bot, mm):
                     system_prompt = app_main.get_toxic_prompt(uid)
                 except Exception:
                     system_prompt = "Ты — Добрый, токсичный и смешной ассистент. Отвечай кратко."
-
             try:
                 mm.ensure_active_topic(uid, first_text=text or "[фото]")
                 history = mm.get_topic_history(uid, limit=3)
             except Exception:
                 history = []
-
             try:
                 us = mm.get_user_settings(uid) or {}
                 if mm.is_premium(uid) and us.get("vip_mode"):
                     system_prompt += NL + NL + "=== VIP ЭКСПЕРТ РЕЖИМ ===" + NL + "Отвечай подробно, развёрнуто, без матов, как эксперт."
             except Exception:
                 pass
-
             try:
                 import smart_memory
                 mems = smart_memory.search_memories(mm, uid, text, top_k=4)
@@ -1094,7 +1508,6 @@ def setup_routes(app, bot, mm):
                     system_prompt += NL + NL + "=== ЧТО ТЫ ПОМНИШЬ ===" + NL + NL.join("• " + x for x in mems)
             except Exception:
                 pass
-
             try:
                 if getattr(app_main, "_needs_world_info", lambda _: False)(text):
                     wc = await app_main.get_context_for_query(text)
@@ -1104,7 +1517,6 @@ def setup_routes(app, bot, mm):
                     system_prompt += NL + NL + "=== АКТУАЛЬНЫЕ ДАННЫЕ ===" + NL + wc
             except Exception:
                 pass
-
             try:
                 from wiki import get_wiki_context
                 wk = await asyncio.wait_for(get_wiki_context(text, mm), timeout=0.7)
@@ -1112,7 +1524,6 @@ def setup_routes(app, bot, mm):
                     system_prompt += NL + NL + "=== ВИКИПЕДИЯ ===" + NL + wk
             except Exception:
                 pass
-
             if text:
                 try:
                     import ai_tools
@@ -1148,9 +1559,7 @@ def setup_routes(app, bot, mm):
                                 {"role": "system", "content": system_prompt},
                                 {"role": "user", "content": [
                                     {"type": "text", "text": text or "Опиши, что на фото."},
-                                    {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + b64_std}},
-                                ]},
-                            ]
+                                    {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + b64_std}}]}]
                             import llm_router as lr_mod
                             ans, prov = await lr_mod.router.chat(messages, max_tokens=800, vision=True)
                             full_answer = ans or ""
@@ -1164,7 +1573,6 @@ def setup_routes(app, bot, mm):
                 messages = [{"role": "system", "content": system_prompt}]
                 messages.extend(history)
                 messages.append({"role": "user", "content": text})
-
                 mt = 500 if len(text) < 180 else 900
                 pref = "gemini_fast"
                 try:
@@ -1193,48 +1601,53 @@ def setup_routes(app, bot, mm):
                 xp_gain = mm.maybe_add_xp(uid)
             except Exception:
                 xp_gain = 0
-
             meta_parts = [str(provider or "AI")]
             if xp_gain:
                 meta_parts.append(f"+{xp_gain} XP")
-            meta = " · ".join(meta_parts)
-            await send_ev({"type": "done", "meta": meta})
-
+            await send_ev({"type": "done", "meta": " · ".join(meta_parts)})
             try:
                 mm.add_topic_message(uid, "user", text or "[фото]")
                 mm.add_topic_message(uid, "assistant", full_answer)
                 mm.set_last_response(uid, text, full_answer)
             except Exception:
                 pass
-
         except Exception as e:
             await send_ev({"type": "error", "error": str(e)})
-
         try:
             await resp.write_eof()
         except Exception:
             pass
         return resp
 
+    # ========== ADMIN ==========
     async def api_admin_overview(request):
-        try:
-            body = await request.json() if request.can_read_body else {}
-        except Exception:
-            body = {}
-        user = _get_auth_user(request, body, bot)
-        if not user or int(user.get("id", 0)) != ADMIN_ID:
-            return web.json_response({"ok": False, "error": "forbidden"}, status=403)
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
         today = time.strftime("%Y-%m-%d")
         users = mm.memory
         users_total = len(users)
         vip_active = 0
+        active_today = 0
         requests_today = 0
+        total_refs = 0
+        banned = 0
+        muted = 0
+        mods = 0
         for uid_k, d in users.items():
             try:
                 if d.get("last_request_date") == today:
+                    active_today += 1
                     requests_today += int(d.get("daily_requests", 0) or 0)
                 if mm.is_premium(uid_k):
                     vip_active += 1
+                total_refs += int(d.get("referrals", 0) or 0)
+                if d.get("banned"):
+                    banned += 1
+                if mm.is_muted(uid_k):
+                    muted += 1
+                if d.get("moderator"):
+                    mods += 1
             except Exception:
                 pass
         try:
@@ -1247,23 +1660,16 @@ def setup_routes(app, bot, mm):
             default_limit = int(mm.get_setting("default_limit", 10) or 10)
         except Exception:
             pass
-        return web.json_response({
-            "ok": True,
-            "users_total": users_total,
-            "vip_active": vip_active,
-            "requests_today": requests_today,
-            "stats": stats,
-            "default_limit": default_limit,
-        })
+        return web.json_response({"ok": True,
+            "users_total": users_total, "vip_active": vip_active,
+            "active_today": active_today, "requests_today": requests_today,
+            "total_referrals": total_refs, "banned": banned, "muted": muted, "mods": mods,
+            "stats": stats, "default_limit": default_limit})
 
     async def api_admin_user(request):
-        try:
-            body = await request.json() if request.can_read_body else {}
-        except Exception:
-            body = {}
-        user = _get_auth_user(request, body, bot)
-        if not user or int(user.get("id", 0)) != ADMIN_ID:
-            return web.json_response({"ok": False, "error": "forbidden"}, status=403)
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
         q = str(body.get("query", "")).strip()
         uid = None
         if q.isdigit():
@@ -1277,6 +1683,11 @@ def setup_routes(app, bot, mm):
         if not uid or uid not in mm.memory:
             return web.json_response({"ok": True, "user": None})
         u = mm.memory[uid]
+        topics = 0
+        try:
+            topics = len(mm.get_topics(uid) or [])
+        except Exception:
+            pass
         data = {
             "uid": uid,
             "name": u.get("name") or u.get("username") or f"ID {uid}",
@@ -1284,17 +1695,15 @@ def setup_routes(app, bot, mm):
             "vip": bool(mm.is_premium(uid)),
             "banned": bool(u.get("banned")),
             "muted": bool(mm.is_muted(uid)),
+            "topics": topics,
+            "referrals": int(u.get("referrals", 0) or 0),
         }
         return web.json_response({"ok": True, "user": data})
 
     async def api_admin_user_action(request):
-        try:
-            body = await request.json() if request.can_read_body else {}
-        except Exception:
-            body = {}
-        user = _get_auth_user(request, body, bot)
-        if not user or int(user.get("id", 0)) != ADMIN_ID:
-            return web.json_response({"ok": False, "error": "forbidden"}, status=403)
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
         uid = int(body.get("uid", 0) or 0)
         action = str(body.get("action", ""))
         value = body.get("value", 0)
@@ -1312,6 +1721,12 @@ def setup_routes(app, bot, mm):
             elif action == "reset":
                 mm.reset_limits(uid)
                 msg_out = "Лимиты сброшены"
+            elif action == "resetxp":
+                mm.reset_xp(uid)
+                msg_out = "XP сброшен"
+            elif action == "mute":
+                mm.mute_user(uid, int(value or 60))
+                msg_out = f"Мут {value} мин"
             elif action == "ban":
                 if mm.is_banned(uid):
                     mm.unban_user(uid)
@@ -1319,25 +1734,74 @@ def setup_routes(app, bot, mm):
                 else:
                     mm.ban_user(uid, "по решению админа")
                     msg_out = "Забанен"
+            elif action == "del":
+                mm.delete_user(uid)
+                msg_out = "Удалён из базы"
             else:
-                return web.json_response({"ok": False, "error": "unknown action"}, status=400)
+                return _err("unknown action")
             mm.admin_log(f"MiniApp admin: {action} {uid}")
         except Exception as e:
-            return web.json_response({"ok": False, "error": str(e)}, status=500)
+            return _err(str(e), 500)
         return web.json_response({"ok": True, "message": msg_out})
 
-    async def api_admin_broadcast(request):
+    async def api_admin_promos(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
         try:
-            body = await request.json() if request.can_read_body else {}
-        except Exception:
-            body = {}
-        user = _get_auth_user(request, body, bot)
-        if not user or int(user.get("id", 0)) != ADMIN_ID:
-            return web.json_response({"ok": False, "error": "forbidden"}, status=403)
+            promos = mm.get_promos() or {}
+            items = []
+            for code, it in promos.items():
+                items.append({"code": code, "type": it.get("type", "vip"),
+                              "value": it.get("value", 0),
+                              "uses_left": it.get("uses_left", 0),
+                              "total_uses": it.get("total_uses", 0)})
+            return web.json_response({"ok": True, "promos": items})
+        except Exception as e:
+            return _err(str(e), 500)
+
+    async def api_admin_promo_add(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        code = str(body.get("code", "")).strip().upper()
+        ptype = str(body.get("type", "vip"))
+        value = int(body.get("value", 0) or 0)
+        uses = int(body.get("uses", 0) or 0)
+        channel = body.get("channel")
+        if not code or ptype not in ("vip", "req") or value <= 0 or uses <= 0:
+            return _err("Проверь поля")
+        try:
+            ok = mm.add_promo(code, ptype, value, uses, channel=channel)
+        except Exception as e:
+            return _err(str(e), 500)
+        if not ok:
+            return _err("Код уже существует")
+        mm.admin_log(f"Создан промокод {code}")
+        return web.json_response({"ok": True})
+
+    async def api_admin_promo_del(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        code = str(body.get("code", "")).strip().upper()
+        try:
+            ok = mm.delete_promo(code)
+        except Exception as e:
+            return _err(str(e), 500)
+        if ok:
+            mm.admin_log(f"Удалён промокод {code}")
+        return web.json_response({"ok": True})
+
+    async def api_admin_broadcast(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
         text = str(body.get("text", "")).strip()
         seg = str(body.get("seg", "all"))
         if not text:
-            return web.json_response({"ok": False, "error": "пустой текст"}, status=400)
+            return _err("пустой текст")
+        today = time.strftime("%Y-%m-%d")
         targets = []
         for uid_k, d in list(mm.memory.items()):
             if uid_k == ADMIN_ID:
@@ -1347,11 +1811,15 @@ def setup_routes(app, bot, mm):
                     continue
                 if seg == "vip" and not mm.is_premium(uid_k):
                     continue
+                if seg == "active" and d.get("last_request_date") != today:
+                    continue
+                if seg == "sleep" and d.get("last_request_date") == today:
+                    continue
                 targets.append(uid_k)
             except Exception:
                 pass
         ok = 0
-        for t_uid in targets[:150]:
+        for t_uid in targets[:200]:
             try:
                 await bot.send_message(t_uid, text, parse_mode="HTML")
                 ok += 1
@@ -1361,32 +1829,373 @@ def setup_routes(app, bot, mm):
         mm.admin_log(f"MiniApp рассылка ({seg}): {ok}/{len(targets)}")
         return web.json_response({"ok": True, "sent": ok, "total": len(targets)})
 
-    async def api_admin_set_limit(request):
+    async def api_admin_moderation(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        today = time.strftime("%Y-%m-%d")
+        banned = []
+        muted = []
+        online = []
+        for uid_k, d in mm.memory.items():
+            try:
+                if d.get("banned"):
+                    banned.append({"uid": uid_k, "reason": d.get("ban_reason", "")})
+                if mm.is_muted(uid_k):
+                    muted.append({"uid": uid_k, "until": d.get("muted_until", "")})
+                if d.get("last_request_date") == today:
+                    online.append(uid_k)
+            except Exception:
+                pass
+        reports = []
         try:
-            body = await request.json() if request.can_read_body else {}
+            reports = mm.get_reports(20) or []
         except Exception:
-            body = {}
-        user = _get_auth_user(request, body, bot)
-        if not user or int(user.get("id", 0)) != ADMIN_ID:
-            return web.json_response({"ok": False, "error": "forbidden"}, status=403)
+            reports = []
+        return web.json_response({"ok": True, "banned": banned[:50], "muted": muted[:50], "online": online[:60], "reports": reports[:20]})
+
+    async def api_admin_mods(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        try:
+            mods = mm.list_moderators() or []
+        except Exception:
+            mods = [uid_k for uid_k, d in mm.memory.items() if d.get("moderator")]
+        return web.json_response({"ok": True, "mods": list(mods)})
+
+    async def api_admin_mod_add(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        uid = int(body.get("uid", 0) or 0)
+        if not uid:
+            return _err("Введи ID")
+        try:
+            mm.set_moderator(uid, True)
+            mm.admin_log(f"Добавлен модер {uid}")
+        except Exception as e:
+            return _err(str(e), 500)
+        return web.json_response({"ok": True})
+
+    async def api_admin_mod_del(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        uid = int(body.get("uid", 0) or 0)
+        try:
+            mm.set_moderator(uid, False)
+            mm.admin_log(f"Убран модер {uid}")
+        except Exception as e:
+            return _err(str(e), 500)
+        return web.json_response({"ok": True})
+
+    async def api_admin_ai_settings(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        try:
+            import llm_router as lr_mod
+            model = lr_mod.router.models.get("gemini", ["gemini-3.5-flash-lite"])
+            if isinstance(model, list):
+                model = model[0]
+        except Exception:
+            model = "gemini-3.5-flash-lite"
+        prompt = ""
+        limit = 10
+        try:
+            prompt = mm.get_setting("system_prompt") or ""
+            limit = int(mm.get_setting("default_limit", 10) or 10)
+        except Exception:
+            pass
+        return web.json_response({"ok": True, "model": model, "prompt": prompt, "limit": limit})
+
+    async def api_admin_ai_set_model(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        m = str(body.get("model", "")).strip()
+        if not m:
+            return _err("Введи модель")
+        try:
+            import llm_router as lr_mod
+            lr_mod.router.models["gemini"] = [m]
+            mm.set_setting("model_override", m)
+            mm.admin_log(f"Модель изменена на {m}")
+        except Exception as e:
+            return _err(str(e), 500)
+        return web.json_response({"ok": True})
+
+    async def api_admin_ai_set_limit(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
         try:
             val = int(body.get("value", 10))
             if val < 1 or val > 1000:
                 raise ValueError()
         except Exception:
-            return web.json_response({"ok": False, "error": "число 1..1000"}, status=400)
-        mm.set_setting("default_limit", val)
-        mm.admin_log(f"Лимит по умолчанию: {val}")
+            return _err("число 1..1000")
+        try:
+            mm.set_setting("default_limit", val)
+            mm.admin_log(f"Лимит по умолчанию: {val}")
+        except Exception as e:
+            return _err(str(e), 500)
         return web.json_response({"ok": True})
 
-    async def api_admin_logs(request):
+    async def api_admin_ai_set_prompt(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        text = str(body.get("text", "")).strip()
+        if not text:
+            return _err("Пусто")
         try:
-            body = await request.json() if request.can_read_body else {}
+            mm.set_setting("system_prompt", text)
+            mm.admin_log("Изменён системный промпт")
+        except Exception as e:
+            return _err(str(e), 500)
+        return web.json_response({"ok": True})
+
+    async def api_admin_ai_reset_prompt(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        try:
+            mm.set_setting("system_prompt", "")
+            mm.admin_log("Сброшен системный промпт")
+        except Exception as e:
+            return _err(str(e), 500)
+        return web.json_response({"ok": True})
+
+    async def api_admin_diag_llm(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        try:
+            import llm_router as lr_mod
+            t0 = time.time()
+            text, prov = await lr_mod.router.chat(
+                [{"role": "user", "content": "Ответь одним словом: OK"}],
+                max_tokens=50)
+            ms = int((time.time() - t0) * 1000)
+            return web.json_response({"ok": True, "provider": prov, "ms": ms, "text": (text or "")[:200]})
+        except Exception as e:
+            return _err(str(e), 500)
+
+    async def api_admin_diag_reset(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        try:
+            import llm_router as lr_mod
+            for k in list(lr_mod.router.cooldown_until.keys()):
+                lr_mod.router.cooldown_until[k] = 0
+                lr_mod.router.fail_count[k] = 0
+            lr_mod.router.model_cooldown.clear()
+        except Exception as e:
+            return _err(str(e), 500)
+        return web.json_response({"ok": True})
+
+    async def api_admin_diag_db(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        redis_ok = False
+        try:
+            if getattr(mm, "redis", None) is not None:
+                mm.redis.set("miniapp_diag", "ping", ex=60)
+                v = mm.redis.get("miniapp_diag")
+                redis_ok = v in ("ping", b"ping")
         except Exception:
-            body = {}
-        user = _get_auth_user(request, body, bot)
-        if not user or int(user.get("id", 0)) != ADMIN_ID:
-            return web.json_response({"ok": False, "error": "forbidden"}, status=403)
+            redis_ok = False
+        return web.json_response({"ok": True, "redis": redis_ok})
+
+    async def api_admin_backups(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        try:
+            items = mm.list_backups()[:20]
+        except Exception:
+            items = []
+        return web.json_response({"ok": True, "backups": items})
+
+    async def api_admin_backup_create(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        try:
+            ts = mm.create_backup()
+            mm.admin_log(f"Создан бэкап {ts}")
+        except Exception as e:
+            return _err(str(e), 500)
+        return web.json_response({"ok": True, "ts": ts})
+
+    async def api_admin_backup_restore(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        ts = str(body.get("ts", "")).strip()
+        if not ts:
+            return _err("Введи ts")
+        try:
+            ok = mm.restore_backup(ts)
+        except Exception as e:
+            return _err(str(e), 500)
+        if not ok:
+            return _err("Бэкап не найден")
+        mm.admin_log(f"Восстановлен бэкап {ts}")
+        return web.json_response({"ok": True})
+
+    async def api_admin_stopwords(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        try:
+            words = mm.get_stopwords() or []
+        except Exception:
+            words = []
+        return web.json_response({"ok": True, "words": list(words)})
+
+    async def api_admin_stopword_add(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        w = str(body.get("word", "")).strip()
+        if not w:
+            return _err("Введи слово")
+        try:
+            ok = mm.add_stopword(w)
+        except Exception as e:
+            return _err(str(e), 500)
+        return web.json_response({"ok": True, "added": bool(ok)})
+
+    async def api_admin_stopword_del(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        w = str(body.get("word", "")).strip()
+        try:
+            ok = mm.remove_stopword(w)
+        except Exception as e:
+            return _err(str(e), 500)
+        return web.json_response({"ok": True, "removed": bool(ok)})
+
+    async def api_admin_economy(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        try:
+            e = mm.get_economy() or {}
+        except Exception:
+            e = {}
+        return web.json_response({"ok": True, "economy": e})
+
+    async def api_admin_economy_set(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        key = str(body.get("key", ""))
+        val = body.get("value")
+        if key not in ("discount", "discount_until", "partner_percent", "req_price"):
+            return _err("unknown key")
+        try:
+            mm.set_economy(key, val)
+            mm.admin_log(f"Экономика {key}={val}")
+        except Exception as e:
+            return _err(str(e), 500)
+        return web.json_response({"ok": True})
+
+    async def api_admin_content(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        content = {}
+        try:
+            b = mm.get_banner() or {}
+            content["banner_url"] = b.get("url", "")
+            content["banner_text"] = b.get("text", "")
+            q = mm.get_daily_quote() or {}
+            content["quote_text"] = q.get("text", "")
+            content["quote_hour"] = q.get("hour", 10)
+        except Exception:
+            pass
+        return web.json_response({"ok": True, "content": content})
+
+    async def api_admin_banner_set(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        url = str(body.get("url", "")).strip()
+        text = str(body.get("text", "")).strip()
+        try:
+            mm.set_banner(url, text)
+            mm.admin_log("Изменён баннер")
+        except Exception as e:
+            return _err(str(e), 500)
+        return web.json_response({"ok": True})
+
+    async def api_admin_quote_set(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        text = str(body.get("text", "")).strip()
+        hour = int(body.get("hour", 10) or 10)
+        if not text:
+            return _err("Введи текст")
+        try:
+            mm.set_daily_quote(text, hour)
+            mm.admin_log("Изменена цитата дня")
+        except Exception as e:
+            return _err(str(e), 500)
+        return web.json_response({"ok": True})
+
+    async def api_admin_reports(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        funnel = {}
+        retention = {}
+        hours = {}
+        vip_grants = 0
+        try:
+            funnel = mm.get_funnel() or {}
+        except Exception:
+            pass
+        try:
+            retention = mm.get_retention() or {}
+        except Exception:
+            pass
+        try:
+            hours = mm.get_hourly_activity() or {}
+        except Exception:
+            pass
+        try:
+            vip_grants = int(mm.get_vip_grants() or 0)
+        except Exception:
+            pass
+        return web.json_response({"ok": True,
+            "funnel": funnel, "retention": retention,
+            "hours": hours, "vip_grants": vip_grants})
+
+    async def api_admin_action_log(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        logs = []
+        try:
+            items = mm.get_admin_log(50) or []
+            for it in items:
+                logs.append({"ts": time.strftime("%d.%m %H:%M", time.localtime(it.get("ts", 0))), "text": it.get("text", "")})
+        except Exception:
+            pass
+        return web.json_response({"ok": True, "logs": logs})
+
+    async def api_admin_logs(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
         try:
             with open("bot.log", "r", encoding="utf-8", errors="ignore") as f:
                 lines = f.readlines()[-80:]
@@ -1399,18 +2208,54 @@ def setup_routes(app, bot, mm):
     app.router.add_get("/api/miniapp/profile", api_profile)
     app.router.add_post("/api/miniapp/settings", api_settings)
     app.router.add_post("/api/miniapp/toggle_voice", api_toggle_voice)
+    app.router.add_post("/api/miniapp/toggle_vipmode", api_toggle_vipmode)
     app.router.add_post("/api/miniapp/clear_topic", api_clear_topic)
     app.router.add_post("/api/miniapp/spin", api_spin)
+    app.router.add_post("/api/miniapp/my_images", api_my_images)
+    app.router.add_post("/api/miniapp/topics", api_topics)
+    app.router.add_post("/api/miniapp/topic_switch", api_topic_switch)
+    app.router.add_post("/api/miniapp/topic_del", api_topic_del)
+    app.router.add_post("/api/miniapp/topic_new", api_topic_new)
     app.router.add_post("/api/miniapp/generate_image", api_generate_image)
     app.router.add_post("/api/miniapp/edit_photo", api_edit_photo)
     app.router.add_post("/api/miniapp/chat_stream", api_chat_stream)
+
+    # admin
     app.router.add_post("/api/miniapp/admin/overview", api_admin_overview)
     app.router.add_post("/api/miniapp/admin/user", api_admin_user)
     app.router.add_post("/api/miniapp/admin/user_action", api_admin_user_action)
+    app.router.add_post("/api/miniapp/admin/promos", api_admin_promos)
+    app.router.add_post("/api/miniapp/admin/promo_add", api_admin_promo_add)
+    app.router.add_post("/api/miniapp/admin/promo_del", api_admin_promo_del)
     app.router.add_post("/api/miniapp/admin/broadcast", api_admin_broadcast)
-    app.router.add_post("/api/miniapp/admin/set_limit", api_admin_set_limit)
+    app.router.add_post("/api/miniapp/admin/moderation", api_admin_moderation)
+    app.router.add_post("/api/miniapp/admin/mods", api_admin_mods)
+    app.router.add_post("/api/miniapp/admin/mod_add", api_admin_mod_add)
+    app.router.add_post("/api/miniapp/admin/mod_del", api_admin_mod_del)
+    app.router.add_post("/api/miniapp/admin/ai_settings", api_admin_ai_settings)
+    app.router.add_post("/api/miniapp/admin/ai_set_model", api_admin_ai_set_model)
+    app.router.add_post("/api/miniapp/admin/ai_set_limit", api_admin_ai_set_limit)
+    app.router.add_post("/api/miniapp/admin/ai_set_prompt", api_admin_ai_set_prompt)
+    app.router.add_post("/api/miniapp/admin/ai_reset_prompt", api_admin_ai_reset_prompt)
+    app.router.add_post("/api/miniapp/admin/diag_llm", api_admin_diag_llm)
+    app.router.add_post("/api/miniapp/admin/diag_reset", api_admin_diag_reset)
+    app.router.add_post("/api/miniapp/admin/diag_db", api_admin_diag_db)
+    app.router.add_post("/api/miniapp/admin/backups", api_admin_backups)
+    app.router.add_post("/api/miniapp/admin/backup_create", api_admin_backup_create)
+    app.router.add_post("/api/miniapp/admin/backup_restore", api_admin_backup_restore)
+    app.router.add_post("/api/miniapp/admin/stopwords", api_admin_stopwords)
+    app.router.add_post("/api/miniapp/admin/stopword_add", api_admin_stopword_add)
+    app.router.add_post("/api/miniapp/admin/stopword_del", api_admin_stopword_del)
+    app.router.add_post("/api/miniapp/admin/economy", api_admin_economy)
+    app.router.add_post("/api/miniapp/admin/economy_set", api_admin_economy_set)
+    app.router.add_post("/api/miniapp/admin/content", api_admin_content)
+    app.router.add_post("/api/miniapp/admin/banner_set", api_admin_banner_set)
+    app.router.add_post("/api/miniapp/admin/quote_set", api_admin_quote_set)
+    app.router.add_post("/api/miniapp/admin/reports", api_admin_reports)
+    app.router.add_post("/api/miniapp/admin/action_log", api_admin_action_log)
     app.router.add_post("/api/miniapp/admin/logs", api_admin_logs)
-    logger.info("✅ Full Mini App routes registered")
+
+    logger.info("✅ Full Mini App routes registered (user + admin)")
 
 
 def register_miniapp(dp, bot, mm):
@@ -1421,8 +2266,8 @@ def register_miniapp(dp, bot, mm):
             [InlineKeyboardButton(text="🚀 Открыть Mini App", web_app=WebAppInfo(url=url))]
         ])
         await message.answer(
-            "📱 <b>Добрый · Mini App</b>" + NL +
-            "<blockquote>Чат, картинки, фото-редактор, профиль, настройки и админка в одном окне.</blockquote>",
+            "📱 <b>Добрый · Mini App 3.3</b>" + NL +
+            "<blockquote>Чат, картинки, фото-редактор, профиль, темы, настройки и полная админка в одном окне.</blockquote>",
             reply_markup=kb,
             parse_mode="HTML"
         )
