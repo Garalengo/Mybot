@@ -67,6 +67,19 @@ def get_level_progress(xp: int):
     return level, progress, need_step, need_next, pct
 
 
+def _get_bot_token(bot) -> str:
+    tok = getattr(bot, "token", None)
+    if tok is not None:
+        try:
+            if hasattr(tok, "get_secret_value"):
+                tok = tok.get_secret_value()
+        except Exception:
+            pass
+        if tok and "***" not in str(tok):
+            return str(tok)
+    return os.getenv("TELEGRAM_BOT_TOKEN", "")
+
+
 def validate_init_data(init_data: str, bot_token: str):
     if not init_data or not bot_token:
         return None
@@ -80,9 +93,11 @@ def validate_init_data(init_data: str, bot_token: str):
         secret_key = hmac.new(b"WebAppData", bot_token.encode("utf-8"), hashlib.sha256).digest()
         calc_hash = hmac.new(secret_key, data_check_string.encode("utf-8"), hashlib.sha256).hexdigest()
         if not hmac.compare_digest(calc_hash, recv_hash):
+            logger.warning("MiniApp initData hash mismatch")
             return None
         auth_date = int(data.get("auth_date", "0") or 0)
         if auth_date and time.time() - auth_date > 86400 * 2:
+            logger.warning("MiniApp initData expired")
             return None
         user_raw = data.get("user")
         if not user_raw:
@@ -103,7 +118,7 @@ def _extract_init_data(request, body=None):
 
 
 def _get_auth_user(request, body, bot):
-    token = getattr(bot, "token", None) or os.getenv("TELEGRAM_BOT_TOKEN", "")
+    token = _get_bot_token(bot)
     init_data = _extract_init_data(request, body)
     return validate_init_data(init_data, token)
 
@@ -180,11 +195,12 @@ def _build_profile(mm, uid, user_obj):
     }
 
 
-HTML_PAGE = """<!DOCTYPE html>
+HTML_PAGE = r"""<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="icon" href="data:,">
 <title>Добрый · Mini App</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
@@ -217,7 +233,7 @@ HTML_PAGE = """<!DOCTYPE html>
   .brand { font-weight: 800; font-size: 15px; display: flex; align-items: center; gap: 8px; }
   .brand span { color: var(--accent2); }
   .pill { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: rgba(124,77,255,.2); border: 1px solid rgba(124,77,255,.4); color: #d8b4fe; }
-  .content { flex: 1; overflow-y: auto; padding: 12px 12px 78px; }
+  .content { flex: 1; overflow-y: auto; padding: 12px 12px 132px; }
   .tab-page { display: none; max-width: 520px; margin: 0 auto; }
   .tab-page.active { display: block; }
   .card {
@@ -265,7 +281,6 @@ HTML_PAGE = """<!DOCTYPE html>
     padding: 8px 10px; display: flex; gap: 8px; align-items: flex-end; z-index: 20;
   }
   .chat-input-bar textarea { min-height: 40px; max-height: 110px; padding: 9px 11px; border-radius: 14px; }
-  .file-chip { font-size: 11px; color: #d8b4fe; padding: 4px 8px; background: rgba(124,77,255,.18); border-radius: 8px; display: inline-block; margin-bottom: 6px; }
   .bottom-nav {
     position: fixed; bottom: 0; left: 0; right: 0; height: 64px;
     background: rgba(13,13,21,.97); border-top: 1px solid rgba(255,255,255,.08);
@@ -279,12 +294,13 @@ HTML_PAGE = """<!DOCTYPE html>
   .nav-btn .ico { font-size: 19px; }
   .nav-btn.active { color: #c4b5fd; background: rgba(124,77,255,.1); }
   .toast {
-    position: fixed; left: 50%; bottom: 132px; transform: translateX(-50%) translateY(80px);
+    display: none;
+    position: fixed; left: 50%; bottom: 136px; transform: translateX(-50%);
     background: #1f1f33; color: #fff; padding: 10px 15px; border-radius: 13px;
     font-size: 12px; font-weight: 600; border: 1px solid rgba(255,255,255,.14);
-    transition: transform .22s; z-index: 99; max-width: 90%; text-align: center;
+    z-index: 99; max-width: 90%; text-align: center;
   }
-  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast.show { display: block; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
   .chip {
     font-size: 11px; padding: 5px 9px; border-radius: 999px;
@@ -310,7 +326,6 @@ HTML_PAGE = """<!DOCTYPE html>
 
 <div class="content" id="content">
 
-  <!-- ЧАТ -->
   <div class="tab-page active" id="page-chat">
     <div class="chips">
       <div class="chip" onclick="quickAsk('Погода в Минске')">🌤 Погода</div>
@@ -321,7 +336,6 @@ HTML_PAGE = """<!DOCTYPE html>
     <div class="chat-list" id="chat-list"></div>
   </div>
 
-  <!-- КАРТИНКИ -->
   <div class="tab-page" id="page-pics">
     <div class="card">
       <div class="card-title">🎨 Нарисовать картинку</div>
@@ -340,26 +354,20 @@ HTML_PAGE = """<!DOCTYPE html>
     </div>
   </div>
 
-  <!-- ПРОФИЛЬ -->
   <div class="tab-page" id="page-profile">
-    <div id="profile-root"></div>
+    <div id="profile-root"><div class="card muted">Загрузка профиля…</div></div>
   </div>
 
-  <!-- НАСТРОЙКИ -->
   <div class="tab-page" id="page-settings">
-    <div id="settings-root"></div>
+    <div id="settings-root"><div class="card muted">Загрузка настроек…</div></div>
   </div>
 
-  <!-- АДМИНКА -->
   <div class="tab-page" id="page-admin">
-    <div id="admin-root">
-      <div class="card"><div class="muted">Доступно только создателю.</div></div>
-    </div>
+    <div id="admin-root"><div class="card muted">Доступно только создателю.</div></div>
   </div>
 
 </div>
 
-<!-- Панель ввода для чата -->
 <div class="chat-input-bar" id="chat-bar">
   <input type="file" id="chat-photo" accept="image/*" style="display:none" onchange="onChatPhoto(event)">
   <button class="sm" onclick="document.getElementById('chat-photo').click()">📷</button>
@@ -378,21 +386,22 @@ HTML_PAGE = """<!DOCTYPE html>
 <div class="toast" id="toast"></div>
 
 <script>
-const tg = window.Telegram?.WebApp;
+const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 try { if (tg) { tg.ready(); tg.expand(); } } catch (e) {}
-const initData = tg?.initData || "";
+let initData = "";
 let currentProfile = null;
 let chatPhotoB64 = null;
 let chatPhotoMime = "image/jpeg";
 
 function toast(msg) {
   const el = document.getElementById("toast");
+  if (!el) return;
   el.textContent = msg;
   el.classList.add("show");
   setTimeout(() => el.classList.remove("show"), 2400);
 }
 function esc(s) {
-  return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
 function mdLite(s) {
   let t = esc(s);
@@ -418,23 +427,23 @@ function switchTab(name) {
   document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
   const page = document.getElementById("page-" + name);
   if (page) page.classList.add("active");
-  const btn = document.querySelector(`.nav-btn[data-tab="${name}"]`);
+  const btn = document.querySelector('.nav-btn[data-tab="' + name + '"]');
   if (btn) btn.classList.add("active");
-  document.getElementById("chat-bar").style.display = (name === "chat") ? "flex" : "none";
+  const bar = document.getElementById("chat-bar");
+  if (bar) bar.style.display = (name === "chat") ? "flex" : "none";
   if (name === "profile") loadProfile();
   if (name === "settings") renderSettings();
   if (name === "admin") loadAdmin();
 }
 
-/* ================= CHAT ================= */
-function appendMsg(role, text, meta = "", imageB64 = null) {
+function appendMsg(role, text, meta, imageB64) {
   const list = document.getElementById("chat-list");
   const div = document.createElement("div");
   div.className = "msg " + role;
-  let html = mdLite(text || "");
-  if (imageB64) html += `<img src="data:image/jpeg;base64,${imageB64}">`;
-  if (meta) html += `<div class="msg-meta">${esc(meta)}</div>`;
-  div.innerHTML = html;
+  let h = mdLite(text || "");
+  if (imageB64) h += '<img src="data:image/jpeg;base64,' + imageB64 + '">';
+  if (meta) h += '<div class="msg-meta">' + esc(meta) + '</div>';
+  div.innerHTML = h;
   list.appendChild(div);
   const c = document.getElementById("content");
   c.scrollTop = c.scrollHeight;
@@ -446,13 +455,12 @@ function quickAsk(t) {
   sendChat();
 }
 function onChatPhoto(e) {
-  const f = e.target.files[0];
+  const f = e.target.files && e.target.files[0];
   if (!f) return;
   const reader = new FileReader();
   reader.onload = () => {
     const res = String(reader.result || "");
-    const b64 = res.split(",")[1] || "";
-    chatPhotoB64 = b64;
+    chatPhotoB64 = res.split(",")[1] || "";
     chatPhotoMime = f.type || "image/jpeg";
     toast("📷 Фото прикреплено");
   };
@@ -515,17 +523,16 @@ async function sendChat() {
       }
     }
     let htmlOut = mdLite(full || "…");
-    if (imageOut) htmlOut += `<img src="data:image/jpeg;base64,${imageOut}">`;
-    if (meta) htmlOut += `<div class="msg-meta">${esc(meta)}</div>`;
+    if (imageOut) htmlOut += '<img src="data:image/jpeg;base64,' + imageOut + '">';
+    if (meta) htmlOut += '<div class="msg-meta">' + esc(meta) + '</div>';
     botDiv.innerHTML = htmlOut;
     const c = document.getElementById("content");
     c.scrollTop = c.scrollHeight;
   } catch (e) {
-    botDiv.innerHTML = `<span class="err-txt">Ошибка: ${esc(e.message)}</span>`;
+    botDiv.innerHTML = '<span class="err-txt">Ошибка: ' + esc(e.message) + '</span>';
   }
 }
 
-/* ================= PICS ================= */
 async function genPicture() {
   const prompt = (document.getElementById("pic-prompt").value || "").trim();
   if (!prompt) return toast("Напиши промпт");
@@ -535,17 +542,17 @@ async function genPicture() {
   out.innerHTML = "";
   try {
     const r = await api("/api/miniapp/generate_image", { prompt });
-    st.textContent = `✨ ${r.provider} · ⏱ ${r.elapsed.toFixed(1)}с`;
-    out.innerHTML = `<img style="width:100%;border-radius:14px" src="data:image/jpeg;base64,${r.image_b64}">`;
+    st.textContent = "✨ " + r.provider + " · ⏱ " + Number(r.elapsed || 0).toFixed(1) + "с";
+    out.innerHTML = '<img style="width:100%;border-radius:14px" src="data:image/jpeg;base64,' + r.image_b64 + '">';
   } catch (e) {
     st.textContent = "";
-    out.innerHTML = `<div class="err-txt">Ошибка: ${esc(e.message)}</div>`;
+    out.innerHTML = '<div class="err-txt">Ошибка: ' + esc(e.message) + '</div>';
   }
 }
 
 let editFileB64 = null;
 function onEditFile(e) {
-  const f = e.target.files[0];
+  const f = e.target.files && e.target.files[0];
   if (!f) return;
   const reader = new FileReader();
   reader.onload = () => {
@@ -565,53 +572,41 @@ async function editPhoto() {
   out.innerHTML = "";
   try {
     const r = await api("/api/miniapp/edit_photo", { image_b64: editFileB64, instruction });
-    st.textContent = `✨ ${r.provider} · ⏱ ${r.elapsed.toFixed(1)}с`;
-    out.innerHTML = `<img style="width:100%;border-radius:14px" src="data:image/jpeg;base64,${r.image_b64}">`;
+    st.textContent = "✨ " + r.provider + " · ⏱ " + Number(r.elapsed || 0).toFixed(1) + "с";
+    out.innerHTML = '<img style="width:100%;border-radius:14px" src="data:image/jpeg;base64,' + r.image_b64 + '">';
   } catch (e) {
     st.textContent = "";
-    out.innerHTML = `<div class="err-txt">Ошибка: ${esc(e.message)}</div>`;
+    out.innerHTML = '<div class="err-txt">Ошибка: ' + esc(e.message) + '</div>';
   }
 }
 
-/* ================= PROFILE ================= */
 function renderProfile(p) {
   const root = document.getElementById("profile-root");
   const initial = (p.name || "Д").charAt(0).toUpperCase();
-  root.innerHTML = `
-    <div class="card flex" style="align-items:center;gap:12px">
-      <div style="width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#7c4dff,#a855f7);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;flex:0 0 52px">${esc(initial)}</div>
-      <div style="flex:1;min-width:0">
-        <div style="font-weight:800;font-size:16px">${esc(p.name)}</div>
-        <div class="muted">${p.username ? "@" + esc(p.username) : "ID " + p.uid}</div>
-        <div class="pill" style="margin-top:5px">${p.vip ? "💎 VIP" + (p.premium_until ? " до " + esc(p.premium_until) : "") : "🎫 Free"}</div>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-title">Ранг и XP</div>
-      <div style="font-size:18px;font-weight:800">${esc(p.rank)}</div>
-      <div class="bar-wrap"><div class="bar-fill" style="width:${p.xp_pct}%"></div></div>
-      <div class="row"><span>Ур. ${p.level} · ${p.xp_prog}/${p.xp_need} XP</span><span>до ${p.level + 1}: ${p.xp_next} XP</span></div>
-    </div>
-
-    <div class="card">
-      <div class="card-title">Активность</div>
-      <div class="grid2">
-        <div class="stat"><div class="stat-label">Осталось ⚡</div><div class="stat-val">${p.requests_total}</div><div class="stat-sub">дн: ${p.requests_daily} · доп: ${p.requests_extra}</div></div>
-        <div class="stat"><div class="stat-label">Сегодня</div><div class="stat-val">${p.used_today}/${p.limit_val}</div><div class="stat-sub">запросов</div></div>
-        <div class="stat"><div class="stat-label">Стрик</div><div class="stat-val">${p.streak} 🔥</div><div class="stat-sub">дней подряд</div></div>
-        <div class="stat"><div class="stat-label">Рефералы</div><div class="stat-val">${p.referrals} 👥</div><div class="stat-sub">+${p.referrals * 5}/день</div></div>
-        <div class="stat"><div class="stat-label">Ачивки</div><div class="stat-val">${p.achievements}/6 🎖</div><div class="stat-sub">открыто</div></div>
-        <div class="stat"><div class="stat-label">Рулетка</div><div class="stat-val">${p.bonus_requests} 🎁</div><div class="stat-sub">бонус</div></div>
-      </div>
-      <button class="primary" style="width:100%;margin-top:10px" onclick="spinWheel()">🎰 Крутить рулетку</button>
-    </div>
-
-    <div class="card">
-      <div class="card-title">Реф-ссылка</div>
-      <div class="muted" style="word-break:break-all">${esc(p.ref_link)}</div>
-    </div>
-  `;
+  root.innerHTML =
+    '<div class="card flex" style="align-items:center;gap:12px">' +
+      '<div style="width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#7c4dff,#a855f7);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;flex:0 0 52px">' + esc(initial) + '</div>' +
+      '<div style="flex:1;min-width:0">' +
+        '<div style="font-weight:800;font-size:16px">' + esc(p.name) + '</div>' +
+        '<div class="muted">' + (p.username ? "@" + esc(p.username) : "ID " + p.uid) + '</div>' +
+        '<div class="pill" style="margin-top:5px">' + (p.vip ? "💎 VIP" + (p.premium_until ? " до " + esc(p.premium_until) : "") : "🎫 Free") + '</div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="card"><div class="card-title">Ранг и XP</div>' +
+      '<div style="font-size:18px;font-weight:800">' + esc(p.rank) + '</div>' +
+      '<div class="bar-wrap"><div class="bar-fill" style="width:' + p.xp_pct + '%"></div></div>' +
+      '<div class="row"><span>Ур. ' + p.level + ' · ' + p.xp_prog + '/' + p.xp_need + ' XP</span><span>до ' + (p.level + 1) + ': ' + p.xp_next + ' XP</span></div>' +
+    '</div>' +
+    '<div class="card"><div class="card-title">Активность</div><div class="grid2">' +
+      '<div class="stat"><div class="stat-label">Осталось ⚡</div><div class="stat-val">' + p.requests_total + '</div><div class="stat-sub">дн: ' + p.requests_daily + ' · доп: ' + p.requests_extra + '</div></div>' +
+      '<div class="stat"><div class="stat-label">Сегодня</div><div class="stat-val">' + p.used_today + '/' + p.limit_val + '</div><div class="stat-sub">запросов</div></div>' +
+      '<div class="stat"><div class="stat-label">Стрик</div><div class="stat-val">' + p.streak + ' 🔥</div><div class="stat-sub">дней подряд</div></div>' +
+      '<div class="stat"><div class="stat-label">Рефералы</div><div class="stat-val">' + p.referrals + ' 👥</div><div class="stat-sub">+' + (p.referrals * 5) + '/день</div></div>' +
+      '<div class="stat"><div class="stat-label">Ачивки</div><div class="stat-val">' + p.achievements + '/6 🎖</div><div class="stat-sub">открыто</div></div>' +
+      '<div class="stat"><div class="stat-label">Рулетка</div><div class="stat-val">' + p.bonus_requests + ' 🎁</div><div class="stat-sub">бонус</div></div>' +
+    '</div>' +
+    '<button class="primary" style="width:100%;margin-top:10px" onclick="spinWheel()">🎰 Крутить рулетку</button></div>' +
+    '<div class="card"><div class="card-title">Реф-ссылка</div><div class="muted" style="word-break:break-all">' + esc(p.ref_link) + '</div></div>';
 }
 
 async function loadProfile() {
@@ -619,12 +614,16 @@ async function loadProfile() {
     const r = await api("/api/miniapp/profile");
     currentProfile = r.profile;
     renderProfile(r.profile);
-    document.getElementById("status-pill").textContent = r.profile.vip ? "💎 VIP" : "🎫 Free";
+    const pill = document.getElementById("status-pill");
+    if (pill) pill.textContent = r.profile.vip ? "💎 VIP" : "🎫 Free";
     if (r.profile.is_admin) {
-      document.getElementById("nav-admin").style.display = "flex";
+      const adm = document.getElementById("nav-admin");
+      if (adm) adm.style.display = "flex";
     }
   } catch (e) {
-    document.getElementById("profile-root").innerHTML = `<div class="card err-txt">Не удалось загрузить: ${esc(e.message)}</div>`;
+    const pill = document.getElementById("status-pill");
+    if (pill) pill.textContent = "ошибка";
+    document.getElementById("profile-root").innerHTML = '<div class="card err-txt">Не удалось загрузить: ' + esc(e.message) + '</div>';
   }
 }
 
@@ -637,42 +636,29 @@ async function spinWheel() {
   } catch (e) { toast("Ошибка: " + e.message); }
 }
 
-/* ================= SETTINGS ================= */
 function renderSettings() {
   const p = currentProfile;
   const root = document.getElementById("settings-root");
-  if (!p) { root.innerHTML = `<div class="card muted">Загрузка…</div>`; return; }
-  root.innerHTML = `
-    <div class="card">
-      <div class="card-title">Стиль общения</div>
-      <div class="flex">
-        <button class="${p.style === "toxic" ? "primary" : ""}" onclick="setOpt('style','toxic')">😈 Токсичный</button>
-        <button class="${p.style === "neutral" ? "primary" : ""}" onclick="setOpt('style','neutral')">🙂 Нейтральный</button>
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-title">Мат</div>
-      <div class="flex">
-        <button class="${p.mat ? "primary" : ""}" onclick="setOpt('mat','on')">Мат ВКЛ</button>
-        <button class="${!p.mat ? "primary" : ""}" onclick="setOpt('mat','off')">Мат ВЫКЛ</button>
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-title">Длина ответов</div>
-      <div class="flex">
-        <button class="${p.length === "short" ? "primary" : ""}" onclick="setOpt('len','short')">Коротко</button>
-        <button class="${p.length === "long" ? "primary" : ""}" onclick="setOpt('len','long')">Подробно</button>
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-title">Голосовые ответы</div>
-      <button class="${p.voice_reply ? "primary" : ""}" style="width:100%" onclick="toggleVoice()">${p.voice_reply ? "🔊 Включены" : "🔇 Выключены"}</button>
-    </div>
-    <div class="card">
-      <div class="card-title">Текущая тема</div>
-      <button class="danger" style="width:100%" onclick="clearTopic()">🧹 Очистить текущую тему</button>
-    </div>
-  `;
+  if (!p) { root.innerHTML = '<div class="card muted">Загрузка…</div>'; return; }
+  root.innerHTML =
+    '<div class="card"><div class="card-title">Стиль общения</div><div class="flex">' +
+      '<button class="' + (p.style === "toxic" ? "primary" : "") + '" onclick="setOpt(\'style\',\'toxic\')">😈 Токсичный</button>' +
+      '<button class="' + (p.style === "neutral" ? "primary" : "") + '" onclick="setOpt(\'style\',\'neutral\')">🙂 Нейтральный</button>' +
+    '</div></div>' +
+    '<div class="card"><div class="card-title">Мат</div><div class="flex">' +
+      '<button class="' + (p.mat ? "primary" : "") + '" onclick="setOpt(\'mat\',\'on\')">Мат ВКЛ</button>' +
+      '<button class="' + (!p.mat ? "primary" : "") + '" onclick="setOpt(\'mat\',\'off\')">Мат ВЫКЛ</button>' +
+    '</div></div>' +
+    '<div class="card"><div class="card-title">Длина ответов</div><div class="flex">' +
+      '<button class="' + (p.length === "short" ? "primary" : "") + '" onclick="setOpt(\'len\',\'short\')">Коротко</button>' +
+      '<button class="' + (p.length === "long" ? "primary" : "") + '" onclick="setOpt(\'len\',\'long\')">Подробно</button>' +
+    '</div></div>' +
+    '<div class="card"><div class="card-title">Голосовые ответы</div>' +
+      '<button class="' + (p.voice_reply ? "primary" : "") + '" style="width:100%" onclick="toggleVoice()">' + (p.voice_reply ? "🔊 Включены" : "🔇 Выключены") + '</button>' +
+    '</div>' +
+    '<div class="card"><div class="card-title">Текущая тема</div>' +
+      '<button class="danger" style="width:100%" onclick="clearTopic()">🧹 Очистить текущую тему</button>' +
+    '</div>';
 }
 
 async function setOpt(key, val) {
@@ -698,62 +684,50 @@ async function clearTopic() {
   } catch (e) { toast("Ошибка: " + e.message); }
 }
 
-/* ================= ADMIN ================= */
 async function loadAdmin() {
   const root = document.getElementById("admin-root");
-  root.innerHTML = `<div class="card muted">Загрузка админки…</div>`;
+  root.innerHTML = '<div class="card muted">Загрузка админки…</div>';
   try {
     const r = await api("/api/miniapp/admin/overview");
-    const s = r.stats;
-    const providers = (s.providers || []).map(p => `
-      <div class="list-item">
-        <b>${esc(p.name)}</b> — ${p.available ? "🟢" : "🟡"} · OK: ${p.ok} · ERR: ${p.err} · ср. ${p.avg_ms ? (p.avg_ms/1000).toFixed(2) + "с" : "—"}
-        <div class="muted">токены: ${p.tokens_in} вх / ${p.tokens_out} исх · сегодня: ${p.day_calls}</div>
-      </div>
-    `).join("");
-    root.innerHTML = `
-      <div class="card">
-        <div class="card-title">👑 Обзор</div>
-        <div class="grid2">
-          <div class="stat"><div class="stat-label">Юзеров</div><div class="stat-val">${r.users_total}</div></div>
-          <div class="stat"><div class="stat-label">VIP</div><div class="stat-val">${r.vip_active}</div></div>
-          <div class="stat"><div class="stat-label">Запросов сегодня</div><div class="stat-val">${r.requests_today}</div></div>
-          <div class="stat"><div class="stat-label">Токены всего</div><div class="stat-val">${(s.totals?.tokens_in||0)+(s.totals?.tokens_out||0)}</div></div>
-        </div>
-      </div>
-      <div class="card">
-        <div class="card-title">📡 Провайдеры</div>
-        ${providers || '<div class="muted">нет данных</div>'}
-      </div>
-      <div class="card">
-        <div class="card-title">👥 Поиск пользователя</div>
-        <input id="adm-user-q" placeholder="ID или @username">
-        <button class="primary" style="width:100%;margin-top:8px" onclick="admFindUser()">Найти</button>
-        <div id="adm-user-res" style="margin-top:8px"></div>
-      </div>
-      <div class="card">
-        <div class="card-title">📢 Рассылка</div>
-        <textarea id="adm-bc-text" placeholder="Текст рассылки"></textarea>
-        <div class="flex" style="margin-top:8px">
-          <button onclick="admBroadcast('all')">Всем</button>
-          <button onclick="admBroadcast('vip')">VIP</button>
-        </div>
-        <div id="adm-bc-res" class="muted" style="margin-top:6px"></div>
-      </div>
-      <div class="card">
-        <div class="card-title">⚙️ AI настройки</div>
-        <div class="muted">Лимит по умолчанию: <b>${r.default_limit}</b></div>
-        <input id="adm-limit" type="number" value="${r.default_limit}" style="margin-top:8px">
-        <button class="primary" style="width:100%;margin-top:8px" onclick="admSaveLimit()">Сохранить лимит</button>
-      </div>
-      <div class="card">
-        <div class="card-title">📋 Логи</div>
-        <button style="width:100%" onclick="admLogs()">Показать последние логи</button>
-        <pre id="adm-logs" style="white-space:pre-wrap;font-size:10px;max-height:240px;overflow:auto;margin-top:8px"></pre>
-      </div>
-    `;
+    const s = r.stats || {};
+    const providers = (s.providers || []).map(p =>
+      '<div class="list-item"><b>' + esc(p.name) + '</b> — ' + (p.available ? "🟢" : "🟡") +
+      ' · OK: ' + p.ok + ' · ERR: ' + p.err +
+      ' · ср. ' + (p.avg_ms ? (p.avg_ms / 1000).toFixed(2) + "с" : "—") +
+      '<div class="muted">токены: ' + (p.tokens_in || 0) + ' вх / ' + (p.tokens_out || 0) + ' исх · сегодня: ' + (p.day_calls || 0) + '</div></div>'
+    ).join("");
+    root.innerHTML =
+      '<div class="card"><div class="card-title">👑 Обзор</div><div class="grid2">' +
+        '<div class="stat"><div class="stat-label">Юзеров</div><div class="stat-val">' + r.users_total + '</div></div>' +
+        '<div class="stat"><div class="stat-label">VIP</div><div class="stat-val">' + r.vip_active + '</div></div>' +
+        '<div class="stat"><div class="stat-label">Запросов сегодня</div><div class="stat-val">' + r.requests_today + '</div></div>' +
+        '<div class="stat"><div class="stat-label">Токены всего</div><div class="stat-val">' + (((s.totals || {}).tokens_in || 0) + ((s.totals || {}).tokens_out || 0)) + '</div></div>' +
+      '</div></div>' +
+      '<div class="card"><div class="card-title">📡 Провайдеры</div>' + (providers || '<div class="muted">нет данных</div>') + '</div>' +
+      '<div class="card"><div class="card-title">👥 Поиск пользователя</div>' +
+        '<input id="adm-user-q" placeholder="ID или @username">' +
+        '<button class="primary" style="width:100%;margin-top:8px" onclick="admFindUser()">Найти</button>' +
+        '<div id="adm-user-res" style="margin-top:8px"></div>' +
+      '</div>' +
+      '<div class="card"><div class="card-title">📢 Рассылка</div>' +
+        '<textarea id="adm-bc-text" placeholder="Текст рассылки"></textarea>' +
+        '<div class="flex" style="margin-top:8px">' +
+          '<button onclick="admBroadcast(\'all\')">Всем</button>' +
+          '<button onclick="admBroadcast(\'vip\')">VIP</button>' +
+        '</div>' +
+        '<div id="adm-bc-res" class="muted" style="margin-top:6px"></div>' +
+      '</div>' +
+      '<div class="card"><div class="card-title">⚙️ AI настройки</div>' +
+        '<div class="muted">Лимит по умолчанию: <b>' + r.default_limit + '</b></div>' +
+        '<input id="adm-limit" type="number" value="' + r.default_limit + '" style="margin-top:8px">' +
+        '<button class="primary" style="width:100%;margin-top:8px" onclick="admSaveLimit()">Сохранить лимит</button>' +
+      '</div>' +
+      '<div class="card"><div class="card-title">📋 Логи</div>' +
+        '<button style="width:100%" onclick="admLogs()">Показать последние логи</button>' +
+        '<pre id="adm-logs" style="white-space:pre-wrap;font-size:10px;max-height:240px;overflow:auto;margin-top:8px"></pre>' +
+      '</div>';
   } catch (e) {
-    root.innerHTML = `<div class="card err-txt">Ошибка: ${esc(e.message)}</div>`;
+    root.innerHTML = '<div class="card err-txt">Ошибка: ' + esc(e.message) + '</div>';
   }
 }
 
@@ -764,24 +738,21 @@ async function admFindUser() {
   try {
     const r = await api("/api/miniapp/admin/user", { query: q });
     const u = r.user;
-    if (!u) { out.innerHTML = `<div class="err-txt">Не найден</div>`; return; }
-    out.innerHTML = `
-      <div class="list-item">
-        <b>${esc(u.name || ("ID " + u.uid))}</b> · <code>${u.uid}</code>
-        <div class="muted">XP: ${u.xp} · VIP: ${u.vip ? "да" : "нет"} · бан: ${u.banned ? "да" : "нет"} · мут: ${u.muted ? "да" : "нет"}</div>
-        <div class="flex" style="margin-top:8px">
-          <button class="ok sm" onclick="admUserAction(${u.uid},'vip',7)">+7 VIP</button>
-          <button class="sm" onclick="admUserAction(${u.uid},'delvip',0)">-VIP</button>
-          <button class="sm" onclick="admUserAction(${u.uid},'req',10)">+10 ⚡</button>
-        </div>
-        <div class="flex" style="margin-top:6px">
-          <button class="sm" onclick="admUserAction(${u.uid},'reset',0)">Сброс лимитов</button>
-          <button class="danger sm" onclick="admUserAction(${u.uid},'ban',0)">Бан/Разбан</button>
-        </div>
-      </div>
-    `;
+    if (!u) { out.innerHTML = '<div class="err-txt">Не найден</div>'; return; }
+    out.innerHTML =
+      '<div class="list-item"><b>' + esc(u.name || ("ID " + u.uid)) + '</b> · <code>' + u.uid + '</code>' +
+      '<div class="muted">XP: ' + u.xp + ' · VIP: ' + (u.vip ? "да" : "нет") + ' · бан: ' + (u.banned ? "да" : "нет") + ' · мут: ' + (u.muted ? "да" : "нет") + '</div>' +
+      '<div class="flex" style="margin-top:8px">' +
+        '<button class="ok sm" onclick="admUserAction(' + u.uid + ',\'vip\',7)">+7 VIP</button>' +
+        '<button class="sm" onclick="admUserAction(' + u.uid + ',\'delvip\',0)">-VIP</button>' +
+        '<button class="sm" onclick="admUserAction(' + u.uid + ',\'req\',10)">+10 ⚡</button>' +
+      '</div>' +
+      '<div class="flex" style="margin-top:6px">' +
+        '<button class="sm" onclick="admUserAction(' + u.uid + ',\'reset\',0)">Сброс лимитов</button>' +
+        '<button class="danger sm" onclick="admUserAction(' + u.uid + ',\'ban\',0)">Бан/Разбан</button>' +
+      '</div></div>';
   } catch (e) {
-    out.innerHTML = `<div class="err-txt">${esc(e.message)}</div>`;
+    out.innerHTML = '<div class="err-txt">' + esc(e.message) + '</div>';
   }
 }
 
@@ -800,7 +771,7 @@ async function admBroadcast(seg) {
   out.textContent = "⏳ отправляю…";
   try {
     const r = await api("/api/miniapp/admin/broadcast", { text, seg });
-    out.textContent = `✅ Отправлено: ${r.ok} из ${r.total}`;
+    out.textContent = "✅ Отправлено: " + r.sent + " из " + r.total;
   } catch (e) { out.textContent = "Ошибка: " + e.message; }
 }
 
@@ -821,32 +792,63 @@ async function admLogs() {
   } catch (e) { pre.textContent = "Ошибка: " + e.message; }
 }
 
-/* ================= INIT ================= */
-if (!initData) {
-  document.getElementById("content").innerHTML = `<div class="card err-txt">Открой Mini App из Telegram-бота (кнопка «📱 Mini App» или /app).</div>`;
-  document.getElementById("chat-bar").style.display = "none";
-} else {
-  loadProfile();
-  switchTab("chat");
+function startMiniApp() {
+  if (tg && tg.initData) {
+    initData = tg.initData;
+    loadProfile();
+    switchTab("chat");
+    return;
+  }
+  let tries = 0;
+  const timer = setInterval(() => {
+    tries++;
+    if (tg && tg.initData) {
+      clearInterval(timer);
+      initData = tg.initData;
+      loadProfile();
+      switchTab("chat");
+    } else if (tries > 30) {
+      clearInterval(timer);
+      const content = document.getElementById("content");
+      if (content) {
+        content.innerHTML = '<div class="card err-txt">Не удалось получить данные Telegram. Закрой Mini App и открой заново через кнопку «📱 Mini App» или /app.</div>';
+      }
+    }
+  }, 100);
 }
+
+startMiniApp();
 </script>
 </body>
 </html>
 """
 
 
-def _get_user_limits(mm, uid):
-    try:
-        return mm.get_requests_left(uid)
-    except Exception:
-        return (0, 0, 0)
-
-
 def setup_routes(app, bot, mm):
     from aiohttp import web
 
+    @web.middleware
+    async def cors_middleware(request, handler):
+        if request.method == "OPTIONS":
+            return web.Response(
+                status=204,
+                headers={
+                    "Access-Control-Allow-Origin": "*",
+                    "Access-Control-Allow-Headers": "Content-Type, X-Telegram-Init-Data",
+                    "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+                },
+            )
+        response = await handler(request)
+        response.headers["Access-Control-Allow-Origin"] = "*"
+        response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Telegram-Init-Data"
+        response.headers["Access-Control-Allow-Methods"] = "POST, GET, OPTIONS"
+        return response
+
+    if cors_middleware not in app.middlewares:
+        app.middlewares.append(cors_middleware)
+
     async def page_app(request):
-        return web.Response(text=HTML_PAGE, content_type="text/html")
+        return web.Response(text=HTML_PAGE, content_type="text/html", charset="utf-8")
 
     async def api_profile(request):
         try:
@@ -1172,7 +1174,7 @@ def setup_routes(app, bot, mm):
                         if chunk:
                             full_answer += chunk
                             await send_ev({"type": "chunk", "text": chunk})
-                except Exception as e:
+                except Exception:
                     try:
                         import llm_router as lr_mod
                         ans, provider = await lr_mod.router.chat(messages, max_tokens=mt, prefer=pref)
@@ -1215,7 +1217,6 @@ def setup_routes(app, bot, mm):
         return resp
 
     async def api_admin_overview(request):
-        import __main__ as app_main
         try:
             body = await request.json() if request.can_read_body else {}
         except Exception:
@@ -1421,7 +1422,7 @@ def register_miniapp(dp, bot, mm):
         ])
         await message.answer(
             "📱 <b>Добрый · Mini App</b>" + NL +
-            "<blockquote>Чат, картинки, редактирование фото, профиль, настройки и админка в одном окне.</blockquote>",
+            "<blockquote>Чат, картинки, фото-редактор, профиль, настройки и админка в одном окне.</blockquote>",
             reply_markup=kb,
             parse_mode="HTML"
         )
