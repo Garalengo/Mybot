@@ -72,7 +72,7 @@ _WC_CACHE = {'ts': 0.0, 'text': '', 'task': None}
 
 async def _refresh_world_cache():
     try:
-        txt = await asyncio.wait_for(_orig_get_context_for_query('курс валют доллар евро погода Минск'), timeout=8.0)
+        txt = await asyncio.wait_for(_orig_get_context_for_query('курс валют доллар евро погода Минск'), timeout=12.0)
         if txt:
             _WC_CACHE['text'] = txt
             _WC_CACHE['ts'] = time.time()

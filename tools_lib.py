@@ -76,15 +76,26 @@ async def tool_weather(city: str) -> str:
     city = (city or "").strip()
     if not city:
         return "Город не указан."
+    candidates = [city]
+    if len(city) > 4 and city.endswith(("е", "и", "ы", "у", "ю")):
+        candidates.append(city[:-1])
+    if len(city) > 4 and city.endswith("ск"):
+        candidates.append(city + "е")
     try:
         async with aiohttp.ClientSession() as s:
-            async with s.get(
-                "https://geocoding-api.open-meteo.com/v1/search",
-                params={"name": city, "count": 1, "language": "ru"},
-                timeout=8,
-            ) as r:
-                g = await r.json(content_type=None)
-            res = g.get("results") or []
+            res = []
+            used_name = city
+            for cand in candidates:
+                async with s.get(
+                    "https://geocoding-api.open-meteo.com/v1/search",
+                    params={"name": cand, "count": 1, "language": "ru"},
+                    timeout=8,
+                ) as r:
+                    g = await r.json(content_type=None)
+                res = g.get("results") or []
+                if res:
+                    used_name = cand
+                    break
             if not res:
                 return f"Город '{city}' не найден."
             lat = res[0]["latitude"]

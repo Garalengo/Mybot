@@ -37,20 +37,23 @@ def needs_tools(text: str) -> bool:
     return False
 
 
-def _extract_city_weather(text: str) -> str:
-    t = text.strip()
-    m = re.search(
-        r"(?:погод[аыуе]?|температур[аыу]?|дожд[ья]?|снег[ау]?|ветер)[^A-Za-zА-Яа-яЁё]*?(?:в|во|для|на)?\s+([A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё\- ]{1,40})",
-        t,
-        re.IGNORECASE,
-    )
-    if m:
-        city = m.group(1).strip(" ?!.,")
-        words = [w for w in city.split() if w.lower() not in ("сейчас", "сегодня", "завтра", "пожалуйста", "какая", "какой")]
-        if words:
-            return " ".join(words[:3])
-    return ""
+def _normalize_city(city: str) -> str:
+    city = (city or "").strip(" ?!.,")
+    if len(city) > 4 and city.endswith(("е", "и", "ы", "у", "ю")):
+        return city[:-1]
+    return city
 
+
+def _extract_city_weather(text: str) -> str:
+    t = (text or "").strip()
+    stop = {"завтра", "сегодня", "вечером", "утром", "днем", "ночью", "сейчас", "пожалуйста", "какая", "какой", "будет"}
+    matches = re.findall(r"(?:в|во)\s+([A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё\-]{1,40})", t, re.IGNORECASE)
+    for m in matches:
+        low = m.lower()
+        if low in stop:
+            continue
+        return _normalize_city(m)
+    return ""
 
 def _extract_coin(low: str) -> str:
     for alias, cid in _COIN_ALIASES:
