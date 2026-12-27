@@ -153,7 +153,8 @@ def _build_profile(mm, uid, user_obj):
     bonus = int(data.get("bonus_requests", 0) or 0)
     used = int(data.get("daily_requests", 0) or 0)
     streak = int(data.get("streak", 0) or 0)
-    achs = data.get("achievements") or []
+    achs_raw = data.get("achievements") or []
+    achs = len(achs_raw) if isinstance(achs_raw, (list, tuple, set)) else int(achs_raw or 0)
     level_bonus = max(0, level - 1)
     base_limit = 10 + level_bonus + refs * 5 + bonus
     limit_val = base_limit * 2 if vip else base_limit
@@ -205,7 +206,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <link rel="icon" href="data:,">
-<title>Добрый · Mini App</title>
+<title>Добрый Дон · Mini App</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root {
@@ -236,11 +237,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
     border-radius: 18px; padding: 14px; margin-bottom: 12px;
   }
   .card-title { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; margin-bottom: 10px; font-weight: 700; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-  .stat { background: var(--card2); border-radius: 14px; padding: 10px 12px; border: 1px solid rgba(255,255,255,.05); }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .grid3 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .stat { background: var(--card2); border-radius: 14px; padding: 10px 12px; border: 1px solid rgba(255,255,255,.05); min-width: 0; overflow: hidden; }
   .stat-label { font-size: 11px; color: var(--muted); }
-  .stat-val { font-size: 18px; font-weight: 800; margin-top: 3px; }
+  .stat-val { font-size: 18px; font-weight: 800; margin-top: 3px; overflow-wrap: anywhere; word-break: break-word; }
   .stat-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
   .bar-wrap { height: 9px; background: rgba(255,255,255,.08); border-radius: 999px; overflow: hidden; margin: 8px 0 6px; }
   .bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 999px; }
@@ -326,7 +327,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 <body>
 
 <div class="topbar">
-  <div class="brand">⚡ Добрый <span>3.3</span></div>
+  <div class="brand">⚡ Добрый <span>Дон</span></div>
   <div class="pill" id="status-pill">загрузка…</div>
 </div>
 
@@ -649,7 +650,7 @@ function renderProfile(p) {
       '<div style="flex:1;min-width:0">' +
         '<div style="font-weight:800;font-size:16px">' + esc(p.name) + '</div>' +
         '<div class="muted">' + (p.username ? "@" + esc(p.username) : "ID " + p.uid) + '</div>' +
-        '<div class="pill" style="margin-top:5px">' + (p.vip ? "💎 VIP" + (p.premium_until ? " до " + esc(p.premium_until) : "") : "🎫 Free") + '</div>' +
+        '<div class="pill" style="margin-top:5px">' + (p.vip ? "💎 VIP" + (p.premium_until ? " до " + esc(String(p.premium_until).slice(0, 16)) : "") : "🎫 Free") + '</div>' +
       '</div>' +
     '</div>' +
     '<div class="card"><div class="card-title">Ранг и XP</div>' +
@@ -662,7 +663,7 @@ function renderProfile(p) {
       '<div class="stat"><div class="stat-label">Сегодня</div><div class="stat-val">' + p.used_today + '/' + p.limit_val + '</div><div class="stat-sub">запросов</div></div>' +
       '<div class="stat"><div class="stat-label">Стрик</div><div class="stat-val">' + p.streak + ' 🔥</div><div class="stat-sub">дней подряд</div></div>' +
       '<div class="stat"><div class="stat-label">Рефералы</div><div class="stat-val">' + p.referrals + ' 👥</div><div class="stat-sub">+' + (p.referrals * 5) + '/день</div></div>' +
-      '<div class="stat"><div class="stat-label">Ачивки</div><div class="stat-val">' + p.achievements + '/6 🎖</div><div class="stat-sub">открыто</div></div>' +
+      '<div class="stat"><div class="stat-label">Ачивки</div><div class="stat-val">' + (Array.isArray(p.achievements) ? p.achievements.length : (p.achievements || 0)) + '/6 🎖</div><div class="stat-sub">открыто</div></div>' +
       '<div class="stat"><div class="stat-label">Рулетка</div><div class="stat-val">' + p.bonus_requests + ' 🎁</div><div class="stat-sub">бонус</div></div>' +
     '</div>' +
     '<button class="primary" style="width:100%;margin-top:10px" onclick="spinWheel()">🎰 Крутить рулетку</button></div>' +
@@ -2266,7 +2267,7 @@ def register_miniapp(dp, bot, mm):
             [InlineKeyboardButton(text="🚀 Открыть Mini App", web_app=WebAppInfo(url=url))]
         ])
         await message.answer(
-            "📱 <b>Добрый · Mini App 3.3</b>" + NL +
+            "📱 <b>Добрый Дон · Mini App</b>" + NL +
             "<blockquote>Чат, картинки, фото-редактор, профиль, темы, настройки и полная админка в одном окне.</blockquote>",
             reply_markup=kb,
             parse_mode="HTML"
