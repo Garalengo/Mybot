@@ -8,14 +8,19 @@ import config
 
 logger = logging.getLogger(__name__)
 
-# ТОЛЬКО быстрые lite-модели (0.4–1.2 сек). Никаких 3.5-flash/3.8-flash/pro в автоподборе!
 GEMINI_FAST = [
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
     "gemini-flash-lite-latest",
 ]
 
-# Для фото тоже сначала пробуем быструю lite, потом 3.5-flash как резерв
+GEMINI_SMART = [
+    "gemini-3.5-flash",
+    "gemini-3.8-flash",
+    "gemini-flash-latest",
+    "gemini-3.5-flash-lite",
+]
+
 GEMINI_VISION = [
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
@@ -24,8 +29,8 @@ GEMINI_VISION = [
 ]
 
 GROQ_MODELS = [
-    "openai/gpt-oss-120b",
     "openai/gpt-oss-20b",
+    "openai/gpt-oss-120b",
 ]
 
 
@@ -58,18 +63,43 @@ def _normalize_messages(messages):
     return out
 
 
-def _seconds_to_utc_midnight():
-    now = datetime.datetime.now(datetime.timezone.utc)
-    nxt = (now + datetime.timedelta(days=1)).replace(
-        hour=0, minute=0, second=0, microsecond=0
-    )
-    return max(60, int((nxt - now).total_seconds()))
+def _parse_groq_keys():
+    keys = []
+    multi = os.getenv("GROQ_API_KEYS") or os.getenv("GROQ_API_KEY") or os.getenv("OPENAI_API_KEY", "")
+    for k in str(multi).split(","):
+        k = k.strip()
+        if k and k not in keys:
+            keys.append(k)
+    for i in range(1, 10):
+        k = (os.getenv(f"GROQ_API_KEY_{i}") or "").strip()
+        if k and k not in keys:
+            keys.append(k)
+    return keys or [""]
 
 
 class LLMRouter:
     def __init__(self):
-        groq_key = os.getenv("GROQ_API_KEY") or os.getenv("OPENAI_API_KEY", "")
+        self.groq_keys = _parse_groq_keys()
+        groq_key = self.groq_keys[0]
         gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("OPENAI_API_KEY", "")
+        poll_key = (
+            os.getenv("POLLINATIONS_API_KEY")
+            or getattr(config, "POLLINATIONS_API_KEY", "")
+            or "empty"
+        )
+
+        self.groq_clients = []
+        groq_base = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1")
+        for k in self.groq_keys:
+            self.groq_clients.append(
+                AsyncOpenAI(
+                    api_key=k,
+                    base_url=groq_base,
+                    timeout=60.0,
+                    max_retries=0,
+                )
+            )
+        self.groq_key_cooldown = {i: 0.0 for i in range(len(self.groq_clients))}
 
         self.clients = {
             "gemini": AsyncOpenAI(
@@ -78,9 +108,13 @@ class LLMRouter:
                 timeout=60.0,
                 max_retries=0,
             ),
-            "groq": AsyncOpenAI(
-                api_key=groq_key,
-                base_url=os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
+            "groq": self.groq_clients[0],
+            "pollinations": AsyncOpenAI(
+                api_key=poll_key,
+                base_url=os.getenv(
+                    "POLLINATIONS_BASE_URL",
+                    getattr(config, "POLLINATIONS_BASE_URL", "https://gen.pollinations.ai/v1"),
+                ),
                 timeout=60.0,
                 max_retries=0,
             ),
@@ -89,10 +123,12 @@ class LLMRouter:
         self.models = {
             "gemini": list(GEMINI_FAST),
             "groq": list(GROQ_MODELS),
+            "pollinations": _as_list(
+                getattr(config, "POLLINATIONS_MODEL", "openai"), ["openai"]
+            ),
         }
 
-        # Pollinations убран (402), порядок: Gemini -> Groq
-        self.order = ["gemini", "groq"]
+        self.order = ["gemini", "groq", "pollinations"]
         self.cooldown_until = {k: 0.0 for k in self.clients}
         self.cooldown = self.cooldown_until
         self.fail_count = {k: 0 for k in self.clients}
@@ -170,7 +206,16 @@ class LLMRouter:
         st["last_err"] = ""
         msd = self.model_stats.setdefault(
             self._mkey(name, model),
-            {"provider": name, "model": model, "total": 0, "ok": 0, "err": 0, "total_ms": 0, "last_err": "", "last_err_ts": 0.0},
+            {
+                "provider": name,
+                "model": model,
+                "total": 0,
+                "ok": 0,
+                "err": 0,
+                "total_ms": 0,
+                "last_err": "",
+                "last_err_ts": 0.0,
+            },
         )
         msd["total"] += 1
         msd["ok"] += 1
@@ -186,12 +231,22 @@ class LLMRouter:
         st = self.stats[name]
         st["total"] += 1
         st["err"] += 1
+        st["day_calls"] += 1
         st["last_used"] = now
         st["last_err"] = err_s[:200]
         st["last_err_ts"] = now
         msd = self.model_stats.setdefault(
             self._mkey(name, model),
-            {"provider": name, "model": model, "total": 0, "ok": 0, "err": 0, "total_ms": 0, "last_err": "", "last_err_ts": 0.0},
+            {
+                "provider": name,
+                "model": model,
+                "total": 0,
+                "ok": 0,
+                "err": 0,
+                "total_ms": 0,
+                "last_err": "",
+                "last_err_ts": 0.0,
+            },
         )
         msd["total"] += 1
         msd["err"] += 1
@@ -201,8 +256,7 @@ class LLMRouter:
         low = err_s.lower()
         if "429" in err_s or "rate limit" in low or "quota" in low or "too many requests" in low:
             if name == "groq":
-                self._set_cooldown("groq", _seconds_to_utc_midnight())
-                self.fail_count["groq"] += 1
+                self._set_model_cooldown("groq", model, 45)
             else:
                 self._set_model_cooldown(name, model, 45)
         elif "404" in err_s or "not found" in low or "does not exist" in low or "invalid model" in low:
@@ -213,7 +267,59 @@ class LLMRouter:
             self._set_model_cooldown(name, model, 10)
             self.fail_count[name] += 1
 
-    def _build_candidates(self, vision=False, prefer=None, max_tokens=500, messages=None):
+    async def _try_groq(self, messages, max_tokens=600, vision=False):
+        prep = self._prepare_messages("groq", messages, vision=vision)
+        last_err = None
+        now = time.time()
+        any_tried = False
+        for model in GROQ_MODELS:
+            if time.time() < self.model_cooldown.get(self._mkey("groq", model), 0.0):
+                continue
+            for idx, client in enumerate(self.groq_clients):
+                if now < self.groq_key_cooldown.get(idx, 0.0):
+                    continue
+                any_tried = True
+                try:
+                    t0 = time.time()
+                    resp = await client.chat.completions.create(
+                        model=model,
+                        messages=prep,
+                        max_tokens=max_tokens,
+                    )
+                    ms = int((time.time() - t0) * 1000)
+                    text = (resp.choices[0].message.content or "").strip()
+                    if not text:
+                        raise Exception("empty response")
+                    self._record_success("groq", model, ms)
+                    logger.info(f"LLM ответил через groq:{model} (key#{idx+1}) за {ms}мс")
+                    return text, "groq"
+                except Exception as e:
+                    last_err = e
+                    err_s = str(e)
+                    low = err_s.lower()
+                    logger.warning(f"LLM groq/{model} key#{idx+1} ошибка: {err_s[:180]}")
+                    if "429" in err_s or "rate limit" in low or "quota" in low:
+                        self.groq_key_cooldown[idx] = time.time() + 45
+                        self._set_model_cooldown("groq", model, 45)
+                        if len(self.groq_clients) == 1:
+                            break
+                        continue
+                    if "404" in err_s or "not found" in low or "does not exist" in low:
+                        self._set_model_cooldown("groq", model, 86400)
+                        break
+                    self.groq_key_cooldown[idx] = time.time() + 10
+                    break
+
+        if any_tried:
+            if last_err:
+                self._record_error("groq", GROQ_MODELS[0], str(last_err))
+                self._set_cooldown("groq", 45)
+                self.fail_count["groq"] += 1
+            if last_err:
+                raise last_err
+        raise Exception("Groq временно недоступен")
+
+    def _build_candidates(self, vision=False, prefer=None, max_tokens=600, messages=None):
         candidates = []
         seen = set()
 
@@ -223,7 +329,23 @@ class LLMRouter:
                 seen.add(key)
                 candidates.append(key)
 
-        tier = GEMINI_VISION if vision else GEMINI_FAST
+        text_len = 0
+        for m in messages or []:
+            if m.get("role") == "user":
+                c = m.get("content")
+                if isinstance(c, str):
+                    text_len += len(c)
+                elif isinstance(c, list):
+                    for part in c:
+                        if isinstance(part, dict) and part.get("type") == "text":
+                            text_len += len(part.get("text", ""))
+
+        if vision:
+            tier = GEMINI_VISION
+        elif prefer == "gemini_smart" or max_tokens >= 1100 or text_len > 400:
+            tier = GEMINI_SMART
+        else:
+            tier = GEMINI_FAST
 
         if prefer == "groq":
             for m in GROQ_MODELS:
@@ -232,18 +354,33 @@ class LLMRouter:
                 add("gemini", m)
             return candidates
 
-        # ВСЕГДА сначала быстрые lite-модели Gemini
         for m in tier:
             add("gemini", m)
-        for m in _as_list(self.models.get("groq"), GROQ_MODELS):
+        for m in GROQ_MODELS:
             add("groq", m)
+        for m in _as_list(self.models.get("pollinations"), ["openai"]):
+            add("pollinations", m)
         return candidates
 
     async def chat(self, messages, max_tokens=600, vision=False, prefer=None):
         messages = _normalize_messages(messages)
-        candidates = self._build_candidates(vision=vision, prefer=prefer, max_tokens=max_tokens, messages=messages)
+        candidates = self._build_candidates(
+            vision=vision, prefer=prefer, max_tokens=max_tokens, messages=messages
+        )
         last_error = None
+        groq_tried = False
         for name, model in candidates:
+            if name == "groq":
+                if not self._is_available("groq"):
+                    continue
+                if groq_tried:
+                    continue
+                groq_tried = True
+                try:
+                    return await self._try_groq(messages, max_tokens=max_tokens, vision=vision)
+                except Exception as e:
+                    last_error = e
+                    continue
             if not self._is_model_available(name, model):
                 continue
             try:
@@ -274,14 +411,19 @@ class LLMRouter:
 
     async def chat_stream(self, messages, max_tokens=600, vision=False, prefer=None):
         messages = _normalize_messages(messages)
-        candidates = self._build_candidates(vision=vision, prefer=prefer, max_tokens=max_tokens, messages=messages)
-        usable = [(n, m) for (n, m) in candidates if self._is_model_available(n, m)]
+        candidates = self._build_candidates(
+            vision=vision, prefer=prefer, max_tokens=max_tokens, messages=messages
+        )
+        usable = [(n, m) for (n, m) in candidates if (n == "groq" and self._is_available("groq")) or self._is_model_available(n, m)]
         if not usable:
             raise Exception("Все LLM-провайдеры в кулдауне или недоступны")
 
         opened = []
 
         async def _start_one(name, model):
+            if name == "groq":
+                text, prov = await self._try_groq(messages, max_tokens=max_tokens, vision=vision)
+                return {"name": prov, "model": model, "ms": 0, "stream": None, "first": text, "full_text": text}
             prep = self._prepare_messages(name, messages, vision=vision)
             t0 = time.time()
             client = self.clients[name]
@@ -304,7 +446,7 @@ class LLMRouter:
                         first_text = txt
                         break
             ms = int((time.time() - t0) * 1000)
-            return {"name": name, "model": model, "ms": ms, "stream": stream_resp, "first": first_text}
+            return {"name": name, "model": model, "ms": ms, "stream": stream_resp, "first": first_text, "full_text": None}
 
         gemini_usable = [(n, m) for (n, m) in usable if n == "gemini"]
         race_pool = gemini_usable[:2] if gemini_usable else usable[:2]
@@ -332,7 +474,7 @@ class LLMRouter:
                 break
             except Exception as e:
                 n, m = t_map.get(tk, ("unknown", "unknown"))
-                self._record_error(n, m, str(e))
+                logger.warning(f"hedged task {n}/{m} err: {e}")
 
         if winner is None and pending:
             done2, _ = await asyncio.wait(pending, timeout=2.0, return_when=asyncio.FIRST_COMPLETED)
@@ -342,7 +484,7 @@ class LLMRouter:
                     break
                 except Exception as e:
                     n, m = t_map.get(tk, ("unknown", "unknown"))
-                    self._record_error(n, m, str(e))
+                    logger.warning(f"hedged task {n}/{m} err: {e}")
 
         for tk in tasks:
             if not tk.done():
@@ -366,10 +508,14 @@ class LLMRouter:
                 except Exception:
                     pass
 
-        self._record_success(winner["name"], winner["model"], winner["ms"])
-        logger.info(f"LLM stream стартовал через {winner['name']}:{winner['model']} за {winner['ms']}мс")
+        if winner.get("ms"):
+            self._record_success(winner["name"], winner["model"], winner["ms"])
+            logger.info(f"LLM stream стартовал через {winner['name']}:{winner['model']} за {winner['ms']}мс")
 
         async def _gen(w=winner):
+            if w.get("full_text") is not None:
+                yield w["full_text"]
+                return
             yield w["first"]
             try:
                 async for ch in w["stream"]:
@@ -419,13 +565,24 @@ class LLMRouter:
                     mk = f"{name}:{cm}"
                     mcd = max(0, int(self.model_cooldown.get(mk, 0.0) - now))
                     models_list.append({
-                        "model": cm, "cooldown_sec": mcd, "available": mcd <= 0,
-                        "total": 0, "ok": 0, "err": 0, "avg_ms": 0, "last_err": "",
+                        "model": cm,
+                        "cooldown_sec": mcd,
+                        "available": mcd <= 0,
+                        "total": 0,
+                        "ok": 0,
+                        "err": 0,
+                        "avg_ms": 0,
+                        "last_err": "",
                     })
             providers.append({
-                "name": name, "cooldown_sec": cd, "available": cd <= 0,
+                "name": name,
+                "cooldown_sec": cd,
+                "available": cd <= 0,
                 "fail_count": int(self.fail_count.get(name, 0)),
-                "total": total, "ok": ok, "err": err, "avg_ms": avg_ms,
+                "total": total,
+                "ok": ok,
+                "err": err,
+                "avg_ms": avg_ms,
                 "day_calls": int(st.get("day_calls", 0)),
                 "last_used": float(st.get("last_used", 0.0)),
                 "last_err": st.get("last_err", ""),
