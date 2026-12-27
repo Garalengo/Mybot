@@ -854,11 +854,15 @@ async def topic_cb(cb: CallbackQuery):
 
 @dp.message(F.text == "💬 Чат с ИИ")
 async def button_chat(message: types.Message):
+    await _send_miniapp_redirect(message)
+    return
     await cmd_topics(message)
 
 
 @dp.message(F.text == "👤 Мой профиль")
 async def button_profile(message: types.Message):
+    await _send_miniapp_redirect(message)
+    return
     await cmd_profile(message)
 
 
@@ -866,6 +870,8 @@ async def button_profile(message: types.Message):
 
 @dp.message(F.text == "⚙️ Настройки")
 async def button_settings(message: types.Message):
+    await _send_miniapp_redirect(message)
+    return
     try:
         from features import _settings_kb
         _us = memory_manager.get_user_settings(message.from_user.id)
@@ -876,6 +882,8 @@ async def button_settings(message: types.Message):
 
 @dp.message(F.text == "🆘 Поддержка")
 async def button_support(message: types.Message):
+    await _send_miniapp_redirect(message)
+    return
     await message.answer(
         f"🆘 <b>Связь с создателем</b>\n"
         f"<blockquote>Вопросы, баги, покупка VIP или запросов — пиши: @{ADMIN_USERNAME}\n"
@@ -886,12 +894,16 @@ async def button_support(message: types.Message):
 
 @dp.message(F.text == "🧹 Очистить историю")
 async def button_reset(message: types.Message):
+    await _send_miniapp_redirect(message)
+    return
     memory_manager.clear_active_topic(message.from_user.id)
     await message.answer("🧹 <b>Текущая тема очищена!</b>\n<blockquote>Продолжай в той же теме или начни новую: /topics</blockquote>", parse_mode="HTML")
 
 
 @dp.message(F.text == "🎰 Бонус")
 async def button_spin(message: types.Message):
+    await _send_miniapp_redirect(message)
+    return
     bonus = memory_manager.spin_wheel(message.from_user.id)
     if bonus == -1:
         await message.answer("Э, куда разогнался?\n<blockquote><b>Один раз в день</b> крутить можно. Приходи завтра.</blockquote>", parse_mode="HTML")
@@ -905,16 +917,22 @@ async def button_spin(message: types.Message):
 
 @dp.message(F.text == "🎨 Нейрокартинки")
 async def button_pic(message: types.Message, state: FSMContext):
+    await _send_miniapp_redirect(message)
+    return
     await start_pic_flow(message, state)
 
 
 @dp.message(F.text == "💎 Купить VIP")
 async def button_premium(message: types.Message):
+    await _send_miniapp_redirect(message)
+    return
     await send_shop_premium(message, memory_manager)
 
 
 @dp.message(F.text == "⚡ Купить запросы")
 async def button_buy_requests(message: types.Message):
+    await _send_miniapp_redirect(message)
+    return
     await send_shop_requests(message, memory_manager)
 
 
@@ -1259,7 +1277,26 @@ async def maybe_send_voice_reply(chat_id, uid, full_text):
         logger.warning(f"voice reply: {e}")
 
 
+
+async def _send_miniapp_redirect(message: types.Message):
+    try:
+        url = miniapp.get_miniapp_url()
+        kb = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="🚀 Открыть Mini App", web_app=WebAppInfo(url=url))]
+        ])
+        await message.answer(
+            "📱 <b>Добрый Дон работает в Mini App</b>\n"
+            "<blockquote>Чат, картинки, фото-редактор, профиль, промокоды и админка — всё внутри приложения.</blockquote>",
+            reply_markup=kb,
+            parse_mode="HTML"
+        )
+    except Exception as e:
+        logger.warning(f"miniapp redirect: {e}")
+
 async def handle_message(message: types.Message, state: FSMContext):
+    await _send_miniapp_redirect(message)
+    return
+
     user_id = message.from_user.id
     user_message = message.text or ""
     NL = chr(10)

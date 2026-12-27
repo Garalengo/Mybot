@@ -322,6 +322,20 @@ HTML_PAGE = r"""<!DOCTYPE html>
   .admin-scroll::-webkit-scrollbar { display: none; }
   .section-title { font-size: 13px; font-weight: 800; margin: 4px 0 8px; }
   .prompt-box { font-family: monospace; font-size: 11px; line-height: 1.35; max-height: 120px; overflow: auto; background: rgba(0,0,0,.3); padding: 8px; border-radius: 10px; margin-bottom: 8px; }
+
+  .msg { animation: fadeIn .18s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .cursor { display: inline-block; color: var(--accent2); animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .msg blockquote {
+    border-left: 3px solid var(--accent);
+    padding-left: 8px;
+    margin: 6px 0;
+    color: #e5e7eb;
+    background: rgba(124,77,255,.08);
+    border-radius: 6px;
+  }
+
 </style>
 </head>
 <body>
@@ -422,11 +436,53 @@ function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
 function mdLite(s) {
-  let t = esc(s);
+  let raw = String(s || "").trim();
+  if (raw.startsWith("«") && raw.endsWith("»")) raw = raw.slice(1, -1);
+  raw = raw.replace(/^\s*#{1,6}\s*/gm, "");
+  const lines = raw.split("\n");
+  let out = [];
+  let inQuote = false;
+  for (let line of lines) {
+    if (/^\s*>\s?/.test(line)) {
+      if (!inQuote) { out.push("<blockquote>"); inQuote = true; }
+      out.push(esc(line.replace(/^\s*>\s?/, "")));
+    } else {
+      if (inQuote) { out.push("</blockquote>"); inQuote = false; }
+      out.push(esc(line));
+    }
+  }
+  if (inQuote) out.push("</blockquote>");
+  let t = out.join("\n");
   t = t.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
   t = t.replace(/\*(.+?)\*/g, "<i>$1</i>");
   t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
-  return t.replace(/\n/g, "<br>");
+  t = t.replace(/\n/g, "<br>");
+  t = t.replace(/<br><blockquote>/g, "<blockquote>").replace(/<\/blockquote><br>/g, "</blockquote>");
+  return t;
+}
+
+let typingTimer = null;
+let typingState = { el: null, target: "", shown: "" };
+function startTyping(el, initial) {
+  stopTyping();
+  typingState = { el, target: initial || "", shown: "" };
+  typingTimer = setInterval(() => {
+    const st = typingState;
+    if (!st.el) return;
+    if (st.shown.length < st.target.length) {
+      const remain = st.target.length - st.shown.length;
+      const step = remain > 120 ? 3 : (remain > 40 ? 2 : 1);
+      st.shown = st.target.slice(0, st.shown.length + step);
+      st.el.innerHTML = mdLite(st.shown) + '<span class="cursor">▍</span>';
+      const c = document.getElementById("content");
+      if (c) c.scrollTop = c.scrollHeight;
+    } else {
+      st.el.innerHTML = mdLite(st.shown);
+    }
+  }, 14);
+}
+function stopTyping() {
+  if (typingTimer) { clearInterval(typingTimer); typingTimer = null; }
 }
 
 async function api(path, body) {
@@ -493,6 +549,7 @@ async function sendChat() {
   const b64 = chatPhotoB64;
   chatPhotoB64 = null;
   appendMsg("user", text || "[фото]", "", b64);
+  stopTyping();
   const botDiv = appendMsg("bot", '<span class="dots">⏳ думаю</span>');
   const payload = { message: text, image_b64: b64, image_mime: chatPhotoMime };
   try {
@@ -527,7 +584,8 @@ async function sendChat() {
           try { ev = JSON.parse(jsonStr); } catch { continue; }
           if (ev.type === "chunk") {
             full += ev.text || "";
-            botDiv.innerHTML = mdLite(full || "…");
+            typingState.target = full;
+            if (!typingTimer) startTyping(botDiv, full);
           } else if (ev.type === "image") {
             imageOut = ev.image_b64;
           } else if (ev.type === "done") {
@@ -538,6 +596,8 @@ async function sendChat() {
         }
       }
     }
+    stopTyping();
+    typingState.shown = full;
     let htmlOut = mdLite(full || "…");
     if (imageOut) htmlOut += '<img src="data:image/jpeg;base64,' + imageOut + '">';
     if (meta) htmlOut += '<div class="msg-meta">' + esc(meta) + ' <button class="msg-copy" onclick="copyMsg(this)">копировать</button></div>';
@@ -667,6 +727,11 @@ function renderProfile(p) {
       '<div class="stat"><div class="stat-label">Рулетка</div><div class="stat-val">' + p.bonus_requests + ' 🎁</div><div class="stat-sub">бонус</div></div>' +
     '</div>' +
     '<button class="primary" style="width:100%;margin-top:10px" onclick="spinWheel()">🎰 Крутить рулетку</button></div>' +
+    '<div class="card"><div class="card-title">🎟 Промокод</div>' +
+      '<input id="promo-code" placeholder="Введи промокод">' +
+      '<button class="primary" style="width:100%;margin-top:8px" onclick="applyPromo()">Активировать</button>' +
+      '<div id="promo-res" class="muted" style="margin-top:6px"></div>' +
+    '</div>' +
     '<div class="card"><div class="card-title">Реф-ссылка</div><div class="muted" style="word-break:break-all">' + esc(p.ref_link) + '</div></div>';
 }
 async function loadProfile() {
@@ -686,6 +751,22 @@ async function loadProfile() {
     document.getElementById("profile-root").innerHTML = '<div class="card err-txt">Не удалось загрузить: ' + esc(e.message) + '</div>';
   }
 }
+
+async function applyPromo() {
+  const code = (document.getElementById("promo-code").value || "").trim().toUpperCase();
+  if (!code) return toast("Введи код");
+  const res = document.getElementById("promo-res");
+  res.textContent = "⏳…";
+  try {
+    const r = await api("/api/miniapp/promo", { code });
+    res.innerHTML = '<span class="ok-txt">✅ ' + esc(r.message || "Активирован") + '</span>';
+    toast("✅ Промокод активирован");
+    loadProfile();
+  } catch (e) {
+    res.innerHTML = '<span class="err-txt">' + esc(e.message) + '</span>';
+  }
+}
+
 async function spinWheel() {
   try {
     const r = await api("/api/miniapp/spin");
@@ -1620,6 +1701,27 @@ def setup_routes(app, bot, mm):
             pass
         return resp
 
+    async def api_promo(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _get_auth_user(request, body, bot)
+        if not user or not user.get("id"):
+            return _err("unauthorized", 401)
+        uid = int(user["id"])
+        code = str(body.get("code", "")).strip().upper()
+        if not code:
+            return _err("Введи промокод")
+        try:
+            result, msg = mm.use_promo(uid, code)
+        except Exception as e:
+            return _err(str(e), 500)
+        if not result:
+            return _err(msg or "Промокод не подошёл")
+        try:
+            mm.admin_log(f"Промокод {code} активирован {uid}")
+        except Exception:
+            pass
+        return web.json_response({"ok": True, "message": msg or "Промокод активирован"})
+
     # ========== ADMIN ==========
     async def api_admin_overview(request):
         body = await request.json() if request.can_read_body else {}
@@ -2220,6 +2322,7 @@ def setup_routes(app, bot, mm):
     app.router.add_post("/api/miniapp/generate_image", api_generate_image)
     app.router.add_post("/api/miniapp/edit_photo", api_edit_photo)
     app.router.add_post("/api/miniapp/chat_stream", api_chat_stream)
+    app.router.add_post("/api/miniapp/promo", api_promo)
 
     # admin
     app.router.add_post("/api/miniapp/admin/overview", api_admin_overview)
