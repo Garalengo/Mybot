@@ -1,90 +1,128 @@
-import json
 import logging
-import os
 import re
 
-from openai import AsyncOpenAI
-
-from tools_lib import TOOLS, run_tool
+from tools_lib import run_tool
 
 logger = logging.getLogger(__name__)
 
-_client = None
-
-
-def _get_client():
-    global _client
-    if _client is None:
-        key = os.getenv("GEMINI_API_KEY") or ""
-        _client = AsyncOpenAI(
-            api_key=key,
-            base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
-            timeout=40.0,
-            max_retries=0,
-        )
-    return _client
-
-
-TOOL_TRIGGERS = (
-    "погод", "температур", "дожд", "снег", "ветер",
-    "биткоин", "bitcoin", "btc", "эфир", "ethereum", "eth", "крипт",
-    "найди", "поищи", "погугли", "загугли", "новости", "что нового",
-    "посчитай", "вычисли", "сколько будет",
-)
-
 _MATH_RE = re.compile(r"^[\d\s\+\-\*/\.\(\)\^%]+$")
+
+_WEATHER_TRIGGERS = ("погод", "температур", "дожд", "снег", "ветер")
+_CRYPTO_TRIGGERS = ("биткоин", "битк", "bitcoin", "btc", "эфир", "ethereum", "eth", "солана", "solana", "dogecoin", "доги", "doge", "крипт", "ripple", "xrp", "binance")
+_SEARCH_TRIGGERS = ("найди", "поищи", "погугли", "загугли", "новости", "что нового", "что случилось")
+
+_COIN_ALIASES = [
+    ("биткоин", "bitcoin"), ("битк", "bitcoin"), ("bitcoin", "bitcoin"), ("btc", "bitcoin"),
+    ("эфир", "ethereum"), ("ethereum", "ethereum"), ("eth", "ethereum"),
+    ("солана", "solana"), ("solana", "solana"),
+    ("доги", "dogecoin"), ("dogecoin", "dogecoin"), ("doge", "dogecoin"),
+    ("рипл", "ripple"), ("xrp", "ripple"),
+    ("bnb", "binancecoin"), ("бнб", "binancecoin"),
+]
 
 
 def needs_tools(text: str) -> bool:
     t = (text or "").strip().lower()
-    if not t or len(t) > 500:
+    if not t or len(t) > 400:
         return False
-    if _MATH_RE.match(t) and any(ch.isdigit() for ch in t):
+    stripped = t.replace("сколько будет", "").replace("посчитай", "").replace("вычисли", "").strip()
+    if _MATH_RE.match(stripped) and any(ch.isdigit() for ch in stripped):
         return True
-    return any(k in t for k in TOOL_TRIGGERS)
+    if any(k in t for k in _WEATHER_TRIGGERS):
+        return True
+    if any(k in t for k in _CRYPTO_TRIGGERS):
+        return True
+    if any(t.startswith(w) for w in ("найди", "поищи", "погугли", "загугли")) or "новости" in t or "что нового" in t:
+        return True
+    return False
+
+
+def _extract_city_weather(text: str) -> str:
+    t = text.strip()
+    m = re.search(
+        r"(?:погод[аыуе]?|температур[аыу]?|дожд[ья]?|снег[ау]?|ветер)[^A-Za-zА-Яа-яЁё]*?(?:в|во|для|на)?\s+([A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё\- ]{1,40})",
+        t,
+        re.IGNORECASE,
+    )
+    if m:
+        city = m.group(1).strip(" ?!.,")
+        words = [w for w in city.split() if w.lower() not in ("сейчас", "сегодня", "завтра", "пожалуйста", "какая", "какой")]
+        if words:
+            return " ".join(words[:3])
+    return ""
+
+
+def _extract_coin(low: str) -> str:
+    for alias, cid in _COIN_ALIASES:
+        if alias in low:
+            return cid
+    return ""
+
+
+def _extract_search_query(text: str) -> str:
+    t = text.strip()
+    low = t.lower()
+    for p in ("найди", "поищи", "погугли", "загугли"):
+        if low.startswith(p):
+            q = t[len(p):].strip(" :,-?!")
+            return q[:200] if q else ""
+    m = re.search(r"новости\s+(?:про|о|по)?\s*(.+)", t, re.IGNORECASE)
+    if m:
+        return ("новости " + m.group(1).strip())[:200]
+    if "что нового" in low or "что случилось" in low:
+        return t[:200]
+    return ""
+
+
+async def get_tool_context(text: str) -> str:
+    t = (text or "").strip()
+    if not t or len(t) > 400:
+        return ""
+    low = t.lower()
+    parts = []
+
+    stripped = t.replace("сколько будет", "").replace("посчитай", "").replace("вычисли", "").strip()
+    if _MATH_RE.match(stripped) and any(ch.isdigit() for ch in stripped):
+        try:
+            res = await run_tool("calculate", {"expression": stripped})
+            if res and "ошибка" not in str(res).lower():
+                return f"Калькулятор: {res}"
+        except Exception as e:
+            logger.warning(f"calc err: {e}")
+
+    if any(k in low for k in _WEATHER_TRIGGERS):
+        city = _extract_city_weather(t)
+        if city:
+            try:
+                res = await run_tool("get_weather", {"city": city})
+                if res:
+                    parts.append(f"Погода ({city}): {res}")
+            except Exception as e:
+                logger.warning(f"weather err: {e}")
+
+    if any(k in low for k in _CRYPTO_TRIGGERS):
+        coin = _extract_coin(low)
+        if coin:
+            try:
+                res = await run_tool("get_crypto_price", {"coin": coin})
+                if res:
+                    parts.append(f"Криптовалюта: {res}")
+            except Exception as e:
+                logger.warning(f"crypto err: {e}")
+
+    if any(low.startswith(w) for w in ("найди", "поищи", "погугли", "загугли")) or "новости" in low or "что нового" in low:
+        q = _extract_search_query(t)
+        if q:
+            try:
+                res = await run_tool("web_search", {"query": q})
+                if res:
+                    parts.append(f"Веб-поиск «{q}»:" + chr(10) + str(res)[:1200])
+            except Exception as e:
+                logger.warning(f"search err: {e}")
+
+    return (chr(10) + chr(10)).join(parts)
 
 
 async def ask_with_tools(messages, max_tokens=800):
-    client = _get_client()
-    models = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash"]
-    for model in models:
-        try:
-            msgs_local = [dict(m) for m in messages]
-            for _ in range(3):
-                resp = await client.chat.completions.create(
-                    model=model,
-                    messages=msgs_local,
-                    max_tokens=max_tokens,
-                    tools=TOOLS,
-                    tool_choice="auto",
-                )
-                msg = resp.choices[0].message
-                tool_calls = getattr(msg, "tool_calls", None)
-                if not tool_calls:
-                    txt = (msg.content or "").strip()
-                    return txt or None
-                assistant_msg = {"role": "assistant", "content": msg.content or ""}
-                assistant_msg["tool_calls"] = [
-                    {
-                        "id": tc.id,
-                        "type": "function",
-                        "function": {"name": tc.function.name, "arguments": tc.function.arguments or "{}"},
-                    }
-                    for tc in tool_calls
-                ]
-                msgs_local.append(assistant_msg)
-                for tc in tool_calls:
-                    name = tc.function.name
-                    raw = tc.function.arguments or "{}"
-                    try:
-                        args = json.loads(raw)
-                    except Exception:
-                        args = {}
-                    result = await run_tool(name, args)
-                    msgs_local.append({"role": "tool", "tool_call_id": tc.id, "content": str(result)[:2000]})
-            resp = await client.chat.completions.create(model=model, messages=msgs_local, max_tokens=max_tokens)
-            return (resp.choices[0].message.content or "").strip() or None
-        except Exception as e:
-            logger.warning(f"ask_with_tools {model} err: {e}")
-            continue
+    # Совместимость со старым вызовом: Gemini tools API больше не используется (давал 400).
     return None

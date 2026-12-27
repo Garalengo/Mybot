@@ -72,12 +72,12 @@ _WC_CACHE = {'ts': 0.0, 'text': '', 'task': None}
 
 async def _refresh_world_cache():
     try:
-        txt = await asyncio.wait_for(_orig_get_context_for_query('курс валют доллар евро погода Минск'), timeout=5.0)
+        txt = await asyncio.wait_for(_orig_get_context_for_query('курс валют доллар евро погода Минск'), timeout=8.0)
         if txt:
             _WC_CACHE['text'] = txt
             _WC_CACHE['ts'] = time.time()
     except Exception as e:
-        logger.warning(f'world_cache bg err: {e}')
+        logger.info(f'world_cache bg err: {type(e).__name__}: {e}')
     finally:
         _WC_CACHE['task'] = None
 
@@ -1230,7 +1230,7 @@ async def _update_world_cache_bg():
             _WC_CACHE['text'] = txt
             _WC_CACHE['ts'] = time.time()
     except Exception as e:
-        logger.warning(f'world_cache bg err: {e}')
+        logger.info(f'world_cache bg err: {type(e).__name__}: {e}')
     finally:
         _WC_CACHE['task'] = None
 
@@ -1370,10 +1370,12 @@ async def handle_message(message: types.Message, state: FSMContext):
             pref = "gemini_fast"
             mt = 600
 
-        _tool_answer = None
         try:
             if ai_tools.needs_tools(user_message):
-                _tool_answer = await asyncio.wait_for(ai_tools.ask_with_tools(messages, max_tokens=mt), timeout=22.0)
+                _tool_ctx = await asyncio.wait_for(ai_tools.get_tool_context(user_message), timeout=10.0)
+                if _tool_ctx:
+                    system_prompt = system_prompt + NL + NL + "=== ДАННЫЕ ИЗ ИНСТРУМЕНТОВ (ИСПОЛЬЗУЙ ЭТИ ТОЧНЫЕ ДАННЫЕ) ===" + NL + _tool_ctx
+                    messages[0] = {"role": "system", "content": system_prompt}
         except Exception as _te:
             logger.warning(f"tools err: {_te}")
 
@@ -1384,19 +1386,13 @@ async def handle_message(message: types.Message, state: FSMContext):
         last_edit = 0
         provider = "gemini"
 
-        if _tool_answer:
-            async def _gen_tool(t=_tool_answer):
-                yield t
-            stream = _gen_tool()
-            provider = "gemini-tools"
-        else:
-            try:
-                stream, provider = await llm_router.chat_stream(messages, max_tokens=mt, prefer=pref)
-            except Exception:
-                ans, provider = await llm_router.chat(messages, max_tokens=mt, prefer=pref)
-                async def _gen_single(a=ans):
-                    yield a
-                stream = _gen_single()
+        try:
+            stream, provider = await llm_router.chat_stream(messages, max_tokens=mt, prefer=pref)
+        except Exception:
+            ans, provider = await llm_router.chat(messages, max_tokens=mt, prefer=pref)
+            async def _gen_single(a=ans):
+                yield a
+            stream = _gen_single()
 
         async for chunk in stream:
             if first_chunk_t is None:
