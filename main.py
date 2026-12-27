@@ -854,12 +854,16 @@ async def topic_cb(cb: CallbackQuery):
 
 @dp.message(F.text == "💬 Чат с ИИ")
 async def button_chat(message: types.Message):
+    await _send_miniapp_redirect(message)
+    return
 
     await cmd_topics(message)
 
 
 @dp.message(F.text == "👤 Мой профиль")
 async def button_profile(message: types.Message):
+    await _send_miniapp_redirect(message)
+    return
 
     await cmd_profile(message)
 
@@ -868,6 +872,8 @@ async def button_profile(message: types.Message):
 
 @dp.message(F.text == "⚙️ Настройки")
 async def button_settings(message: types.Message):
+    await _send_miniapp_redirect(message)
+    return
 
     try:
         from features import _settings_kb
@@ -879,6 +885,8 @@ async def button_settings(message: types.Message):
 
 @dp.message(F.text == "🆘 Поддержка")
 async def button_support(message: types.Message):
+    await _send_miniapp_redirect(message)
+    return
 
     await message.answer(
         f"🆘 <b>Связь с создателем</b>\n"
@@ -890,6 +898,8 @@ async def button_support(message: types.Message):
 
 @dp.message(F.text == "🧹 Очистить историю")
 async def button_reset(message: types.Message):
+    await _send_miniapp_redirect(message)
+    return
 
     memory_manager.clear_active_topic(message.from_user.id)
     await message.answer("🧹 <b>Текущая тема очищена!</b>\n<blockquote>Продолжай в той же теме или начни новую: /topics</blockquote>", parse_mode="HTML")
@@ -897,6 +907,8 @@ async def button_reset(message: types.Message):
 
 @dp.message(F.text == "🎰 Бонус")
 async def button_spin(message: types.Message):
+    await _send_miniapp_redirect(message)
+    return
 
     bonus = memory_manager.spin_wheel(message.from_user.id)
     if bonus == -1:
@@ -911,24 +923,32 @@ async def button_spin(message: types.Message):
 
 @dp.message(F.text == "🎨 Нейрокартинки")
 async def button_pic(message: types.Message, state: FSMContext):
+    await _send_miniapp_redirect(message)
+    return
 
     await start_pic_flow(message, state)
 
 
 @dp.message(F.text == "💎 Купить VIP")
 async def button_premium(message: types.Message):
+    await _send_miniapp_redirect(message)
+    return
 
     await send_shop_premium(message, memory_manager)
 
 
 @dp.message(F.text == "⚡ Купить запросы")
 async def button_buy_requests(message: types.Message):
+    await _send_miniapp_redirect(message)
+    return
 
     await send_shop_requests(message, memory_manager)
 
 
 @dp.message(F.photo, StateFilter(None))
 async def handle_photo(message: types.Message, state: FSMContext):
+    await _send_miniapp_redirect(message)
+    return
     user_id = message.from_user.id
     user_message = (message.caption or "").strip()
     NL = chr(10)
@@ -1269,237 +1289,96 @@ async def maybe_send_voice_reply(chat_id, uid, full_text):
 
 
 
+MINIAPP_TEXT = (
+    "📱 <b>Добрый Дон · Mini App</b>\n"
+    "<blockquote>Чат с историей, глобальный чат, картинки, фото-редактор, профиль с промокодами, темы и панели управления — всё в одном окне.</blockquote>"
+)
+
+def _get_miniapp_url() -> str:
+    try:
+        u = miniapp.get_miniapp_url()
+        if u:
+            return u
+    except Exception:
+        pass
+    return os.environ.get("MINIAPP_URL") or "https://mybot-hvx4.onrender.com/app"
+
+def _miniapp_kb(for_channel: bool = False):
+    url = _get_miniapp_url()
+    if for_channel:
+        return InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="🚀 Открыть Mini App", url=url)]
+        ])
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🚀 Открыть Mini App", web_app=WebAppInfo(url=url))]
+    ])
+
+def _resolve_channel_id():
+    for k in ("CHANNEL_ID", "TELEGRAM_CHANNEL_ID", "CHANNEL_USERNAME", "TELEGRAM_CHANNEL_USERNAME"):
+        v = os.environ.get(k)
+        if v:
+            return v
+    for attr in ("CHANNEL_ID", "CHANNEL_USERNAME", "TELEGRAM_CHANNEL_ID"):
+        v = getattr(config, attr, None)
+        if v:
+            return v
+    try:
+        for sk in ("channel_id", "channel", "CHANNEL_ID"):
+            v = memory_manager.get_setting(sk)
+            if v:
+                return v
+    except Exception:
+        pass
+    return None
+
+async def post_miniapp_to_channel(chat_id=None):
+    target = chat_id or _resolve_channel_id()
+    if not target:
+        return False, "Не задан ID канала (добавь CHANNEL_ID в Render или передай /postapp @канал)"
+    url = _get_miniapp_url()
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🚀 Открыть Mini App", url=url)]
+    ])
+    try:
+        msg = await bot.send_message(target, MINIAPP_TEXT, reply_markup=kb, parse_mode="HTML")
+        return True, msg
+    except Exception as e:
+        return False, str(e)
+
+async def _auto_post_app():
+    await asyncio.sleep(3)
+    if os.environ.get("AUTO_POST_APP", "").lower() in ("1", "true", "yes"):
+        ok, res = await post_miniapp_to_channel()
+        if ok:
+            logger.info("✅ Mini App пост отправлен в канал при старте")
+        else:
+            logger.warning(f"⚠️ Auto post в канал: {res}")
+
+@dp.message(Command("postapp"))
+async def cmd_postapp(message: types.Message):
+    if message.from_user.id != ADMIN_ID:
+        return
+    parts = (message.text or "").split(maxsplit=1)
+    target = parts[1].strip() if len(parts) > 1 else None
+    ok, res = await post_miniapp_to_channel(target)
+    if ok:
+        await message.answer("✅ Пост с Mini App отправлен в канал.")
+    else:
+        await message.answer(f"❌ Не удалось отправить в канал: {html.escape(str(res))}")
+
 async def _send_miniapp_redirect(message: types.Message):
     try:
-        url = miniapp.get_miniapp_url()
-        kb = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="🚀 Открыть Mini App", web_app=WebAppInfo(url=url))]
-        ])
-        await message.answer(
-            "📱 <b>Добрый Дон работает в Mini App</b>\n"
-            "<blockquote>Чат, картинки, фото-редактор, профиль, промокоды и админка — всё внутри приложения.</blockquote>",
-            reply_markup=kb,
-            parse_mode="HTML"
-        )
+        text = MINIAPP_TEXT
+        try:
+            await message.answer(text, reply_markup=_miniapp_kb(False), parse_mode="HTML")
+        except Exception:
+            await message.answer(text, reply_markup=_miniapp_kb(True), parse_mode="HTML")
     except Exception as e:
         logger.warning(f"miniapp redirect: {e}")
 
 async def handle_message(message: types.Message, state: FSMContext):
-    user_id = message.from_user.id
-    user_message = message.text or ""
-    NL = chr(10)
-
-    if user_message in ("📋 Меню", "💬 Чат с ИИ", "🎨 Нейрокартинки", "👤 Мой профиль", "🎰 Бонус", "⚙️ Настройки", "📱 Mini App"):
-        return
-
-    try:
-        if memory_manager.is_banned(user_id):
-            await message.answer("🚫 Ты забанен. Обжаловать можно у @idobrynia.")
-            return
-        if memory_manager.is_muted(user_id):
-            return
-    except Exception:
-        pass
-
-    async def _bg_streak_ach():
-        try:
-            update_streak(memory_manager, user_id)
-            new_achs = check_achievements(memory_manager, user_id)
-            for a in new_achs:
-                title, desc = ACHIEVEMENTS.get(a, ("Ачивка", ""))
-                await message.answer(f"🎖 <b>Ачивка!</b> {title}" + NL + f"<blockquote>{desc}</blockquote>", parse_mode="HTML")
-        except Exception:
-            pass
-
-    try:
-        asyncio.create_task(_bg_streak_ach())
-    except Exception:
-        pass
-
-    try:
-        if is_too_long(user_message):
-            await message.answer(f"⚠️ <b>Слишком длинное сообщение</b>" + NL + f"<blockquote>Максимум {MAX_INPUT_LEN} символов.</blockquote>", parse_mode="HTML")
-            return
-    except Exception:
-        pass
-
-    try:
-        nm = re.search(r'меня\s+зовут\s+([А-Яа-яA-Za-z0-9_-]+)', user_message, re.IGNORECASE)
-        if nm:
-            memory_manager.set_user_name(user_id, nm.group(1))
-            memory_manager.add_user_fact(user_id, f"Зовут {nm.group(1)}")
-        smart_memory.auto_extract(memory_manager, user_id, user_message)
-    except Exception:
-        pass
-
-    if not memory_manager.check_and_increment_limit(user_id):
-        await message.answer(
-            "⚠️ <b>Лимит исчерпан!</b>" + NL + "<blockquote>Крути рулетку 🎰, купи запросы ⚡ или позови друзей (/profile).</blockquote>",
-            parse_mode="HTML"
-        )
-        return
-
-    try:
-        asyncio.create_task(bot.send_chat_action(message.chat.id, "typing"))
-    except Exception:
-        pass
-
-    try:
-        try:
-            system_prompt = build_system_prompt(user_id, user_message, message.reply_to_message)
-        except Exception:
-            try:
-                system_prompt = get_toxic_prompt(user_id)
-            except Exception:
-                system_prompt = "Ты — Добрый, злой и смешной ассистент. Отвечай кратко."
-
-        try:
-            memory_manager.ensure_active_topic(user_id, first_text=user_message)
-            history = memory_manager.get_topic_history(user_id, limit=3)
-        except Exception:
-            history = []
-
-        try:
-            _us = memory_manager.get_user_settings(user_id)
-            if memory_manager.is_premium(user_id) and _us.get("vip_mode"):
-                system_prompt += NL + NL + "=== VIP ЭКСПЕРТ РЕЖИМ ===" + NL + "Отвечай подробно, развёрнуто (4–8 предложений), без матов, без оскорблений. Как консультант-эксперт. Используй **жирный** для ключевых понятий."
-        except Exception:
-            pass
-
-        try:
-            _mems = smart_memory.search_memories(memory_manager, user_id, user_message, top_k=4)
-            if _mems:
-                system_prompt += NL + NL + "=== ЧТО ТЫ ПОМНИШЬ О ПОЛЬЗОВАТЕЛЕ ===" + NL + NL.join("• " + x for x in _mems)
-        except Exception:
-            pass
-
-        try:
-            if _needs_world_info(user_message):
-                _wc = await get_context_for_query(user_message)
-            else:
-                _wc = _WC_CACHE.get("text") or ""
-            if _wc:
-                system_prompt = system_prompt + NL + NL + "=== АКТУАЛЬНЫЕ ДАННЫЕ ===" + NL + _wc
-        except Exception:
-            pass
-
-        try:
-            _wk = await asyncio.wait_for(get_wiki_context(user_message, memory_manager), timeout=0.7)
-            if _wk:
-                system_prompt = system_prompt + NL + NL + "=== ВИКИПЕДИЯ (ТОЧНЫЕ ФАКТЫ, ИСПОЛЬЗУЙ ИХ) ===" + NL + _wk
-        except Exception:
-            pass
-
-        messages = [{"role": "system", "content": system_prompt}]
-        messages.extend(history)
-        messages.append({"role": "user", "content": user_message})
-
-        try:
-            pref = "gemini_fast"
-            mt = 500 if len(user_message or "") < 180 else 900
-        except Exception:
-            pref = "gemini_fast"
-            mt = 600
-
-        try:
-            if ai_tools.needs_tools(user_message):
-                _tool_ctx = await asyncio.wait_for(ai_tools.get_tool_context(user_message), timeout=10.0)
-                if _tool_ctx:
-                    system_prompt = system_prompt + NL + NL + "=== ДАННЫЕ ИЗ ИНСТРУМЕНТОВ (ИСПОЛЬЗУЙ ЭТИ ТОЧНЫЕ ДАННЫЕ) ===" + NL + _tool_ctx
-                    messages[0] = {"role": "system", "content": system_prompt}
-        except Exception as _te:
-            logger.warning(f"tools err: {_te}")
-
-        t0 = time.time()
-        first_chunk_t = None
-        full = ""
-        sent = None
-        last_edit = 0
-        provider = "gemini"
-
-        try:
-            stream, provider = await llm_router.chat_stream(messages, max_tokens=mt, prefer=pref)
-        except Exception:
-            ans, provider = await llm_router.chat(messages, max_tokens=mt, prefer=pref)
-            async def _gen_single(a=ans):
-                yield a
-            stream = _gen_single()
-
-        async for chunk in stream:
-            if first_chunk_t is None:
-                first_chunk_t = time.time()
-            full += chunk
-            now = time.time()
-            if sent is None or now - last_edit > 1.0:
-                try:
-                    text = repair_html(safe_format(full) + " ▍")
-                    if sent is None:
-                        sent = await message.answer(text, parse_mode="HTML")
-                    else:
-                        await sent.edit_text(text, parse_mode="HTML")
-                    last_edit = now
-                except Exception:
-                    pass
-
-        if not full:
-            raise Exception("Пустой ответ LLM")
-
-        think_ms = int(((first_chunk_t or time.time()) - t0) * 1000)
-        try:
-            record_metric(memory_manager, provider, think_ms)
-        except Exception:
-            pass
-
-        try:
-            memory_manager.add_topic_message(user_id, "user", user_message)
-            memory_manager.add_topic_message(user_id, "assistant", full)
-            memory_manager.set_last_response(user_id, user_message, full)
-        except Exception:
-            pass
-
-        xp_gain = 0
-        try:
-            xp_gain = memory_manager.maybe_add_xp(user_id)
-        except Exception:
-            pass
-
-        try:
-            footer = build_footer(memory_manager, user_id, xp_gain, provider, think_ms=think_ms)
-        except Exception:
-            footer = ""
-
-        final = repair_html(safe_format(full) + (NL + footer if footer else ""))
-        try:
-            kb = action_kb(user_id)
-        except Exception:
-            kb = None
-
-        plain = to_plain(re.sub(r"<[^>]+>", "", final))
-        if sent:
-            try:
-                await sent.edit_text(final, parse_mode="HTML", reply_markup=kb)
-            except Exception:
-                try:
-                    await sent.edit_text(plain, reply_markup=kb)
-                except Exception:
-                    pass
-        else:
-            try:
-                await message.answer(final, parse_mode="HTML", reply_markup=kb)
-            except Exception:
-                await message.answer(plain, reply_markup=kb)
-
-        try:
-            await maybe_send_voice_reply(message.chat.id, user_id, full)
-        except Exception:
-            pass
-
-    except Exception as e:
-        logger.error(f"Ошибка: {e}", exc_info=True)
-        await message.answer("😔 Че-то у меня башня перегрелась. Попробуй позже.")
-
-
-
+    await _send_miniapp_redirect(message)
+    return
 
 async def main():
     logger.info("Запуск Мега-Бота...")
