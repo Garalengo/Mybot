@@ -525,41 +525,51 @@ def register_extras(dp, bot, mm, ai):
             ])
             await message.answer(text, parse_mode="HTML")
             return
-        token = os.environ.get("HF_TOKEN")
-        if not token:
-            text = NL.join([
-                "🎤 <b>Голосовые сейчас на паузе</b>",
-                "<blockquote>Функция временно отключена создателем.</blockquote>",
-            ])
-            await message.answer(text, parse_mode="HTML")
-            return
+        status = await message.answer("🎤 Слушаю...")
         try:
             file = await bot.get_file(message.voice.file_id)
             fb = await bot.download_file(file.file_path)
             data = fb.read()
-            async with aiohttp.ClientSession() as s:
-                async with s.post(
-                    "https://api-inference.huggingface.co/models/openai/whisper-large-v3",
-                    headers={"Authorization": f"Bearer {token}", "Content-Type": "audio/ogg"},
-                    data=data, timeout=60
-                ) as r:
-                    res = await r.json()
-            text = res.get("text") if isinstance(res, dict) else None
+            from voice_utils import gemini_transcribe
+            text = await gemini_transcribe(data, mime="audio/ogg")
             if not text:
-                raise Exception(str(res)[:200])
+                token = os.environ.get("HF_TOKEN")
+                if token:
+                    try:
+                        async with aiohttp.ClientSession() as s:
+                            async with s.post(
+                                "https://api-inference.huggingface.co/models/openai/whisper-large-v3",
+                                headers={"Authorization": f"Bearer {token}", "Content-Type": "audio/ogg"},
+                                data=data, timeout=60
+                            ) as r:
+                                res = await r.json()
+                        text = res.get("text") if isinstance(res, dict) else None
+                    except Exception:
+                        text = None
+            if not text:
+                await status.edit_text("😔 Не смог разобрать голос. Попробуй ещё раз.")
+                return
             _t0 = time.time()
             answer, provider = await llm_router.chat([
                 {"role": "system", "content": "Ты — Добрый, токсичный и дерзкий. Ответь ОЧЕНЬ коротко (1-2 предложения), с юмором, строго по теме."},
                 {"role": "user", "content": text}
-            ], max_tokens=500, prefer=(mm.get_setting("preferred_provider") or None))
+            ], max_tokens=500, prefer=(mm.get_setting("preferred_provider") or "gemini_fast"))
             _think_ms = int((time.time() - _t0) * 1000)
             xp_gain = mm.maybe_add_xp(uid)
             footer = build_footer(mm, uid, xp_gain, provider, think_ms=_think_ms)
+            try:
+                await status.delete()
+            except Exception:
+                pass
             await send_animated(
                 message,
                 f"🎤 <i>«{html.escape(text[:200])}»</i>{NL}{safe_format(answer)}{NL}{footer}"
             )
         except Exception as e:
-            await message.answer(f"😔 Не смог разобрать голос: {e}")
+            try:
+                await status.edit_text(f"😔 Не смог разобрать голос: {e}")
+            except Exception:
+                await message.answer(f"😔 Не смог разобрать голос: {e}")
+
 
     logger.info("✅ Extras загружены: магазин, антифлуд, XP 25%, /pic, /read, голосовые")

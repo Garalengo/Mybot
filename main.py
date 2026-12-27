@@ -21,6 +21,9 @@ from aiogram.types import (
 from openai import AsyncOpenAI
 
 import config
+import smart_memory
+import ai_tools
+from voice_utils import tts_mp3_bytes
 from wiki import register_wiki, get_wiki_context
 import photo_edit
 from sub_welcome import register_sub_welcome
@@ -252,7 +255,7 @@ def create_main_menu_keyboard() -> ReplyKeyboardMarkup:
 
 def build_stats_text() -> str:
     NL = chr(10)
-    today = datetime.now().strftime('%Y-%m-%d')
+    today = datetime.now().strftime("%Y-%m-%d")
     users = memory_manager.memory
     total = len(users)
     active_today = 0
@@ -263,32 +266,32 @@ def build_stats_text() -> str:
     top_today = []
     now = datetime.now()
     for uid, data in users.items():
-        last_date = data.get('last_request_date', '')
-        dr = data.get('daily_requests', 0)
+        last_date = data.get("last_request_date", "")
+        dr = data.get("daily_requests", 0)
         if last_date == today:
             active_today += 1
             requests_today += dr
-        premium = data.get('premium_until')
+        premium = data.get("premium_until")
         if premium:
             try:
-                if datetime.strptime(premium, '%Y-%m-%d %H:%M:%S') > now:
+                if datetime.strptime(premium, "%Y-%m-%d %H:%M:%S") > now:
                     premium_active += 1
             except Exception:
                 pass
-        refs = data.get('referrals', 0)
+        refs = data.get("referrals", 0)
         total_referrals += refs
         top_ref.append((refs, uid))
         top_today.append((dr if last_date == today else 0, uid))
     top_ref.sort(reverse=True)
     top_today.sort(reverse=True)
-    top_ref_text = NL.join([f'{i+1}. ID {uid} — {refs}' for i, (refs, uid) in enumerate(top_ref[:5]) if refs > 0]) or 'нет'
-    top_today_text = NL.join([f'{i+1}. ID {uid} — {cnt}' for i, (cnt, uid) in enumerate(top_today[:5]) if cnt > 0]) or 'нет'
+    top_ref_text = NL.join([f"{i+1}. ID {uid} — {refs}" for i, (refs, uid) in enumerate(top_ref[:5]) if refs > 0]) or "нет"
+    top_today_text = NL.join([f"{i+1}. ID {uid} — {cnt}" for i, (cnt, uid) in enumerate(top_today[:5]) if cnt > 0]) or "нет"
     uptime_sec = int(time.time() - START_TIME)
     hours, minutes = uptime_sec // 3600, (uptime_sec % 3600) // 60
     try:
         snap = llm_router.get_stats_snapshot()
     except Exception:
-        snap = {'providers': []}
+        snap = {"providers": [], "totals": {"tokens_in": 0, "tokens_out": 0}}
     try:
         pers = get_metrics(memory_manager) or {}
     except Exception:
@@ -301,23 +304,33 @@ def build_stats_text() -> str:
         groq_reset = int((nxt - now_utc).total_seconds())
     except Exception:
         groq_reset = 0
+
     def _fmt_sec(sec):
         sec = max(0, int(sec))
         if sec < 60:
-            return f'{sec}с'
+            return f"{sec}с"
         if sec < 3600:
-            return f'{sec // 60}м {sec % 60}с'
-        return f'{sec // 3600}ч {(sec % 3600) // 60}м'
+            return f"{sec // 60}м {sec % 60}с"
+        return f"{sec // 3600}ч {(sec % 3600) // 60}м"
+
+    def _fmt_int(n):
+        try:
+            return f"{int(n):,}".replace(",", " ")
+        except Exception:
+            return str(n)
+
     prov_lines = []
     ranking_data = []
-    for p in snap.get('providers', []):
-        name = p['name']
-        cd = p['cooldown_sec']
-        ok = p['ok']
-        total_p = p['total']
-        err = p['err']
-        day_calls = p['day_calls']
-        avg_ms = p['avg_ms']
+    for p in snap.get("providers", []):
+        name = p["name"]
+        cd = p["cooldown_sec"]
+        ok = p["ok"]
+        total_p = p["total"]
+        err = p["err"]
+        day_calls = p["day_calls"]
+        avg_ms = p["avg_ms"]
+        tin = p.get("tokens_in", 0)
+        tout = p.get("tokens_out", 0)
         p_pers = pers.get(name)
         pers_count = 0
         pers_avg = 0
@@ -325,79 +338,94 @@ def build_stats_text() -> str:
             pers_count = int(p_pers[0] or 0)
             pers_avg = int(p_pers[1] or 0)
         elif isinstance(p_pers, dict):
-            pers_count = int(p_pers.get('count', 0) or 0)
-            pers_avg = int(p_pers.get('avg_ms', 0) or 0)
+            pers_count = int(p_pers.get("count", 0) or 0)
+            pers_avg = int(p_pers.get("avg_ms", 0) or 0)
         total_all = max(total_p, pers_count)
         eff_avg = avg_ms if ok > 0 else pers_avg
         if cd > 0:
-            status = f'🟡 кулдаун {_fmt_sec(cd)}'
-        elif name == 'groq' and day_calls >= 100:
-            status = f'🟡 лимит 100/100 · сброс {_fmt_sec(groq_reset)}'
+            status = f"🟡 кулдаун {_fmt_sec(cd)}"
+        elif name == "groq" and day_calls >= 100:
+            status = f"🟡 лимит 100/100 · сброс {_fmt_sec(groq_reset)}"
         else:
-            status = '🟢 активен'
-        if name == 'groq':
-            lim_txt = f'📅 Сегодня: {day_calls}/100 (сброс {_fmt_sec(groq_reset)})'
-        elif name == 'gemini':
-            lim_txt = f'📅 Сегодня: {day_calls} · Free tier'
+            status = "🟢 активен"
+        if name == "groq":
+            lim_txt = f"📅 Сегодня: {day_calls}/100 (сброс {_fmt_sec(groq_reset)})"
+        elif name == "gemini":
+            lim_txt = f"📅 Сегодня: {day_calls} · Free tier"
         else:
-            lim_txt = f'📅 Сегодня: {day_calls} · Free'
-        speed_txt = f'{eff_avg / 1000:.2f}с' if eff_avg else '—'
-        fail_txt = f' · fails: {p["fail_count"]}' if p.get('fail_count') else ''
-        prov_lines.append(f'• <b>{name}</b> — {status}{fail_txt}')
-        prov_lines.append(f'  ⚡ Ср. скорость: <b>{speed_txt}</b> · 📊 Запросов: <b>{total_all}</b> (OK: {ok}, ERR: {err})')
-        prov_lines.append(f'  {lim_txt}')
-        if p.get('last_err'):
-            prov_lines.append(f'  ⚠️ Последняя ошибка: <code>{html.escape(str(p["last_err"])[:90])}</code>')
+            lim_txt = f"📅 Сегодня: {day_calls} · Free"
+        speed_txt = f"{eff_avg / 1000:.2f}с" if eff_avg else "—"
+        fail_txt = f" · fails: {p['fail_count']}" if p.get("fail_count") else ""
+        prov_lines.append(f"• <b>{name}</b> — {status}{fail_txt}")
+        prov_lines.append(f"  ⚡ Ср. скорость: <b>{speed_txt}</b> · 📊 Запросов: <b>{total_all}</b> (OK: {ok}, ERR: {err})")
+        prov_lines.append(f"  🪙 Токены: <b>{_fmt_int(tin)}</b> вх / <b>{_fmt_int(tout)}</b> исх")
+        prov_lines.append(f"  {lim_txt}")
+        if p.get("last_err"):
+            prov_lines.append(f"  ⚠️ Последняя ошибка: <code>{html.escape(str(p['last_err'])[:90])}</code>")
         if total_all > 0:
             rate = (ok / total_p) if total_p > 0 else (1.0 if ok > 0 else 0.0)
             ranking_data.append((name, total_all, eff_avg, rate, ok))
-        if name == 'gemini' and p.get('models'):
+        if name == "gemini" and p.get("models"):
             good_m = []
             bad_m = []
-            for m in p['models']:
-                if m.get('cooldown_sec', 0) > 0:
+            for m in p["models"]:
+                if m.get("cooldown_sec", 0) > 0:
                     bad_m.append(f"{m['model']} ({_fmt_sec(m['cooldown_sec'])})")
                 else:
-                    good_m.append(m['model'])
+                    good_m.append(m["model"])
             if good_m:
-                prov_lines.append('  🟢 Модели: ' + ', '.join(good_m[:4]))
+                prov_lines.append("  🟢 Модели: " + ", ".join(good_m[:4]))
             if bad_m:
-                prov_lines.append('  🟡 Кулдаун моделей: ' + ', '.join(bad_m[:4]))
-    prov_text = NL.join(prov_lines) or 'нет данных'
+                prov_lines.append("  🟡 Кулдаун моделей: " + ", ".join(bad_m[:4]))
+    prov_text = NL.join(prov_lines) or "нет данных"
     rank_lines = []
     if ranking_data:
         fastest = min([x for x in ranking_data if x[2] > 0], key=lambda x: x[2], default=None)
         most_used = max(ranking_data, key=lambda x: x[1], default=None)
         reliable = max(ranking_data, key=lambda x: (x[3], x[4]), default=None)
         if fastest:
-            rank_lines.append(f'⚡ Самый быстрый: <b>{fastest[0]}</b> ({fastest[2] / 1000:.2f}с)')
+            rank_lines.append(f"⚡ Самый быстрый: <b>{fastest[0]}</b> ({fastest[2] / 1000:.2f}с)")
         if most_used:
-            rank_lines.append(f'👑 Чаще всего используется: <b>{most_used[0]}</b> ({most_used[1]} запр.)')
+            rank_lines.append(f"👑 Чаще всего используется: <b>{most_used[0]}</b> ({most_used[1]} запр.)")
         if reliable:
-            rank_lines.append(f'🛡 Самый надёжный: <b>{reliable[0]}</b> (успех {int(reliable[3] * 100)}%)')
-    rank_text = NL.join(rank_lines) or 'пока нет статистики'
+            rank_lines.append(f"🛡 Самый надёжный: <b>{reliable[0]}</b> (успех {int(reliable[3] * 100)}%)")
+    rank_text = NL.join(rank_lines) or "пока нет статистики"
+
+    totals = snap.get("totals") or {}
+    tin_total = totals.get("tokens_in", 0)
+    tout_total = totals.get("tokens_out", 0)
+    cost_usd = (tin_total / 1000000.0) * 0.10 + (tout_total / 1000000.0) * 0.40
+    cost_txt = f"≈ ${cost_usd:.4f}" if cost_usd >= 0.0001 else "≈ $0.0000 (free tier)"
+
     return NL.join([
-        '📊 <b>Статистика бота</b>',
-        '',
-        '<blockquote>',
-        f'👥 Пользователей: <b>{total}</b>',
-        f'🔥 Активных сегодня: <b>{active_today}</b>',
-        f'📈 Запросов сегодня: <b>{requests_today}</b>',
-        f'💎 VIP активных: <b>{premium_active}</b>',
-        f'👥 Рефералов: <b>{total_referrals}</b>',
-        '</blockquote>',
-        '',
-        '📡 <b>Провайдеры ИИ</b>',
-        f'<blockquote>{prov_text}</blockquote>',
-        '',
-        '🏆 <b>Рейтинг провайдеров:</b>',
-        f'<blockquote>{rank_text}</blockquote>',
-        '',
-        f'🏆 <b>Топ по рефералам:</b>' + NL + f'<blockquote>{top_ref_text}</blockquote>',
-        f'📊 <b>Топ по запросам сегодня:</b>' + NL + f'<blockquote>{top_today_text}</blockquote>',
-        f'⏱ Аптайм: <b>{hours}ч {minutes}м</b>',
-        f'🤖 Модель: <code>{config.OPENAI_MODEL}</code>',
+        "📊 <b>Статистика бота</b>",
+        "",
+        "<blockquote>",
+        f"👥 Пользователей: <b>{total}</b>",
+        f"🔥 Активных сегодня: <b>{active_today}</b>",
+        f"📈 Запросов сегодня: <b>{requests_today}</b>",
+        f"💎 VIP активных: <b>{premium_active}</b>",
+        f"👥 Рефералов: <b>{total_referrals}</b>",
+        "</blockquote>",
+        "",
+        "📡 <b>Провайдеры ИИ</b>",
+        f"<blockquote>{prov_text}</blockquote>",
+        "",
+        "🏆 <b>Рейтинг провайдеров:</b>",
+        f"<blockquote>{rank_text}</blockquote>",
+        "",
+        "🪙 <b>Расход токенов (всего):</b>",
+        f"<blockquote>Вход: <b>{_fmt_int(tin_total)}</b> · Выход: <b>{_fmt_int(tout_total)}</b> · Всего: <b>{_fmt_int(tin_total + tout_total)}</b>",
+        f"💰 Оценка стоимости: <b>{cost_txt}</b></blockquote>",
+        "",
+        f"🏆 <b>Топ по рефералам:</b>{NL}<blockquote>{top_ref_text}</blockquote>",
+        f"📊 <b>Топ по запросам сегодня:</b>{NL}<blockquote>{top_today_text}</blockquote>",
+        f"⏱ Аптайм: <b>{hours}ч {minutes}м</b>",
+        f"🤖 Модель: <code>{config.OPENAI_MODEL}</code>",
     ])
+
+
+
 
 async def start_http_server():
     """HTTP сервер: / (health) + /webhook (Telegram) + /metrics (Prometheus)."""
@@ -1206,11 +1234,33 @@ async def _update_world_cache_bg():
     finally:
         _WC_CACHE['task'] = None
 
+async def maybe_send_voice_reply(chat_id, uid, full_text):
+    try:
+        _us = memory_manager.get_user_settings(uid)
+        if not _us.get("voice_reply"):
+            return
+        clean = re.sub(r"<[^>]+>", "", full_text or "")
+        clean = re.sub(r"https?://\S+", "", clean)
+        clean = " ".join(clean.split()).strip()
+        if not clean or len(clean) > 450:
+            return
+        data = await tts_mp3_bytes(clean)
+        if not data:
+            return
+        voice = BufferedInputFile(data, filename="voice.mp3")
+        await bot.send_voice(chat_id, voice=voice, caption="🔊")
+    except Exception as e:
+        logger.warning(f"voice reply: {e}")
+
+
 async def handle_message(message: types.Message, state: FSMContext):
     user_id = message.from_user.id
     user_message = message.text or ""
-    if user_message in ("📋 Меню", "💬 Чат с ИИ", "🎨 Нейрокартинки", "👤 Мой профиль", "🎰 Бонус"):
+    NL = chr(10)
+
+    if user_message in ("📋 Меню", "💬 Чат с ИИ", "🎨 Нейрокартинки", "👤 Мой профиль", "🎰 Бонус", "⚙️ Настройки"):
         return
+
     try:
         if memory_manager.is_banned(user_id):
             await message.answer("🚫 Ты забанен. Обжаловать можно у @idobrynia.")
@@ -1219,30 +1269,41 @@ async def handle_message(message: types.Message, state: FSMContext):
             return
     except Exception:
         pass
+
+    async def _bg_streak_ach():
+        try:
+            update_streak(memory_manager, user_id)
+            new_achs = check_achievements(memory_manager, user_id)
+            for a in new_achs:
+                title, desc = ACHIEVEMENTS.get(a, ("Ачивка", ""))
+                await message.answer(f"🎖 <b>Ачивка!</b> {title}" + NL + f"<blockquote>{desc}</blockquote>", parse_mode="HTML")
+        except Exception:
+            pass
+
     try:
-        update_streak(memory_manager, user_id)
-        new_achs = check_achievements(memory_manager, user_id)
-        for a in new_achs:
-            title, desc = ACHIEVEMENTS.get(a, ("Ачивка", ""))
-            await message.answer(f"🎖 <b>Ачивка!</b> {title}\n<blockquote>{desc}</blockquote>", parse_mode="HTML")
+        asyncio.create_task(_bg_streak_ach())
     except Exception:
         pass
+
     try:
         if is_too_long(user_message):
-            await message.answer(f"⚠️ <b>Слишком длинное сообщение</b>\n<blockquote>Максимум {MAX_INPUT_LEN} символов.</blockquote>", parse_mode="HTML")
+            await message.answer(f"⚠️ <b>Слишком длинное сообщение</b>" + NL + f"<blockquote>Максимум {MAX_INPUT_LEN} символов.</blockquote>", parse_mode="HTML")
             return
     except Exception:
         pass
+
     try:
         nm = re.search(r'меня\s+зовут\s+([А-Яа-яA-Za-z0-9_-]+)', user_message, re.IGNORECASE)
         if nm:
             memory_manager.set_user_name(user_id, nm.group(1))
             memory_manager.add_user_fact(user_id, f"Зовут {nm.group(1)}")
+        smart_memory.auto_extract(memory_manager, user_id, user_message)
     except Exception:
         pass
+
     if not memory_manager.check_and_increment_limit(user_id):
         await message.answer(
-            "⚠️ <b>Лимит исчерпан!</b>\n<blockquote>Крути рулетку 🎰, купи запросы ⚡ или позови друзей (/profile).</blockquote>",
+            "⚠️ <b>Лимит исчерпан!</b>" + NL + "<blockquote>Крути рулетку 🎰, купи запросы ⚡ или позови друзей (/profile).</blockquote>",
             parse_mode="HTML"
         )
         return
@@ -1251,6 +1312,7 @@ async def handle_message(message: types.Message, state: FSMContext):
         asyncio.create_task(bot.send_chat_action(message.chat.id, "typing"))
     except Exception:
         pass
+
     try:
         try:
             system_prompt = build_system_prompt(user_id, user_message, message.reply_to_message)
@@ -1259,55 +1321,82 @@ async def handle_message(message: types.Message, state: FSMContext):
                 system_prompt = get_toxic_prompt(user_id)
             except Exception:
                 system_prompt = "Ты — Добрый, злой и смешной ассистент. Отвечай кратко."
+
         try:
             memory_manager.ensure_active_topic(user_id, first_text=user_message)
             history = memory_manager.get_topic_history(user_id, limit=3)
         except Exception:
             history = []
+
         try:
             _us = memory_manager.get_user_settings(user_id)
             if memory_manager.is_premium(user_id) and _us.get("vip_mode"):
-                system_prompt += "\n\n=== VIP ЭКСПЕРТ РЕЖИМ ===\nОтвечай подробно, развёрнуто (4–8 предложений), без матов, без оскорблений. Как консультант-эксперт. Используй **жирный** для ключевых понятий."
+                system_prompt += NL + NL + "=== VIP ЭКСПЕРТ РЕЖИМ ===" + NL + "Отвечай подробно, развёрнуто (4–8 предложений), без матов, без оскорблений. Как консультант-эксперт. Используй **жирный** для ключевых понятий."
         except Exception:
             pass
-        _wc = await get_context_for_query(user_message) if _needs_world_info(user_message) else (_WC_CACHE.get('text') or '')
-        if _wc:
-            system_prompt = system_prompt + NL + NL + '=== АКТУАЛЬНЫЕ ДАННЫЕ ===' + NL + _wc
 
         try:
-            _wk = await asyncio.wait_for(get_wiki_context(user_message, memory_manager), timeout=0.4)
-            if _wk:
-                system_prompt = system_prompt + NL + NL + '=== ВИКИПЕДИЯ (ТОЧНЫЕ ФАКТЫ, ИСПОЛЬЗУЙ ИХ) ===' + NL + _wk
+            _mems = smart_memory.search_memories(memory_manager, user_id, user_message, top_k=4)
+            if _mems:
+                system_prompt += NL + NL + "=== ЧТО ТЫ ПОМНИШЬ О ПОЛЬЗОВАТЕЛЕ ===" + NL + NL.join("• " + x for x in _mems)
         except Exception:
             pass
 
-        messages = [{"role": "system", "content": system_prompt}]
+        try:
+            if _needs_world_info(user_message):
+                _wc = await get_context_for_query(user_message)
+            else:
+                _wc = _WC_CACHE.get("text") or ""
+            if _wc:
+                system_prompt = system_prompt + NL + NL + "=== АКТУАЛЬНЫЕ ДАННЫЕ ===" + NL + _wc
+        except Exception:
+            pass
+
+        try:
+            _wk = await asyncio.wait_for(get_wiki_context(user_message, memory_manager), timeout=0.7)
+            if _wk:
+                system_prompt = system_prompt + NL + NL + "=== ВИКИПЕДИЯ (ТОЧНЫЕ ФАКТЫ, ИСПОЛЬЗУЙ ИХ) ===" + NL + _wk
+        except Exception:
+            pass
 
         messages = [{"role": "system", "content": system_prompt}]
         messages.extend(history)
         messages.append({"role": "user", "content": user_message})
+
         try:
             pref = "gemini_fast"
             mt = 500 if len(user_message or "") < 180 else 900
         except Exception:
             pref = "gemini_fast"
             mt = 600
-        except Exception:
-            pref = "gemini_fast"
-            mt = 600
+
+        _tool_answer = None
+        try:
+            if ai_tools.needs_tools(user_message):
+                _tool_answer = await asyncio.wait_for(ai_tools.ask_with_tools(messages, max_tokens=mt), timeout=22.0)
+        except Exception as _te:
+            logger.warning(f"tools err: {_te}")
+
         t0 = time.time()
         first_chunk_t = None
         full = ""
         sent = None
         last_edit = 0
-        provider = "groq"
-        try:
-            stream, provider = await llm_router.chat_stream(messages, max_tokens=mt, prefer=pref)
-        except Exception:
-            ans, provider = await llm_router.chat(messages, max_tokens=mt, prefer=pref)
-            async def _gen_single():
-                yield ans
-            stream = _gen_single()
+        provider = "gemini"
+
+        if _tool_answer:
+            async def _gen_tool(t=_tool_answer):
+                yield t
+            stream = _gen_tool()
+            provider = "gemini-tools"
+        else:
+            try:
+                stream, provider = await llm_router.chat_stream(messages, max_tokens=mt, prefer=pref)
+            except Exception:
+                ans, provider = await llm_router.chat(messages, max_tokens=mt, prefer=pref)
+                async def _gen_single(a=ans):
+                    yield a
+                stream = _gen_single()
 
         async for chunk in stream:
             if first_chunk_t is None:
@@ -1352,7 +1441,7 @@ async def handle_message(message: types.Message, state: FSMContext):
         except Exception:
             footer = ""
 
-        final = repair_html(safe_format(full) + ("\n" + footer if footer else ""))
+        final = repair_html(safe_format(full) + (NL + footer if footer else ""))
         try:
             kb = action_kb(user_id)
         except Exception:
@@ -1373,9 +1462,16 @@ async def handle_message(message: types.Message, state: FSMContext):
             except Exception:
                 await message.answer(plain, reply_markup=kb)
 
+        try:
+            await maybe_send_voice_reply(message.chat.id, user_id, full)
+        except Exception:
+            pass
+
     except Exception as e:
         logger.error(f"Ошибка: {e}", exc_info=True)
         await message.answer("😔 Че-то у меня башня перегрелась. Попробуй позже.")
+
+
 
 
 async def main():

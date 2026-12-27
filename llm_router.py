@@ -77,10 +77,25 @@ def _parse_groq_keys():
     return keys or [""]
 
 
+def _estimate_messages_tokens(messages):
+    total = 0
+    for m in messages or []:
+        c = m.get("content")
+        if isinstance(c, str):
+            total += len(c)
+        elif isinstance(c, list):
+            for part in c:
+                if isinstance(part, dict):
+                    if part.get("type") == "text":
+                        total += len(part.get("text", ""))
+                    elif part.get("type") == "image_url":
+                        total += 800
+    return max(1, total // 4)
+
+
 class LLMRouter:
     def __init__(self):
         self.groq_keys = _parse_groq_keys()
-        groq_key = self.groq_keys[0]
         gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("OPENAI_API_KEY", "")
         poll_key = (
             os.getenv("POLLINATIONS_API_KEY")
@@ -123,9 +138,7 @@ class LLMRouter:
         self.models = {
             "gemini": list(GEMINI_FAST),
             "groq": list(GROQ_MODELS),
-            "pollinations": _as_list(
-                getattr(config, "POLLINATIONS_MODEL", "openai"), ["openai"]
-            ),
+            "pollinations": _as_list(getattr(config, "POLLINATIONS_MODEL", "openai"), ["openai"]),
         }
 
         self.order = ["gemini", "groq", "pollinations"]
@@ -140,15 +153,10 @@ class LLMRouter:
         today = time.strftime("%Y-%m-%d", time.gmtime())
         for k in self.clients:
             self.stats[k] = {
-                "total": 0,
-                "ok": 0,
-                "err": 0,
-                "total_ms": 0,
-                "day": today,
-                "day_calls": 0,
-                "last_used": 0.0,
-                "last_err": "",
-                "last_err_ts": 0.0,
+                "total": 0, "ok": 0, "err": 0, "total_ms": 0,
+                "day": today, "day_calls": 0,
+                "last_used": 0.0, "last_err": "", "last_err_ts": 0.0,
+                "tokens_in": 0, "tokens_out": 0,
             }
 
     def _today_utc(self):
@@ -195,7 +203,17 @@ class LLMRouter:
             return out
         return messages
 
-    def _record_success(self, name, model, ms):
+    def _add_tokens(self, name, in_tok=0, out_tok=0):
+        st = self.stats.get(name)
+        if not st:
+            return
+        try:
+            st["tokens_in"] = int(st.get("tokens_in", 0)) + int(in_tok or 0)
+            st["tokens_out"] = int(st.get("tokens_out", 0)) + int(out_tok or 0)
+        except Exception:
+            pass
+
+    def _record_success(self, name, model, ms, in_tok=0, out_tok=0):
         self._touch_day(name)
         st = self.stats[name]
         st["total"] += 1
@@ -204,18 +222,11 @@ class LLMRouter:
         st["day_calls"] += 1
         st["last_used"] = time.time()
         st["last_err"] = ""
+        st["tokens_in"] = int(st.get("tokens_in", 0)) + int(in_tok or 0)
+        st["tokens_out"] = int(st.get("tokens_out", 0)) + int(out_tok or 0)
         msd = self.model_stats.setdefault(
             self._mkey(name, model),
-            {
-                "provider": name,
-                "model": model,
-                "total": 0,
-                "ok": 0,
-                "err": 0,
-                "total_ms": 0,
-                "last_err": "",
-                "last_err_ts": 0.0,
-            },
+            {"provider": name, "model": model, "total": 0, "ok": 0, "err": 0, "total_ms": 0, "last_err": "", "last_err_ts": 0.0},
         )
         msd["total"] += 1
         msd["ok"] += 1
@@ -237,16 +248,7 @@ class LLMRouter:
         st["last_err_ts"] = now
         msd = self.model_stats.setdefault(
             self._mkey(name, model),
-            {
-                "provider": name,
-                "model": model,
-                "total": 0,
-                "ok": 0,
-                "err": 0,
-                "total_ms": 0,
-                "last_err": "",
-                "last_err_ts": 0.0,
-            },
+            {"provider": name, "model": model, "total": 0, "ok": 0, "err": 0, "total_ms": 0, "last_err": "", "last_err_ts": 0.0},
         )
         msd["total"] += 1
         msd["err"] += 1
@@ -255,10 +257,7 @@ class LLMRouter:
 
         low = err_s.lower()
         if "429" in err_s or "rate limit" in low or "quota" in low or "too many requests" in low:
-            if name == "groq":
-                self._set_model_cooldown("groq", model, 45)
-            else:
-                self._set_model_cooldown(name, model, 45)
+            self._set_model_cooldown(name, model, 45)
         elif "404" in err_s or "not found" in low or "does not exist" in low or "invalid model" in low:
             self._set_model_cooldown(name, model, 86400)
         elif "503" in err_s or "500" in err_s or "unavailable" in low or "overloaded" in low:
@@ -290,7 +289,14 @@ class LLMRouter:
                     text = (resp.choices[0].message.content or "").strip()
                     if not text:
                         raise Exception("empty response")
-                    self._record_success("groq", model, ms)
+                    usage = getattr(resp, "usage", None)
+                    if usage:
+                        in_tok = getattr(usage, "prompt_tokens", 0) or 0
+                        out_tok = getattr(usage, "completion_tokens", 0) or 0
+                    else:
+                        in_tok = _estimate_messages_tokens(messages)
+                        out_tok = max(1, len(text) // 4)
+                    self._record_success("groq", model, ms, in_tok, out_tok)
                     logger.info(f"LLM ответил через groq:{model} (key#{idx+1}) за {ms}мс")
                     return text, "groq"
                 except Exception as e:
@@ -315,7 +321,6 @@ class LLMRouter:
                 self._record_error("groq", GROQ_MODELS[0], str(last_err))
                 self._set_cooldown("groq", 45)
                 self.fail_count["groq"] += 1
-            if last_err:
                 raise last_err
         raise Exception("Groq временно недоступен")
 
@@ -364,9 +369,7 @@ class LLMRouter:
 
     async def chat(self, messages, max_tokens=600, vision=False, prefer=None):
         messages = _normalize_messages(messages)
-        candidates = self._build_candidates(
-            vision=vision, prefer=prefer, max_tokens=max_tokens, messages=messages
-        )
+        candidates = self._build_candidates(vision=vision, prefer=prefer, max_tokens=max_tokens, messages=messages)
         last_error = None
         groq_tried = False
         for name, model in candidates:
@@ -397,7 +400,14 @@ class LLMRouter:
                 text = (resp.choices[0].message.content or "").strip()
                 if not text:
                     raise Exception("empty response")
-                self._record_success(name, model, ms)
+                usage = getattr(resp, "usage", None)
+                if usage:
+                    in_tok = getattr(usage, "prompt_tokens", 0) or 0
+                    out_tok = getattr(usage, "completion_tokens", 0) or 0
+                else:
+                    in_tok = _estimate_messages_tokens(messages)
+                    out_tok = max(1, len(text) // 4)
+                self._record_success(name, model, ms, in_tok, out_tok)
                 logger.info(f"LLM ответил через {name}:{model} за {ms}мс")
                 return text, name
             except Exception as e:
@@ -411,19 +421,18 @@ class LLMRouter:
 
     async def chat_stream(self, messages, max_tokens=600, vision=False, prefer=None):
         messages = _normalize_messages(messages)
-        candidates = self._build_candidates(
-            vision=vision, prefer=prefer, max_tokens=max_tokens, messages=messages
-        )
+        candidates = self._build_candidates(vision=vision, prefer=prefer, max_tokens=max_tokens, messages=messages)
         usable = [(n, m) for (n, m) in candidates if (n == "groq" and self._is_available("groq")) or self._is_model_available(n, m)]
         if not usable:
             raise Exception("Все LLM-провайдеры в кулдауне или недоступны")
 
+        est_in = _estimate_messages_tokens(messages)
         opened = []
 
         async def _start_one(name, model):
             if name == "groq":
                 text, prov = await self._try_groq(messages, max_tokens=max_tokens, vision=vision)
-                return {"name": prov, "model": model, "ms": 0, "stream": None, "first": text, "full_text": text}
+                return {"name": prov, "model": model, "ms": 0, "stream": None, "first": text, "full_text": text, "in_tok": est_in}
             prep = self._prepare_messages(name, messages, vision=vision)
             t0 = time.time()
             client = self.clients[name]
@@ -446,7 +455,7 @@ class LLMRouter:
                         first_text = txt
                         break
             ms = int((time.time() - t0) * 1000)
-            return {"name": name, "model": model, "ms": ms, "stream": stream_resp, "first": first_text, "full_text": None}
+            return {"name": name, "model": model, "ms": ms, "stream": stream_resp, "first": first_text, "full_text": None, "in_tok": est_in}
 
         gemini_usable = [(n, m) for (n, m) in usable if n == "gemini"]
         race_pool = gemini_usable[:2] if gemini_usable else usable[:2]
@@ -497,8 +506,10 @@ class LLMRouter:
                 except Exception:
                     pass
             text, prov = await self.chat(messages, max_tokens=max_tokens, vision=vision, prefer=prefer)
+
             async def _gen_fb(t=text):
                 yield t
+
             return _gen_fb(), prov
 
         for st in opened:
@@ -509,29 +520,45 @@ class LLMRouter:
                     pass
 
         if winner.get("ms"):
-            self._record_success(winner["name"], winner["model"], winner["ms"])
+            self._record_success(winner["name"], winner["model"], winner["ms"], winner.get("in_tok", est_in), 0)
             logger.info(f"LLM stream стартовал через {winner['name']}:{winner['model']} за {winner['ms']}мс")
 
-        async def _gen(w=winner):
-            if w.get("full_text") is not None:
-                yield w["full_text"]
-                return
-            yield w["first"]
+        _wname = winner["name"]
+
+        async def _gen(w=winner, _nm=_wname):
+            out_chars = 0
             try:
+                if w.get("full_text") is not None:
+                    txt_full = w["full_text"] or ""
+                    out_chars += len(txt_full)
+                    if not w.get("ms"):
+                        self._add_tokens(_nm, 0, max(1, out_chars // 4))
+                    yield txt_full
+                    return
+                first = w.get("first") or ""
+                out_chars += len(first)
+                yield first
                 async for ch in w["stream"]:
                     if ch.choices:
                         delta = ch.choices[0].delta
                         txt = getattr(delta, "content", None)
                         if txt:
+                            out_chars += len(txt)
                             yield txt
             except Exception as e:
                 logger.warning(f"stream mid error {w['name']}/{w['model']}: {e}")
+            finally:
+                try:
+                    self._add_tokens(_nm, 0, max(1, out_chars // 4))
+                except Exception:
+                    pass
 
         return _gen(), winner["name"]
 
     def get_stats_snapshot(self):
         now = time.time()
         providers = []
+        totals = {"tokens_in": 0, "tokens_out": 0}
         for name in self.order:
             if name not in self.clients:
                 continue
@@ -542,6 +569,10 @@ class LLMRouter:
             total = int(st["total"])
             err = int(st["err"])
             avg_ms = int(st["total_ms"] / ok) if ok > 0 else 0
+            tin = int(st.get("tokens_in", 0))
+            tout = int(st.get("tokens_out", 0))
+            totals["tokens_in"] += tin
+            totals["tokens_out"] += tout
             models_list = []
             for mk, mv in self.model_stats.items():
                 if mv.get("provider") == name:
@@ -549,14 +580,9 @@ class LLMRouter:
                     mok = int(mv.get("ok", 0))
                     mavg = int(mv.get("total_ms", 0) / mok) if mok > 0 else 0
                     models_list.append({
-                        "model": mv["model"],
-                        "cooldown_sec": mcd,
-                        "available": mcd <= 0,
-                        "total": int(mv.get("total", 0)),
-                        "ok": mok,
-                        "err": int(mv.get("err", 0)),
-                        "avg_ms": mavg,
-                        "last_err": mv.get("last_err", ""),
+                        "model": mv["model"], "cooldown_sec": mcd, "available": mcd <= 0,
+                        "total": int(mv.get("total", 0)), "ok": mok, "err": int(mv.get("err", 0)),
+                        "avg_ms": mavg, "last_err": mv.get("last_err", ""),
                     })
             configured = list(self.models.get(name, []))
             seen_m = {m["model"] for m in models_list}
@@ -565,31 +591,21 @@ class LLMRouter:
                     mk = f"{name}:{cm}"
                     mcd = max(0, int(self.model_cooldown.get(mk, 0.0) - now))
                     models_list.append({
-                        "model": cm,
-                        "cooldown_sec": mcd,
-                        "available": mcd <= 0,
-                        "total": 0,
-                        "ok": 0,
-                        "err": 0,
-                        "avg_ms": 0,
-                        "last_err": "",
+                        "model": cm, "cooldown_sec": mcd, "available": mcd <= 0,
+                        "total": 0, "ok": 0, "err": 0, "avg_ms": 0, "last_err": "",
                     })
             providers.append({
-                "name": name,
-                "cooldown_sec": cd,
-                "available": cd <= 0,
+                "name": name, "cooldown_sec": cd, "available": cd <= 0,
                 "fail_count": int(self.fail_count.get(name, 0)),
-                "total": total,
-                "ok": ok,
-                "err": err,
-                "avg_ms": avg_ms,
+                "total": total, "ok": ok, "err": err, "avg_ms": avg_ms,
                 "day_calls": int(st.get("day_calls", 0)),
                 "last_used": float(st.get("last_used", 0.0)),
                 "last_err": st.get("last_err", ""),
                 "models": models_list,
                 "success_rate": (ok / total) if total > 0 else 0.0,
+                "tokens_in": tin, "tokens_out": tout,
             })
-        return {"providers": providers, "now": now, "last_model": self.last_model}
+        return {"providers": providers, "now": now, "last_model": self.last_model, "totals": totals}
 
 
 router = LLMRouter()

@@ -215,6 +215,8 @@ def register_features(dp, bot, mm, ai):
             mm.set_user_setting(uid, "mat", val == "on")
         elif key == "len":
             mm.set_user_setting(uid, "length", val)
+        elif key == "voice":
+            mm.set_user_setting(uid, "voice_reply", val == "on")
         s = mm.get_user_settings(uid)
         try:
             await cb.message.edit_reply_markup(reply_markup=_settings_kb(s))
@@ -362,6 +364,7 @@ def register_features(dp, bot, mm, ai):
 
 
 def _settings_kb(s):
+    voice_on = bool(s.get("voice_reply"))
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=("✅ " if s.get("style") == "toxic" else "") + "Токсичный", callback_data="set:style:toxic"),
          InlineKeyboardButton(text=("✅ " if s.get("style") == "neutral" else "") + "Нейтральный", callback_data="set:style:neutral")],
@@ -369,6 +372,6 @@ def _settings_kb(s):
          InlineKeyboardButton(text=("✅ " if not s.get("mat", True) else "") + "Мат выкл", callback_data="set:mat:off")],
         [InlineKeyboardButton(text=("✅ " if s.get("length") == "short" else "") + "Коротко", callback_data="set:len:short"),
          InlineKeyboardButton(text=("✅ " if s.get("length") == "long" else "") + "Подробно", callback_data="set:len:long")],
+        [InlineKeyboardButton(text=("✅ " if voice_on else "") + "🔊 Голосовые ответы", callback_data=("set:voice:off" if voice_on else "set:voice:on"))],
         [InlineKeyboardButton(text="🎩 VIP-режим (Эксперт)", callback_data="settings:vipmode")],
     ])
-

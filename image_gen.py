@@ -1,7 +1,5 @@
 import os
 import base64
-import random
-import urllib.parse
 import logging
 import time
 import asyncio
@@ -92,6 +90,29 @@ async def ai_horde_image(prompt: str, width=768, height=768):
     return None
 
 
+async def hf_flux_image(prompt: str, width=1024, height=1024):
+    token = os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACE_API_KEY") or ""
+    if not token:
+        return None
+    url = "https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell"
+    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+    payload = {"inputs": prompt, "parameters": {"width": width, "height": height}}
+    try:
+        async with aiohttp.ClientSession() as s:
+            async with s.post(url, json=payload, headers=headers, timeout=60) as r:
+                if r.status == 200:
+                    ct = r.headers.get("Content-Type", "")
+                    if "image" in ct:
+                        return await r.read()
+                    logger.warning(f"HF FLUX non-image: {ct}")
+                    return None
+                logger.warning(f"HF FLUX HTTP {r.status}")
+                return None
+    except Exception as e:
+        logger.warning(f"HF FLUX err: {e}")
+        return None
+
+
 async def gemini_image(prompt: str):
     global _gemini_dead_until
     if time.time() < _gemini_dead_until:
@@ -134,56 +155,20 @@ async def gemini_image(prompt: str):
     return None
 
 
-async def pollinations_image(prompt: str, model="sana", width=768, height=768):
-    params = {
-        "width": width,
-        "height": height,
-        "model": model,
-        "seed": str(random.randint(1, 999999)),
-        "nologo": "true",
-        "referrer": "DonbryiBot",
-    }
-    qs = "&".join(f"{k}={urllib.parse.quote(str(v))}" for k, v in params.items())
-    url = f"https://image.pollinations.ai/prompt/{urllib.parse.quote(prompt)}?{qs}"
-    try:
-        async with aiohttp.ClientSession() as s:
-            async with s.get(url, timeout=50) as r:
-                if r.status == 200:
-                    ct = r.headers.get("Content-Type", "")
-                    if "image" in ct:
-                        return await r.read()
-                    logger.warning(f"pollinations non-image: {ct}")
-                    return None
-                logger.warning(f"pollinations HTTP {r.status}")
-                return None
-    except Exception as e:
-        logger.warning(f"pollinations err: {e}")
-        return None
-
-
 async def generate_image_meta(prompt: str, model=None, width=1024, height=1024):
     t0 = time.time()
-
-    # 1. Cloudflare FLUX (лучшее качество, но 10k neurons/день)
     img = await cloudflare_image(prompt)
     if img:
         return img, "Cloudflare FLUX", time.time() - t0
-
-    # 2. AI Horde (бесплатно, без водяного знака)
     img = await ai_horde_image(prompt, width=768, height=768)
     if img:
         return img, "AI Horde", time.time() - t0
-
-    # 3. Gemini Image (если есть квота)
+    img = await hf_flux_image(prompt, width=1024, height=1024)
+    if img:
+        return img, "HF FLUX", time.time() - t0
     img = await gemini_image(prompt)
     if img:
         return img, "Gemini", time.time() - t0
-
-    # 4. Pollinations — крайний резерв
-    img = await pollinations_image(prompt, model="sana", width=768, height=768)
-    if img:
-        return img, "Pollinations", time.time() - t0
-
     return None, None, time.time() - t0
 
 
