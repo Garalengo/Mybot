@@ -16,11 +16,12 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import (
     InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery, FSInputFile,
-    ReplyKeyboardMarkup, KeyboardButton, ReactionTypeEmoji, BufferedInputFile
+    ReplyKeyboardMarkup, KeyboardButton, ReactionTypeEmoji, BufferedInputFile, WebAppInfo
 )
 from openai import AsyncOpenAI
 
 import config
+import miniapp
 import smart_memory
 import ai_tools
 from voice_utils import tts_mp3_bytes
@@ -250,6 +251,10 @@ def create_main_menu_keyboard() -> ReplyKeyboardMarkup:
         [KeyboardButton(text="👤 Мой профиль"), KeyboardButton(text="🎰 Бонус")],
         [KeyboardButton(text="⚙️ Настройки"), KeyboardButton(text="📋 Меню")],
     ]
+    try:
+        keyboard.append([KeyboardButton(text="📱 Mini App", web_app=WebAppInfo(url=miniapp.get_miniapp_url()))])
+    except Exception:
+        pass
     return ReplyKeyboardMarkup(keyboard=keyboard, resize_keyboard=True)
 
 
@@ -465,6 +470,7 @@ async def start_http_server():
         return web.Response(text="OK")
 
     app = web.Application()
+    miniapp.setup_routes(app, bot, memory_manager)
     app.router.add_get("/", health)
     app.router.add_get("/metrics", metrics)
     app.router.add_post("/webhook", webhook)
@@ -1258,7 +1264,7 @@ async def handle_message(message: types.Message, state: FSMContext):
     user_message = message.text or ""
     NL = chr(10)
 
-    if user_message in ("📋 Меню", "💬 Чат с ИИ", "🎨 Нейрокартинки", "👤 Мой профиль", "🎰 Бонус", "⚙️ Настройки"):
+    if user_message in ("📋 Меню", "💬 Чат с ИИ", "🎨 Нейрокартинки", "👤 Мой профиль", "🎰 Бонус", "⚙️ Настройки", "📱 Mini App"):
         return
 
     try:
@@ -1473,6 +1479,7 @@ async def handle_message(message: types.Message, state: FSMContext):
 async def main():
     logger.info("Запуск Мега-Бота...")
     register_extras(dp, bot, memory_manager, openai_client)
+    miniapp.register_miniapp(dp, bot, memory_manager)
     register_wiki(dp, bot, memory_manager)
     photo_edit.register_photo_edit(dp, bot, memory_manager)
     register_admin(dp, bot, memory_manager, openai_client)
