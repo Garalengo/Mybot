@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: dobry-don-bot
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python main.py
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: USE_WEBHOOK
+        value: "true"
