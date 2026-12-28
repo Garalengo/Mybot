@@ -421,7 +421,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <link rel="icon" href="data:,">
 <title>Добрый Дон · Mini App</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="/telegram-web-app.js"></script>
 <style>
   :root {
     --bg: #07070f; --bg2: #101024; --card: rgba(22,22,38,.88); --card2: rgba(32,32,54,.92);
@@ -667,6 +667,17 @@ HTML_PAGE = r"""<!DOCTYPE html>
 </head>
 <body>
 
+<div id="debug-box" style="background:#222;color:#0f0;font-size:11px;padding:6px;font-family:monospace;white-space:pre-wrap;z-index:9999;position:fixed;bottom:0;left:0;right:0;max-height:120px;overflow:auto;display:none">
+  <div id="debug-content">JS загружается...</div>
+</div>
+<script>
+window.onerror = function(msg, url, line, col, error) {
+  var d = document.getElementById('debug-content');
+  if (d) { d.textContent = 'JS ERROR: ' + msg + ' @ ' + line + ':' + col; d.parentElement.style.display='block'; }
+};
+</script>
+
+
 <div class="topbar">
   <div class="brand">⚡ Добрый <span>Дон</span></div>
   <div class="top-right">
@@ -798,6 +809,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 try { if (tg) { tg.ready(); tg.expand(); } } catch (e) {}
 let initData = "";
+try { if (window.Telegram && window.Telegram.WebApp) { initData = window.Telegram.WebApp.initData || ""; } } catch(e) { console.error("initData err", e); }
 let currentProfile = null;
 let currentEconomy = {};
 let onlineCache = [];
@@ -820,7 +832,7 @@ function toast(msg) {
 function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
-function mdLite(s) {
+function safeMdLite(s) {
   let raw = String(s || "").trim();
   raw = raw.replace(/^\s*#{1,6}\s*/gm, "");
   const lines = raw.split("\n");
@@ -858,11 +870,11 @@ function startTyping(el, initial) {
       const remain = st.target.length - st.shown.length;
       const step = remain > 140 ? 4 : (remain > 50 ? 2 : 1);
       st.shown = st.target.slice(0, st.shown.length + step);
-      st.el.innerHTML = mdLite(st.shown) + '<span class="cursor">▍</span>';
+      st.el.innerHTML = safeMdLite(st.shown) + '<span class="cursor">▍</span>';
       const c = document.getElementById("content");
       if (c) c.scrollTop = c.scrollHeight;
     } else {
-      st.el.innerHTML = mdLite(st.shown);
+      st.el.innerHTML = safeMdLite(st.shown);
     }
   }, 14);
 }
@@ -971,7 +983,7 @@ function appendMsg(role, text, meta, imageB64) {
   const list = document.getElementById("chat-list");
   const div = document.createElement("div");
   div.className = "msg " + role;
-  let h = mdLite(text || "");
+  let h = safeMdLite(text || "");
   if (imageB64) h += '<img src="data:image/jpeg;base64,' + imageB64 + '">';
   if (meta) h += '<div class="msg-meta">' + esc(meta) + ' <button class="msg-copy" onclick="copyMsg(this)">копировать</button></div>';
   div.innerHTML = h;
@@ -1068,7 +1080,7 @@ async function sendChat() {
     }
     stopTyping();
     typingState.shown = full;
-    let htmlOut = mdLite(full || "…");
+    let htmlOut = safeMdLite(full || "…");
     if (imageOut) htmlOut += '<img src="data:image/jpeg;base64,' + imageOut + '">';
     htmlOut += '<div class="msg-meta">' + (meta ? esc(meta) + ' ' : '') + '<button class="msg-copy" onclick="copyMsg(this)">копировать</button></div>';
     botDiv.innerHTML = htmlOut;
