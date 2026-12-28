@@ -469,7 +469,7 @@ async def start_http_server():
             logger.error(f"webhook: {e}")
         return web.Response(text="OK")
 
-    app = web.Application()
+    app = web.Application(client_max_size=10 * 1024 * 1024)
     miniapp.setup_routes(app, bot, memory_manager)
     app.router.add_get("/", health)
     app.router.add_get("/metrics", metrics)
