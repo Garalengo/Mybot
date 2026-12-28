@@ -75,10 +75,10 @@ def _get_bot_token(bot) -> str:
     return os.getenv("TELEGRAM_BOT_TOKEN", "")
 
 def validate_init_data(init_data: str, bot_token: str):
-    if init_data and ('hash=guest' in init_data or 'hash%3Dguest' in init_data):
+    if init_data and ("hash=guest" in init_data or "hash%3Dguest" in init_data):
         try:
             _pairs = dict(urllib.parse.parse_qsl(init_data, keep_blank_values=True))
-            _u = _pairs.get('user')
+            _u = _pairs.get("user")
             if _u:
                 return json.loads(_u)
         except Exception:
@@ -108,6 +108,7 @@ def validate_init_data(init_data: str, bot_token: str):
     except Exception as e:
         logger.warning(f"validate_init_data err: {e}")
         return None
+
 
 def _extract_init_data(request, body=None):
     hdr = request.headers.get("X-Telegram-Init-Data") or request.headers.get("X-Init-Data")
@@ -231,8 +232,9 @@ def _build_profile(mm, uid, user_obj):
         "badges": badges,
     }
 
-# === ONLINE PRESENCE & LEVEL ENRICH ===
-ONLINE_WINDOW = 90
+# === CORE ONLINE & LIMIT HELPERS START ===
+ONLINE_WINDOW = 120
+
 
 def _touch_online(mm, uid):
     now = time.time()
@@ -256,6 +258,7 @@ def _touch_online(mm, uid):
         pass
     return cleaned
 
+
 def _online_ids(mm):
     now = time.time()
     try:
@@ -273,25 +276,83 @@ def _online_ids(mm):
             pass
     return out
 
+
+def _online_users_info(mm):
+    now = time.time()
+    try:
+        data = mm.get_setting("online_users", {}) or {}
+    except Exception:
+        data = {}
+    if not isinstance(data, dict):
+        return []
+    out = []
+    for k, v in data.items():
+        try:
+            ts = float(v or 0)
+            if now - ts > ONLINE_WINDOW:
+                continue
+            uid = int(k)
+            u = {}
+            try:
+                u = mm.peek_user(uid) or mm.get_user_data(uid) or {}
+            except Exception:
+                u = {}
+            xp = int(u.get("xp", 0) or 0)
+            level, prog, need_step, need_next, pct = get_level_progress(xp)
+            rank = get_rank(level)
+            vip = False
+            try:
+                vip = bool(mm.is_premium(uid))
+            except Exception:
+                vip = bool(u.get("premium_until"))
+            uname = (u.get("username") or "").lstrip("@")
+            name = u.get("name") or (("@" + uname) if uname else f"ID {uid}")
+            is_adm = (uid == ADMIN_ID)
+            is_mod = bool(_is_moderator(mm, uid) and not is_adm)
+            out.append({
+                "uid": uid,
+                "name": name,
+                "username": uname,
+                "level": level,
+                "rank": rank,
+                "vip": vip,
+                "is_admin": is_adm,
+                "is_mod": is_mod,
+                "badges": _role_badges(mm, uid, vip=vip),
+                "last_seen": int(now - ts),
+            })
+        except Exception:
+            pass
+    out.sort(key=lambda x: (not x["is_admin"], not x["is_mod"], not x["vip"], -x["level"], x["uid"]))
+    return out
+
+
 def _enrich_global_msg(mm, m):
     if not isinstance(m, dict):
         return m
     uid = int(m.get("uid", 0) or 0)
-    xp = 0
+    u = {}
     try:
-        d = mm.get_user_data(uid) or {}
-        xp = int(d.get("xp", 0) or 0)
+        u = mm.get_user_data(uid) or {}
     except Exception:
-        pass
+        u = {}
+    xp = int(u.get("xp", 0) or 0)
     level, prog, need_step, need_next, pct = get_level_progress(xp)
     rank = get_rank(level)
     vip = False
     try:
         vip = bool(mm.is_premium(uid))
     except Exception:
-        pass
+        vip = bool(u.get("premium_until"))
     is_admin = (uid == ADMIN_ID)
     is_mod = bool(_is_moderator(mm, uid) and not is_admin)
+    muted = False
+    banned = False
+    try:
+        muted = bool(mm.is_muted(uid))
+        banned = bool(mm.is_banned(uid))
+    except Exception:
+        pass
     out = dict(m)
     out["level"] = level
     out["rank"] = rank
@@ -302,7 +363,27 @@ def _enrich_global_msg(mm, m):
     out["badges"] = _role_badges(mm, uid, vip=vip)
     out["level_pct"] = pct
     out["xp_next"] = max(0, need_next)
+    out["muted"] = muted
+    out["banned"] = banned
     return out
+
+
+def _can_spend(mm, uid, amount=1):
+    try:
+        ok = bool(mm.check_and_increment_limit(uid, amount=amount))
+    except Exception:
+        ok = True
+    if uid == ADMIN_ID:
+        return True
+    try:
+        if mm.is_premium(uid):
+            return True
+    except Exception:
+        pass
+    return ok
+
+
+# === CORE ONLINE & LIMIT HELPERS END ===
 
 def _normalize_topic_messages(mm, uid, tid):
     msgs = []
@@ -336,72 +417,6 @@ def _normalize_topic_messages(mm, uid, tid):
 HTML_PAGE = r"""<!DOCTYPE html>
 <html lang="ru">
 <head>
-<script>
-(function(){
-  try {
-    var tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
-    if (!tg) { window.Telegram = window.Telegram || {}; tg = window.Telegram.WebApp = {}; }
-    function poly(n, f){ if (typeof tg[n] !== 'function') { try { tg[n] = f; } catch(e){} } }
-    poly('ready', function(){});
-    poly('expand', function(){});
-    poly('close', function(){ window.close(); });
-    poly('showAlert', function(m){ console.log('TG:', m); });
-    if (!tg.BackButton) tg.BackButton = { show: function(){}, hide: function(){} };
-    if (!tg.MainButton) tg.MainButton = { show: function(){}, hide: function(){}, setText: function(){}, onClick: function(){} };
-    var raw = tg.initData || '';
-    var hasReal = raw && raw.indexOf('hash=') !== -1 && raw.indexOf('hash=guest') === -1 && raw.indexOf('query_id=') !== -1;
-    if (!hasReal) {
-      var gid = null;
-      try { gid = localStorage.getItem('guest_uid'); } catch(e){}
-      if (!gid) {
-        var q = new URLSearchParams(location.search);
-        gid = q.get('user_id') || q.get('uid') || String(750000000 + Math.floor(Math.random()*9999999));
-        try { localStorage.setItem('guest_uid', gid); } catch(e){}
-      }
-      var uidNum = parseInt(gid, 10) || 750000001;
-      var userObj = { id: uidNum, first_name: 'Гость', username: 'guest', language_code: 'ru' };
-      var authDate = Math.floor(Date.now()/1000);
-      var fakeInit = 'query_id=guest&user=' + encodeURIComponent(JSON.stringify(userObj)) + '&auth_date=' + authDate + '&hash=guest';
-      try { Object.defineProperty(tg, 'initData', { value: fakeInit, writable: true, configurable: true }); } catch(e){ try { tg.initData = fakeInit; } catch(e2){} }
-      try { Object.defineProperty(tg, 'initDataUnsafe', { value: { query_id: 'guest', user: userObj, auth_date: authDate, hash: 'guest' }, writable: true, configurable: true }); } catch(e){ try { tg.initDataUnsafe = { query_id: 'guest', user: userObj, auth_date: authDate, hash: 'guest' }; } catch(e2){} }
-      window.__GUEST_UID = uidNum;
-      window.__FAKE_INIT_DATA = fakeInit;
-      if (typeof window.fetch === 'function' && !window.__guestFetchPatched) {
-        window.__guestFetchPatched = true;
-        var origFetch = window.fetch.bind(window);
-        window.fetch = function(input, init){
-          try {
-            init = init || {};
-            var headers = new Headers(init.headers || (input && input.headers) || {});
-            if (!headers.has('X-Guest-User-Id')) headers.set('X-Guest-User-Id', String(uidNum));
-            if (!headers.has('X-Telegram-Init-Data')) headers.set('X-Telegram-Init-Data', fakeInit);
-            if (!headers.has('X-Init-Data')) headers.set('X-Init-Data', fakeInit);
-            init.headers = headers;
-          } catch(e){}
-          return origFetch(input, init);
-        };
-      }
-      try {
-        if (!XMLHttpRequest.prototype.__guestPatched) {
-          XMLHttpRequest.prototype.__guestPatched = true;
-          var xo = XMLHttpRequest.prototype.open;
-          var xs = XMLHttpRequest.prototype.send;
-          XMLHttpRequest.prototype.open = function(){ return xo.apply(this, arguments); };
-          XMLHttpRequest.prototype.send = function(body){
-            try {
-              this.setRequestHeader('X-Guest-User-Id', String(uidNum));
-              this.setRequestHeader('X-Telegram-Init-Data', fakeInit);
-              this.setRequestHeader('X-Init-Data', fakeInit);
-            } catch(e){}
-            return xs.call(this, body);
-          };
-        }
-      } catch(e){}
-    }
-  } catch(e) { console.error('guest patch error', e); }
-})();
-</script>
-
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <link rel="icon" href="data:,">
@@ -409,176 +424,267 @@ HTML_PAGE = r"""<!DOCTYPE html>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root {
-    --bg: #0c0c13; --card: rgba(25,25,38,.9); --card2: rgba(36,36,56,.92);
-    --accent: #7c4dff; --accent2: #a855f7; --gold: #ffd166;
-    --text: #f3f4f8; --muted: #9ca3af; --ok: #22c55e; --warn: #f59e0b; --err: #ef4444;
+    --bg: #07070f; --bg2: #101024; --card: rgba(22,22,38,.88); --card2: rgba(32,32,54,.92);
+    --accent: #8b5cf6; --accent2: #d946ef; --cyan: #06b6d4; --gold: #fbbf24;
+    --text: #f8fafc; --muted: #94a3b8; --ok: #22c55e; --warn: #f59e0b; --err: #ef4444;
+    --border: rgba(255,255,255,.09);
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; height: 100%; }
   body {
-    background: radial-gradient(circle at top, #1b1530 0%, var(--bg) 55%);
+    background: radial-gradient(circle at 15% 0%, #241549 0%, transparent 45%),
+                radial-gradient(circle at 90% 15%, #0e3a4a 0%, transparent 40%),
+                var(--bg);
     color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     display: flex; flex-direction: column; height: 100vh; overflow: hidden;
   }
   .topbar {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 9px 12px; background: rgba(15,15,24,.85); backdrop-filter: blur(12px);
-    border-bottom: 1px solid rgba(255,255,255,.07); flex-shrink: 0; gap: 8px;
+    padding: 8px 10px; background: rgba(10,10,20,.88); backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border); flex-shrink: 0; gap: 6px; z-index: 40;
   }
-  .brand { font-weight: 800; font-size: 15px; white-space: nowrap; }
-  .brand span { color: var(--accent2); }
-  .pill { font-size: 10px; padding: 3px 8px; border-radius: 999px; background: rgba(124,77,255,.2); border: 1px solid rgba(124,77,255,.4); color: #d8b4fe; white-space: nowrap; }
-  .content { flex: 1; overflow-y: auto; padding: 12px 12px 132px; }
-  .tab-page { display: none; max-width: 560px; margin: 0 auto; }
+  .brand { font-weight: 900; font-size: 15px; white-space: nowrap; letter-spacing: -.02em; }
+  .brand span { background: linear-gradient(90deg, #a78bfa, #f472b6); -webkit-background-clip: text; color: transparent; }
+  .top-right { display: flex; gap: 5px; align-items: center; }
+  .pill {
+    font-size: 11px; font-weight: 700; padding: 5px 9px; border-radius: 999px;
+    background: rgba(139,92,246,.16); border: 1px solid rgba(139,92,246,.35);
+    color: #ddd6fe; white-space: nowrap; cursor: pointer; transition: transform .12s;
+  }
+  .pill:active { transform: scale(.95); }
+  .online-pill { background: rgba(34,197,94,.16); border-color: rgba(34,197,94,.45); color: #86efac; display: flex; align-items: center; gap: 4px; }
+  .online-dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 8px #22c55e; animation: pulse 1.6s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(.8); } }
+  .vip-pill { background: linear-gradient(135deg, rgba(251,191,36,.22), rgba(217,70,239,.2)); border-color: rgba(251,191,36,.5); color: #fde68a; }
+
+  .content { flex: 1; overflow-y: auto; padding: 12px 12px 136px; scroll-behavior: smooth; }
+  .tab-page { display: none; max-width: 600px; margin: 0 auto; animation: fadeIn .18s ease; }
   .tab-page.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+
   .card {
-    background: var(--card); border: 1px solid rgba(255,255,255,.07);
-    border-radius: 18px; padding: 14px; margin-bottom: 12px;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 20px; padding: 14px; margin-bottom: 12px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.28);
   }
-  .card-title { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; margin-bottom: 10px; font-weight: 700; }
-  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
-  .grid3 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
-  .stat { background: var(--card2); border-radius: 14px; padding: 10px 12px; border: 1px solid rgba(255,255,255,.05); min-width: 0; overflow: hidden; }
+  .card-title { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 10px; font-weight: 800; }
+  .hero-card {
+    background: linear-gradient(135deg, rgba(139,92,246,.22), rgba(217,70,239,.14), rgba(6,182,212,.12));
+    border: 1px solid rgba(167,139,250,.32);
+  }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 9px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+  .stat { background: var(--card2); border-radius: 15px; padding: 10px 12px; border: 1px solid rgba(255,255,255,.06); min-width: 0; }
   .stat-label { font-size: 11px; color: var(--muted); }
-  .stat-val { font-size: 18px; font-weight: 800; margin-top: 3px; overflow-wrap: anywhere; word-break: break-word; }
-  .stat-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
-  .bar-wrap { height: 9px; background: rgba(255,255,255,.08); border-radius: 999px; overflow: hidden; margin: 8px 0 6px; }
-  .bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 999px; }
-  .row { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+  .stat-val { font-size: 19px; font-weight: 900; margin-top: 3px; overflow-wrap: anywhere; }
+  .stat-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  .bar-wrap { height: 10px; background: rgba(255,255,255,.08); border-radius: 999px; overflow: hidden; margin: 8px 0 6px; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2), var(--cyan)); border-radius: 999px; transition: width .4s; }
+  .row { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); gap: 8px; }
+
   button {
-    border: 0; border-radius: 13px; padding: 11px 12px; font-size: 13px; font-weight: 700;
-    color: #fff; background: linear-gradient(135deg, #2c2c46, #1e1e32);
-    border: 1px solid rgba(255,255,255,.08); cursor: pointer;
+    border: 0; border-radius: 14px; padding: 11px 12px; font-size: 13px; font-weight: 800;
+    color: #fff; background: linear-gradient(135deg, #2b2b48, #1c1c30);
+    border: 1px solid rgba(255,255,255,.09); cursor: pointer; transition: transform .1s, filter .15s;
   }
-  button:active { transform: scale(.98); }
-  button.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); border: 0; box-shadow: 0 5px 16px rgba(124,77,255,.35); }
-  button.danger { background: linear-gradient(135deg, #7f1d1d, #450a0a); border: 1px solid rgba(239,68,68,.4); }
-  button.ok { background: linear-gradient(135deg, #14532d, #052e16); border: 1px solid rgba(34,197,94,.4); }
-  button.sm { padding: 7px 10px; font-size: 12px; border-radius: 10px; }
+  button:active { transform: scale(.97); }
+  button.primary { background: linear-gradient(135deg, #7c3aed, #c026d3); border: 0; box-shadow: 0 5px 18px rgba(139,92,246,.35); }
+  button.gold { background: linear-gradient(135deg, #d97706, #f59e0b); color: #111827; border: 0; box-shadow: 0 5px 16px rgba(245,158,11,.3); }
+  button.ok { background: linear-gradient(135deg, #15803d, #052e16); border: 1px solid rgba(34,197,94,.45); }
+  button.danger { background: linear-gradient(135deg, #991b1b, #450a0a); border: 1px solid rgba(239,68,68,.45); }
+  button.sm { padding: 6px 9px; font-size: 11px; border-radius: 10px; }
+  button.ghost { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); }
+
   input, textarea, select {
-    width: 100%; background: rgba(18,18,28,.95); color: var(--text);
-    border: 1px solid rgba(255,255,255,.12); border-radius: 12px;
+    width: 100%; background: rgba(12,12,22,.92); color: var(--text);
+    border: 1px solid rgba(255,255,255,.13); border-radius: 13px;
     padding: 10px 12px; font-size: 14px; outline: none;
   }
+  input:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(139,92,246,.2); }
   textarea { resize: vertical; min-height: 70px; }
+
   .chat-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
   .msg {
-    max-width: 92%; padding: 10px 12px; border-radius: 16px; font-size: 14px; line-height: 1.42;
+    max-width: 92%; padding: 10px 13px; border-radius: 18px; font-size: 14px; line-height: 1.45;
     white-space: pre-wrap; word-break: break-word; position: relative; animation: fadeIn .16s ease;
   }
-  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-  .msg.user { align-self: flex-end; background: linear-gradient(135deg, #4f46e5, #7c3aed); border-bottom-right-radius: 5px; }
-  .msg.bot { align-self: flex-start; background: var(--card2); border: 1px solid rgba(255,255,255,.07); border-bottom-left-radius: 5px; }
+  .msg.user { align-self: flex-end; background: linear-gradient(135deg, #4f46e5, #9333ea); border-bottom-right-radius: 5px; }
+  .msg.bot { align-self: flex-start; background: var(--card2); border: 1px solid var(--border); border-bottom-left-radius: 5px; }
   .msg.bot img, .msg.user img { max-width: 100%; border-radius: 12px; margin-top: 8px; display: block; }
-  .msg-meta { font-size: 10px; color: var(--muted); margin-top: 6px; display: flex; align-items: center; gap: 8px; }
-  .msg-copy { background: none; border: 1px solid rgba(255,255,255,.15); color: var(--muted); font-size: 10px; padding: 2px 6px; border-radius: 6px; cursor: pointer; }
-  .cursor { display: inline-block; color: var(--accent2); animation: blink 1s infinite; }
+  .msg-meta { font-size: 10px; color: var(--muted); margin-top: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .msg-copy { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.15); color: #cbd5e1; font-size: 10px; padding: 2px 7px; border-radius: 7px; cursor: pointer; }
+  .cursor { display: inline-block; color: #f472b6; animation: blink 1s infinite; }
   @keyframes blink { 50% { opacity: 0; } }
   .msg blockquote {
-    border-left: 3px solid var(--accent);
-    padding-left: 8px; margin: 6px 0; color: #e5e7eb;
-    background: rgba(124,77,255,.08); border-radius: 6px;
+    border-left: 3px solid var(--accent2);
+    padding: 5px 9px; margin: 6px 0; color: #e9d5ff;
+    background: rgba(139,92,246,.12); border-radius: 8px;
   }
+  .msg spoiler, .spoiler { background: #1e1e32; color: transparent; border-radius: 4px; padding: 0 3px; transition: .2s; cursor: pointer; }
+  .msg spoiler:hover, .spoiler:hover { color: var(--text); }
+
   .chat-input-bar, .global-input-bar {
-    position: fixed; bottom: 60px; left: 0; right: 0;
-    background: rgba(15,15,24,.94); backdrop-filter: blur(12px);
-    border-top: 1px solid rgba(255,255,255,.08);
-    padding: 7px 10px; display: none; gap: 8px; align-items: flex-end; z-index: 20;
+    position: fixed; bottom: 62px; left: 0; right: 0;
+    background: rgba(10,10,20,.95); backdrop-filter: blur(16px);
+    border-top: 1px solid var(--border);
+    padding: 7px 10px; display: none; gap: 7px; align-items: flex-end; z-index: 25;
   }
-  .chat-input-bar textarea, .global-input-bar textarea { min-height: 38px; max-height: 100px; padding: 8px 11px; border-radius: 14px; }
+  .chat-input-bar textarea, .global-input-bar textarea { min-height: 38px; max-height: 100px; padding: 8px 11px; border-radius: 14px; flex: 1; }
   .bottom-nav {
-    position: fixed; bottom: 0; left: 0; right: 0; height: 60px;
-    background: rgba(13,13,21,.97); border-top: 1px solid rgba(255,255,255,.08);
-    display: flex; z-index: 30;
+    position: fixed; bottom: 0; left: 0; right: 0; height: 62px;
+    background: rgba(8,8,16,.97); border-top: 1px solid var(--border);
+    display: flex; z-index: 35;
   }
   .nav-btn {
     flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 1px; background: none; border: 0; color: var(--muted); font-size: 9px; font-weight: 700;
+    gap: 2px; background: none; border: 0; color: var(--muted); font-size: 9px; font-weight: 800;
     border-radius: 0; padding: 0; min-width: 0;
   }
-  .nav-btn .ico { font-size: 17px; line-height: 1; }
-  .nav-btn.active { color: #c4b5fd; background: rgba(124,77,255,.1); }
+  .nav-btn .ico { font-size: 18px; line-height: 1; }
+  .nav-btn.active { color: #e9d5ff; background: rgba(139,92,246,.14); box-shadow: inset 0 2px 0 #a855f7; }
+
   .toast {
     display: none; position: fixed; left: 50%; bottom: 128px; transform: translateX(-50%);
-    background: #1f1f33; color: #fff; padding: 9px 14px; border-radius: 13px;
-    font-size: 12px; font-weight: 600; border: 1px solid rgba(255,255,255,.14);
-    z-index: 99; max-width: 90%; text-align: center;
+    background: #1d1d35; color: #fff; padding: 10px 15px; border-radius: 14px;
+    font-size: 12px; font-weight: 700; border: 1px solid rgba(255,255,255,.16);
+    z-index: 120; max-width: 90%; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,.45);
   }
   .toast.show { display: block; }
   .chips { display: flex; gap: 6px; flex-wrap: nowrap; overflow-x: auto; margin-bottom: 8px; padding-bottom: 2px; scrollbar-width: none; }
   .chips::-webkit-scrollbar { display: none; }
   .chip {
-    font-size: 11px; padding: 5px 9px; border-radius: 999px;
-    background: rgba(124,77,255,.15); border: 1px solid rgba(124,77,255,.3);
-    color: #d8b4fe; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    font-size: 11px; font-weight: 700; padding: 6px 10px; border-radius: 999px;
+    background: rgba(139,92,246,.14); border: 1px solid rgba(139,92,246,.32);
+    color: #ddd6fe; cursor: pointer; white-space: nowrap; flex-shrink: 0;
   }
-  .chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .chip.active { background: linear-gradient(135deg, #7c3aed, #c026d3); color: #fff; border-color: transparent; }
   .topic-bar { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 10px; scrollbar-width: none; }
   .topic-bar::-webkit-scrollbar { display: none; }
   .muted { color: var(--muted); font-size: 12px; }
   .err-txt { color: #fca5a5; font-size: 12px; }
   .ok-txt { color: #86efac; font-size: 12px; }
+
   .list-item {
-    background: var(--card2); border: 1px solid rgba(255,255,255,.06);
-    border-radius: 12px; padding: 9px 11px; margin-bottom: 7px; font-size: 12px;
+    background: var(--card2); border: 1px solid rgba(255,255,255,.07);
+    border-radius: 14px; padding: 10px 12px; margin-bottom: 7px; font-size: 12px;
   }
   .flex { display: flex; gap: 8px; align-items: center; }
   .flex > * { flex: 1; }
-  .row-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
-  pre { white-space: pre-wrap; font-size: 10px; max-height: 260px; overflow: auto; background: rgba(0,0,0,.3); padding: 8px; border-radius: 10px; }
-  .admin-scroll { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 10px; scrollbar-width: none; }
-  .admin-scroll::-webkit-scrollbar { display: none; }
-  .prompt-box { font-family: monospace; font-size: 11px; line-height: 1.35; max-height: 120px; overflow: auto; background: rgba(0,0,0,.3); padding: 8px; border-radius: 10px; margin-bottom: 8px; }
-  .badge {
-    display: inline-block; font-size: 10px; font-weight: 700;
-    padding: 2px 7px; border-radius: 999px; margin-right: 4px; margin-top: 4px;
-    border: 1px solid rgba(255,255,255,.14);
-  }
-  .badge.owner { background: rgba(255,209,102,.18); color: #fde68a; border-color: rgba(255,209,102,.45); }
-  .badge.mod { background: rgba(34,197,94,.18); color: #86efac; border-color: rgba(34,197,94,.45); }
-  .badge.vip { background: rgba(168,85,247,.2); color: #e9d5ff; border-color: rgba(168,85,247,.45); }
-  .badge.free { background: rgba(148,163,184,.15); color: #cbd5e1; border-color: rgba(148,163,184,.3); }
-  .g-msg { background: var(--card2); border: 1px solid rgba(255,255,255,.06); border-radius: 14px; padding: 9px 11px; margin-bottom: 8px; animation: fadeIn .15s ease; }
-  .g-msg.me { border-color: rgba(124,77,255,.5); background: rgba(124,77,255,.12); }
-  .g-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; font-size: 11px; }
-  .g-name { font-weight: 800; color: #e9d5ff; }
-  .g-time { color: var(--muted); font-size: 10px; }
-  .g-text { font-size: 13px; line-height: 1.4; white-space: pre-wrap; word-break: break-word; }
+  .row-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
+  pre { white-space: pre-wrap; font-size: 10px; max-height: 260px; overflow: auto; background: rgba(0,0,0,.35); padding: 8px; border-radius: 10px; }
 
-  .online-pill { background: rgba(34,197,94,.18); border-color: rgba(34,197,94,.45); color: #86efac; }
-  .online-pill b { color: #bbf7d0; }
-  .badge.lvl { background: rgba(124,77,255,.22); color: #d8b4fe; border-color: rgba(124,77,255,.45); font-family: monospace; letter-spacing: .02em; }
-  .g-mod { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 8px; }
-  .g-mod-btn {
-    font-size: 10px; font-weight: 700; padding: 5px 8px; border-radius: 8px;
-    border: 1px solid rgba(255,255,255,.1); background: rgba(30,30,48,.9);
-    color: #e5e7eb; cursor: pointer; line-height: 1;
+  .badge {
+    display: inline-flex; align-items: center; font-size: 10px; font-weight: 800;
+    padding: 2px 7px; border-radius: 999px; margin-right: 4px; margin-top: 3px;
+    border: 1px solid rgba(255,255,255,.15);
   }
-  .g-mod-btn.mute { border-color: rgba(245,158,11,.4); color: #fcd34d; }
-  .g-mod-btn.ban { border-color: rgba(239,68,68,.4); color: #fca5a5; }
-  .g-mod-btn.del { border-color: rgba(148,163,184,.4); color: #cbd5e1; }
-  .g-mod-btn.wipe { border-color: rgba(168,85,247,.4); color: #e9d5ff; }
-  .g-mod-btn.vip { border-color: rgba(255,209,102,.4); color: #fde68a; }
-  .g-mod-btn.req { border-color: rgba(34,197,94,.4); color: #86efac; }
+  .badge.owner { background: rgba(251,191,36,.2); color: #fde68a; border-color: rgba(251,191,36,.5); }
+  .badge.mod { background: rgba(34,197,94,.18); color: #86efac; border-color: rgba(34,197,94,.45); }
+  .badge.vip { background: rgba(217,70,239,.2); color: #f5d0fe; border-color: rgba(217,70,239,.45); }
+  .badge.free { background: rgba(148,163,184,.14); color: #cbd5e1; border-color: rgba(148,163,184,.28); }
+  .badge.lvl { background: rgba(139,92,246,.22); color: #ddd6fe; border-color: rgba(139,92,246,.45); font-family: ui-monospace, monospace; }
+
+  .g-msg {
+    background: var(--card2); border: 1px solid rgba(255,255,255,.07);
+    border-radius: 16px; padding: 11px 12px; margin-bottom: 9px; animation: fadeIn .15s ease;
+  }
+  .g-msg.me { border-color: rgba(139,92,246,.55); background: rgba(139,92,246,.13); }
+  .g-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; font-size: 11px; flex-wrap: wrap; }
+  .g-name { font-weight: 900; color: #ede9fe; }
+  .g-time { color: var(--muted); font-size: 10px; }
+  .g-text { font-size: 13.5px; line-height: 1.42; white-space: pre-wrap; word-break: break-word; margin-top: 3px; }
+  .g-mod { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 9px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,.08); }
+  .g-mod-btn {
+    font-size: 10px; font-weight: 800; padding: 5px 8px; border-radius: 9px;
+    border: 1px solid rgba(255,255,255,.12); background: rgba(18,18,32,.9);
+    color: #e2e8f0; cursor: pointer; line-height: 1;
+  }
+  .g-mod-btn.mute { border-color: rgba(245,158,11,.45); color: #fcd34d; }
+  .g-mod-btn.unmute { border-color: rgba(34,197,94,.45); color: #86efac; }
+  .g-mod-btn.ban { border-color: rgba(239,68,68,.45); color: #fca5a5; }
+  .g-mod-btn.del { border-color: rgba(148,163,184,.45); color: #cbd5e1; }
+  .g-mod-btn.wipe { border-color: rgba(168,85,247,.45); color: #e9d5ff; }
+  .g-mod-btn.vip { border-color: rgba(251,191,36,.45); color: #fde68a; }
+  .g-mod-btn.req { border-color: rgba(34,197,94,.45); color: #86efac; }
+  .g-mod-btn.report { border-color: rgba(244,63,94,.4); color: #fda4af; }
+
+  /* MODALS */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(4,4,12,.76); backdrop-filter: blur(8px);
+    z-index: 100; display: none; align-items: flex-end; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal-sheet {
+    width: 100%; max-width: 580px; max-height: 86vh; overflow-y: auto;
+    background: linear-gradient(180deg, #161629 0%, #0e0e1c 100%);
+    border: 1px solid rgba(255,255,255,.12); border-bottom: 0;
+    border-radius: 26px 26px 0 0; padding: 14px 14px 28px;
+    box-shadow: 0 -12px 40px rgba(0,0,0,.55); animation: sheetUp .22s ease;
+  }
+  @keyframes sheetUp { from { transform: translateY(30px); opacity: .4; } to { transform: none; opacity: 1; } }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .modal-title { font-size: 16px; font-weight: 900; }
+  .modal-close { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); color: #fff; width: 32px; height: 32px; border-radius: 50%; padding: 0; font-size: 16px; display: flex; align-items: center; justify-content: center; }
+
+  .online-user-card {
+    display: flex; align-items: center; gap: 10px; padding: 10px;
+    background: var(--card2); border: 1px solid rgba(255,255,255,.07);
+    border-radius: 15px; margin-bottom: 7px;
+  }
+  .avatar {
+    width: 40px; height: 40px; border-radius: 50%; flex: 0 0 40px;
+    background: linear-gradient(135deg, #7c3aed, #ec4899);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 900; font-size: 16px; position: relative;
+  }
+  .avatar .online-mark {
+    position: absolute; right: 0; bottom: 0; width: 11px; height: 11px;
+    border-radius: 50%; background: #22c55e; border: 2px solid #101020;
+  }
+
+  .plan-card {
+    background: var(--card2); border: 1px solid rgba(255,255,255,.09);
+    border-radius: 18px; padding: 13px; margin-bottom: 10px; position: relative; overflow: hidden;
+  }
+  .plan-card.hot { border-color: rgba(251,191,36,.55); background: linear-gradient(135deg, rgba(251,191,36,.1), rgba(139,92,246,.14)); }
+  .plan-tag {
+    position: absolute; top: 0; right: 0; font-size: 9px; font-weight: 900;
+    padding: 4px 10px; border-radius: 0 0 0 12px;
+    background: linear-gradient(135deg, #f59e0b, #ef4444); color: #fff;
+  }
+  .plan-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .plan-title { font-weight: 900; font-size: 15px; }
+  .plan-price { font-weight: 900; font-size: 16px; color: #fde68a; white-space: nowrap; }
+  .plan-old { font-size: 11px; color: var(--muted); text-decoration: line-through; margin-right: 5px; font-weight: 600; }
+  .plan-feats { font-size: 11px; color: #cbd5e1; margin: 6px 0 9px; line-height: 1.45; }
+  .discount-banner {
+    background: linear-gradient(135deg, rgba(34,197,94,.22), rgba(6,182,212,.18));
+    border: 1px solid rgba(34,197,94,.5); color: #bbf7d0;
+    padding: 9px 12px; border-radius: 14px; font-size: 12px; font-weight: 800; margin-bottom: 10px;
+  }
 </style>
 </head>
 <body>
 
 <div class="topbar">
   <div class="brand">⚡ Добрый <span>Дон</span></div>
-  <div style="display:flex;gap:6px;align-items:center">
-    <div class="pill online-pill" id="online-pill" title="Онлайн в приложении">👥 0</div>
-    <div class="pill" id="status-pill">загрузка…</div>
+  <div class="top-right">
+    <div class="pill online-pill" id="online-pill" onclick="openOnlineModal()">
+      <span class="online-dot"></span> <b id="online-count">0</b>
+    </div>
+    <div class="pill vip-pill" onclick="openShopModal()">💎 VIP</div>
+    <div class="pill" id="status-pill" onclick="switchTab('profile')">загрузка…</div>
   </div>
 </div>
 
 <div class="content" id="content">
-
   <div class="tab-page active" id="page-chat">
     <div class="chips">
       <div class="chip" onclick="quickAsk('Погода в Минске')">🌤 Погода</div>
       <div class="chip" onclick="quickAsk('Курс биткоина')">🪙 Биткоин</div>
       <div class="chip" onclick="quickAsk('Что нового в мире?')">📰 Новости</div>
+      <div class="chip" onclick="openShopModal()">💎 Купить VIP</div>
       <div class="chip" onclick="clearChatUi()">🧹 Очистить экран</div>
     </div>
     <div class="topic-bar" id="chat-topics"></div>
@@ -586,13 +692,13 @@ HTML_PAGE = r"""<!DOCTYPE html>
   </div>
 
   <div class="tab-page" id="page-global">
-    <div class="card" style="padding:10px 12px">
-      <div class="flex" style="align-items:center;justify-content:space-between">
+    <div class="card hero-card" style="padding:11px 13px">
+      <div class="flex" style="justify-content:space-between">
         <div>
-          <div style="font-weight:800;font-size:14px">🌍 Глобальный чат</div>
-          <div class="muted">Общайся со всеми участниками бота</div>
+          <div style="font-weight:900;font-size:15px">🌍 Глобальный чат</div>
+          <div class="muted">Общайся со всеми участниками · <span id="global-online-txt">0 в сети</span></div>
         </div>
-        <button class="sm" onclick="loadGlobalChat(true)">🔄</button>
+        <button class="sm ghost" onclick="loadGlobalChat(true)">🔄</button>
       </div>
     </div>
     <div id="global-list"></div>
@@ -601,8 +707,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
   <div class="tab-page" id="page-pics">
     <div class="card">
       <div class="card-title">🎨 Нарисовать картинку</div>
-      <textarea id="pic-prompt" placeholder="Например: дом на закате с 3 водопадами"></textarea>
-      <button class="primary" style="width:100%;margin-top:10px" onclick="genPicture()">Нарисовать</button>
+      <textarea id="pic-prompt" placeholder="Например: неоновый киберпанк-город под дождём"></textarea>
+      <button class="primary" style="width:100%;margin-top:10px" onclick="genPicture()">✨ Нарисовать</button>
       <div id="pic-status" class="muted" style="margin-top:8px"></div>
       <div id="pic-result" style="margin-top:10px"></div>
     </div>
@@ -610,7 +716,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
       <div class="card-title">🪄 Изменить фото</div>
       <input type="file" id="edit-file" accept="image/*" onchange="onEditFile(event)">
       <textarea id="edit-instruction" style="margin-top:8px" placeholder="Например: добавь рыжего кота на колени"></textarea>
-      <button class="primary" style="width:100%;margin-top:10px" onclick="editPhoto()">Изменить фото</button>
+      <button class="primary" style="width:100%;margin-top:10px" onclick="editPhoto()">🪄 Изменить фото</button>
       <div id="edit-status" class="muted" style="margin-top:8px"></div>
       <div id="edit-result" style="margin-top:10px"></div>
     </div>
@@ -640,12 +746,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
   <div class="tab-page" id="page-admin">
     <div id="admin-root"><div class="card muted">Доступно только создателю.</div></div>
   </div>
-
 </div>
 
 <div class="chat-input-bar" id="chat-bar">
   <input type="file" id="chat-photo" accept="image/*" style="display:none" onchange="onChatPhoto(event)">
-  <button class="sm" onclick="document.getElementById('chat-photo').click()">📷</button>
+  <button class="sm ghost" onclick="document.getElementById('chat-photo').click()">📷</button>
   <textarea id="chat-input" placeholder="Напиши сообщение…" rows="1"></textarea>
   <button class="primary sm" onclick="sendChat()">➤</button>
 </div>
@@ -665,6 +770,28 @@ HTML_PAGE = r"""<!DOCTYPE html>
   <button class="nav-btn" data-tab="admin" id="nav-admin" style="display:none" onclick="switchTab('admin')"><span class="ico">👑</span>Админка</button>
 </div>
 
+<!-- ONLINE MODAL -->
+<div class="modal-overlay" id="online-modal" onclick="if(event.target===this)closeModal('online-modal')">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <div class="modal-title">👥 Кто сейчас в сети (<span id="online-modal-count">0</span>)</div>
+      <button class="modal-close" onclick="closeModal('online-modal')">✕</button>
+    </div>
+    <div id="online-list"><div class="muted">Загрузка…</div></div>
+  </div>
+</div>
+
+<!-- SHOP MODAL -->
+<div class="modal-overlay" id="shop-modal" onclick="if(event.target===this)closeModal('shop-modal')">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <div class="modal-title">💎 VIP Подписка & ⚡ Запросы</div>
+      <button class="modal-close" onclick="closeModal('shop-modal')">✕</button>
+    </div>
+    <div id="shop-root"></div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -672,12 +799,15 @@ const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : 
 try { if (tg) { tg.ready(); tg.expand(); } } catch (e) {}
 let initData = "";
 let currentProfile = null;
+let currentEconomy = {};
+let onlineCache = [];
 let chatPhotoB64 = null;
 let chatPhotoMime = "image/jpeg";
 let adminTab = "overview";
 let activeTopicId = null;
 let topicsCache = [];
 let globalTimer = null;
+let heartbeatTimer = null;
 let globalLastCount = -1;
 
 function toast(msg) {
@@ -685,7 +815,7 @@ function toast(msg) {
   if (!el) return;
   el.textContent = msg;
   el.classList.add("show");
-  setTimeout(() => el.classList.remove("show"), 2400);
+  setTimeout(() => el.classList.remove("show"), 2500);
 }
 function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -710,6 +840,7 @@ function mdLite(s) {
   t = t.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
   t = t.replace(/\*(.+?)\*/g, "<i>$1</i>");
   t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
+  t = t.replace(/\|\|(.+?)\|\|/g, "<spoiler>$1</spoiler>");
   t = t.replace(/\n/g, "<br>");
   t = t.replace(/<br><blockquote>/g, "<blockquote>").replace(/<\/blockquote><br>/g, "</blockquote>");
   return t;
@@ -745,9 +876,75 @@ async function api(path, body) {
     headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": initData },
     body: JSON.stringify(body || {})
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.ok === false) throw new Error(data.error || ("HTTP " + res.status));
+  let data = {};
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok || data.ok === false) {
+    let msg = data.error || ("HTTP " + res.status);
+    try {
+      if (msg && msg.startsWith("{") && msg.endsWith("}")) {
+        const parsed = JSON.parse(msg);
+        if (parsed && parsed.error) msg = parsed.error;
+      }
+    } catch (e) {}
+    throw new Error(msg);
+  }
   return data;
+}
+
+function closeModal(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.remove("open");
+}
+
+function updateOnlineUI(count, list) {
+  if (typeof count === "number") {
+    const el = document.getElementById("online-count");
+    if (el) el.textContent = count;
+    const g = document.getElementById("global-online-txt");
+    if (g) g.textContent = count + " в сети";
+    const om = document.getElementById("online-modal-count");
+    if (om) om.textContent = count;
+  }
+  if (Array.isArray(list)) {
+    onlineCache = list;
+  }
+}
+
+function renderOnlineModal() {
+  const root = document.getElementById("online-list");
+  const list = onlineCache || [];
+  document.getElementById("online-modal-count").textContent = list.length;
+  if (!list.length) {
+    root.innerHTML = '<div class="card muted" style="text-align:center">Сейчас никого нет в сети. Зайди и будь первым!</div>';
+    return;
+  }
+  root.innerHTML = list.map(u => {
+    const initial = (u.name || "U").charAt(0).toUpperCase();
+    const badges = (u.badges || []).map(b =>
+      '<span class="badge ' + esc(b.cls || "free") + '">' + esc(b.text) + '</span>'
+    ).join("");
+    const sub = u.username ? ("@" + esc(u.username)) : ("ID " + u.uid);
+    const lvl = '<span class="badge lvl">Lv.' + (u.level || 1) + ' · ' + esc(u.rank || "") + '</span>';
+    return '<div class="online-user-card">' +
+      '<div class="avatar">' + esc(initial) + '<span class="online-mark"></span></div>' +
+      '<div style="flex:1;min-width:0">' +
+        '<div style="font-weight:900;font-size:13px">' + esc(u.name || sub) + '</div>' +
+        '<div class="muted" style="font-size:11px">' + sub + '</div>' +
+        '<div style="margin-top:2px">' + lvl + badges + '</div>' +
+      '</div>' +
+      '<div class="muted" style="font-size:10px;white-space:nowrap">онлайн</div>' +
+    '</div>';
+  }).join("");
+}
+
+async function openOnlineModal() {
+  document.getElementById("online-modal").classList.add("open");
+  renderOnlineModal();
+  try {
+    const r = await api("/api/miniapp/heartbeat");
+    updateOnlineUI(r.online, r.online_users);
+    renderOnlineModal();
+  } catch (e) {}
 }
 
 function switchTab(name) {
@@ -819,8 +1016,19 @@ async function sendChat() {
       body: JSON.stringify(payload)
     });
     if (!res.ok || !res.body) {
-      const err = await res.text().catch(() => "");
-      throw new Error(err || ("HTTP " + res.status));
+      let errMsg = "HTTP " + res.status;
+      try {
+        const j = await res.json();
+        if (j && j.error) errMsg = j.error;
+      } catch (_) {
+        try {
+          const txt = await res.text();
+          if (txt) {
+            try { const j2 = JSON.parse(txt); errMsg = j2.error || txt; } catch (_) { errMsg = txt; }
+          }
+        } catch (_) {}
+      }
+      throw new Error(errMsg);
     }
     const reader = res.body.getReader();
     const dec = new TextDecoder("utf-8");
@@ -862,15 +1070,22 @@ async function sendChat() {
     typingState.shown = full;
     let htmlOut = mdLite(full || "…");
     if (imageOut) htmlOut += '<img src="data:image/jpeg;base64,' + imageOut + '">';
-    if (meta) htmlOut += '<div class="msg-meta">' + esc(meta) + ' <button class="msg-copy" onclick="copyMsg(this)">копировать</button></div>';
-    else htmlOut += '<div class="msg-meta"><button class="msg-copy" onclick="copyMsg(this)">копировать</button></div>';
+    htmlOut += '<div class="msg-meta">' + (meta ? esc(meta) + ' ' : '') + '<button class="msg-copy" onclick="copyMsg(this)">копировать</button></div>';
     botDiv.innerHTML = htmlOut;
     const c = document.getElementById("content");
     c.scrollTop = c.scrollHeight;
     loadChatHistory(true);
+    if (!meta && text && /рулет|лимит/i.test(full)) {}
   } catch (e) {
     stopTyping();
-    botDiv.innerHTML = '<span class="err-txt">Ошибка: ' + esc(e.message) + '</span>';
+    let msg = e.message || "Ошибка";
+    let htmlErr = '<div class="err-txt" style="font-weight:700">⚠️ ' + esc(msg) + '</div>';
+    if (/лимит/i.test(msg)) {
+      htmlErr += '<div class="row-btns">' +
+        '<button class="sm primary" onclick="openShopModal()">💎 Купить VIP / Запросы</button>' +
+        '<button class="sm ok" onclick="switchTab(\\'profile\\')">🎰 Рулетка</button></div>';
+    }
+    botDiv.innerHTML = htmlErr;
   }
 }
 function copyMsg(btn) {
@@ -878,7 +1093,7 @@ function copyMsg(btn) {
     const box = btn.closest(".msg");
     const txt = box ? box.innerText.replace(/\nкопировать$/, "") : "";
     navigator.clipboard.writeText(txt);
-    toast("Скопировано");
+    toast("📋 Скопировано");
   } catch (e) {}
 }
 
@@ -900,14 +1115,10 @@ async function loadChatHistory(silent) {
         hint.textContent = "Напиши первое сообщение — история сохранится.";
         list.appendChild(hint);
       } else {
-        msgs.forEach(m => {
-          appendMsg(m.role === "user" ? "user" : "bot", m.content || "");
-        });
+        msgs.forEach(m => appendMsg(m.role === "user" ? "user" : "bot", m.content || ""));
       }
     }
-  } catch (e) {
-    console.warn("history err", e);
-  }
+  } catch (e) {}
 }
 function renderChatTopics(topics, activeId) {
   const bar = document.getElementById("chat-topics");
@@ -920,30 +1131,20 @@ function renderChatTopics(topics, activeId) {
   ).join("") + '<div class="chip" onclick="createTopicFromChat()">➕ Новая</div>';
 }
 async function switchTopicFromChat(tid) {
-  try {
-    await api("/api/miniapp/topic_switch", { tid });
-    await loadChatHistory();
-    toast("🧠 Тема загружена");
-  } catch (e) { toast("Ошибка: " + e.message); }
+  try { await api("/api/miniapp/topic_switch", { tid }); await loadChatHistory(); toast("🧠 Тема загружена"); }
+  catch (e) { toast("Ошибка: " + e.message); }
 }
 async function createTopicFromChat() {
-  try {
-    await api("/api/miniapp/topic_new");
-    await loadChatHistory();
-    toast("🆕 Новая тема создана");
-  } catch (e) { toast("Ошибка: " + e.message); }
+  try { await api("/api/miniapp/topic_new"); await loadChatHistory(); toast("🆕 Новая тема"); }
+  catch (e) { toast("Ошибка: " + e.message); }
 }
-
 async function loadTopics() {
   const root = document.getElementById("topics-root");
   root.innerHTML = "⏳…";
   try {
     const r = await api("/api/miniapp/topics");
     const items = r.topics || [];
-    if (!items.length) {
-      root.innerHTML = '<div class="muted">Тем пока нет. Напиши сообщение в чат — создам автоматически.</div>';
-      return;
-    }
+    if (!items.length) { root.innerHTML = '<div class="muted">Тем пока нет. Напиши сообщение в чат — создам автоматически.</div>'; return; }
     root.innerHTML = items.map(t =>
       '<div class="list-item"><b>' + (t.active ? "🟢 " : "🧠 ") + esc(t.title) + '</b> · ' + t.count + ' сообщ.' +
       '<div class="row-btns">' +
@@ -954,12 +1155,8 @@ async function loadTopics() {
   } catch (e) { root.innerHTML = '<div class="err-txt">' + esc(e.message) + '</div>'; }
 }
 async function openTopicAndChat(tid) {
-  try {
-    await api("/api/miniapp/topic_switch", { tid });
-    switchTab("chat");
-    await loadChatHistory();
-    toast("🧠 Переписка темы загружена");
-  } catch (e) { toast("Ошибка: " + e.message); }
+  try { await api("/api/miniapp/topic_switch", { tid }); switchTab("chat"); await loadChatHistory(); toast("🧠 Загружено"); }
+  catch (e) { toast("Ошибка: " + e.message); }
 }
 async function topicDel(tid) {
   try { await api("/api/miniapp/topic_del", { tid }); toast("Удалено"); loadTopics(); loadChatHistory(true); }
@@ -976,6 +1173,7 @@ async function loadGlobalChat(forceScroll) {
   if (!list) return;
   try {
     const r = await api("/api/miniapp/global_chat", { action: "list" });
+    updateOnlineUI(r.online, r.online_users);
     const msgs = r.messages || [];
     if (!forceScroll && msgs.length === globalLastCount) return;
     globalLastCount = msgs.length;
@@ -985,35 +1183,38 @@ async function loadGlobalChat(forceScroll) {
       return;
     }
     const c = document.getElementById("content");
-    const nearBottom = (c.scrollHeight - c.scrollTop - c.clientHeight) < 180;
+    const nearBottom = (c.scrollHeight - c.scrollTop - c.clientHeight) < 200;
     const canMod = currentProfile && (currentProfile.is_admin || currentProfile.is_mod);
+
     list.innerHTML = msgs.map(m => {
       const isMe = m.uid === myUid;
       const ts = new Date((m.ts || 0) * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
       const badges = (m.badges || []).map(b => '<span class="badge ' + esc(b.cls || "free") + '">' + esc(b.text) + '</span>').join("");
       const lvlBadge = '<span class="badge lvl">Lv.' + (m.level || 1) + ' · ' + esc(m.rank || "") + '</span>';
-      let modBar = "";
-      if (canMod && !isMe) {
-        modBar =
-          '<div class="g-mod">' +
-            '<button class="g-mod-btn mute" onclick="chatMod(' + m.uid + ',\'mute\',60)">🔇 Мут 60м</button>' +
-            '<button class="g-mod-btn ban" onclick="chatMod(' + m.uid + ',\'ban\',0)">🚫 Бан / Разбан</button>' +
-            '<button class="g-mod-btn del" onclick="chatMod(' + m.uid + ',\'del_msg\',0)">🗑 Удалить</button>' +
-            '<button class="g-mod-btn wipe" onclick="chatMod(' + m.uid + ',\'wipe\',0)">🧹 Очистить всё</button>' +
-            '<button class="g-mod-btn vip" onclick="chatMod(' + m.uid + ',\'vip\',7)">💎 +7 VIP</button>' +
-            '<button class="g-mod-btn req" onclick="chatMod(' + m.uid + ',\'req\',10)">⚡ +10</button>' +
-          '</div>';
+      const stateIcons = (m.banned ? ' <span class="badge" style="border-color:#ef4444;color:#fca5a5">🚫 Бан</span>' : '') +
+                         (m.muted ? ' <span class="badge" style="border-color:#f59e0b;color:#fcd34d">🔇 Мут</span>' : '');
+      let actions = "";
+      if (!isMe) {
+        let modBtns = "";
+        if (canMod) {
+          modBtns =
+            '<button class="g-mod-btn mute" onclick="chatMod(' + m.uid + ',\\'mute\\',60)">🔇 Мут 60м</button>' +
+            '<button class="g-mod-btn unmute" onclick="chatMod(' + m.uid + ',\\'unmute\\',0)">🔊 Размут</button>' +
+            '<button class="g-mod-btn ban" onclick="chatMod(' + m.uid + ',\\'ban\\',0)">🚫 Бан / Разбан</button>' +
+            '<button class="g-mod-btn del" onclick="chatMod(' + m.uid + ',\\'del_msg\\',0,\\'' + esc(m.id || "") + '\\')">🗑 Удалить</button>' +
+            '<button class="g-mod-btn wipe" onclick="chatMod(' + m.uid + ',\\'wipe\\',0)">🧹 Очистить всё</button>' +
+            '<button class="g-mod-btn vip" onclick="chatMod(' + m.uid + ',\\'vip\\',7)">💎 +7 VIP</button>' +
+            '<button class="g-mod-btn req" onclick="chatMod(' + m.uid + ',\\'req\\',10)">⚡ +10</button>';
+        }
+        const repBtn = '<button class="g-mod-btn report" onclick="reportMsg(\'' + esc(m.id || "") + '\',' + m.uid + ')">🚨 Жалоба</button>';
+        actions = '<div class="g-mod">' + modBtns + repBtn + '</div>';
       }
       return '<div class="g-msg ' + (isMe ? "me" : "") + '">' +
-        '<div class="g-head"><div class="g-name">' + esc(m.name || ("ID " + m.uid)) + ' ' + lvlBadge + ' ' + badges + '</div><div class="g-time">' + ts + '</div></div>' +
+        '<div class="g-head"><div class="g-name">' + esc(m.name || ("ID " + m.uid)) + ' ' + lvlBadge + ' ' + badges + stateIcons + '</div><div class="g-time">' + ts + '</div></div>' +
         '<div class="g-text">' + esc(m.text || "") + '</div>' +
-        modBar +
+        actions +
       '</div>';
     }).join("");
-    if (typeof r.online === "number") {
-      const op = document.getElementById("online-pill");
-      if (op) op.textContent = "👥 " + r.online;
-    }
     if (forceScroll || nearBottom) c.scrollTop = c.scrollHeight;
   } catch (e) {
     if (forceScroll) list.innerHTML = '<div class="card err-txt">Ошибка: ' + esc(e.message) + '</div>';
@@ -1027,7 +1228,151 @@ async function sendGlobalChat() {
   try {
     await api("/api/miniapp/global_chat", { action: "send", text });
     await loadGlobalChat(true);
-  } catch (e) { toast("Ошибка: " + e.message); }
+  } catch (e) { toast("⚠️ " + e.message); }
+}
+async function chatMod(uid, action, value, msgId) {
+  if (action === "ban" || action === "wipe") {
+    if (!confirm("Подтвердить действие?")) return;
+  }
+  try {
+    const r = await api("/api/miniapp/chat_mod", { uid, action, value, msg_id: msgId || null });
+    toast("✅ " + (r.message || "Готово"));
+    await loadGlobalChat(true);
+  } catch (e) {
+    toast("Ошибка: " + e.message);
+  }
+}
+async function reportMsg(msgId, targetUid) {
+  try {
+    await api("/api/miniapp/global_chat", { action: "report", msg_id: msgId, target_uid: targetUid, reason: "Жалоба из чата" });
+    toast("🚨 Жалоба отправлена модераторам");
+  } catch (e) {
+    toast("Ошибка: " + e.message);
+  }
+}
+
+/* ================= SHOP / VIP ================= */
+function calcPrice(base) {
+  const disc = Number((currentEconomy && currentEconomy.discount) || 0);
+  if (disc > 0 && disc < 100) return Math.max(1, Math.round(base * (100 - disc) / 100));
+  return base;
+}
+function priceHtml(base) {
+  const disc = Number((currentEconomy && currentEconomy.discount) || 0);
+  const cur = calcPrice(base);
+  if (disc > 0 && disc < 100) {
+    return '<span class="plan-old">' + base + ' ₽</span><span class="plan-price">' + cur + ' ₽</span>';
+  }
+  return '<span class="plan-price">' + cur + ' ₽</span>';
+}
+async function openShopModal() {
+  document.getElementById("shop-modal").classList.add("open");
+  renderShopModal();
+  if (!currentProfile) {
+    try {
+      await loadProfile();
+      renderShopModal();
+    } catch (e) {}
+  }
+}
+function renderShopModal() {
+  const root = document.getElementById("shop-root");
+  const p = currentProfile || {};
+  const e = currentEconomy || {};
+  const disc = Number(e.discount || 0);
+  const discUntil = e.discount_until || "";
+  const partner = Number(e.partner_percent || 0);
+  const reqPrice = e.req_price || "0.50";
+
+  let discountBanner = "";
+  if (disc > 0) {
+    discountBanner = '<div class="discount-banner">🔥 Скидка <b>' + disc + '%</b> на все тарифы' +
+      (discUntil ? ' до <b>' + esc(discUntil) + '</b>' : '') + '!</div>';
+  }
+
+  const vipStatus = p.vip
+    ? '<div class="card" style="padding:10px 12px;margin-bottom:10px;border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.1)">' +
+        '<b>💎 У тебя активен VIP</b>' + (p.premium_until ? ' <span class="muted">до ' + esc(String(p.premium_until).slice(0, 16)) + '</span>' : '') +
+      '</div>'
+    : '';
+
+  const vipPlans = [
+    { days: 7, title: "💎 VIP на 7 дней", price: 99, hot: false, feats: "♾ Безлимит запросов · 🎩 VIP Эксперт-режим · ⭐ x2 XP" },
+    { days: 30, title: "👑 VIP на 30 дней", price: 299, hot: true, tag: "ХИТ 🔥", feats: "♾ Безлимит · ⚡ Приоритет · 🎩 Эксперт-режим · ⭐ x2 XP" },
+    { days: 90, title: "🔥 VIP на 90 дней", price: 699, hot: false, tag: "-22%", feats: "Всё из VIP 30 + максимальная выгода" },
+    { days: 3650, title: "♾ VIP Навсегда", price: 1499, hot: false, tag: "MAX 👑", feats: "Вечный безлимит, все фишки навсегда" },
+  ];
+
+  const reqPacks = [
+    { amount: 50, title: "⚡ 50 запросов", price: 25, tag: "" },
+    { amount: 150, title: "⚡ 150 запросов", price: 65, tag: "Выгодно" },
+    { amount: 500, title: "⚡ 500 запросов", price: 190, tag: "ХИТ 🔥", hot: true },
+    { amount: 1500, title: "⚡ 1500 запросов", price: 490, tag: "MAX" },
+  ];
+
+  let html = vipStatus + discountBanner;
+  html += '<div class="card-title" style="margin-top:4px">💎 VIP Подписка</div>';
+  for (const pl of vipPlans) {
+    html += '<div class="plan-card ' + (pl.hot ? "hot" : "") + '">' +
+      (pl.tag ? '<div class="plan-tag">' + pl.tag + '</div>' : '') +
+      '<div class="plan-head"><div class="plan-title">' + pl.title + '</div><div>' + priceHtml(pl.price) + '</div></div>' +
+      '<div class="plan-feats">' + pl.feats + '</div>' +
+      '<button class="gold" style="width:100%" onclick="buyPlan(\'vip\',' + pl.days + ',' + pl.price + ',\'' + esc(pl.title) + '\')">💎 Оформить VIP</button>' +
+    '</div>';
+  }
+
+  html += '<div class="card-title" style="margin-top:12px">⚡ Пакеты запросов <span class="muted" style="text-transform:none;font-weight:600">(базовая: ' + esc(reqPrice) + ' ₽/шт)</span></div>';
+  for (const rp of reqPacks) {
+    html += '<div class="plan-card ' + (rp.hot ? "hot" : "") + '">' +
+      (rp.tag ? '<div class="plan-tag">' + rp.tag + '</div>' : '') +
+      '<div class="plan-head"><div class="plan-title">' + rp.title + '</div><div>' + priceHtml(rp.price) + '</div></div>' +
+      '<div class="plan-feats">Запросы навсегда закрепятся за твоим профилем</div>' +
+      '<button class="primary" style="width:100%" onclick="buyPlan(\'req\',' + rp.amount + ',' + rp.price + ',\'' + esc(rp.title) + '\')">⚡ Купить запросы</button>' +
+    '</div>';
+  }
+
+  html += '<div class="card"><div class="card-title">🎟 Промокод</div>' +
+    '<div class="flex"><input id="shop-promo-code" placeholder="Введи промокод"><button class="ok" style="flex:0 0 auto" onclick="applyShopPromo()">ОК</button></div>' +
+    '<div id="shop-promo-res" class="muted" style="margin-top:6px"></div></div>';
+
+  if (partner > 0) {
+    html += '<div class="card"><div class="card-title">🤝 Партнёрская программа</div>' +
+      '<div class="muted">Приглашай друзей и получай <b>' + partner + '%</b> бонусных запросов с их покупок VIP!</div></div>';
+  }
+
+  html += '<div class="muted" style="text-align:center;margin-top:10px">Оплата и выдача через создателя <b>@idobrynia</b><br>После нажатия кнопки заказ скопируется и откроется чат.</div>';
+
+  root.innerHTML = html;
+}
+function buyPlan(kind, amount, basePrice, title) {
+  const price = calcPrice(basePrice);
+  const uid = currentProfile ? currentProfile.uid : 0;
+  const orderText = "Привет! Хочу купить: " + title + " (" + price + " ₽). Мой ID: " + uid;
+  try {
+    navigator.clipboard.writeText(orderText);
+    toast("📋 Заказ скопирован! Открываю чат с @idobrynia…");
+  } catch (e) {}
+  setTimeout(() => {
+    const url = "https://t.me/idobrynia?text=" + encodeURIComponent(orderText);
+    if (tg && tg.openTelegramLink) {
+      try { tg.openTelegramLink(url); return; } catch (e) {}
+    }
+    window.open(url, "_blank");
+  }, 450);
+}
+async function applyShopPromo() {
+  const code = (document.getElementById("shop-promo-code").value || "").trim().toUpperCase();
+  if (!code) return toast("Введи код");
+  const res = document.getElementById("shop-promo-res");
+  res.textContent = "⏳…";
+  try {
+    const r = await api("/api/miniapp/promo", { code });
+    res.innerHTML = '<span class="ok-txt">✅ ' + esc(r.message || "Активирован") + '</span>';
+    toast("✅ Промокод активирован");
+    loadProfile();
+  } catch (e) {
+    res.innerHTML = '<span class="err-txt">' + esc(e.message) + '</span>';
+  }
 }
 
 /* ================= PICS ================= */
@@ -1041,7 +1386,7 @@ async function genPicture() {
   try {
     const r = await api("/api/miniapp/generate_image", { prompt });
     st.textContent = "✨ " + r.provider + " · ⏱ " + Number(r.elapsed || 0).toFixed(1) + "с";
-    out.innerHTML = '<img style="width:100%;border-radius:14px" src="data:image/jpeg;base64,' + r.image_b64 + '">';
+    out.innerHTML = '<img style="width:100%;border-radius:16px" src="data:image/jpeg;base64,' + r.image_b64 + '">';
   } catch (e) {
     st.textContent = "";
     out.innerHTML = '<div class="err-txt">Ошибка: ' + esc(e.message) + '</div>';
@@ -1069,7 +1414,7 @@ async function editPhoto() {
   try {
     const r = await api("/api/miniapp/edit_photo", { image_b64: editFileB64, instruction });
     st.textContent = "✨ " + r.provider + " · ⏱ " + Number(r.elapsed || 0).toFixed(1) + "с";
-    out.innerHTML = '<img style="width:100%;border-radius:14px" src="data:image/jpeg;base64,' + r.image_b64 + '">';
+    out.innerHTML = '<img style="width:100%;border-radius:16px" src="data:image/jpeg;base64,' + r.image_b64 + '">';
   } catch (e) {
     st.textContent = "";
     out.innerHTML = '<div class="err-txt">Ошибка: ' + esc(e.message) + '</div>';
@@ -1094,25 +1439,35 @@ function renderProfile(p) {
     '<span class="badge ' + esc(b.cls || "free") + '">' + esc(b.text) + '</span>'
   ).join("");
   const vipDate = p.vip && p.premium_until ? ' до ' + esc(String(p.premium_until).slice(0, 16)) : "";
+  const disc = Number((currentEconomy && currentEconomy.discount) || 0);
+  const shopBanner = '<div class="card hero-card" style="display:flex;justify-content:space-between;align-items:center;gap:10px">' +
+    '<div><div style="font-weight:900;font-size:15px">💎 VIP Подписка & ⚡ Запросы</div>' +
+    '<div class="muted">' + (p.vip ? 'VIP активен' + vipDate : 'Безлимит, Эксперт-режим и x2 XP') + (disc > 0 ? ' · 🔥 скидка ' + disc + '%' : '') + '</div></div>' +
+    '<button class="gold sm" style="flex:0 0 auto" onclick="openShopModal()">Магазин</button></div>';
+
   root.innerHTML =
     '<div class="card flex" style="align-items:center;gap:12px">' +
-      '<div style="width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#7c4dff,#a855f7);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;flex:0 0 52px">' + esc(initial) + '</div>' +
+      '<div class="avatar" style="width:54px;height:54px;flex:0 0 54px;font-size:22px">' + esc(initial) + '</div>' +
       '<div style="flex:1;min-width:0">' +
-        '<div style="font-weight:800;font-size:16px">' + esc(p.name) + '</div>' +
+        '<div style="font-weight:900;font-size:17px">' + esc(p.name) + '</div>' +
         '<div class="muted">' + (p.username ? "@" + esc(p.username) : "ID " + p.uid) + '</div>' +
-        '<div style="margin-top:4px">' + badgesHtml + '</div>' +
+        '<div style="margin-top:3px">' + badgesHtml + '</div>' +
         (p.vip ? '<div class="muted" style="margin-top:3px">💎 VIP' + vipDate + '</div>' : '') +
       '</div>' +
     '</div>' +
-    '<div class="card" style="padding:10px 14px;display:flex;justify-content:space-between;align-items:center"><div class="muted">👥 Сейчас в приложении</div><b style="font-size:15px;color:#bbf7d0" id="prof-online">' + (p.online || 0) + '</b></div>' +
+    shopBanner +
+    '<div class="card" style="padding:10px 14px;display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="openOnlineModal()">' +
+      '<div class="muted">👥 Сейчас в приложении</div>' +
+      '<b style="font-size:15px;color:#86efac" id="prof-online">' + (p.online || 0) + '</b>' +
+    '</div>' +
     '<div class="card"><div class="card-title">Ранг и XP</div>' +
-      '<div style="font-size:18px;font-weight:800">' + esc(p.rank) + '</div>' +
+      '<div style="font-size:18px;font-weight:900">' + esc(p.rank) + '</div>' +
       '<div class="bar-wrap"><div class="bar-fill" style="width:' + p.xp_pct + '%"></div></div>' +
       '<div class="row"><span>Ур. ' + p.level + ' · ' + p.xp_prog + '/' + p.xp_need + ' XP</span><span>до ' + (p.level + 1) + ': ' + p.xp_next + ' XP</span></div>' +
     '</div>' +
     '<div class="card"><div class="card-title">Активность</div><div class="grid2">' +
-      '<div class="stat"><div class="stat-label">Осталось ⚡</div><div class="stat-val">' + p.requests_total + '</div><div class="stat-sub">дн: ' + p.requests_daily + ' · доп: ' + p.requests_extra + '</div></div>' +
-      '<div class="stat"><div class="stat-label">Сегодня</div><div class="stat-val">' + p.used_today + '/' + p.limit_val + '</div><div class="stat-sub">запросов</div></div>' +
+      '<div class="stat"><div class="stat-label">Осталось ⚡</div><div class="stat-val">' + (p.vip ? '♾' : p.requests_total) + '</div><div class="stat-sub">дн: ' + (p.vip ? '∞' : p.requests_daily) + ' · доп: ' + p.requests_extra + '</div></div>' +
+      '<div class="stat"><div class="stat-label">Сегодня</div><div class="stat-val">' + p.used_today + (p.vip ? '' : '/' + p.limit_val) + '</div><div class="stat-sub">запросов</div></div>' +
       '<div class="stat"><div class="stat-label">Стрик</div><div class="stat-val">' + p.streak + ' 🔥</div><div class="stat-sub">дней подряд</div></div>' +
       '<div class="stat"><div class="stat-label">Рефералы</div><div class="stat-val">' + p.referrals + ' 👥</div><div class="stat-sub">+' + (p.referrals * 5) + '/день</div></div>' +
       '<div class="stat"><div class="stat-label">Ачивки</div><div class="stat-val">' + p.achievements + '/6 🎖</div><div class="stat-sub">открыто</div></div>' +
@@ -1124,23 +1479,30 @@ function renderProfile(p) {
       '<button class="primary" style="width:100%;margin-top:8px" onclick="applyPromo()">Активировать</button>' +
       '<div id="promo-res" class="muted" style="margin-top:6px"></div>' +
     '</div>' +
-    '<div class="card"><div class="card-title">Реф-ссылка</div><div class="muted" style="word-break:break-all">' + esc(p.ref_link) + '</div></div>';
+    '<div class="card"><div class="card-title">🔗 Реф-ссылка</div>' +
+      '<div class="muted" style="word-break:break-all;margin-bottom:8px">' + esc(p.ref_link) + '</div>' +
+      '<button class="sm ghost" style="width:100%" onclick="copyRef(\\'' + esc(p.ref_link) + '\\')">📋 Копировать ссылку</button>' +
+    '</div>';
+}
+function copyRef(link) {
+  try { navigator.clipboard.writeText(link); toast("📋 Ссылка скопирована"); } catch (e) {}
 }
 async function loadProfile() {
   try {
     const r = await api("/api/miniapp/profile");
     currentProfile = r.profile;
+    currentEconomy = r.economy || {};
+    updateOnlineUI(r.profile.online, r.online_users);
     renderProfile(r.profile);
     const pill = document.getElementById("status-pill");
     if (pill) {
       const mainBadge = (r.profile.badges || [])[0];
-      pill.textContent = mainBadge ? mainBadge.text + (r.profile.vip && mainBadge.cls !== "vip" ? " · 💎" : "") : "🎫 Free";
+      pill.textContent = mainBadge ? mainBadge.text + (r.profile.vip && mainBadge.cls !== "vip" ? " · 💎" : "") : "🎫 Участник";
     }
     const adm = document.getElementById("nav-admin");
     const mod = document.getElementById("nav-mod");
     if (adm) adm.style.display = r.profile.is_admin ? "flex" : "none";
     if (mod) mod.style.display = r.profile.is_mod ? "flex" : "none";
-    if (!r.profile.is_admin && adminTab) { /* keep */ }
   } catch (e) {
     const pill = document.getElementById("status-pill");
     if (pill) pill.textContent = "ошибка";
@@ -1227,7 +1589,7 @@ async function loadMod() {
     const online = (r.online || []).map(uid => '<code>' + uid + '</code>').join(", ") || "никого";
     const reports = (r.reports || []).map(x => '<div class="list-item"><code>' + x.from + '</code> → <code>' + x.target + '</code>: ' + esc(x.text || "") + '</div>').join("") || '<div class="muted">жалоб нет</div>';
     root.innerHTML =
-      '<div class="card"><div class="card-title">🛡 Панель модератора</div>' +
+      '<div class="card hero-card"><div class="card-title">🛡 Панель модератора</div>' +
         '<div class="muted">Управление жалобами, мутами и банами</div>' +
       '</div>' +
       '<div class="card"><div class="card-title">🔎 Найти пользователя</div>' +
@@ -1255,9 +1617,10 @@ async function modFindUser() {
       '<div class="list-item"><b>' + esc(u.name || ("ID " + u.uid)) + '</b> · <code>' + u.uid + '</code>' +
       '<div class="muted">XP: ' + u.xp + ' · VIP: ' + (u.vip ? "да" : "нет") + ' · бан: ' + (u.banned ? "да" : "нет") + ' · мут: ' + (u.muted ? "да" : "нет") + '</div>' +
       '<div class="row-btns">' +
-        '<button class="sm" onclick="modUserAction(' + u.uid + ',\'mute\',60)">Мут 60м</button>' +
-        '<button class="sm" onclick="modUserAction(' + u.uid + ',\'reset\',0)">Сброс лимитов</button>' +
-        '<button class="danger sm" onclick="modUserAction(' + u.uid + ',\'ban\',0)">Бан/Разбан</button>' +
+        '<button class="sm" onclick="modUserAction(' + u.uid + ',\\'mute\\',60)">Мут 60м</button>' +
+        '<button class="sm ok" onclick="modUserAction(' + u.uid + ',\\'unmute\\',0)">Размут</button>' +
+        '<button class="sm" onclick="modUserAction(' + u.uid + ',\\'reset\\',0)">Сброс лимитов</button>' +
+        '<button class="danger sm" onclick="modUserAction(' + u.uid + ',\\'ban\\',0)">Бан/Разбан</button>' +
       '</div></div>';
   } catch (e) { out.innerHTML = '<div class="err-txt">' + esc(e.message) + '</div>'; }
 }
@@ -1284,7 +1647,7 @@ function admSection(name) {
 }
 async function loadAdmin() {
   const root = document.getElementById("admin-root");
-  const tabsHtml = '<div class="admin-scroll">' + ADMIN_TABS.map(t =>
+  const tabsHtml = '<div class="chips">' + ADMIN_TABS.map(t =>
     '<div class="chip ' + (adminTab === t[0] ? "active" : "") + '" onclick="admSection(\'' + t[0] + '\')">' + t[1] + '</div>'
   ).join("") + '</div>';
   root.innerHTML = tabsHtml + '<div id="admin-body"><div class="card muted">Загрузка…</div></div>';
@@ -1308,7 +1671,6 @@ async function loadAdmin() {
     body.innerHTML = '<div class="card err-txt">Ошибка: ' + esc(e.message) + '</div>';
   }
 }
-
 async function renderAdminOverview(body) {
   const r = await api("/api/miniapp/admin/overview");
   const s = r.stats || {};
@@ -1343,7 +1705,6 @@ async function admSaveLimit() {
   try { await api("/api/miniapp/admin/ai_set_limit", { value: val }); toast("✅ Лимит сохранён"); }
   catch (e) { toast("Ошибка: " + e.message); }
 }
-
 async function renderAdminUsers(body) {
   body.innerHTML =
     '<div class="card"><div class="card-title">👥 Поиск пользователя</div>' +
@@ -1365,14 +1726,14 @@ async function admFindUser() {
       '<div class="muted">XP: ' + u.xp + ' · VIP: ' + (u.vip ? "да" : "нет") + ' · бан: ' + (u.banned ? "да" : "нет") + ' · мут: ' + (u.muted ? "да" : "нет") +
       ' · тем: ' + (u.topics || 0) + ' · реф: ' + (u.referrals || 0) + '</div>' +
       '<div class="row-btns">' +
-        '<button class="ok sm" onclick="admUserAction(' + u.uid + ',\'vip\',7)">+7 VIP</button>' +
-        '<button class="sm" onclick="admUserAction(' + u.uid + ',\'delvip\',0)">-VIP</button>' +
-        '<button class="sm" onclick="admUserAction(' + u.uid + ',\'req\',10)">+10 ⚡</button>' +
-        '<button class="sm" onclick="admUserAction(' + u.uid + ',\'reset\',0)">Сброс лимитов</button>' +
-        '<button class="sm" onclick="admUserAction(' + u.uid + ',\'resetxp\',0)">Сброс XP</button>' +
-        '<button class="sm" onclick="admUserAction(' + u.uid + ',\'mute\',60)">Мут 60м</button>' +
-        '<button class="danger sm" onclick="admUserAction(' + u.uid + ',\'ban\',0)">Бан/Разбан</button>' +
-        '<button class="danger sm" onclick="admUserAction(' + u.uid + ',\'del\',0)">Удалить</button>' +
+        '<button class="ok sm" onclick="admUserAction(' + u.uid + ',\\'vip\\',7)">+7 VIP</button>' +
+        '<button class="sm" onclick="admUserAction(' + u.uid + ',\\'delvip\\',0)">-VIP</button>' +
+        '<button class="sm" onclick="admUserAction(' + u.uid + ',\\'req\\',10)">+10 ⚡</button>' +
+        '<button class="sm" onclick="admUserAction(' + u.uid + ',\\'reset\\',0)">Сброс лимитов</button>' +
+        '<button class="sm" onclick="admUserAction(' + u.uid + ',\\'resetxp\\',0)">Сброс XP</button>' +
+        '<button class="sm" onclick="admUserAction(' + u.uid + ',\\'mute\\',60)">Мут 60м</button>' +
+        '<button class="danger sm" onclick="admUserAction(' + u.uid + ',\\'ban\\',0)">Бан/Разбан</button>' +
+        '<button class="danger sm" onclick="admUserAction(' + u.uid + ',\\'del\\',0)">Удалить</button>' +
       '</div></div>';
   } catch (e) { out.innerHTML = '<div class="err-txt">' + esc(e.message) + '</div>'; }
 }
@@ -1383,13 +1744,12 @@ async function admUserAction(uid, action, value) {
     admFindUser();
   } catch (e) { toast("Ошибка: " + e.message); }
 }
-
 async function renderAdminPromos(body) {
   const r = await api("/api/miniapp/admin/promos");
   const promos = r.promos || [];
   const listHtml = promos.length ? promos.map(p =>
     '<div class="list-item"><b>' + esc(p.code) + '</b> — ' + (p.type === "vip" ? "VIP" : "Запросы") + ' ' + p.value + ' (осталось ' + p.uses_left + '/' + p.total_uses + ')' +
-    '<div class="row-btns"><button class="danger sm" onclick="admPromoDel(\'' + esc(p.code) + '\')">Удалить</button></div></div>'
+    '<div class="row-btns"><button class="danger sm" onclick="admPromoDel(\\'' + esc(p.code) + '\\')">Удалить</button></div></div>'
   ).join("") : '<div class="muted">Промокодов нет</div>';
   body.innerHTML =
     '<div class="card"><div class="card-title">🎟 Промокоды</div>' + listHtml + '</div>' +
@@ -1421,7 +1781,6 @@ async function admPromoDel(code) {
   try { await api("/api/miniapp/admin/promo_del", { code }); toast("Удалён"); loadAdmin(); }
   catch (e) { toast("Ошибка: " + e.message); }
 }
-
 function renderAdminBroadcast(body) {
   body.innerHTML =
     '<div class="card"><div class="card-title">📢 Рассылка</div>' +
@@ -1445,7 +1804,6 @@ async function admBroadcast(seg) {
     out.textContent = "✅ Отправлено: " + r.sent + " из " + r.total;
   } catch (e) { out.textContent = "Ошибка: " + e.message; }
 }
-
 async function renderAdminModeration(body) {
   const r = await api("/api/miniapp/admin/moderation");
   const banned = (r.banned || []).map(u => '<div class="list-item"><code>' + u.uid + '</code> — ' + esc(u.reason || "—") + '</div>').join("") || '<div class="muted">никого</div>';
@@ -1459,7 +1817,6 @@ async function renderAdminModeration(body) {
       ((r.reports || []).map(x => '<div class="list-item"><code>' + x.from + '</code> → <code>' + x.target + '</code>: ' + esc(x.text || "") + '</div>').join("") || '<div class="muted">жалоб нет</div>') +
     '</div>';
 }
-
 async function renderAdminRoles(body) {
   const r = await api("/api/miniapp/admin/mods");
   const mods = (r.mods || []).map(uid => '<div class="list-item"><code>' + uid + '</code><div class="row-btns"><button class="danger sm" onclick="admModDel(' + uid + ')">Убрать</button></div></div>').join("") || '<div class="muted">модеров нет</div>';
@@ -1480,13 +1837,12 @@ async function admModDel(uid) {
   try { await api("/api/miniapp/admin/mod_del", { uid }); toast("Убран"); loadAdmin(); }
   catch (e) { toast("Ошибка: " + e.message); }
 }
-
 async function renderAdminAI(body) {
   const r = await api("/api/miniapp/admin/ai_settings");
   body.innerHTML =
     '<div class="card"><div class="card-title">🧠 Модель</div>' +
       '<div class="muted">Текущая: <code>' + esc(r.model || "—") + '</code></div>' +
-      '<input id="adm-model" placeholder="Например gemini-3.5-flash-lite" value="' + esc(r.model || "") + '" style="margin-top:8px">' +
+      '<input id="adm-model" placeholder="Например gemini-2.5-flash" value="' + esc(r.model || "") + '" style="margin-top:8px">' +
       '<button class="primary" style="width:100%;margin-top:8px" onclick="admSaveModel()">Сохранить модель</button>' +
     '</div>' +
     '<div class="card"><div class="card-title">📊 Дневной лимит</div>' +
@@ -1522,7 +1878,6 @@ async function admResetPrompt() {
   try { await api("/api/miniapp/admin/ai_reset_prompt"); toast("Промпт сброшен"); loadAdmin(); }
   catch (e) { toast("Ошибка: " + e.message); }
 }
-
 function renderAdminDiag(body) {
   body.innerHTML =
     '<div class="card"><div class="card-title">🧪 Тесты</div>' +
@@ -1552,12 +1907,11 @@ async function admDiagDB() {
   try { const r = await api("/api/miniapp/admin/diag_db"); out.innerHTML = '<span class="ok-txt">✅ БД: ' + esc(r.redis ? "Upstash OK" : "память") + '</span>'; }
   catch (e) { out.innerHTML = '<span class="err-txt">' + esc(e.message) + '</span>'; }
 }
-
 async function renderAdminBackups(body) {
   const r = await api("/api/miniapp/admin/backups");
   const items = (r.backups || []).map(ts =>
     '<div class="list-item"><code>' + esc(ts) + '</code>' +
-    '<div class="row-btns"><button class="ok sm" onclick="admBackupRestore(\'' + esc(ts) + '\')">Восстановить</button></div></div>'
+    '<div class="row-btns"><button class="ok sm" onclick="admBackupRestore(\\'' + esc(ts) + '\\')">Восстановить</button></div></div>'
   ).join("") || '<div class="muted">Бэкапов нет</div>';
   body.innerHTML =
     '<div class="card"><div class="card-title">💾 Бэкапы</div>' +
@@ -1574,11 +1928,10 @@ async function admBackupRestore(ts) {
   try { await api("/api/miniapp/admin/backup_restore", { ts }); toast("✅ Восстановлено"); loadAdmin(); }
   catch (e) { toast("Ошибка: " + e.message); }
 }
-
 async function renderAdminStopwords(body) {
   const r = await api("/api/miniapp/admin/stopwords");
   const words = (r.words || []).map(w =>
-    '<div class="list-item">' + esc(w) + '<div class="row-btns"><button class="danger sm" onclick="admSwDel(\'' + esc(w) + '\')">Удалить</button></div></div>'
+    '<div class="list-item">' + esc(w) + '<div class="row-btns"><button class="danger sm" onclick="admSwDel(\\'' + esc(w) + '\\')">Удалить</button></div></div>'
   ).join("") || '<div class="muted">Список пуст</div>';
   body.innerHTML =
     '<div class="card"><div class="card-title">🚫 Стоп-слова</div>' + words + '</div>' +
@@ -1597,12 +1950,11 @@ async function admSwDel(w) {
   try { await api("/api/miniapp/admin/stopword_del", { word: w }); toast("Удалено"); loadAdmin(); }
   catch (e) { toast("Ошибка: " + e.message); }
 }
-
 async function renderAdminEconomy(body) {
   const r = await api("/api/miniapp/admin/economy");
   const e = r.economy || {};
   body.innerHTML =
-    '<div class="card"><div class="card-title">💰 Экономика</div>' +
+    '<div class="card"><div class="card-title">💰 Экономика и скидки</div>' +
       '<div class="grid2">' +
         '<div class="stat"><div class="stat-label">Скидка VIP</div><div class="stat-val">' + (e.discount || 0) + '%</div><div class="stat-sub">до ' + esc(e.discount_until || "—") + '</div></div>' +
         '<div class="stat"><div class="stat-label">Партнёрка</div><div class="stat-val">' + (e.partner_percent || 0) + '%</div></div>' +
@@ -1632,7 +1984,6 @@ async function admEcoSet(key, inputId, isInt) {
   try { await api("/api/miniapp/admin/economy_set", { key, value: v }); toast("✅ Сохранено"); loadAdmin(); }
   catch (e) { toast("Ошибка: " + e.message); }
 }
-
 async function renderAdminContent(body) {
   const r = await api("/api/miniapp/admin/content");
   const c = r.content || {};
@@ -1663,7 +2014,6 @@ async function admQuoteSet() {
   try { await api("/api/miniapp/admin/quote_set", { text, hour }); toast("✅ Сохранено"); }
   catch (e) { toast("Ошибка: " + e.message); }
 }
-
 async function renderAdminReports(body) {
   const r = await api("/api/miniapp/admin/reports");
   const funnel = r.funnel || {};
@@ -1679,7 +2029,6 @@ async function renderAdminReports(body) {
       '<div class="list-item"><b>Топ часов активности:</b> ' + esc(topHours) + '</div>' +
     '</div>';
 }
-
 async function renderAdminLogs(body) {
   const r = await api("/api/miniapp/admin/action_log");
   const logs = (r.logs || []).map(x =>
@@ -1699,45 +2048,32 @@ async function admTailLog() {
   catch (e) { pre.textContent = "Ошибка: " + e.message; }
 }
 
-let heartbeatTimer = null;
-async function sendHeartbeat() {
+/* ================= HEARTBEAT & INIT ================= */
+async function sendHeartbeat(silent) {
   try {
     const r = await api("/api/miniapp/heartbeat");
-    const op = document.getElementById("online-pill");
-    if (op) op.textContent = "👥 " + (r.online || 0);
+    updateOnlineUI(r.online, r.online_users);
+    if (!silent) renderOnlineModal();
   } catch (e) {}
 }
 function startHeartbeat() {
-  sendHeartbeat();
+  sendHeartbeat(true);
   if (heartbeatTimer) clearInterval(heartbeatTimer);
-  heartbeatTimer = setInterval(sendHeartbeat, 20000);
-}
-async function chatMod(uid, action, value) {
-  if (action === "ban" || action === "wipe") {
-    if (!confirm("Подтвердить действие?")) return;
-  }
-  try {
-    const r = await api("/api/miniapp/chat_mod", { uid, action, value });
-    toast("✅ " + (r.message || "Готово"));
-    await loadGlobalChat(true);
-  } catch (e) {
-    toast("Ошибка: " + e.message);
-  }
+  heartbeatTimer = setInterval(() => sendHeartbeat(true), 20000);
 }
 function getOrCreateGuestInit() {
   let gid = null;
-  try { gid = localStorage.getItem('guest_uid'); } catch(e) {}
+  try { gid = localStorage.getItem("guest_uid"); } catch(e) {}
   if (!gid) {
     const q = new URLSearchParams(location.search);
-    gid = q.get('user_id') || q.get('uid') || '750000001';
-    try { localStorage.setItem('guest_uid', gid); } catch(e) {}
+    gid = q.get("user_id") || q.get("uid") || "750000001";
+    try { localStorage.setItem("guest_uid", gid); } catch(e) {}
   }
   const uidNum = parseInt(gid, 10) || 750000001;
-  const userObj = { id: uidNum, first_name: 'Гость', username: 'guest', language_code: 'ru' };
+  const userObj = { id: uidNum, first_name: "Гость", username: "guest", language_code: "ru" };
   const authDate = Math.floor(Date.now() / 1000);
-  return 'query_id=guest&user=' + encodeURIComponent(JSON.stringify(userObj)) + '&auth_date=' + authDate + '&hash=guest';
+  return "query_id=guest&user=" + encodeURIComponent(JSON.stringify(userObj)) + "&auth_date=" + authDate + "&hash=guest";
 }
-
 function startMiniApp() {
   if (tg && tg.initData) {
     initData = tg.initData;
@@ -1785,30 +2121,30 @@ def setup_routes(app, bot, mm):
         body = await request.json() if request.can_read_body else {}
         user = _get_auth_user(request, body, bot)
         if not user or not user.get("id"):
-            return _err("unauthorized", 401)
+            return _err("Требуется авторизация Telegram", 401)
         uid = int(user["id"])
         _touch_online(mm, uid)
-        online = _online_ids(mm)
-        is_staff = (uid == ADMIN_ID) or _is_moderator(mm, uid)
+        online_list = _online_users_info(mm)
         return web.json_response({
             "ok": True,
-            "online": len(online),
-            "online_ids": online if is_staff else [],
-        })
+            "online": len(online_list),
+            "online_users": online_list,
+        }, dumps=lambda x: json.dumps(x, ensure_ascii=False))
 
     async def api_chat_mod(request):
         body = await request.json() if request.can_read_body else {}
         user = _get_auth_user(request, body, bot)
         if not user or not user.get("id"):
-            return _err("unauthorized", 401)
+            return _err("Требуется авторизация Telegram", 401)
         uid = int(user["id"])
         if not (uid == ADMIN_ID or _is_moderator(mm, uid)):
-            return _err("forbidden", 403)
+            return _err("Недостаточно прав", 403)
         target = int(body.get("uid", 0) or 0)
         action = str(body.get("action", ""))
         value = body.get("value", 0)
-        if not target:
-            return _err("не выбран пользователь")
+        msg_id = str(body.get("msg_id", "") or "")
+        if not target and action not in ("del_msg", "wipe"):
+            return _err("Не выбран пользователь")
         msg_out = ""
         try:
             if action == "ban":
@@ -1821,28 +2157,36 @@ def setup_routes(app, bot, mm):
             elif action == "mute":
                 mins = int(value or 60)
                 mm.mute_user(target, mins)
-                msg_out = f"Мут {mins} мин"
+                msg_out = f"Мут на {mins} мин"
             elif action == "unmute":
                 try:
-                    mm.unmute_user(target)
+                    if hasattr(mm, "unmute_user"):
+                        mm.unmute_user(target)
+                    else:
+                        _d = mm.get_user_data(target) or {}
+                        _d["muted_until"] = None
+                        mm.save_memory()
                 except Exception:
-                    _d = mm.get_user_data(target)
-                    _d["muted_until"] = None
-                    mm.save_memory()
+                    pass
                 msg_out = "Мут снят"
             elif action == "del_msg":
                 msgs = mm.get_setting("global_chat_messages", []) or []
-                removed = 0
-                while msgs and removed < 1 and int(msgs[-1].get("uid", 0) or 0) == target:
-                    msgs.pop()
-                    removed += 1
+                before = len(msgs)
+                if msg_id:
+                    msgs = [m for m in msgs if str(m.get("id", "")) != msg_id]
+                else:
+                    for idx in range(len(msgs) - 1, -1, -1):
+                        if int(msgs[idx].get("uid", 0) or 0) == target:
+                            msgs.pop(idx)
+                            break
+                removed = before - len(msgs)
                 mm.set_setting("global_chat_messages", msgs)
-                msg_out = "Сообщение удалено" if removed else "Нечего удалять"
+                msg_out = f"Удалено сообщений: {removed}" if removed else "Сообщение не найдено"
             elif action == "wipe":
                 msgs = mm.get_setting("global_chat_messages", []) or []
                 msgs = [m for m in msgs if not (isinstance(m, dict) and int(m.get("uid", 0) or 0) == target)]
                 mm.set_setting("global_chat_messages", msgs)
-                msg_out = "Все сообщения удалены"
+                msg_out = "Все сообщения пользователя удалены"
             elif action == "vip":
                 days = int(value or 7)
                 mm.set_premium(target, days)
@@ -1855,14 +2199,14 @@ def setup_routes(app, bot, mm):
                 mm.reset_limits(target)
                 msg_out = "Лимиты сброшены"
             else:
-                return _err("неизвестное действие")
+                return _err("Неизвестное действие")
             try:
                 mm.admin_log(f"Chat mod: {action} {target} (by {uid})")
             except Exception:
                 pass
         except Exception as e:
             return _err(str(e), 500)
-        return web.json_response({"ok": True, "message": msg_out})
+        return web.json_response({"ok": True, "message": msg_out}, dumps=lambda x: json.dumps(x, ensure_ascii=False))
 
     app.router.add_post("/api/miniapp/heartbeat", api_heartbeat)
     app.router.add_post("/api/miniapp/chat_mod", api_chat_mod)
@@ -1883,7 +2227,7 @@ def setup_routes(app, bot, mm):
         return None
 
     def _err(msg, code=400):
-        return web.json_response({"ok": False, "error": msg}, status=code)
+        return web.json_response({"ok": False, "error": msg}, status=code, dumps=lambda x: json.dumps(x, ensure_ascii=False))
 
     async def page_app(request):
         return web.Response(text=HTML_PAGE, content_type="text/html", charset="utf-8")
@@ -1892,12 +2236,23 @@ def setup_routes(app, bot, mm):
         body = await request.json() if request.can_read_body else {}
         user = _get_auth_user(request, body, bot)
         if not user or not user.get("id"):
-            return _err("unauthorized", 401)
+            return _err("Требуется авторизация Telegram", 401)
         uid = int(user["id"])
         _touch_online(mm, uid)
         _prof = _build_profile(mm, uid, user)
-        _prof["online"] = len(_online_ids(mm))
-        return web.json_response({"ok": True, "profile": _prof})
+        _onl = _online_users_info(mm)
+        _prof["online"] = len(_onl)
+        try:
+            _econ = mm.get_economy() or {}
+        except Exception:
+            _econ = {}
+        return web.json_response({
+            "ok": True,
+            "profile": _prof,
+            "online": len(_onl),
+            "online_users": _onl,
+            "economy": _econ,
+        }, dumps=lambda x: json.dumps(x, ensure_ascii=False))
 
     async def api_history(request):
         body = await request.json() if request.can_read_body else {}
@@ -1935,7 +2290,7 @@ def setup_routes(app, bot, mm):
         body = await request.json() if request.can_read_body else {}
         user = _get_auth_user(request, body, bot)
         if not user or not user.get("id"):
-            return _err("unauthorized", 401)
+            return _err("Требуется авторизация Telegram", 401)
         uid = int(user["id"])
         _touch_online(mm, uid)
         action = str(body.get("action", "list"))
@@ -1954,9 +2309,9 @@ def setup_routes(app, bot, mm):
                 text = text[:600]
             try:
                 if mm.is_banned(uid):
-                    return _err("Ты забанен", 403)
+                    return _err("🚫 Ты забанен. Обжаловать можно у @idobrynia.", 403)
                 if mm.is_muted(uid):
-                    return _err("Ты в муте", 403)
+                    return _err("🔇 Ты в муте. Подожди или напиши модератору.", 403)
             except Exception:
                 pass
             data = {}
@@ -1989,15 +2344,40 @@ def setup_routes(app, bot, mm):
             except Exception:
                 pass
 
-        online_all = _online_ids(mm)
+        elif action == "report":
+            target_uid = int(body.get("target_uid", 0) or 0)
+            msg_id = str(body.get("msg_id", "") or "")
+            reason = str(body.get("reason", "Жалоба в чате") or "Жалоба в чате")[:250]
+            rep = {
+                "from": uid,
+                "target": target_uid,
+                "msg_id": msg_id,
+                "text": reason,
+                "ts": time.time(),
+            }
+            try:
+                reports = mm.get_setting("chat_reports", []) or []
+                if not isinstance(reports, list):
+                    reports = []
+                reports.append(rep)
+                mm.set_setting("chat_reports", reports[-80:])
+            except Exception:
+                pass
+            try:
+                if hasattr(mm, "add_report"):
+                    mm.add_report(uid, target_uid, reason)
+            except Exception:
+                pass
+            return web.json_response({"ok": True, "message": "Жалоба отправлена модераторам"}, dumps=lambda x: json.dumps(x, ensure_ascii=False))
+
+        online_list = _online_users_info(mm)
         enriched = [_enrich_global_msg(mm, m) for m in msgs[-80:]]
-        is_staff = (uid == ADMIN_ID) or _is_moderator(mm, uid)
         return web.json_response({
             "ok": True,
             "messages": enriched,
-            "online": len(online_all),
-            "online_ids": online_all if is_staff else [],
-        })
+            "online": len(online_list),
+            "online_users": online_list,
+        }, dumps=lambda x: json.dumps(x, ensure_ascii=False))
 
     async def api_settings(request):
         body = await request.json() if request.can_read_body else {}
@@ -2167,7 +2547,7 @@ def setup_routes(app, bot, mm):
         prompt = str(body.get("prompt", "")).strip()
         if not prompt:
             return _err("пустой промпт")
-        if not mm.check_and_increment_limit(uid, amount=2):
+        if not _can_spend(mm, uid, 2):
             return _err("Нужно 2 запроса на картинку", 403)
         try:
             from extras import _translate_pic_prompt
@@ -2203,7 +2583,7 @@ def setup_routes(app, bot, mm):
         instruction = str(body.get("instruction", "")).strip()
         if not img_b64 or not instruction:
             return _err("нужно фото и инструкция")
-        if not mm.check_and_increment_limit(uid, amount=2):
+        if not _can_spend(mm, uid, 2):
             return _err("Нужно 2 запроса на редактирование", 403)
         try:
             raw_bytes = base64.b64decode(img_b64)
@@ -2246,8 +2626,8 @@ def setup_routes(app, bot, mm):
                 return _err("Ты в муте", 403)
         except Exception:
             pass
-        if not mm.check_and_increment_limit(uid):
-            return _err("Лимит исчерпан. Крути рулетку в профиле!", 403)
+        if not _can_spend(mm, uid, 1):
+            return _err("⚡ Лимит запросов исчерпан! Крути рулетку 🎰 в профиле или купи запросы в магазине.", 403)
         try:
             import smart_memory
             smart_memory.auto_extract(mm, uid, text)
