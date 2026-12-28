@@ -246,10 +246,17 @@ def create_main_menu_keyboard() -> ReplyKeyboardMarkup:
         [KeyboardButton(text="⚙️ Настройки"), KeyboardButton(text="📋 Меню")],
     ]
     try:
-        keyboard.append([KeyboardButton(text="📱 Mini App", web_app=WebAppInfo(url=miniapp.get_miniapp_url()))])
+        pass  # Mini App теперь открывается через inline-кнопку
     except Exception:
         pass
     return ReplyKeyboardMarkup(keyboard=keyboard, resize_keyboard=True)
+
+
+def miniapp_inline_kb() -> InlineKeyboardMarkup:
+    url = miniapp.get_miniapp_url()
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🚀 Открыть Mini App", web_app=WebAppInfo(url=url))]
+    ])
 
 def build_stats_text() -> str:
     NL = chr(10)
