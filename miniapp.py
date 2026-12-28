@@ -1186,51 +1186,28 @@ async function loadGlobalChat(forceScroll) {
   if (!list) return;
   try {
     const r = await api("/api/miniapp/global_chat", { action: "list" });
-    updateOnlineUI(r.online, r.online_users);
     const msgs = r.messages || [];
     if (!forceScroll && msgs.length === globalLastCount) return;
     globalLastCount = msgs.length;
     const myUid = currentProfile ? currentProfile.uid : 0;
     if (!msgs.length) {
-      list.innerHTML = '<div class="card muted" style="text-align:center">Пока никто ничего не написал. Будь первым!</div>';
+      list.innerHTML = `<div class="card muted" style="text-align:center">Пока никто ничего не написал. Будь первым!</div>`;
       return;
     }
     const c = document.getElementById("content");
-    const nearBottom = (c.scrollHeight - c.scrollTop - c.clientHeight) < 200;
-    const canMod = currentProfile && (currentProfile.is_admin || currentProfile.is_mod);
-
+    const nearBottom = (c.scrollHeight - c.scrollTop - c.clientHeight) < 180;
     list.innerHTML = msgs.map(m => {
       const isMe = m.uid === myUid;
       const ts = new Date((m.ts || 0) * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
-      const badges = (m.badges || []).map(b => '<span class="badge ' + esc(b.cls || "free") + '">' + esc(b.text) + '</span>').join("");
-      const lvlBadge = '<span class="badge lvl">Lv.' + (m.level || 1) + ' · ' + esc(m.rank || "") + '</span>';
-      const stateIcons = (m.banned ? ' <span class="badge" style="border-color:#ef4444;color:#fca5a5">🚫 Бан</span>' : '') +
-                         (m.muted ? ' <span class="badge" style="border-color:#f59e0b;color:#fcd34d">🔇 Мут</span>' : '');
-      let actions = "";
-      if (!isMe) {
-        let modBtns = "";
-        if (canMod) {
-          modBtns =
-            '<button class="g-mod-btn mute" onclick="chatMod(' + m.uid + ',\\'mute\\',60)">🔇 Мут 60м</button>' +
-            '<button class="g-mod-btn unmute" onclick="chatMod(' + m.uid + ',\\'unmute\\',0)">🔊 Размут</button>' +
-            '<button class="g-mod-btn ban" onclick="chatMod(' + m.uid + ',\\'ban\\',0)">🚫 Бан / Разбан</button>' +
-            '<button class="g-mod-btn del" onclick="chatMod(' + m.uid + ',\\'del_msg\\',0,\\'' + esc(m.id || "") + '\\')">🗑 Удалить</button>' +
-            '<button class="g-mod-btn wipe" onclick="chatMod(' + m.uid + ',\\'wipe\\',0)">🧹 Очистить всё</button>' +
-            '<button class="g-mod-btn vip" onclick="chatMod(' + m.uid + ',\\'vip\\',7)">💎 +7 VIP</button>' +
-            '<button class="g-mod-btn req" onclick="chatMod(' + m.uid + ',\\'req\\',10)">⚡ +10</button>';
-        }
-        const repBtn = '<button class="g-mod-btn report" onclick="reportMsg(\'' + esc(m.id || "") + '\',' + m.uid + ')">🚨 Жалоба</button>';
-        actions = '<div class="g-mod">' + modBtns + repBtn + '</div>';
-      }
-      return '<div class="g-msg ' + (isMe ? "me" : "") + '">' +
-        '<div class="g-head"><div class="g-name">' + esc(m.name || ("ID " + m.uid)) + ' ' + lvlBadge + ' ' + badges + stateIcons + '</div><div class="g-time">' + ts + '</div></div>' +
-        '<div class="g-text">' + esc(m.text || "") + '</div>' +
-        actions +
-      '</div>';
+      const badges = (m.badges || []).map(b => `<span class="badge ${esc(b.cls || "free")}">${esc(b.text)}</span>`).join("");
+      return `<div class="g-msg ${isMe ? "me" : ""}">
+        <div class="g-head"><div class="g-name">${esc(m.name || ("ID " + m.uid))} ${badges}</div><div class="g-time">${ts}</div></div>
+        <div class="g-text">${esc(m.text || "")}</div>
+      </div>`;
     }).join("");
     if (forceScroll || nearBottom) c.scrollTop = c.scrollHeight;
   } catch (e) {
-    if (forceScroll) list.innerHTML = '<div class="card err-txt">Ошибка: ' + esc(e.message) + '</div>';
+    if (forceScroll) list.innerHTML = `<div class="card err-txt">Ошибка: ${esc(e.message)}</div>`;
   }
 }
 async function sendGlobalChat() {
@@ -1241,154 +1218,9 @@ async function sendGlobalChat() {
   try {
     await api("/api/miniapp/global_chat", { action: "send", text });
     await loadGlobalChat(true);
-  } catch (e) { toast("⚠️ " + e.message); }
-}
-async function chatMod(uid, action, value, msgId) {
-  if (action === "ban" || action === "wipe") {
-    if (!confirm("Подтвердить действие?")) return;
-  }
-  try {
-    const r = await api("/api/miniapp/chat_mod", { uid, action, value, msg_id: msgId || null });
-    toast("✅ " + (r.message || "Готово"));
-    await loadGlobalChat(true);
-  } catch (e) {
-    toast("Ошибка: " + e.message);
-  }
-}
-async function reportMsg(msgId, targetUid) {
-  try {
-    await api("/api/miniapp/global_chat", { action: "report", msg_id: msgId, target_uid: targetUid, reason: "Жалоба из чата" });
-    toast("🚨 Жалоба отправлена модераторам");
-  } catch (e) {
-    toast("Ошибка: " + e.message);
-  }
+  } catch (e) { toast("Ошибка: " + e.message); }
 }
 
-/* ================= SHOP / VIP ================= */
-function calcPrice(base) {
-  const disc = Number((currentEconomy && currentEconomy.discount) || 0);
-  if (disc > 0 && disc < 100) return Math.max(1, Math.round(base * (100 - disc) / 100));
-  return base;
-}
-function priceHtml(base) {
-  const disc = Number((currentEconomy && currentEconomy.discount) || 0);
-  const cur = calcPrice(base);
-  if (disc > 0 && disc < 100) {
-    return '<span class="plan-old">' + base + ' ₽</span><span class="plan-price">' + cur + ' ₽</span>';
-  }
-  return '<span class="plan-price">' + cur + ' ₽</span>';
-}
-async function openShopModal() {
-  document.getElementById("shop-modal").classList.add("open");
-  renderShopModal();
-  if (!currentProfile) {
-    try {
-      await loadProfile();
-      renderShopModal();
-    } catch (e) {}
-  }
-}
-function renderShopModal() {
-  const root = document.getElementById("shop-root");
-  const p = currentProfile || {};
-  const e = currentEconomy || {};
-  const disc = Number(e.discount || 0);
-  const discUntil = e.discount_until || "";
-  const partner = Number(e.partner_percent || 0);
-  const reqPrice = e.req_price || "0.50";
-
-  let discountBanner = "";
-  if (disc > 0) {
-    discountBanner = '<div class="discount-banner">🔥 Скидка <b>' + disc + '%</b> на все тарифы' +
-      (discUntil ? ' до <b>' + esc(discUntil) + '</b>' : '') + '!</div>';
-  }
-
-  const vipStatus = p.vip
-    ? '<div class="card" style="padding:10px 12px;margin-bottom:10px;border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.1)">' +
-        '<b>💎 У тебя активен VIP</b>' + (p.premium_until ? ' <span class="muted">до ' + esc(String(p.premium_until).slice(0, 16)) + '</span>' : '') +
-      '</div>'
-    : '';
-
-  const vipPlans = [
-    { days: 7, title: "💎 VIP на 7 дней", price: 99, hot: false, feats: "♾ Безлимит запросов · 🎩 VIP Эксперт-режим · ⭐ x2 XP" },
-    { days: 30, title: "👑 VIP на 30 дней", price: 299, hot: true, tag: "ХИТ 🔥", feats: "♾ Безлимит · ⚡ Приоритет · 🎩 Эксперт-режим · ⭐ x2 XP" },
-    { days: 90, title: "🔥 VIP на 90 дней", price: 699, hot: false, tag: "-22%", feats: "Всё из VIP 30 + максимальная выгода" },
-    { days: 3650, title: "♾ VIP Навсегда", price: 1499, hot: false, tag: "MAX 👑", feats: "Вечный безлимит, все фишки навсегда" },
-  ];
-
-  const reqPacks = [
-    { amount: 50, title: "⚡ 50 запросов", price: 25, tag: "" },
-    { amount: 150, title: "⚡ 150 запросов", price: 65, tag: "Выгодно" },
-    { amount: 500, title: "⚡ 500 запросов", price: 190, tag: "ХИТ 🔥", hot: true },
-    { amount: 1500, title: "⚡ 1500 запросов", price: 490, tag: "MAX" },
-  ];
-
-  let html = vipStatus + discountBanner;
-  html += '<div class="card-title" style="margin-top:4px">💎 VIP Подписка</div>';
-  for (const pl of vipPlans) {
-    html += '<div class="plan-card ' + (pl.hot ? "hot" : "") + '">' +
-      (pl.tag ? '<div class="plan-tag">' + pl.tag + '</div>' : '') +
-      '<div class="plan-head"><div class="plan-title">' + pl.title + '</div><div>' + priceHtml(pl.price) + '</div></div>' +
-      '<div class="plan-feats">' + pl.feats + '</div>' +
-      '<button class="gold" style="width:100%" onclick="buyPlan(\'vip\',' + pl.days + ',' + pl.price + ',\'' + esc(pl.title) + '\')">💎 Оформить VIP</button>' +
-    '</div>';
-  }
-
-  html += '<div class="card-title" style="margin-top:12px">⚡ Пакеты запросов <span class="muted" style="text-transform:none;font-weight:600">(базовая: ' + esc(reqPrice) + ' ₽/шт)</span></div>';
-  for (const rp of reqPacks) {
-    html += '<div class="plan-card ' + (rp.hot ? "hot" : "") + '">' +
-      (rp.tag ? '<div class="plan-tag">' + rp.tag + '</div>' : '') +
-      '<div class="plan-head"><div class="plan-title">' + rp.title + '</div><div>' + priceHtml(rp.price) + '</div></div>' +
-      '<div class="plan-feats">Запросы навсегда закрепятся за твоим профилем</div>' +
-      '<button class="primary" style="width:100%" onclick="buyPlan(\'req\',' + rp.amount + ',' + rp.price + ',\'' + esc(rp.title) + '\')">⚡ Купить запросы</button>' +
-    '</div>';
-  }
-
-  html += '<div class="card"><div class="card-title">🎟 Промокод</div>' +
-    '<div class="flex"><input id="shop-promo-code" placeholder="Введи промокод"><button class="ok" style="flex:0 0 auto" onclick="applyShopPromo()">ОК</button></div>' +
-    '<div id="shop-promo-res" class="muted" style="margin-top:6px"></div></div>';
-
-  if (partner > 0) {
-    html += '<div class="card"><div class="card-title">🤝 Партнёрская программа</div>' +
-      '<div class="muted">Приглашай друзей и получай <b>' + partner + '%</b> бонусных запросов с их покупок VIP!</div></div>';
-  }
-
-  html += '<div class="muted" style="text-align:center;margin-top:10px">Оплата и выдача через создателя <b>@idobrynia</b><br>После нажатия кнопки заказ скопируется и откроется чат.</div>';
-
-  root.innerHTML = html;
-}
-function buyPlan(kind, amount, basePrice, title) {
-  const price = calcPrice(basePrice);
-  const uid = currentProfile ? currentProfile.uid : 0;
-  const orderText = "Привет! Хочу купить: " + title + " (" + price + " ₽). Мой ID: " + uid;
-  try {
-    navigator.clipboard.writeText(orderText);
-    toast("📋 Заказ скопирован! Открываю чат с @idobrynia…");
-  } catch (e) {}
-  setTimeout(() => {
-    const url = "https://t.me/idobrynia?text=" + encodeURIComponent(orderText);
-    if (tg && tg.openTelegramLink) {
-      try { tg.openTelegramLink(url); return; } catch (e) {}
-    }
-    window.open(url, "_blank");
-  }, 450);
-}
-async function applyShopPromo() {
-  const code = (document.getElementById("shop-promo-code").value || "").trim().toUpperCase();
-  if (!code) return toast("Введи код");
-  const res = document.getElementById("shop-promo-res");
-  res.textContent = "⏳…";
-  try {
-    const r = await api("/api/miniapp/promo", { code });
-    res.innerHTML = '<span class="ok-txt">✅ ' + esc(r.message || "Активирован") + '</span>';
-    toast("✅ Промокод активирован");
-    loadProfile();
-  } catch (e) {
-    res.innerHTML = '<span class="err-txt">' + esc(e.message) + '</span>';
-  }
-}
-
-/* ================= PICS ================= */
 async function genPicture() {
   const prompt = (document.getElementById("pic-prompt").value || "").trim();
   if (!prompt) return toast("Напиши промпт");
@@ -1494,7 +1326,7 @@ function renderProfile(p) {
     '</div>' +
     '<div class="card"><div class="card-title">🔗 Реф-ссылка</div>' +
       '<div class="muted" style="word-break:break-all;margin-bottom:8px">' + esc(p.ref_link) + '</div>' +
-      '<button class="sm ghost" style="width:100%" onclick="copyRef(\\'' + esc(p.ref_link) + '\\')">📋 Копировать ссылку</button>' +
+      '<button class="sm ghost" style="width:100%" onclick="copyRef(\'' + esc(p.ref_link) + '\')">📋 Копировать ссылку</button>' +
     '</div>';
 }
 function copyRef(link) {
@@ -1547,19 +1379,9 @@ async function applyPromo() {
   } catch (e) {
     res.textContent = "❌ Ошибка: " + e.message;
   }
-} || "").trim().toUpperCase();
-  if (!code) return toast("Введи код");
-  const res = document.getElementById("promo-res");
-  res.textContent = "⏳…";
-  try {
-    const r = await api("/api/miniapp/promo", { code });
-    res.innerHTML = '<span class="ok-txt">✅ ' + esc(r.message || "Активирован") + '</span>';
-    toast("✅ Промокод активирован");
-    loadProfile();
-  } catch (e) {
-    res.innerHTML = '<span class="err-txt">' + esc(e.message) + '</span>';
-  }
 }
+
+
 
 /* ================= SETTINGS ================= */
 function renderSettings() {
@@ -1646,10 +1468,10 @@ async function modFindUser() {
       '<div class="list-item"><b>' + esc(u.name || ("ID " + u.uid)) + '</b> · <code>' + u.uid + '</code>' +
       '<div class="muted">XP: ' + u.xp + ' · VIP: ' + (u.vip ? "да" : "нет") + ' · бан: ' + (u.banned ? "да" : "нет") + ' · мут: ' + (u.muted ? "да" : "нет") + '</div>' +
       '<div class="row-btns">' +
-        '<button class="sm" onclick="modUserAction(' + u.uid + ',\\'mute\\',60)">Мут 60м</button>' +
-        '<button class="sm ok" onclick="modUserAction(' + u.uid + ',\\'unmute\\',0)">Размут</button>' +
-        '<button class="sm" onclick="modUserAction(' + u.uid + ',\\'reset\\',0)">Сброс лимитов</button>' +
-        '<button class="danger sm" onclick="modUserAction(' + u.uid + ',\\'ban\\',0)">Бан/Разбан</button>' +
+        '<button class="sm" onclick="modUserAction(' + u.uid + ',\'mute\',60)">Мут 60м</button>' +
+        '<button class="sm ok" onclick="modUserAction(' + u.uid + ',\'unmute\',0)">Размут</button>' +
+        '<button class="sm" onclick="modUserAction(' + u.uid + ',\'reset\',0)">Сброс лимитов</button>' +
+        '<button class="danger sm" onclick="modUserAction(' + u.uid + ',\'ban\',0)">Бан/Разбан</button>' +
       '</div></div>';
   } catch (e) { out.innerHTML = '<div class="err-txt">' + esc(e.message) + '</div>'; }
 }
@@ -1755,14 +1577,14 @@ async function admFindUser() {
       '<div class="muted">XP: ' + u.xp + ' · VIP: ' + (u.vip ? "да" : "нет") + ' · бан: ' + (u.banned ? "да" : "нет") + ' · мут: ' + (u.muted ? "да" : "нет") +
       ' · тем: ' + (u.topics || 0) + ' · реф: ' + (u.referrals || 0) + '</div>' +
       '<div class="row-btns">' +
-        '<button class="ok sm" onclick="admUserAction(' + u.uid + ',\\'vip\\',7)">+7 VIP</button>' +
-        '<button class="sm" onclick="admUserAction(' + u.uid + ',\\'delvip\\',0)">-VIP</button>' +
-        '<button class="sm" onclick="admUserAction(' + u.uid + ',\\'req\\',10)">+10 ⚡</button>' +
-        '<button class="sm" onclick="admUserAction(' + u.uid + ',\\'reset\\',0)">Сброс лимитов</button>' +
-        '<button class="sm" onclick="admUserAction(' + u.uid + ',\\'resetxp\\',0)">Сброс XP</button>' +
-        '<button class="sm" onclick="admUserAction(' + u.uid + ',\\'mute\\',60)">Мут 60м</button>' +
-        '<button class="danger sm" onclick="admUserAction(' + u.uid + ',\\'ban\\',0)">Бан/Разбан</button>' +
-        '<button class="danger sm" onclick="admUserAction(' + u.uid + ',\\'del\\',0)">Удалить</button>' +
+        '<button class="ok sm" onclick="admUserAction(' + u.uid + ',\'vip\',7)">+7 VIP</button>' +
+        '<button class="sm" onclick="admUserAction(' + u.uid + ',\'delvip\',0)">-VIP</button>' +
+        '<button class="sm" onclick="admUserAction(' + u.uid + ',\'req\',10)">+10 ⚡</button>' +
+        '<button class="sm" onclick="admUserAction(' + u.uid + ',\'reset\',0)">Сброс лимитов</button>' +
+        '<button class="sm" onclick="admUserAction(' + u.uid + ',\'resetxp\',0)">Сброс XP</button>' +
+        '<button class="sm" onclick="admUserAction(' + u.uid + ',\'mute\',60)">Мут 60м</button>' +
+        '<button class="danger sm" onclick="admUserAction(' + u.uid + ',\'ban\',0)">Бан/Разбан</button>' +
+        '<button class="danger sm" onclick="admUserAction(' + u.uid + ',\'del\',0)">Удалить</button>' +
       '</div></div>';
   } catch (e) { out.innerHTML = '<div class="err-txt">' + esc(e.message) + '</div>'; }
 }
@@ -1778,7 +1600,7 @@ async function renderAdminPromos(body) {
   const promos = r.promos || [];
   const listHtml = promos.length ? promos.map(p =>
     '<div class="list-item"><b>' + esc(p.code) + '</b> - ' + (p.type === "vip" ? "VIP" : "Запросы") + ' ' + p.value + ' (осталось ' + p.uses_left + '/' + p.total_uses + ')' +
-    '<div class="row-btns"><button class="danger sm" onclick="admPromoDel(\\'' + esc(p.code) + '\\')">Удалить</button></div></div>'
+    '<div class="row-btns"><button class="danger sm" onclick="admPromoDel(\'' + esc(p.code) + '\')">Удалить</button></div></div>'
   ).join("") : '<div class="muted">Промокодов нет</div>';
   body.innerHTML =
     '<div class="card"><div class="card-title">🎟 Промокоды</div>' + listHtml + '</div>' +
@@ -1940,7 +1762,7 @@ async function renderAdminBackups(body) {
   const r = await api("/api/miniapp/admin/backups");
   const items = (r.backups || []).map(ts =>
     '<div class="list-item"><code>' + esc(ts) + '</code>' +
-    '<div class="row-btns"><button class="ok sm" onclick="admBackupRestore(\\'' + esc(ts) + '\\')">Восстановить</button></div></div>'
+    '<div class="row-btns"><button class="ok sm" onclick="admBackupRestore(\'' + esc(ts) + '\')">Восстановить</button></div></div>'
   ).join("") || '<div class="muted">Бэкапов нет</div>';
   body.innerHTML =
     '<div class="card"><div class="card-title">💾 Бэкапы</div>' +
@@ -1960,7 +1782,7 @@ async function admBackupRestore(ts) {
 async function renderAdminStopwords(body) {
   const r = await api("/api/miniapp/admin/stopwords");
   const words = (r.words || []).map(w =>
-    '<div class="list-item">' + esc(w) + '<div class="row-btns"><button class="danger sm" onclick="admSwDel(\\'' + esc(w) + '\\')">Удалить</button></div></div>'
+    '<div class="list-item">' + esc(w) + '<div class="row-btns"><button class="danger sm" onclick="admSwDel(\'' + esc(w) + '\')">Удалить</button></div></div>'
   ).join("") || '<div class="muted">Список пуст</div>';
   body.innerHTML =
     '<div class="card"><div class="card-title">🚫 Стоп-слова</div>' + words + '</div>' +
