@@ -854,6 +854,8 @@ async def topic_cb(cb: CallbackQuery):
 
 @dp.message(F.text == "💬 Чат с ИИ")
 async def button_chat(message: types.Message):
+    await _send_miniapp_redirect(message)
+    return
 
     await _send_miniapp_redirect(message)
     return
@@ -863,6 +865,8 @@ async def button_chat(message: types.Message):
 
 @dp.message(F.text == "👤 Мой профиль")
 async def button_profile(message: types.Message):
+    await _send_miniapp_redirect(message)
+    return
 
     await _send_miniapp_redirect(message)
     return
@@ -874,6 +878,8 @@ async def button_profile(message: types.Message):
 
 @dp.message(F.text == "⚙️ Настройки")
 async def button_settings(message: types.Message):
+    await _send_miniapp_redirect(message)
+    return
 
     await _send_miniapp_redirect(message)
     return
@@ -888,6 +894,8 @@ async def button_settings(message: types.Message):
 
 @dp.message(F.text == "🆘 Поддержка")
 async def button_support(message: types.Message):
+    await _send_miniapp_redirect(message)
+    return
 
     await _send_miniapp_redirect(message)
     return
@@ -902,6 +910,8 @@ async def button_support(message: types.Message):
 
 @dp.message(F.text == "🧹 Очистить историю")
 async def button_reset(message: types.Message):
+    await _send_miniapp_redirect(message)
+    return
 
     await _send_miniapp_redirect(message)
     return
@@ -912,6 +922,8 @@ async def button_reset(message: types.Message):
 
 @dp.message(F.text == "🎰 Бонус")
 async def button_spin(message: types.Message):
+    await _send_miniapp_redirect(message)
+    return
 
     await _send_miniapp_redirect(message)
     return
@@ -929,6 +941,8 @@ async def button_spin(message: types.Message):
 
 @dp.message(F.text == "🎨 Нейрокартинки")
 async def button_pic(message: types.Message, state: FSMContext):
+    await _send_miniapp_redirect(message)
+    return
 
     await _send_miniapp_redirect(message)
     return
@@ -938,6 +952,8 @@ async def button_pic(message: types.Message, state: FSMContext):
 
 @dp.message(F.text == "💎 Купить VIP")
 async def button_premium(message: types.Message):
+    await _send_miniapp_redirect(message)
+    return
 
     await _send_miniapp_redirect(message)
     return
@@ -947,6 +963,8 @@ async def button_premium(message: types.Message):
 
 @dp.message(F.text == "⚡ Купить запросы")
 async def button_buy_requests(message: types.Message):
+    await _send_miniapp_redirect(message)
+    return
 
     await _send_miniapp_redirect(message)
     return
@@ -956,6 +974,8 @@ async def button_buy_requests(message: types.Message):
 
 @dp.message(F.photo, StateFilter(None))
 async def handle_photo(message: types.Message, state: FSMContext):
+    await _send_miniapp_redirect(message)
+    return
     await _send_miniapp_redirect(message)
     return
     await _send_miniapp_redirect(message)
@@ -1455,6 +1475,83 @@ async def cmd_postapp(message: types.Message):
     else:
         await message.answer(f"❌ Не удалось отправить в канал: {html.escape(str(res))}")
 
+MINIAPP_TEXT = (
+    "📱 <b>Добрый Дон · Mini App</b>\n"
+    "<blockquote>Чат с историей, глобальный чат, картинки, фото-редактор, профиль с промокодами, темы и панели управления — всё в одном окне.</blockquote>"
+)
+
+def _get_miniapp_url() -> str:
+    try:
+        u = miniapp.get_miniapp_url()
+        if u:
+            return u
+    except Exception:
+        pass
+    return os.environ.get("MINIAPP_URL") or "https://mybot-hvx4.onrender.com/app"
+
+def _miniapp_kb(for_channel: bool = False):
+    url = _get_miniapp_url()
+    if for_channel:
+        return InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="🚀 Открыть Mini App", url=url)]
+        ])
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🚀 Открыть Mini App", web_app=WebAppInfo(url=url))]
+    ])
+
+def _resolve_channel_id():
+    for k in ("CHANNEL_ID", "TELEGRAM_CHANNEL_ID", "CHANNEL_USERNAME", "TELEGRAM_CHANNEL_USERNAME"):
+        v = os.environ.get(k)
+        if v:
+            return v
+    for attr in ("CHANNEL_ID", "CHANNEL_USERNAME", "TELEGRAM_CHANNEL_ID"):
+        v = getattr(config, attr, None)
+        if v:
+            return v
+    try:
+        for sk in ("channel_id", "channel", "CHANNEL_ID"):
+            v = memory_manager.get_setting(sk)
+            if v:
+                return v
+    except Exception:
+        pass
+    return None
+
+async def post_miniapp_to_channel(chat_id=None):
+    target = chat_id or _resolve_channel_id()
+    if not target:
+        return False, "Не задан ID канала (добавь CHANNEL_ID в Render или передай /postapp @канал)"
+    url = _get_miniapp_url()
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🚀 Открыть Mini App", url=url)]
+    ])
+    try:
+        msg = await bot.send_message(target, MINIAPP_TEXT, reply_markup=kb, parse_mode="HTML")
+        return True, msg
+    except Exception as e:
+        return False, str(e)
+
+async def _auto_post_app():
+    await asyncio.sleep(3)
+    if os.environ.get("AUTO_POST_APP", "").lower() in ("1", "true", "yes"):
+        ok, res = await post_miniapp_to_channel()
+        if ok:
+            logger.info("✅ Mini App пост отправлен в канал при старте")
+        else:
+            logger.warning(f"⚠️ Auto post в канал: {res}")
+
+@dp.message(Command("postapp"))
+async def cmd_postapp(message: types.Message):
+    if message.from_user.id != ADMIN_ID:
+        return
+    parts = (message.text or "").split(maxsplit=1)
+    target = parts[1].strip() if len(parts) > 1 else None
+    ok, res = await post_miniapp_to_channel(target)
+    if ok:
+        await message.answer("✅ Пост с Mini App отправлен в канал.")
+    else:
+        await message.answer(f"❌ Не удалось отправить в канал: {html.escape(str(res))}")
+
 async def _send_miniapp_redirect(message: types.Message):
     try:
         text = MINIAPP_TEXT
@@ -1466,7 +1563,6 @@ async def _send_miniapp_redirect(message: types.Message):
         logger.warning(f"miniapp redirect: {e}")
 
 async def handle_message(message: types.Message, state: FSMContext):
-
     await _send_miniapp_redirect(message)
     return
 
