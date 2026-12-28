@@ -696,7 +696,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
 </head>
 <body>
 
+
 </div>
+
+
+
 <div class="topbar">
   <div class="brand">⚡ Добрый <span>Дон</span></div>
   <div class="top-right">
@@ -796,7 +800,35 @@ HTML_PAGE = r"""<!DOCTYPE html>
   <button class="nav-btn" data-tab="pics" onclick="switchTab('pics')"><span class="ico">🎨</span>Картинки</button>
   <button class="nav-btn" data-tab="profile" onclick="switchTab('profile')"><span class="ico">👤</span>Профиль</button>
   <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')"><span class="ico">⚙️</span>Настройки</button>
-  <button class="nav-btn" data-tab="mod" id="nav-mod" style="display:none" onclic
+  <button class="nav-btn" data-tab="mod" id="nav-mod" style="display:none" onclick="switchTab('mod')"><span class="ico">🛡</span>Модер</button>
+  <button class="nav-btn" data-tab="admin" id="nav-admin" style="display:none" onclick="switchTab('admin')"><span class="ico">👑</span>Админка</button>
+</div>
+
+<!-- ONLINE MODAL -->
+<div class="modal-overlay" id="online-modal" onclick="if(event.target===this)closeModal('online-modal')">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <div class="modal-title">👥 Кто сейчас в сети (<span id="online-modal-count">0</span>)</div>
+      <button class="modal-close" onclick="closeModal('online-modal')">✕</button>
+    </div>
+    <div id="online-list"><div class="muted">Загрузка…</div></div>
+  </div>
+</div>
+
+<!-- SHOP MODAL -->
+<div class="modal-overlay" id="shop-modal" onclick="if(event.target===this)closeModal('shop-modal')">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <div class="modal-title">💎 VIP Подписка & ⚡ Запросы</div>
+      <button class="modal-close" onclick="closeModal('shop-modal')">✕</button>
+    </div>
+    <div id="shop-root"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 try { if (tg) { tg.ready(); tg.expand(); } } catch (e) {}
 let initData = "";
@@ -2070,9 +2102,6 @@ window.modAction = async function(uid, action, value) {
   try {
     const r = await api("/api/miniapp/mod_action", { uid, action, value });
     toast(r.message || "✅ Готово");
-    if (action === "vip" && value === 0) {
-      // обновить карточку
-    }
     openUserProfileModal(uid);
   } catch (e) {
     toast("❌ " + e.message);
@@ -2097,40 +2126,6 @@ window.viewUserTopic = async function(uid, tid) {
 };
 
 
-startMiniApp();
-heartbeatTimer) clearInterval(heartbeatTimer);
-  heartbeatTimer = setInterval(() => sendHeartbeat(true), 20000);
-}
-function getOrCreateGuestInit() {
-  let gid = null;
-  try { gid = localStorage.getItem("guest_uid"); } catch(e) {}
-  if (!gid) {
-    const q = new URLSearchParams(location.search);
-    gid = q.get("user_id") || q.get("uid") || "750000001";
-    try { localStorage.setItem("guest_uid", gid); } catch(e) {}
-  }
-  const uidNum = parseInt(gid, 10) || 750000001;
-  const userObj = { id: uidNum, first_name: "Гость", username: "guest", language_code: "ru" };
-  const authDate = Math.floor(Date.now() / 1000);
-  return "query_id=guest&user=" + encodeURIComponent(JSON.stringify(userObj)) + "&auth_date=" + authDate + "&hash=guest";
-}
-function startMiniApp() {
-  if (tg && tg.initData) {
-    initData = tg.initData;
-    loadProfile().then(() => {
-      switchTab("chat");
-      loadChatHistory();
-      startHeartbeat();
-    });
-    return;
-  }
-  initData = getOrCreateGuestInit();
-  loadProfile().then(() => {
-    switchTab("chat");
-    loadChatHistory();
-    startHeartbeat();
-  });
-}
 startMiniApp();
 </script>
 </body>
@@ -3588,30 +3583,30 @@ def _register_extra_routes(app, bot, mm):
             days = int(body.get("days") or 7)
             if uid == ADMIN_ID:
                 mm.set_premium(uid, days)
-                return web.json_response({"ok": True, "message": f"👑 VIP на {days} дн. активирован (Создатель)"})
+                return web.json_response({"ok": True, "message": f"👑 VIP на {days} дн. активирован"})
             try:
                 await bot.send_message(
                     ADMIN_ID,
-                    f"🛒 <b>Заявка на VIP</b>\n<blockquote>Пользователь <code>{uid}</code> ({html.escape(user.get('username') or user.get('first_name') or '')})\nХочет VIP на <b>{days} дней</b>.</blockquote>",
+                    f"🛒 <b>Заявка на VIP</b>\n<blockquote>Пользователь <code>{uid}</code>\nХочет VIP на <b>{days} дней</b>.</blockquote>",
                     parse_mode="HTML"
                 )
             except Exception:
                 pass
-            return web.json_response({"ok": True, "pending": True, "message": "Заявка отправлена @idobrynia. Напиши ему для оплаты."})
+            return web.json_response({"ok": True, "pending": True, "message": "Заявка отправлена @idobrynia."})
         elif item == "requests":
             amount = int(body.get("amount") or 50)
             if uid == ADMIN_ID:
                 mm.add_extra_requests(uid, amount)
-                return web.json_response({"ok": True, "message": f"👑 +{amount} запросов начислено (Создатель)"})
+                return web.json_response({"ok": True, "message": f"👑 +{amount} запросов начислено"})
             try:
                 await bot.send_message(
                     ADMIN_ID,
-                    f"🛒 <b>Заявка на запросы</b>\n<blockquote>Пользователь <code>{uid}</code> ({html.escape(user.get('username') or user.get('first_name') or '')})\nХочет <b>+{amount} запросов</b>.</blockquote>",
+                    f"🛒 <b>Заявка на запросы</b>\n<blockquote>Пользователь <code>{uid}</code>\nХочет <b>+{amount} запросов</b>.</blockquote>",
                     parse_mode="HTML"
                 )
             except Exception:
                 pass
-            return web.json_response({"ok": True, "pending": True, "message": "Заявка отправлена @idobrynia. Напиши ему для оплаты."})
+            return web.json_response({"ok": True, "pending": True, "message": "Заявка отправлена @idobrynia."})
         return web.json_response({"ok": False, "error": "unknown item"}, status=400)
 
     async def user_view(request):
@@ -3709,10 +3704,6 @@ def _register_extra_routes(app, bot, mm):
             mm.save_memory()
         except Exception:
             pass
-        try:
-            await bot.send_message(target_uid, f"🛡 Действие модератора: <b>{html.escape(msg)}</b>", parse_mode="HTML")
-        except Exception:
-            pass
         return web.json_response({"ok": True, "message": msg})
 
     app.router.add_post("/api/miniapp/shop_buy", shop_buy)
@@ -3720,7 +3711,6 @@ def _register_extra_routes(app, bot, mm):
     app.router.add_post("/api/miniapp/user_topic_messages", user_topic_messages)
     app.router.add_post("/api/miniapp/mod_action", mod_action)
 
-# Оборачиваем существующий обработчик /api/miniapp/global_chat для обогащения уровнями/рангами
 _orig_setup_routes = setup_routes
 def setup_routes(app, bot, mm):
     _orig_setup_routes(app, bot, mm)
@@ -3728,8 +3718,12 @@ def setup_routes(app, bot, mm):
     from aiohttp import web
     import json as _json
     for route in list(app.router.routes()):
-        if getattr(route, "path", "") == "/api/miniapp/global_chat" and getattr(route, "method", "") == "POST":
-            orig_handler = route._handler
+        path = getattr(route, "path", "") or getattr(getattr(route, "resource", None), "canonical", "")
+        method = getattr(route, "method", "")
+        if path == "/api/miniapp/global_chat" and method in ("POST", "*", None):
+            orig_handler = getattr(route, "_handler", None)
+            if not orig_handler:
+                continue
             async def wrapped_gc(request, _orig=orig_handler, _mm=mm):
                 resp = await _orig(request)
                 try:
