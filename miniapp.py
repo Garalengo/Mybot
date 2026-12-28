@@ -663,21 +663,40 @@ HTML_PAGE = r"""<!DOCTYPE html>
     border: 1px solid rgba(34,197,94,.5); color: #bbf7d0;
     padding: 9px 12px; border-radius: 14px; font-size: 12px; font-weight: 800; margin-bottom: 10px;
   }
+
+  .shop-fab {
+    position: fixed; right: 12px; bottom: 68px; z-index: 28;
+    padding: 11px 16px; border-radius: 999px; border: 0;
+    background: linear-gradient(135deg, #f59e0b, #ec4899);
+    color: #fff; font-weight: 800; font-size: 13px;
+    box-shadow: 0 6px 20px rgba(236,72,153,.45);
+    cursor: pointer;
+  }
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.78);
+    backdrop-filter: blur(6px); z-index: 200;
+    display: none; align-items: center; justify-content: center; padding: 12px;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal-box {
+    background: #171726; border: 1px solid rgba(255,255,255,.12);
+    border-radius: 18px; width: 100%; max-width: 520px;
+    max-height: 86vh; overflow-y: auto; padding: 16px;
+  }
+  .modal-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 12px; font-weight: 800; font-size: 16px;
+  }
+  .modal-close {
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15);
+    color: #fff; border-radius: 10px; padding: 5px 10px; font-size: 12px; cursor: pointer;
+  }
+
 </style>
 </head>
 <body>
 
-<div id="debug-box" style="background:#222;color:#0f0;font-size:11px;padding:6px;font-family:monospace;white-space:pre-wrap;z-index:9999;position:fixed;bottom:0;left:0;right:0;max-height:120px;overflow:auto;display:none">
-  <div id="debug-content">JS загружается...</div>
 </div>
-<script>
-window.onerror = function(msg, url, line, col, error) {
-  var d = document.getElementById('debug-content');
-  if (d) { d.textContent = 'JS ERROR: ' + msg + ' @ ' + line + ':' + col; d.parentElement.style.display='block'; }
-};
-</script>
-
-
 <div class="topbar">
   <div class="brand">⚡ Добрый <span>Дон</span></div>
   <div class="top-right">
@@ -777,35 +796,7 @@ window.onerror = function(msg, url, line, col, error) {
   <button class="nav-btn" data-tab="pics" onclick="switchTab('pics')"><span class="ico">🎨</span>Картинки</button>
   <button class="nav-btn" data-tab="profile" onclick="switchTab('profile')"><span class="ico">👤</span>Профиль</button>
   <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')"><span class="ico">⚙️</span>Настройки</button>
-  <button class="nav-btn" data-tab="mod" id="nav-mod" style="display:none" onclick="switchTab('mod')"><span class="ico">🛡</span>Модер</button>
-  <button class="nav-btn" data-tab="admin" id="nav-admin" style="display:none" onclick="switchTab('admin')"><span class="ico">👑</span>Админка</button>
-</div>
-
-<!-- ONLINE MODAL -->
-<div class="modal-overlay" id="online-modal" onclick="if(event.target===this)closeModal('online-modal')">
-  <div class="modal-sheet">
-    <div class="modal-head">
-      <div class="modal-title">👥 Кто сейчас в сети (<span id="online-modal-count">0</span>)</div>
-      <button class="modal-close" onclick="closeModal('online-modal')">✕</button>
-    </div>
-    <div id="online-list"><div class="muted">Загрузка…</div></div>
-  </div>
-</div>
-
-<!-- SHOP MODAL -->
-<div class="modal-overlay" id="shop-modal" onclick="if(event.target===this)closeModal('shop-modal')">
-  <div class="modal-sheet">
-    <div class="modal-head">
-      <div class="modal-title">💎 VIP Подписка & ⚡ Запросы</div>
-      <button class="modal-close" onclick="closeModal('shop-modal')">✕</button>
-    </div>
-    <div id="shop-root"></div>
-  </div>
-</div>
-
-<div class="toast" id="toast"></div>
-
-<script>
+  <button class="nav-btn" data-tab="mod" id="nav-mod" style="display:none" onclic
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 try { if (tg) { tg.ready(); tg.expand(); } } catch (e) {}
 let initData = "";
@@ -1190,6 +1181,7 @@ async function loadGlobalChat(forceScroll) {
     if (!forceScroll && msgs.length === globalLastCount) return;
     globalLastCount = msgs.length;
     const myUid = currentProfile ? currentProfile.uid : 0;
+    const canMod = currentProfile && (currentProfile.is_admin || currentProfile.is_mod);
     if (!msgs.length) {
       list.innerHTML = `<div class="card muted" style="text-align:center">Пока никто ничего не написал. Будь первым!</div>`;
       return;
@@ -1199,11 +1191,27 @@ async function loadGlobalChat(forceScroll) {
     list.innerHTML = msgs.map(m => {
       const isMe = m.uid === myUid;
       const ts = new Date((m.ts || 0) * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
+      const lv = m.level || 1;
+      const rk = m.rank || "";
       const badges = (m.badges || []).map(b => `<span class="badge ${esc(b.cls || "free")}">${esc(b.text)}</span>`).join("");
-      return `<div class="g-msg ${isMe ? "me" : ""}">
-        <div class="g-head"><div class="g-name">${esc(m.name || ("ID " + m.uid))} ${badges}</div><div class="g-time">${ts}</div></div>
-        <div class="g-text">${esc(m.text || "")}</div>
-      </div>`;
+      const modBar = (canMod && m.uid !== myUid) ? (
+        `<div class="row-btns" style="margin-top:6px">` +
+        `<button class="sm" onclick="event.stopPropagation();openUserProfileModal(${m.uid})">👤 Профиль</button>` +
+        `<button class="sm" onclick="event.stopPropagation();quickMod(${m.uid},'mute')">🔇 Мут</button>` +
+        `<button class="sm" onclick="event.stopPropagation();quickMod(${m.uid},'warn')">⚠️ Варн</button>` +
+        `<button class="sm danger" onclick="event.stopPropagation();quickMod(${m.uid},'ban')">🚫 Бан</button>` +
+        `</div>`
+      ) : "";
+      return `<div class="g-msg ${isMe ? "me" : ""}">` +
+        `<div class="g-head" onclick="openUserProfileModal(${m.uid})" style="cursor:pointer">` +
+          `<div class="g-name">${esc(m.name || ("ID " + m.uid))} ` +
+            `<span class="badge free">Ур.${lv} ${esc(rk)}</span> ${badges}` +
+          `</div>` +
+          `<div class="g-time">${ts}</div>` +
+        `</div>` +
+        `<div class="g-text">${esc(m.text || "")}</div>` +
+        modBar +
+      `</div>`;
     }).join("");
     if (forceScroll || nearBottom) c.scrollTop = c.scrollHeight;
   } catch (e) {
@@ -1220,6 +1228,8 @@ async function sendGlobalChat() {
     await loadGlobalChat(true);
   } catch (e) { toast("Ошибка: " + e.message); }
 }
+
+
 
 async function genPicture() {
   const prompt = (document.getElementById("pic-prompt").value || "").trim();
@@ -1910,6 +1920,185 @@ async function sendHeartbeat(silent) {
 function startHeartbeat() {
   sendHeartbeat(true);
   if (heartbeatTimer) clearInterval(heartbeatTimer);
+  heartbeatTimer = setInterval(() => sendHeartbeat(true), 20000);
+}
+function getOrCreateGuestInit() {
+  let gid = null;
+  try { gid = localStorage.getItem("guest_uid"); } catch(e) {}
+  if (!gid) {
+    const q = new URLSearchParams(location.search);
+    gid = q.get("user_id") || q.get("uid") || "750000001";
+    try { localStorage.setItem("guest_uid", gid); } catch(e) {}
+  }
+  const uidNum = parseInt(gid, 10) || 750000001;
+  const userObj = { id: uidNum, first_name: "Гость", username: "guest", language_code: "ru" };
+  const authDate = Math.floor(Date.now() / 1000);
+  return "query_id=guest&user=" + encodeURIComponent(JSON.stringify(userObj)) + "&auth_date=" + authDate + "&hash=guest";
+}
+function startMiniApp() {
+  if (tg && tg.initData) {
+    initData = tg.initData;
+    loadProfile().then(() => {
+      switchTab("chat");
+      loadChatHistory();
+      startHeartbeat();
+    });
+    return;
+  }
+  initData = getOrCreateGuestInit();
+  loadProfile().then(() => {
+    switchTab("chat");
+    loadChatHistory();
+    startHeartbeat();
+  });
+}
+
+/* ================= SHOP & USER MODALS ================= */
+window.closeModals = function() {
+  document.querySelectorAll(".modal-overlay").forEach(el => el.classList.remove("show"));
+};
+
+window.openShopModal = function() {
+  const box = document.getElementById("shop-modal-body");
+  const shop = document.getElementById("shop-modal");
+  if (!box || !shop) return;
+  const isAdmin = currentProfile && currentProfile.is_admin;
+  box.innerHTML = `
+    <div class="modal-head">
+      <span>🛒 Магазин VIP & Запросов</span>
+      <button class="modal-close" onclick="closeModals()">✕</button>
+    </div>
+    ${isAdmin ? '<div class="ok-txt" style="margin-bottom:8px">👑 Режим Создателя: выдача мгновенная</div>' : '<div class="muted" style="margin-bottom:8px">Оплата через @idobrynia или заявка админу</div>'}
+    <div class="card-title">💎 VIP подписка</div>
+    <div class="grid2" style="margin-bottom:12px">
+      <button class="primary" onclick="buyShopItem('vip',1)">VIP 1 день</button>
+      <button class="primary" onclick="buyShopItem('vip',7)">VIP 7 дней</button>
+      <button class="primary" onclick="buyShopItem('vip',30)">VIP 30 дней</button>
+      <button class="primary" onclick="buyShopItem('vip',365)">VIP 365 дней</button>
+    </div>
+    <div class="card-title">⚡ Доп. запросы (навсегда)</div>
+    <div class="grid3" style="margin-bottom:10px">
+      <button class="ok" onclick="buyShopItem('requests',50)">+50</button>
+      <button class="ok" onclick="buyShopItem('requests',100)">+100</button>
+      <button class="ok" onclick="buyShopItem('requests',500)">+500</button>
+    </div>
+    <button style="width:100%;margin-top:6px" onclick="window.open('https://t.me/idobrynia','_blank')">💬 Написать @idobrynia</button>
+  `;
+  shop.classList.add("show");
+};
+
+window.buyShopItem = async function(item, value) {
+  try {
+    const payload = item === "vip" ? { item, days: value } : { item, amount: value };
+    const r = await api("/api/miniapp/shop_buy", payload);
+    toast(r.message || "✅ Готово!");
+    closeModals();
+    loadProfile();
+  } catch (e) {
+    toast("❌ " + e.message);
+  }
+};
+
+window.quickMod = async function(uid, action) {
+  try {
+    const r = await api("/api/miniapp/mod_action", { uid, action, value: action === "mute" ? 60 : 1 });
+    toast(r.message || "✅ Выполнено");
+    loadGlobalChat(true);
+  } catch (e) {
+    toast("❌ " + e.message);
+  }
+};
+
+window.openUserProfileModal = async function(uid) {
+  const box = document.getElementById("user-modal-body");
+  const modal = document.getElementById("user-modal");
+  if (!box || !modal) return;
+  box.innerHTML = `<div class="modal-head"><span>👤 Профиль</span><button class="modal-close" onclick="closeModals()">✕</button></div><div class="muted">Загрузка…</div>`;
+  modal.classList.add("show");
+  try {
+    const r = await api("/api/miniapp/user_view", { uid });
+    const p = r.profile || {};
+    const topics = r.topics || [];
+    const canEdit = r.can_edit;
+    const badges = (p.badges || []).map(b => `<span class="badge ${esc(b.cls || "free")}">${esc(b.text)}</span>`).join("");
+    const topicsHtml = topics.length
+      ? topics.map(t => `<div class="list-item"><b>🧠 ${esc(t.title)}</b> · ${t.count} сообщ. <button class="sm ok" style="float:right" onclick="viewUserTopic(${uid},'${esc(t.id)}')">Открыть</button></div>`).join("")
+      : `<div class="muted">Тем нет</div>`;
+    const editHtml = canEdit ? `
+      <div class="card-title" style="margin-top:12px">🛡 Управление профилем</div>
+      <div class="row-btns">
+        <button class="sm ok" onclick="modAction(${uid},'vip',7)">+VIP 7д</button>
+        <button class="sm ok" onclick="modAction(${uid},'vip',30)">+VIP 30д</button>
+        <button class="sm danger" onclick="modAction(${uid},'vip',0)">Снять VIP</button>
+        <button class="sm ok" onclick="modAction(${uid},'requests',100)">+100 запр.</button>
+        <button class="sm ok" onclick="modAction(${uid},'xp_add',100)">+100 XP</button>
+        <button class="sm" onclick="modAction(${uid},'reset_limit',0)">Сброс лимита</button>
+        <button class="sm" onclick="modAction(${uid},'mute',60)">🔇 Мут 1ч</button>
+        <button class="sm danger" onclick="modAction(${uid},'ban',1)">🚫 Бан</button>
+        <button class="sm ok" onclick="modAction(${uid},'unban',1)">✅ Разбан</button>
+        <button class="sm" onclick="modAction(${uid},'warn',1)">⚠️ Варн</button>
+      </div>
+    ` : "";
+    box.innerHTML = `
+      <div class="modal-head">
+        <span>👤 ${esc(p.name || ("ID " + uid))} <span class="muted">#${uid}</span></span>
+        <button class="modal-close" onclick="closeModals()">✕</button>
+      </div>
+      <div style="margin-bottom:8px">${badges}</div>
+      <div class="card">
+        <div style="font-weight:800">${esc(p.rank || "")} · Ур. ${p.level || 1}</div>
+        <div class="bar-wrap"><div class="bar-fill" style="width:${p.xp_pct || 0}%"></div></div>
+        <div class="row"><span>XP: ${p.xp || 0}</span><span>VIP: ${p.vip ? ("до " + esc((p.premium_until || "").slice(0,16))) : "нет"}</span></div>
+      </div>
+      <div class="grid2">
+        <div class="stat"><div class="stat-label">Запросы</div><div class="stat-val">${p.requests_total || 0}</div></div>
+        <div class="stat"><div class="stat-label">Рефералы</div><div class="stat-val">${p.referrals || 0}</div></div>
+        <div class="stat"><div class="stat-label">Стрик</div><div class="stat-val">${p.streak || 0}</div></div>
+        <div class="stat"><div class="stat-label">Ачивки</div><div class="stat-val">${p.achievements || 0}</div></div>
+      </div>
+      ${editHtml}
+      <div class="card-title" style="margin-top:12px">🧠 Темы пользователя</div>
+      <div id="user-topics-box">${topicsHtml}</div>
+      <div id="user-topic-reader" style="margin-top:10px"></div>
+    `;
+  } catch (e) {
+    box.innerHTML = `<div class="modal-head"><span>Ошибка</span><button class="modal-close" onclick="closeModals()">✕</button></div><div class="err-txt">${esc(e.message)}</div>`;
+  }
+};
+
+window.modAction = async function(uid, action, value) {
+  try {
+    const r = await api("/api/miniapp/mod_action", { uid, action, value });
+    toast(r.message || "✅ Готово");
+    if (action === "vip" && value === 0) {
+      // обновить карточку
+    }
+    openUserProfileModal(uid);
+  } catch (e) {
+    toast("❌ " + e.message);
+  }
+};
+
+window.viewUserTopic = async function(uid, tid) {
+  const reader = document.getElementById("user-topic-reader");
+  if (!reader) return;
+  reader.innerHTML = `<div class="muted">Загрузка темы…</div>`;
+  try {
+    const r = await api("/api/miniapp/user_topic_messages", { uid, tid });
+    const msgs = r.messages || [];
+    reader.innerHTML = `<div class="card-title">Сообщения темы</div>` + (
+      msgs.length
+        ? msgs.map(m => `<div class="list-item"><b>${m.role === "user" ? "👤" : "🤖"}:</b> ${esc(m.content || "")}</div>`).join("")
+        : `<div class="muted">Пусто</div>`
+    );
+  } catch (e) {
+    reader.innerHTML = `<div class="err-txt">${esc(e.message)}</div>`;
+  }
+};
+
+
+startMiniApp();
+heartbeatTimer) clearInterval(heartbeatTimer);
   heartbeatTimer = setInterval(() => sendHeartbeat(true), 20000);
 }
 function getOrCreateGuestInit() {
@@ -3380,3 +3569,186 @@ def register_miniapp(dp, bot, mm):
             parse_mode="HTML"
         )
     logger.info("✅ Mini App /app command registered")
+
+
+# ================= AUTO-PATCH: SHOP / USER PROFILE / MOD / GLOBAL CHAT ENRICH =================
+def _register_extra_routes(app, bot, mm):
+    from aiohttp import web
+    import json as _json
+    from datetime import datetime as _dt, timedelta as _td
+
+    async def shop_buy(request):
+        body = await request.json()
+        user = _get_auth_user(request, body, bot)
+        if not user:
+            return web.json_response({"ok": False, "error": "auth required"}, status=401)
+        uid = int(user["id"])
+        item = body.get("item")
+        if item == "vip":
+            days = int(body.get("days") or 7)
+            if uid == ADMIN_ID:
+                mm.set_premium(uid, days)
+                return web.json_response({"ok": True, "message": f"👑 VIP на {days} дн. активирован (Создатель)"})
+            try:
+                await bot.send_message(
+                    ADMIN_ID,
+                    f"🛒 <b>Заявка на VIP</b>\n<blockquote>Пользователь <code>{uid}</code> ({html.escape(user.get('username') or user.get('first_name') or '')})\nХочет VIP на <b>{days} дней</b>.</blockquote>",
+                    parse_mode="HTML"
+                )
+            except Exception:
+                pass
+            return web.json_response({"ok": True, "pending": True, "message": "Заявка отправлена @idobrynia. Напиши ему для оплаты."})
+        elif item == "requests":
+            amount = int(body.get("amount") or 50)
+            if uid == ADMIN_ID:
+                mm.add_extra_requests(uid, amount)
+                return web.json_response({"ok": True, "message": f"👑 +{amount} запросов начислено (Создатель)"})
+            try:
+                await bot.send_message(
+                    ADMIN_ID,
+                    f"🛒 <b>Заявка на запросы</b>\n<blockquote>Пользователь <code>{uid}</code> ({html.escape(user.get('username') or user.get('first_name') or '')})\nХочет <b>+{amount} запросов</b>.</blockquote>",
+                    parse_mode="HTML"
+                )
+            except Exception:
+                pass
+            return web.json_response({"ok": True, "pending": True, "message": "Заявка отправлена @idobrynia. Напиши ему для оплаты."})
+        return web.json_response({"ok": False, "error": "unknown item"}, status=400)
+
+    async def user_view(request):
+        body = await request.json()
+        user = _get_auth_user(request, body, bot)
+        if not user:
+            return web.json_response({"ok": False, "error": "auth required"}, status=401)
+        req_uid = int(user["id"])
+        target_uid = int(body.get("uid") or req_uid)
+        can_edit = _is_moderator(mm, req_uid)
+        prof = _build_profile(mm, target_uid, {"id": target_uid})
+        topics = []
+        if can_edit or req_uid == target_uid:
+            try:
+                topics = mm.admin_get_topics(target_uid) if hasattr(mm, "admin_get_topics") else []
+            except Exception:
+                topics = []
+        return web.json_response({
+            "ok": True,
+            "profile": prof,
+            "topics": topics,
+            "can_edit": bool(can_edit or req_uid == ADMIN_ID),
+        })
+
+    async def user_topic_messages(request):
+        body = await request.json()
+        user = _get_auth_user(request, body, bot)
+        if not user:
+            return web.json_response({"ok": False, "error": "auth required"}, status=401)
+        req_uid = int(user["id"])
+        target_uid = int(body.get("uid") or req_uid)
+        tid = str(body.get("tid") or "")
+        if not (_is_moderator(mm, req_uid) or req_uid == target_uid):
+            return web.json_response({"ok": False, "error": "forbidden"}, status=403)
+        msgs = []
+        try:
+            if hasattr(mm, "admin_get_topic_messages"):
+                msgs = mm.admin_get_topic_messages(target_uid, tid, limit=40) or []
+            elif hasattr(mm, "get_topic_messages"):
+                msgs = mm.get_topic_messages(target_uid, tid, limit=40) or []
+        except Exception:
+            msgs = []
+        return web.json_response({"ok": True, "messages": msgs})
+
+    async def mod_action(request):
+        body = await request.json()
+        user = _get_auth_user(request, body, bot)
+        if not user:
+            return web.json_response({"ok": False, "error": "auth required"}, status=401)
+        req_uid = int(user["id"])
+        if not _is_moderator(mm, req_uid):
+            return web.json_response({"ok": False, "error": "только для админа/модера"}, status=403)
+        target_uid = int(body.get("uid") or 0)
+        action = str(body.get("action") or "")
+        value = body.get("value", 0)
+        if not target_uid:
+            return web.json_response({"ok": False, "error": "uid required"}, status=400)
+        d = mm.get_user_data(target_uid)
+        msg = "Готово"
+        if action == "vip":
+            days = int(value or 0)
+            if days <= 0:
+                d["premium_until"] = None
+                msg = "VIP снят"
+            else:
+                mm.set_premium(target_uid, days)
+                msg = f"VIP на {days} дн. выдан"
+        elif action == "requests":
+            amount = int(value or 50)
+            mm.add_extra_requests(target_uid, amount)
+            msg = f"+{amount} запросов начислено"
+        elif action == "xp_add":
+            amount = int(value or 100)
+            d["xp"] = int(d.get("xp", 0) or 0) + amount
+            msg = f"+{amount} XP"
+        elif action == "mute":
+            mins = int(value or 60)
+            d["muted_until"] = (_dt.now() + _td(minutes=mins)).strftime("%Y-%m-%d %H:%M:%S")
+            msg = f"Мут на {mins} мин."
+        elif action == "ban":
+            d["banned"] = True
+            msg = "Забанен"
+        elif action == "unban":
+            d["banned"] = False
+            msg = "Разбанен"
+        elif action == "warn":
+            d["warns"] = int(d.get("warns", 0) or 0) + 1
+            msg = "Варн выдан"
+        elif action == "reset_limit":
+            d["daily_requests"] = 0
+            msg = "Лимит сброшен"
+        else:
+            return web.json_response({"ok": False, "error": "unknown action"}, status=400)
+        try:
+            mm.save_memory()
+        except Exception:
+            pass
+        try:
+            await bot.send_message(target_uid, f"🛡 Действие модератора: <b>{html.escape(msg)}</b>", parse_mode="HTML")
+        except Exception:
+            pass
+        return web.json_response({"ok": True, "message": msg})
+
+    app.router.add_post("/api/miniapp/shop_buy", shop_buy)
+    app.router.add_post("/api/miniapp/user_view", user_view)
+    app.router.add_post("/api/miniapp/user_topic_messages", user_topic_messages)
+    app.router.add_post("/api/miniapp/mod_action", mod_action)
+
+# Оборачиваем существующий обработчик /api/miniapp/global_chat для обогащения уровнями/рангами
+_orig_setup_routes = setup_routes
+def setup_routes(app, bot, mm):
+    _orig_setup_routes(app, bot, mm)
+    _register_extra_routes(app, bot, mm)
+    from aiohttp import web
+    import json as _json
+    for route in list(app.router.routes()):
+        if getattr(route, "path", "") == "/api/miniapp/global_chat" and getattr(route, "method", "") == "POST":
+            orig_handler = route._handler
+            async def wrapped_gc(request, _orig=orig_handler, _mm=mm):
+                resp = await _orig(request)
+                try:
+                    if resp.status == 200 and getattr(resp, "text", None):
+                        data = _json.loads(resp.text)
+                        if isinstance(data, dict) and data.get("messages"):
+                            for m in data["messages"]:
+                                uid = int(m.get("uid") or 0)
+                                if uid:
+                                    ud = _mm.get_user_data(uid) if hasattr(_mm, "get_user_data") else {}
+                                    xp = int(ud.get("xp", 0) or 0)
+                                    lvl, _, _, _, _ = get_level_progress(xp)
+                                    vip = bool(_mm.is_premium(uid)) if hasattr(_mm, "is_premium") else False
+                                    m["level"] = lvl
+                                    m["rank"] = get_rank(lvl)
+                                    m["vip"] = vip
+                                    m["badges"] = _role_badges(_mm, uid, vip=vip)
+                            return web.json_response(data)
+                except Exception:
+                    pass
+                return resp
+            route._handler = wrapped_gc
