@@ -1124,7 +1124,7 @@ async function loadChatHistory(silent) {
         const hint = document.createElement("div");
         hint.className = "card muted";
         hint.style.textAlign = "center";
-        hint.textContent = "Напиши первое сообщение — история сохранится.";
+        hint.textContent = "Напиши первое сообщение - история сохранится.";
         list.appendChild(hint);
       } else {
         msgs.forEach(m => appendMsg(m.role === "user" ? "user" : "bot", m.content || ""));
@@ -1156,7 +1156,7 @@ async function loadTopics() {
   try {
     const r = await api("/api/miniapp/topics");
     const items = r.topics || [];
-    if (!items.length) { root.innerHTML = '<div class="muted">Тем пока нет. Напиши сообщение в чат — создам автоматически.</div>'; return; }
+    if (!items.length) { root.innerHTML = '<div class="muted">Тем пока нет. Напиши сообщение в чат - создам автоматически.</div>'; return; }
     root.innerHTML = items.map(t =>
       '<div class="list-item"><b>' + (t.active ? "🟢 " : "🧠 ") + esc(t.title) + '</b> · ' + t.count + ' сообщ.' +
       '<div class="row-btns">' +
@@ -1530,7 +1530,23 @@ async function spinWheel() {
   } catch (e) { toast("Ошибка: " + e.message); }
 }
 async function applyPromo() {
-  const code = (document.getElementById("promo-code").value || "").trim().toUpperCase();
+  const code = (document.getElementById("promo-code").value || "").trim();
+  if (!code) return toast("Введи промокод");
+  const res = document.getElementById("promo-res");
+  res.textContent = "⏳ Проверяю...";
+  try {
+    const r = await api("/api/miniapp/promo", { code });
+    if (r.ok) {
+      res.textContent = "✅ " + (r.message || "Промокод активирован!");
+      toast("✅ Промокод активирован!");
+      loadProfile();
+    } else {
+      res.textContent = "❌ " + (r.error || "Неверный промокод");
+    }
+  } catch (e) {
+    res.textContent = "❌ Ошибка: " + e.message;
+  }
+} || "").trim().toUpperCase();
   if (!code) return toast("Введи код");
   const res = document.getElementById("promo-res");
   res.textContent = "⏳…";
@@ -1596,8 +1612,8 @@ async function loadMod() {
   root.innerHTML = '<div class="card muted">Загрузка панели модератора…</div>';
   try {
     const r = await api("/api/miniapp/mod/moderation");
-    const banned = (r.banned || []).map(u => '<div class="list-item"><code>' + u.uid + '</code> — ' + esc(u.reason || "—") + '</div>').join("") || '<div class="muted">никого</div>';
-    const muted = (r.muted || []).map(u => '<div class="list-item"><code>' + u.uid + '</code> — до ' + esc(u.until || "—") + '</div>').join("") || '<div class="muted">никого</div>';
+    const banned = (r.banned || []).map(u => '<div class="list-item"><code>' + u.uid + '</code> - ' + esc(u.reason || "-") + '</div>').join("") || '<div class="muted">никого</div>';
+    const muted = (r.muted || []).map(u => '<div class="list-item"><code>' + u.uid + '</code> - до ' + esc(u.until || "-") + '</div>').join("") || '<div class="muted">никого</div>';
     const online = (r.online || []).map(uid => '<code>' + uid + '</code>').join(", ") || "никого";
     const reports = (r.reports || []).map(x => '<div class="list-item"><code>' + x.from + '</code> → <code>' + x.target + '</code>: ' + esc(x.text || "") + '</div>').join("") || '<div class="muted">жалоб нет</div>';
     root.innerHTML =
@@ -1687,9 +1703,9 @@ async function renderAdminOverview(body) {
   const r = await api("/api/miniapp/admin/overview");
   const s = r.stats || {};
   const providers = (s.providers || []).map(p =>
-    '<div class="list-item"><b>' + esc(p.name) + '</b> — ' + (p.available ? "🟢" : "🟡") +
+    '<div class="list-item"><b>' + esc(p.name) + '</b> - ' + (p.available ? "🟢" : "🟡") +
     ' · OK: ' + p.ok + ' · ERR: ' + p.err +
-    ' · ср. ' + (p.avg_ms ? (p.avg_ms / 1000).toFixed(2) + "с" : "—") +
+    ' · ср. ' + (p.avg_ms ? (p.avg_ms / 1000).toFixed(2) + "с" : "-") +
     '<div class="muted">токены: ' + (p.tokens_in || 0) + ' вх / ' + (p.tokens_out || 0) + ' исх · сегодня: ' + (p.day_calls || 0) + '</div></div>'
   ).join("");
   const totals = s.totals || {};
@@ -1760,7 +1776,7 @@ async function renderAdminPromos(body) {
   const r = await api("/api/miniapp/admin/promos");
   const promos = r.promos || [];
   const listHtml = promos.length ? promos.map(p =>
-    '<div class="list-item"><b>' + esc(p.code) + '</b> — ' + (p.type === "vip" ? "VIP" : "Запросы") + ' ' + p.value + ' (осталось ' + p.uses_left + '/' + p.total_uses + ')' +
+    '<div class="list-item"><b>' + esc(p.code) + '</b> - ' + (p.type === "vip" ? "VIP" : "Запросы") + ' ' + p.value + ' (осталось ' + p.uses_left + '/' + p.total_uses + ')' +
     '<div class="row-btns"><button class="danger sm" onclick="admPromoDel(\\'' + esc(p.code) + '\\')">Удалить</button></div></div>'
   ).join("") : '<div class="muted">Промокодов нет</div>';
   body.innerHTML =
@@ -1818,8 +1834,8 @@ async function admBroadcast(seg) {
 }
 async function renderAdminModeration(body) {
   const r = await api("/api/miniapp/admin/moderation");
-  const banned = (r.banned || []).map(u => '<div class="list-item"><code>' + u.uid + '</code> — ' + esc(u.reason || "—") + '</div>').join("") || '<div class="muted">никого</div>';
-  const muted = (r.muted || []).map(u => '<div class="list-item"><code>' + u.uid + '</code> — до ' + esc(u.until || "—") + '</div>').join("") || '<div class="muted">никого</div>';
+  const banned = (r.banned || []).map(u => '<div class="list-item"><code>' + u.uid + '</code> - ' + esc(u.reason || "-") + '</div>').join("") || '<div class="muted">никого</div>';
+  const muted = (r.muted || []).map(u => '<div class="list-item"><code>' + u.uid + '</code> - до ' + esc(u.until || "-") + '</div>').join("") || '<div class="muted">никого</div>';
   const online = (r.online || []).map(uid => '<code>' + uid + '</code>').join(", ") || "никого";
   body.innerHTML =
     '<div class="card"><div class="card-title">🚫 Забаненные (' + (r.banned || []).length + ')</div>' + banned + '</div>' +
@@ -1853,7 +1869,7 @@ async function renderAdminAI(body) {
   const r = await api("/api/miniapp/admin/ai_settings");
   body.innerHTML =
     '<div class="card"><div class="card-title">🧠 Модель</div>' +
-      '<div class="muted">Текущая: <code>' + esc(r.model || "—") + '</code></div>' +
+      '<div class="muted">Текущая: <code>' + esc(r.model || "-") + '</code></div>' +
       '<input id="adm-model" placeholder="Например gemini-2.5-flash" value="' + esc(r.model || "") + '" style="margin-top:8px">' +
       '<button class="primary" style="width:100%;margin-top:8px" onclick="admSaveModel()">Сохранить модель</button>' +
     '</div>' +
@@ -1968,7 +1984,7 @@ async function renderAdminEconomy(body) {
   body.innerHTML =
     '<div class="card"><div class="card-title">💰 Экономика и скидки</div>' +
       '<div class="grid2">' +
-        '<div class="stat"><div class="stat-label">Скидка VIP</div><div class="stat-val">' + (e.discount || 0) + '%</div><div class="stat-sub">до ' + esc(e.discount_until || "—") + '</div></div>' +
+        '<div class="stat"><div class="stat-label">Скидка VIP</div><div class="stat-val">' + (e.discount || 0) + '%</div><div class="stat-sub">до ' + esc(e.discount_until || "-") + '</div></div>' +
         '<div class="stat"><div class="stat-label">Партнёрка</div><div class="stat-val">' + (e.partner_percent || 0) + '%</div></div>' +
         '<div class="stat"><div class="stat-label">Цена запроса</div><div class="stat-val">' + esc(e.req_price || "0.50") + ' ₽</div></div>' +
       '</div>' +
@@ -2029,10 +2045,10 @@ async function admQuoteSet() {
 async function renderAdminReports(body) {
   const r = await api("/api/miniapp/admin/reports");
   const funnel = r.funnel || {};
-  const funnelTxt = Object.keys(funnel).map(k => k + ": " + funnel[k]).join(" · ") || "—";
+  const funnelTxt = Object.keys(funnel).map(k => k + ": " + funnel[k]).join(" · ") || "-";
   const ret = r.retention || {};
   const hours = r.hours || {};
-  const topHours = Object.keys(hours).map(h => [h, hours[h]]).sort((a,b) => b[1]-a[1]).slice(0, 5).map(p => p[0] + "ч: " + p[1]).join(" · ") || "—";
+  const topHours = Object.keys(hours).map(h => [h, hours[h]]).sort((a,b) => b[1]-a[1]).slice(0, 5).map(p => p[0] + "ч: " + p[1]).join(" · ") || "-";
   body.innerHTML =
     '<div class="card"><div class="card-title">📈 Отчёты</div>' +
       '<div class="list-item"><b>Воронка сегодня:</b> ' + esc(funnelTxt) + '</div>' +
@@ -2044,7 +2060,7 @@ async function renderAdminReports(body) {
 async function renderAdminLogs(body) {
   const r = await api("/api/miniapp/admin/action_log");
   const logs = (r.logs || []).map(x =>
-    '<div class="list-item"><i>' + esc(x.ts) + '</i> — ' + esc(x.text) + '</div>'
+    '<div class="list-item"><i>' + esc(x.ts) + '</i> - ' + esc(x.text) + '</div>'
   ).join("") || '<div class="muted">логов нет</div>';
   body.innerHTML =
     '<div class="card"><div class="card-title">📋 Действия админа</div>' + logs + '</div>' +
@@ -2665,7 +2681,7 @@ def setup_routes(app, bot, mm):
                 try:
                     system_prompt = app_main.get_toxic_prompt(uid)
                 except Exception:
-                    system_prompt = "Ты — Добрый, токсичный и смешной ассистент. Отвечай кратко."
+                    system_prompt = "Ты - Добрый, токсичный и смешной ассистент. Отвечай кратко."
             try:
                 mm.ensure_active_topic(uid, first_text=text or "[фото]")
                 history = mm.get_topic_history(uid, limit=3)
@@ -3536,7 +3552,7 @@ def register_miniapp(dp, bot, mm):
         ])
         await message.answer(
             "📱 <b>Добрый Дон · Mini App</b>" + NL +
-            "<blockquote>Чат с историей, глобальный чат, картинки, фото-редактор, профиль с промокодами, темы и панели управления — всё в одном окне.</blockquote>",
+            "<blockquote>Чат с историей, глобальный чат, картинки, фото-редактор, профиль с промокодами, темы и панели управления - всё в одном окне.</blockquote>",
             reply_markup=kb,
             parse_mode="HTML"
         )
