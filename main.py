@@ -854,8 +854,7 @@ async def topic_cb(cb: CallbackQuery):
 
 @dp.message(F.text == "💬 Чат с ИИ")
 async def button_chat(message: types.Message):
-    await _send_miniapp_redirect(message)
-    return
+
     await _send_miniapp_redirect(message)
     return
 
@@ -864,8 +863,7 @@ async def button_chat(message: types.Message):
 
 @dp.message(F.text == "👤 Мой профиль")
 async def button_profile(message: types.Message):
-    await _send_miniapp_redirect(message)
-    return
+
     await _send_miniapp_redirect(message)
     return
 
@@ -876,8 +874,7 @@ async def button_profile(message: types.Message):
 
 @dp.message(F.text == "⚙️ Настройки")
 async def button_settings(message: types.Message):
-    await _send_miniapp_redirect(message)
-    return
+
     await _send_miniapp_redirect(message)
     return
 
@@ -891,8 +888,7 @@ async def button_settings(message: types.Message):
 
 @dp.message(F.text == "🆘 Поддержка")
 async def button_support(message: types.Message):
-    await _send_miniapp_redirect(message)
-    return
+
     await _send_miniapp_redirect(message)
     return
 
@@ -906,8 +902,7 @@ async def button_support(message: types.Message):
 
 @dp.message(F.text == "🧹 Очистить историю")
 async def button_reset(message: types.Message):
-    await _send_miniapp_redirect(message)
-    return
+
     await _send_miniapp_redirect(message)
     return
 
@@ -917,8 +912,7 @@ async def button_reset(message: types.Message):
 
 @dp.message(F.text == "🎰 Бонус")
 async def button_spin(message: types.Message):
-    await _send_miniapp_redirect(message)
-    return
+
     await _send_miniapp_redirect(message)
     return
 
@@ -935,8 +929,7 @@ async def button_spin(message: types.Message):
 
 @dp.message(F.text == "🎨 Нейрокартинки")
 async def button_pic(message: types.Message, state: FSMContext):
-    await _send_miniapp_redirect(message)
-    return
+
     await _send_miniapp_redirect(message)
     return
 
@@ -945,8 +938,7 @@ async def button_pic(message: types.Message, state: FSMContext):
 
 @dp.message(F.text == "💎 Купить VIP")
 async def button_premium(message: types.Message):
-    await _send_miniapp_redirect(message)
-    return
+
     await _send_miniapp_redirect(message)
     return
 
@@ -955,8 +947,7 @@ async def button_premium(message: types.Message):
 
 @dp.message(F.text == "⚡ Купить запросы")
 async def button_buy_requests(message: types.Message):
-    await _send_miniapp_redirect(message)
-    return
+
     await _send_miniapp_redirect(message)
     return
 
@@ -1475,8 +1466,7 @@ async def _send_miniapp_redirect(message: types.Message):
         logger.warning(f"miniapp redirect: {e}")
 
 async def handle_message(message: types.Message, state: FSMContext):
-    await _send_miniapp_redirect(message)
-    return
+
     await _send_miniapp_redirect(message)
     return
 
