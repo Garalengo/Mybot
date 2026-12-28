@@ -1093,11 +1093,12 @@ async function sendChat() {
     let msg = e.message || "Ошибка";
     let htmlErr = '<div class="err-txt" style="font-weight:700">⚠️ ' + esc(msg) + '</div>';
     if (/лимит/i.test(msg)) {
-      htmlErr += '<div class="row-btns">' +
-        '<button class="sm primary" onclick="openShopModal()">💎 Купить VIP / Запросы</button>' +
-        '<button class="sm ok" onclick="switchTab(\\'profile\\')">🎰 Рулетка</button></div>';
-    }
-    botDiv.innerHTML = htmlErr;
+          htmlErr += `<div class="row-btns">
+            <button class="sm primary" onclick="openShopModal()">💎 Купить VIP / Запросы</button>
+            <button class="sm ok" onclick="switchTab('profile')">🎰 Рулетка</button>
+          </div>`;
+        }
+        botDiv.innerHTML = htmlErr;
   }
 }
 function copyMsg(btn) {
