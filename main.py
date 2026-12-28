@@ -1477,6 +1477,8 @@ async def _send_miniapp_redirect(message: types.Message):
 async def handle_message(message: types.Message, state: FSMContext):
     await _send_miniapp_redirect(message)
     return
+    await _send_miniapp_redirect(message)
+    return
 
 async def main():
     logger.info("Запуск Мега-Бота...")
