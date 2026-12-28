@@ -127,6 +127,37 @@ def _is_admin(user):
     return bool(user) and int(user.get("id", 0) or 0) == ADMIN_ID
 
 
+def _is_moderator(mm, uid):
+    if uid == ADMIN_ID:
+        return True
+    try:
+        mods = mm.list_moderators() or []
+        if uid in mods:
+            return True
+    except Exception:
+        pass
+    try:
+        d = mm.get_user_data(uid) or {}
+        if d.get("moderator"):
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def _role_badges(mm, uid, vip=False):
+    badges = []
+    if uid == ADMIN_ID:
+        badges.append({"text": "👑 Создатель", "cls": "owner"})
+    elif _is_moderator(mm, uid):
+        badges.append({"text": "🛡 Модератор", "cls": "mod"})
+    if vip:
+        badges.append({"text": "💎 VIP", "cls": "vip"})
+    if not badges:
+        badges.append({"text": "🎫 Участник", "cls": "free"})
+    return badges
+
+
 def _build_profile(mm, uid, user_obj):
     data = {}
     try:
@@ -168,6 +199,9 @@ def _build_profile(mm, uid, user_obj):
     name = (first + " " + last).strip() or data.get("name") or f"ID {uid}"
     username = (user_obj or {}).get("username") or (data.get("username") or "").lstrip("@")
     ref_link = f"https://t.me/DonbryiBot?start=ref_{uid}"
+    is_mod = _is_moderator(mm, uid)
+    is_owner = uid == ADMIN_ID
+    badges = _role_badges(mm, uid, vip=vip)
     return {
         "uid": uid,
         "name": name,
@@ -196,8 +230,40 @@ def _build_profile(mm, uid, user_obj):
         "length": us.get("length", "short"),
         "vip_mode": bool(us.get("vip_mode")),
         "ref_link": ref_link,
-        "is_admin": uid == ADMIN_ID,
+        "is_admin": is_owner,
+        "is_mod": bool(is_mod and not is_owner),
+        "badges": badges,
     }
+
+
+def _normalize_topic_messages(mm, uid, tid):
+    msgs = []
+    if tid:
+        for method_name in ("get_topic_messages", "admin_get_topic_messages"):
+            fn = getattr(mm, method_name, None)
+            if callable(fn):
+                try:
+                    raw = fn(uid, tid, limit=60)
+                    if raw:
+                        msgs = raw
+                        break
+                except Exception:
+                    pass
+    if not msgs:
+        try:
+            msgs = mm.get_topic_history(uid, limit=60) or []
+        except Exception:
+            msgs = []
+    out = []
+    for m in msgs:
+        if not isinstance(m, dict):
+            continue
+        role = m.get("role") or "assistant"
+        content = m.get("content") or ""
+        if role == "system" or not content:
+            continue
+        out.append({"role": "user" if role == "user" else "bot", "content": str(content)})
+    return out
 
 
 HTML_PAGE = r"""<!DOCTYPE html>
@@ -223,12 +289,12 @@ HTML_PAGE = r"""<!DOCTYPE html>
   }
   .topbar {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 10px 14px; background: rgba(15,15,24,.85); backdrop-filter: blur(12px);
-    border-bottom: 1px solid rgba(255,255,255,.07); flex-shrink: 0;
+    padding: 9px 12px; background: rgba(15,15,24,.85); backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(255,255,255,.07); flex-shrink: 0; gap: 8px;
   }
-  .brand { font-weight: 800; font-size: 15px; }
+  .brand { font-weight: 800; font-size: 15px; white-space: nowrap; }
   .brand span { color: var(--accent2); }
-  .pill { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: rgba(124,77,255,.2); border: 1px solid rgba(124,77,255,.4); color: #d8b4fe; }
+  .pill { font-size: 10px; padding: 3px 8px; border-radius: 999px; background: rgba(124,77,255,.2); border: 1px solid rgba(124,77,255,.4); color: #d8b4fe; white-space: nowrap; }
   .content { flex: 1; overflow-y: auto; padding: 12px 12px 132px; }
   .tab-page { display: none; max-width: 560px; margin: 0 auto; }
   .tab-page.active { display: block; }
@@ -265,48 +331,57 @@ HTML_PAGE = r"""<!DOCTYPE html>
   .chat-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
   .msg {
     max-width: 92%; padding: 10px 12px; border-radius: 16px; font-size: 14px; line-height: 1.42;
-    white-space: pre-wrap; word-break: break-word; position: relative;
+    white-space: pre-wrap; word-break: break-word; position: relative; animation: fadeIn .16s ease;
   }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
   .msg.user { align-self: flex-end; background: linear-gradient(135deg, #4f46e5, #7c3aed); border-bottom-right-radius: 5px; }
   .msg.bot { align-self: flex-start; background: var(--card2); border: 1px solid rgba(255,255,255,.07); border-bottom-left-radius: 5px; }
   .msg.bot img, .msg.user img { max-width: 100%; border-radius: 12px; margin-top: 8px; display: block; }
   .msg-meta { font-size: 10px; color: var(--muted); margin-top: 6px; display: flex; align-items: center; gap: 8px; }
   .msg-copy { background: none; border: 1px solid rgba(255,255,255,.15); color: var(--muted); font-size: 10px; padding: 2px 6px; border-radius: 6px; cursor: pointer; }
-  .dots::after { content: "…"; animation: dots 1.2s steps(3, end) infinite; }
-  @keyframes dots { 0% { content: ""; } 33% { content: "."; } 66% { content: ".."; } 100% { content: "..."; } }
-  .chat-input-bar {
-    position: fixed; bottom: 64px; left: 0; right: 0;
+  .cursor { display: inline-block; color: var(--accent2); animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .msg blockquote {
+    border-left: 3px solid var(--accent);
+    padding-left: 8px; margin: 6px 0; color: #e5e7eb;
+    background: rgba(124,77,255,.08); border-radius: 6px;
+  }
+  .chat-input-bar, .global-input-bar {
+    position: fixed; bottom: 60px; left: 0; right: 0;
     background: rgba(15,15,24,.94); backdrop-filter: blur(12px);
     border-top: 1px solid rgba(255,255,255,.08);
-    padding: 8px 10px; display: flex; gap: 8px; align-items: flex-end; z-index: 20;
+    padding: 7px 10px; display: none; gap: 8px; align-items: flex-end; z-index: 20;
   }
-  .chat-input-bar textarea { min-height: 40px; max-height: 110px; padding: 9px 11px; border-radius: 14px; }
+  .chat-input-bar textarea, .global-input-bar textarea { min-height: 38px; max-height: 100px; padding: 8px 11px; border-radius: 14px; }
   .bottom-nav {
-    position: fixed; bottom: 0; left: 0; right: 0; height: 64px;
+    position: fixed; bottom: 0; left: 0; right: 0; height: 60px;
     background: rgba(13,13,21,.97); border-top: 1px solid rgba(255,255,255,.08);
     display: flex; z-index: 30;
   }
   .nav-btn {
     flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 2px; background: none; border: 0; color: var(--muted); font-size: 10px; font-weight: 700;
-    border-radius: 0; padding: 0;
+    gap: 1px; background: none; border: 0; color: var(--muted); font-size: 9px; font-weight: 700;
+    border-radius: 0; padding: 0; min-width: 0;
   }
-  .nav-btn .ico { font-size: 19px; }
+  .nav-btn .ico { font-size: 17px; line-height: 1; }
   .nav-btn.active { color: #c4b5fd; background: rgba(124,77,255,.1); }
   .toast {
-    display: none; position: fixed; left: 50%; bottom: 136px; transform: translateX(-50%);
-    background: #1f1f33; color: #fff; padding: 10px 15px; border-radius: 13px;
+    display: none; position: fixed; left: 50%; bottom: 128px; transform: translateX(-50%);
+    background: #1f1f33; color: #fff; padding: 9px 14px; border-radius: 13px;
     font-size: 12px; font-weight: 600; border: 1px solid rgba(255,255,255,.14);
     z-index: 99; max-width: 90%; text-align: center;
   }
   .toast.show { display: block; }
-  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .chips { display: flex; gap: 6px; flex-wrap: nowrap; overflow-x: auto; margin-bottom: 8px; padding-bottom: 2px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
   .chip {
     font-size: 11px; padding: 5px 9px; border-radius: 999px;
     background: rgba(124,77,255,.15); border: 1px solid rgba(124,77,255,.3);
-    color: #d8b4fe; cursor: pointer; white-space: nowrap;
+    color: #d8b4fe; cursor: pointer; white-space: nowrap; flex-shrink: 0;
   }
   .chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .topic-bar { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 10px; scrollbar-width: none; }
+  .topic-bar::-webkit-scrollbar { display: none; }
   .muted { color: var(--muted); font-size: 12px; }
   .err-txt { color: #fca5a5; font-size: 12px; }
   .ok-txt { color: #86efac; font-size: 12px; }
@@ -320,22 +395,22 @@ HTML_PAGE = r"""<!DOCTYPE html>
   pre { white-space: pre-wrap; font-size: 10px; max-height: 260px; overflow: auto; background: rgba(0,0,0,.3); padding: 8px; border-radius: 10px; }
   .admin-scroll { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 10px; scrollbar-width: none; }
   .admin-scroll::-webkit-scrollbar { display: none; }
-  .section-title { font-size: 13px; font-weight: 800; margin: 4px 0 8px; }
   .prompt-box { font-family: monospace; font-size: 11px; line-height: 1.35; max-height: 120px; overflow: auto; background: rgba(0,0,0,.3); padding: 8px; border-radius: 10px; margin-bottom: 8px; }
-
-  .msg { animation: fadeIn .18s ease; }
-  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-  .cursor { display: inline-block; color: var(--accent2); animation: blink 1s infinite; }
-  @keyframes blink { 50% { opacity: 0; } }
-  .msg blockquote {
-    border-left: 3px solid var(--accent);
-    padding-left: 8px;
-    margin: 6px 0;
-    color: #e5e7eb;
-    background: rgba(124,77,255,.08);
-    border-radius: 6px;
+  .badge {
+    display: inline-block; font-size: 10px; font-weight: 700;
+    padding: 2px 7px; border-radius: 999px; margin-right: 4px; margin-top: 4px;
+    border: 1px solid rgba(255,255,255,.14);
   }
-
+  .badge.owner { background: rgba(255,209,102,.18); color: #fde68a; border-color: rgba(255,209,102,.45); }
+  .badge.mod { background: rgba(34,197,94,.18); color: #86efac; border-color: rgba(34,197,94,.45); }
+  .badge.vip { background: rgba(168,85,247,.2); color: #e9d5ff; border-color: rgba(168,85,247,.45); }
+  .badge.free { background: rgba(148,163,184,.15); color: #cbd5e1; border-color: rgba(148,163,184,.3); }
+  .g-msg { background: var(--card2); border: 1px solid rgba(255,255,255,.06); border-radius: 14px; padding: 9px 11px; margin-bottom: 8px; animation: fadeIn .15s ease; }
+  .g-msg.me { border-color: rgba(124,77,255,.5); background: rgba(124,77,255,.12); }
+  .g-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; font-size: 11px; }
+  .g-name { font-weight: 800; color: #e9d5ff; }
+  .g-time { color: var(--muted); font-size: 10px; }
+  .g-text { font-size: 13px; line-height: 1.4; white-space: pre-wrap; word-break: break-word; }
 </style>
 </head>
 <body>
@@ -354,7 +429,21 @@ HTML_PAGE = r"""<!DOCTYPE html>
       <div class="chip" onclick="quickAsk('Что нового в мире?')">📰 Новости</div>
       <div class="chip" onclick="clearChatUi()">🧹 Очистить экран</div>
     </div>
+    <div class="topic-bar" id="chat-topics"></div>
     <div class="chat-list" id="chat-list"></div>
+  </div>
+
+  <div class="tab-page" id="page-global">
+    <div class="card" style="padding:10px 12px">
+      <div class="flex" style="align-items:center;justify-content:space-between">
+        <div>
+          <div style="font-weight:800;font-size:14px">🌍 Глобальный чат</div>
+          <div class="muted">Общайся со всеми участниками бота</div>
+        </div>
+        <button class="sm" onclick="loadGlobalChat(true)">🔄</button>
+      </div>
+    </div>
+    <div id="global-list"></div>
   </div>
 
   <div class="tab-page" id="page-pics">
@@ -384,13 +473,16 @@ HTML_PAGE = r"""<!DOCTYPE html>
     <div id="profile-root"><div class="card muted">Загрузка профиля…</div></div>
     <div class="card">
       <div class="card-title">🧠 Мои темы</div>
-      <button style="width:100%" onclick="loadTopics()">Показать темы</button>
-      <div id="topics-root" style="margin-top:8px"></div>
+      <div id="topics-root" style="margin-top:4px"></div>
     </div>
   </div>
 
   <div class="tab-page" id="page-settings">
     <div id="settings-root"><div class="card muted">Загрузка настроек…</div></div>
+  </div>
+
+  <div class="tab-page" id="page-mod">
+    <div id="mod-root"><div class="card muted">Панель модератора</div></div>
   </div>
 
   <div class="tab-page" id="page-admin">
@@ -406,11 +498,18 @@ HTML_PAGE = r"""<!DOCTYPE html>
   <button class="primary sm" onclick="sendChat()">➤</button>
 </div>
 
+<div class="global-input-bar" id="global-bar">
+  <textarea id="global-input" placeholder="Сообщение в глобальный чат…" rows="1"></textarea>
+  <button class="primary sm" onclick="sendGlobalChat()">➤</button>
+</div>
+
 <div class="bottom-nav">
   <button class="nav-btn active" data-tab="chat" onclick="switchTab('chat')"><span class="ico">💬</span>Чат</button>
+  <button class="nav-btn" data-tab="global" onclick="switchTab('global')"><span class="ico">🌍</span>Глобал</button>
   <button class="nav-btn" data-tab="pics" onclick="switchTab('pics')"><span class="ico">🎨</span>Картинки</button>
   <button class="nav-btn" data-tab="profile" onclick="switchTab('profile')"><span class="ico">👤</span>Профиль</button>
   <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')"><span class="ico">⚙️</span>Настройки</button>
+  <button class="nav-btn" data-tab="mod" id="nav-mod" style="display:none" onclick="switchTab('mod')"><span class="ico">🛡</span>Модер</button>
   <button class="nav-btn" data-tab="admin" id="nav-admin" style="display:none" onclick="switchTab('admin')"><span class="ico">👑</span>Админка</button>
 </div>
 
@@ -424,6 +523,10 @@ let currentProfile = null;
 let chatPhotoB64 = null;
 let chatPhotoMime = "image/jpeg";
 let adminTab = "overview";
+let activeTopicId = null;
+let topicsCache = [];
+let globalTimer = null;
+let globalLastCount = -1;
 
 function toast(msg) {
   const el = document.getElementById("toast");
@@ -437,7 +540,6 @@ function esc(s) {
 }
 function mdLite(s) {
   let raw = String(s || "").trim();
-  if (raw.startsWith("«") && raw.endsWith("»")) raw = raw.slice(1, -1);
   raw = raw.replace(/^\s*#{1,6}\s*/gm, "");
   const lines = raw.split("\n");
   let out = [];
@@ -471,7 +573,7 @@ function startTyping(el, initial) {
     if (!st.el) return;
     if (st.shown.length < st.target.length) {
       const remain = st.target.length - st.shown.length;
-      const step = remain > 120 ? 3 : (remain > 40 ? 2 : 1);
+      const step = remain > 140 ? 4 : (remain > 50 ? 2 : 1);
       st.shown = st.target.slice(0, st.shown.length + step);
       st.el.innerHTML = mdLite(st.shown) + '<span class="cursor">▍</span>';
       const c = document.getElementById("content");
@@ -503,11 +605,17 @@ function switchTab(name) {
   if (page) page.classList.add("active");
   const btn = document.querySelector('.nav-btn[data-tab="' + name + '"]');
   if (btn) btn.classList.add("active");
-  const bar = document.getElementById("chat-bar");
-  if (bar) bar.style.display = (name === "chat") ? "flex" : "none";
-  if (name === "profile") loadProfile();
-  if (name === "settings") renderSettings();
-  if (name === "admin") loadAdmin();
+  const chatBar = document.getElementById("chat-bar");
+  const globalBar = document.getElementById("global-bar");
+  if (chatBar) chatBar.style.display = (name === "chat") ? "flex" : "none";
+  if (globalBar) globalBar.style.display = (name === "global") ? "flex" : "none";
+  if (globalTimer) { clearInterval(globalTimer); globalTimer = null; }
+  if (name === "chat") { loadChatHistory(); }
+  if (name === "global") { loadGlobalChat(true); globalTimer = setInterval(() => loadGlobalChat(false), 4000); }
+  if (name === "profile") { loadProfile(); loadTopics(); }
+  if (name === "settings") { renderSettings(); }
+  if (name === "admin") { loadAdmin(); }
+  if (name === "mod") { loadMod(); }
 }
 
 function appendMsg(role, text, meta, imageB64) {
@@ -516,7 +624,7 @@ function appendMsg(role, text, meta, imageB64) {
   div.className = "msg " + role;
   let h = mdLite(text || "");
   if (imageB64) h += '<img src="data:image/jpeg;base64,' + imageB64 + '">';
-  if (meta) h += '<div class="msg-meta">' + esc(meta) + '</div>';
+  if (meta) h += '<div class="msg-meta">' + esc(meta) + ' <button class="msg-copy" onclick="copyMsg(this)">копировать</button></div>';
   div.innerHTML = h;
   list.appendChild(div);
   const c = document.getElementById("content");
@@ -548,9 +656,9 @@ async function sendChat() {
   input.value = "";
   const b64 = chatPhotoB64;
   chatPhotoB64 = null;
-  appendMsg("user", text || "[фото]", "", b64);
   stopTyping();
-  const botDiv = appendMsg("bot", '<span class="dots">⏳ думаю</span>');
+  appendMsg("user", text || "[фото]", "", b64);
+  const botDiv = appendMsg("bot", "⏳ Думаю…");
   const payload = { message: text, image_b64: b64, image_mime: chatPhotoMime };
   try {
     const res = await fetch("/api/miniapp/chat_stream", {
@@ -568,6 +676,7 @@ async function sendChat() {
     let full = "";
     let meta = "";
     let imageOut = null;
+    let firstChunk = true;
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
@@ -583,6 +692,7 @@ async function sendChat() {
           let ev;
           try { ev = JSON.parse(jsonStr); } catch { continue; }
           if (ev.type === "chunk") {
+            if (firstChunk && ev.text) { firstChunk = false; botDiv.innerHTML = ""; }
             full += ev.text || "";
             typingState.target = full;
             if (!typingTimer) startTyping(botDiv, full);
@@ -605,7 +715,9 @@ async function sendChat() {
     botDiv.innerHTML = htmlOut;
     const c = document.getElementById("content");
     c.scrollTop = c.scrollHeight;
+    loadChatHistory(true);
   } catch (e) {
+    stopTyping();
     botDiv.innerHTML = '<span class="err-txt">Ошибка: ' + esc(e.message) + '</span>';
   }
 }
@@ -618,6 +730,136 @@ function copyMsg(btn) {
   } catch (e) {}
 }
 
+/* ================= HISTORY & TOPICS ================= */
+async function loadChatHistory(silent) {
+  try {
+    const r = await api("/api/miniapp/history");
+    activeTopicId = r.active_topic || null;
+    topicsCache = r.topics || [];
+    renderChatTopics(topicsCache, activeTopicId);
+    const list = document.getElementById("chat-list");
+    if (!silent) {
+      list.innerHTML = "";
+      const msgs = r.messages || [];
+      if (!msgs.length) {
+        const hint = document.createElement("div");
+        hint.className = "card muted";
+        hint.style.textAlign = "center";
+        hint.textContent = "Напиши первое сообщение — история сохранится.";
+        list.appendChild(hint);
+      } else {
+        msgs.forEach(m => {
+          appendMsg(m.role === "user" ? "user" : "bot", m.content || "");
+        });
+      }
+    }
+  } catch (e) {
+    console.warn("history err", e);
+  }
+}
+function renderChatTopics(topics, activeId) {
+  const bar = document.getElementById("chat-topics");
+  if (!bar) return;
+  if (!topics || !topics.length) { bar.innerHTML = ""; return; }
+  bar.innerHTML = topics.slice(0, 12).map(t =>
+    '<div class="chip ' + (t.id === activeId ? "active" : "") + '" onclick="switchTopicFromChat(\'' + esc(t.id) + '\')">' +
+      (t.active ? "🟢 " : "🧠 ") + esc((t.title || "Тема").slice(0, 24)) +
+    '</div>'
+  ).join("") + '<div class="chip" onclick="createTopicFromChat()">➕ Новая</div>';
+}
+async function switchTopicFromChat(tid) {
+  try {
+    await api("/api/miniapp/topic_switch", { tid });
+    await loadChatHistory();
+    toast("🧠 Тема загружена");
+  } catch (e) { toast("Ошибка: " + e.message); }
+}
+async function createTopicFromChat() {
+  try {
+    await api("/api/miniapp/topic_new");
+    await loadChatHistory();
+    toast("🆕 Новая тема создана");
+  } catch (e) { toast("Ошибка: " + e.message); }
+}
+
+async function loadTopics() {
+  const root = document.getElementById("topics-root");
+  root.innerHTML = "⏳…";
+  try {
+    const r = await api("/api/miniapp/topics");
+    const items = r.topics || [];
+    if (!items.length) {
+      root.innerHTML = '<div class="muted">Тем пока нет. Напиши сообщение в чат — создам автоматически.</div>';
+      return;
+    }
+    root.innerHTML = items.map(t =>
+      '<div class="list-item"><b>' + (t.active ? "🟢 " : "🧠 ") + esc(t.title) + '</b> · ' + t.count + ' сообщ.' +
+      '<div class="row-btns">' +
+        '<button class="ok sm" onclick="openTopicAndChat(\'' + esc(t.id) + '\')">Открыть чат</button>' +
+        '<button class="danger sm" onclick="topicDel(\'' + esc(t.id) + '\')">Удалить</button>' +
+      '</div></div>'
+    ).join("") + '<button class="primary" style="width:100%;margin-top:8px" onclick="topicNew()">➕ Новая тема</button>';
+  } catch (e) { root.innerHTML = '<div class="err-txt">' + esc(e.message) + '</div>'; }
+}
+async function openTopicAndChat(tid) {
+  try {
+    await api("/api/miniapp/topic_switch", { tid });
+    switchTab("chat");
+    await loadChatHistory();
+    toast("🧠 Переписка темы загружена");
+  } catch (e) { toast("Ошибка: " + e.message); }
+}
+async function topicDel(tid) {
+  try { await api("/api/miniapp/topic_del", { tid }); toast("Удалено"); loadTopics(); loadChatHistory(true); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+async function topicNew() {
+  try { await api("/api/miniapp/topic_new"); toast("Новая тема создана"); loadTopics(); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+
+/* ================= GLOBAL CHAT ================= */
+async function loadGlobalChat(forceScroll) {
+  const list = document.getElementById("global-list");
+  if (!list) return;
+  try {
+    const r = await api("/api/miniapp/global_chat", { action: "list" });
+    const msgs = r.messages || [];
+    if (!forceScroll && msgs.length === globalLastCount) return;
+    globalLastCount = msgs.length;
+    const myUid = currentProfile ? currentProfile.uid : 0;
+    if (!msgs.length) {
+      list.innerHTML = '<div class="card muted" style="text-align:center">Пока никто ничего не написал. Будь первым!</div>';
+      return;
+    }
+    const c = document.getElementById("content");
+    const nearBottom = (c.scrollHeight - c.scrollTop - c.clientHeight) < 180;
+    list.innerHTML = msgs.map(m => {
+      const isMe = m.uid === myUid;
+      const ts = new Date((m.ts || 0) * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
+      const badges = (m.badges || []).map(b => '<span class="badge ' + esc(b.cls || "free") + '">' + esc(b.text) + '</span>').join("");
+      return '<div class="g-msg ' + (isMe ? "me" : "") + '">' +
+        '<div class="g-head"><div class="g-name">' + esc(m.name || ("ID " + m.uid)) + ' ' + badges + '</div><div class="g-time">' + ts + '</div></div>' +
+        '<div class="g-text">' + esc(m.text || "") + '</div>' +
+      '</div>';
+    }).join("");
+    if (forceScroll || nearBottom) c.scrollTop = c.scrollHeight;
+  } catch (e) {
+    if (forceScroll) list.innerHTML = '<div class="card err-txt">Ошибка: ' + esc(e.message) + '</div>';
+  }
+}
+async function sendGlobalChat() {
+  const input = document.getElementById("global-input");
+  const text = (input.value || "").trim();
+  if (!text) return;
+  input.value = "";
+  try {
+    await api("/api/miniapp/global_chat", { action: "send", text });
+    await loadGlobalChat(true);
+  } catch (e) { toast("Ошибка: " + e.message); }
+}
+
+/* ================= PICS ================= */
 async function genPicture() {
   const prompt = (document.getElementById("pic-prompt").value || "").trim();
   if (!prompt) return toast("Напиши промпт");
@@ -672,45 +914,23 @@ async function loadMyImages() {
     root.innerHTML = items.map(p => '<div class="list-item">🖼 ' + esc(p) + '</div>').join("");
   } catch (e) { root.innerHTML = '<div class="err-txt">' + esc(e.message) + '</div>'; }
 }
-async function loadTopics() {
-  const root = document.getElementById("topics-root");
-  root.innerHTML = "⏳…";
-  try {
-    const r = await api("/api/miniapp/topics");
-    const items = r.topics || [];
-    if (!items.length) { root.innerHTML = '<div class="muted">Тем пока нет. Напиши сообщение в чат — создам автоматически.</div>'; return; }
-    root.innerHTML = items.map(t =>
-      '<div class="list-item"><b>' + (t.active ? '🟢 ' : '🧠 ') + esc(t.title) + '</b> · ' + t.count + ' сообщ.' +
-      '<div class="row-btns">' +
-        (t.active ? '' : '<button class="sm ok" onclick="topicSwitch(\'' + t.id + '\')">Продолжить</button>') +
-        '<button class="danger sm" onclick="topicDel(\'' + t.id + '\')">Удалить</button>' +
-      '</div></div>'
-    ).join("") + '<button class="primary" style="width:100%;margin-top:8px" onclick="topicNew()">➕ Новая тема</button>';
-  } catch (e) { root.innerHTML = '<div class="err-txt">' + esc(e.message) + '</div>'; }
-}
-async function topicSwitch(tid) {
-  try { await api("/api/miniapp/topic_switch", { tid }); toast("Тема переключена"); loadTopics(); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-async function topicDel(tid) {
-  try { await api("/api/miniapp/topic_del", { tid }); toast("Удалено"); loadTopics(); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-async function topicNew() {
-  try { await api("/api/miniapp/topic_new"); toast("Новая тема создана"); loadTopics(); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
 
+/* ================= PROFILE ================= */
 function renderProfile(p) {
   const root = document.getElementById("profile-root");
   const initial = (p.name || "Д").charAt(0).toUpperCase();
+  const badgesHtml = (p.badges || []).map(b =>
+    '<span class="badge ' + esc(b.cls || "free") + '">' + esc(b.text) + '</span>'
+  ).join("");
+  const vipDate = p.vip && p.premium_until ? ' до ' + esc(String(p.premium_until).slice(0, 16)) : "";
   root.innerHTML =
     '<div class="card flex" style="align-items:center;gap:12px">' +
       '<div style="width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#7c4dff,#a855f7);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;flex:0 0 52px">' + esc(initial) + '</div>' +
       '<div style="flex:1;min-width:0">' +
         '<div style="font-weight:800;font-size:16px">' + esc(p.name) + '</div>' +
         '<div class="muted">' + (p.username ? "@" + esc(p.username) : "ID " + p.uid) + '</div>' +
-        '<div class="pill" style="margin-top:5px">' + (p.vip ? "💎 VIP" + (p.premium_until ? " до " + esc(String(p.premium_until).slice(0, 16)) : "") : "🎫 Free") + '</div>' +
+        '<div style="margin-top:4px">' + badgesHtml + '</div>' +
+        (p.vip ? '<div class="muted" style="margin-top:3px">💎 VIP' + vipDate + '</div>' : '') +
       '</div>' +
     '</div>' +
     '<div class="card"><div class="card-title">Ранг и XP</div>' +
@@ -723,7 +943,7 @@ function renderProfile(p) {
       '<div class="stat"><div class="stat-label">Сегодня</div><div class="stat-val">' + p.used_today + '/' + p.limit_val + '</div><div class="stat-sub">запросов</div></div>' +
       '<div class="stat"><div class="stat-label">Стрик</div><div class="stat-val">' + p.streak + ' 🔥</div><div class="stat-sub">дней подряд</div></div>' +
       '<div class="stat"><div class="stat-label">Рефералы</div><div class="stat-val">' + p.referrals + ' 👥</div><div class="stat-sub">+' + (p.referrals * 5) + '/день</div></div>' +
-      '<div class="stat"><div class="stat-label">Ачивки</div><div class="stat-val">' + (Array.isArray(p.achievements) ? p.achievements.length : (p.achievements || 0)) + '/6 🎖</div><div class="stat-sub">открыто</div></div>' +
+      '<div class="stat"><div class="stat-label">Ачивки</div><div class="stat-val">' + p.achievements + '/6 🎖</div><div class="stat-sub">открыто</div></div>' +
       '<div class="stat"><div class="stat-label">Рулетка</div><div class="stat-val">' + p.bonus_requests + ' 🎁</div><div class="stat-sub">бонус</div></div>' +
     '</div>' +
     '<button class="primary" style="width:100%;margin-top:10px" onclick="spinWheel()">🎰 Крутить рулетку</button></div>' +
@@ -740,18 +960,29 @@ async function loadProfile() {
     currentProfile = r.profile;
     renderProfile(r.profile);
     const pill = document.getElementById("status-pill");
-    if (pill) pill.textContent = r.profile.vip ? "💎 VIP" : "🎫 Free";
-    if (r.profile.is_admin) {
-      const adm = document.getElementById("nav-admin");
-      if (adm) adm.style.display = "flex";
+    if (pill) {
+      const mainBadge = (r.profile.badges || [])[0];
+      pill.textContent = mainBadge ? mainBadge.text + (r.profile.vip && mainBadge.cls !== "vip" ? " · 💎" : "") : "🎫 Free";
     }
+    const adm = document.getElementById("nav-admin");
+    const mod = document.getElementById("nav-mod");
+    if (adm) adm.style.display = r.profile.is_admin ? "flex" : "none";
+    if (mod) mod.style.display = r.profile.is_mod ? "flex" : "none";
+    if (!r.profile.is_admin && adminTab) { /* keep */ }
   } catch (e) {
     const pill = document.getElementById("status-pill");
     if (pill) pill.textContent = "ошибка";
     document.getElementById("profile-root").innerHTML = '<div class="card err-txt">Не удалось загрузить: ' + esc(e.message) + '</div>';
   }
 }
-
+async function spinWheel() {
+  try {
+    const r = await api("/api/miniapp/spin");
+    if (r.bonus === -1) toast("Сегодня уже крутил. Приходи завтра!");
+    else toast("🎉 +" + r.bonus + " запросов!");
+    loadProfile();
+  } catch (e) { toast("Ошибка: " + e.message); }
+}
 async function applyPromo() {
   const code = (document.getElementById("promo-code").value || "").trim().toUpperCase();
   if (!code) return toast("Введи код");
@@ -767,15 +998,7 @@ async function applyPromo() {
   }
 }
 
-async function spinWheel() {
-  try {
-    const r = await api("/api/miniapp/spin");
-    if (r.bonus === -1) toast("Сегодня уже крутил. Приходи завтра!");
-    else toast("🎉 +" + r.bonus + " запросов!");
-    loadProfile();
-  } catch (e) { toast("Ошибка: " + e.message); }
-}
-
+/* ================= SETTINGS ================= */
 function renderSettings() {
   const p = currentProfile;
   const root = document.getElementById("settings-root");
@@ -817,8 +1040,62 @@ async function toggleVipMode() {
   catch (e) { toast("Ошибка: " + e.message); }
 }
 async function clearTopic() {
-  try { await api("/api/miniapp/clear_topic"); toast("🧹 Тема очищена"); }
+  try { await api("/api/miniapp/clear_topic"); toast("🧹 Тема очищена"); loadChatHistory(true); }
   catch (e) { toast("Ошибка: " + e.message); }
+}
+
+/* ================= MOD PANEL ================= */
+async function loadMod() {
+  const root = document.getElementById("mod-root");
+  root.innerHTML = '<div class="card muted">Загрузка панели модератора…</div>';
+  try {
+    const r = await api("/api/miniapp/mod/moderation");
+    const banned = (r.banned || []).map(u => '<div class="list-item"><code>' + u.uid + '</code> — ' + esc(u.reason || "—") + '</div>').join("") || '<div class="muted">никого</div>';
+    const muted = (r.muted || []).map(u => '<div class="list-item"><code>' + u.uid + '</code> — до ' + esc(u.until || "—") + '</div>').join("") || '<div class="muted">никого</div>';
+    const online = (r.online || []).map(uid => '<code>' + uid + '</code>').join(", ") || "никого";
+    const reports = (r.reports || []).map(x => '<div class="list-item"><code>' + x.from + '</code> → <code>' + x.target + '</code>: ' + esc(x.text || "") + '</div>').join("") || '<div class="muted">жалоб нет</div>';
+    root.innerHTML =
+      '<div class="card"><div class="card-title">🛡 Панель модератора</div>' +
+        '<div class="muted">Управление жалобами, мутами и банами</div>' +
+      '</div>' +
+      '<div class="card"><div class="card-title">🔎 Найти пользователя</div>' +
+        '<input id="mod-user-q" placeholder="ID или @username">' +
+        '<button class="primary" style="width:100%;margin-top:8px" onclick="modFindUser()">Найти</button>' +
+        '<div id="mod-user-res" style="margin-top:8px"></div>' +
+      '</div>' +
+      '<div class="card"><div class="card-title">🚨 Жалобы (' + (r.reports || []).length + ')</div>' + reports + '</div>' +
+      '<div class="card"><div class="card-title">🚫 Забаненные (' + (r.banned || []).length + ')</div>' + banned + '</div>' +
+      '<div class="card"><div class="card-title">🔇 Муты (' + (r.muted || []).length + ')</div>' + muted + '</div>' +
+      '<div class="card"><div class="card-title">🟢 Онлайн сегодня (' + (r.online || []).length + ')</div><div class="muted" style="word-break:break-word">' + online + '</div></div>';
+  } catch (e) {
+    root.innerHTML = '<div class="card err-txt">Ошибка: ' + esc(e.message) + '</div>';
+  }
+}
+async function modFindUser() {
+  const q = (document.getElementById("mod-user-q").value || "").trim();
+  const out = document.getElementById("mod-user-res");
+  out.innerHTML = "⏳…";
+  try {
+    const r = await api("/api/miniapp/mod/user", { query: q });
+    const u = r.user;
+    if (!u) { out.innerHTML = '<div class="err-txt">Не найден</div>'; return; }
+    out.innerHTML =
+      '<div class="list-item"><b>' + esc(u.name || ("ID " + u.uid)) + '</b> · <code>' + u.uid + '</code>' +
+      '<div class="muted">XP: ' + u.xp + ' · VIP: ' + (u.vip ? "да" : "нет") + ' · бан: ' + (u.banned ? "да" : "нет") + ' · мут: ' + (u.muted ? "да" : "нет") + '</div>' +
+      '<div class="row-btns">' +
+        '<button class="sm" onclick="modUserAction(' + u.uid + ',\'mute\',60)">Мут 60м</button>' +
+        '<button class="sm" onclick="modUserAction(' + u.uid + ',\'reset\',0)">Сброс лимитов</button>' +
+        '<button class="danger sm" onclick="modUserAction(' + u.uid + ',\'ban\',0)">Бан/Разбан</button>' +
+      '</div></div>';
+  } catch (e) { out.innerHTML = '<div class="err-txt">' + esc(e.message) + '</div>'; }
+}
+async function modUserAction(uid, action, value) {
+  try {
+    const r = await api("/api/miniapp/mod/user_action", { uid, action, value });
+    toast("✅ " + (r.message || "Готово"));
+    modFindUser();
+    loadMod();
+  } catch (e) { toast("Ошибка: " + e.message); }
 }
 
 /* ================= ADMIN ================= */
@@ -1253,8 +1530,10 @@ async function admTailLog() {
 function startMiniApp() {
   if (tg && tg.initData) {
     initData = tg.initData;
-    loadProfile();
-    switchTab("chat");
+    loadProfile().then(() => {
+      switchTab("chat");
+      loadChatHistory();
+    });
     return;
   }
   let tries = 0;
@@ -1263,8 +1542,10 @@ function startMiniApp() {
     if (tg && tg.initData) {
       clearInterval(timer);
       initData = tg.initData;
-      loadProfile();
-      switchTab("chat");
+      loadProfile().then(() => {
+        switchTab("chat");
+        loadChatHistory();
+      });
     } else if (tries > 30) {
       clearInterval(timer);
       const content = document.getElementById("content");
@@ -1305,6 +1586,15 @@ def setup_routes(app, bot, mm):
             return None
         return user
 
+    async def _auth_mod(request, body):
+        user = _get_auth_user(request, body, bot)
+        if not user or not user.get("id"):
+            return None
+        uid = int(user["id"])
+        if _is_moderator(mm, uid):
+            return user
+        return None
+
     def _err(msg, code=400):
         return web.json_response({"ok": False, "error": msg}, status=code)
 
@@ -1318,6 +1608,98 @@ def setup_routes(app, bot, mm):
             return _err("unauthorized", 401)
         uid = int(user["id"])
         return web.json_response({"ok": True, "profile": _build_profile(mm, uid, user)})
+
+    async def api_history(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _get_auth_user(request, body, bot)
+        if not user or not user.get("id"):
+            return _err("unauthorized", 401)
+        uid = int(user["id"])
+        topics = []
+        try:
+            topics = mm.get_topics(uid) or []
+        except Exception:
+            topics = []
+        active_tid = None
+        for t in topics:
+            if isinstance(t, dict) and t.get("active"):
+                active_tid = t.get("id")
+                break
+        if not active_tid and topics:
+            active_tid = topics[0].get("id")
+            try:
+                mm.set_active_topic(uid, active_tid)
+                for t in topics:
+                    t["active"] = (t.get("id") == active_tid)
+            except Exception:
+                pass
+        msgs = _normalize_topic_messages(mm, uid, active_tid)
+        return web.json_response({
+            "ok": True,
+            "active_topic": active_tid,
+            "topics": topics,
+            "messages": msgs,
+        })
+
+    async def api_global_chat(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _get_auth_user(request, body, bot)
+        if not user or not user.get("id"):
+            return _err("unauthorized", 401)
+        uid = int(user["id"])
+        action = str(body.get("action", "list"))
+        try:
+            msgs = mm.get_setting("global_chat_messages", []) or []
+            if not isinstance(msgs, list):
+                msgs = []
+        except Exception:
+            msgs = []
+
+        if action == "send":
+            text = str(body.get("text", "")).strip()
+            if not text:
+                return _err("Пустое сообщение")
+            if len(text) > 600:
+                text = text[:600]
+            try:
+                if mm.is_banned(uid):
+                    return _err("Ты забанен", 403)
+                if mm.is_muted(uid):
+                    return _err("Ты в муте", 403)
+            except Exception:
+                pass
+            data = {}
+            try:
+                data = mm.get_user_data(uid) or {}
+            except Exception:
+                pass
+            vip = False
+            try:
+                vip = bool(mm.is_premium(uid))
+            except Exception:
+                pass
+            first = (user or {}).get("first_name") or ""
+            last = (user or {}).get("last_name") or ""
+            name = (first + " " + last).strip() or data.get("name") or f"ID {uid}"
+            username = (user or {}).get("username") or (data.get("username") or "").lstrip("@")
+            entry = {
+                "id": str(int(time.time() * 1000)) + "_" + str(uid),
+                "uid": uid,
+                "name": name,
+                "username": username,
+                "badges": _role_badges(mm, uid, vip=vip),
+                "text": text,
+                "ts": time.time(),
+            }
+            msgs.append(entry)
+            msgs = msgs[-120:]
+            try:
+                mm.set_setting("global_chat_messages", msgs)
+            except Exception:
+                pass
+            return web.json_response({"ok": True, "messages": msgs[-80:]})
+
+        return web.json_response({"ok": True, "messages": msgs[-80:]})
 
     async def api_settings(request):
         body = await request.json() if request.can_read_body else {}
@@ -1391,6 +1773,27 @@ def setup_routes(app, bot, mm):
         except Exception as e:
             return _err(str(e), 500)
         return web.json_response({"ok": True, "bonus": int(bonus if bonus is not None else -1)})
+
+    async def api_promo(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _get_auth_user(request, body, bot)
+        if not user or not user.get("id"):
+            return _err("unauthorized", 401)
+        uid = int(user["id"])
+        code = str(body.get("code", "")).strip().upper()
+        if not code:
+            return _err("Введи промокод")
+        try:
+            result, msg = mm.use_promo(uid, code)
+        except Exception as e:
+            return _err(str(e), 500)
+        if not result:
+            return _err(msg or "Промокод не подошёл")
+        try:
+            mm.admin_log(f"Промокод {code} активирован {uid}")
+        except Exception:
+            pass
+        return web.json_response({"ok": True, "message": msg or "Промокод активирован"})
 
     async def api_my_images(request):
         body = await request.json() if request.can_read_body else {}
@@ -1701,26 +2104,89 @@ def setup_routes(app, bot, mm):
             pass
         return resp
 
-    async def api_promo(request):
+    # ========== MODERATOR API ==========
+    async def api_mod_moderation(request):
         body = await request.json() if request.can_read_body else {}
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return _err("unauthorized", 401)
-        uid = int(user["id"])
-        code = str(body.get("code", "")).strip().upper()
-        if not code:
-            return _err("Введи промокод")
+        if not await _auth_mod(request, body):
+            return _err("forbidden", 403)
+        today = time.strftime("%Y-%m-%d")
+        banned, muted, online, reports = [], [], [], []
+        for uid_k, d in mm.memory.items():
+            try:
+                if d.get("banned"):
+                    banned.append({"uid": uid_k, "reason": d.get("ban_reason", "")})
+                if mm.is_muted(uid_k):
+                    muted.append({"uid": uid_k, "until": d.get("muted_until", "")})
+                if d.get("last_request_date") == today:
+                    online.append(uid_k)
+            except Exception:
+                pass
         try:
-            result, msg = mm.use_promo(uid, code)
+            reports = mm.get_reports(20) or []
+        except Exception:
+            reports = []
+        return web.json_response({"ok": True, "banned": banned[:50], "muted": muted[:50], "online": online[:60], "reports": reports[:20]})
+
+    async def api_mod_user(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_mod(request, body):
+            return _err("forbidden", 403)
+        q = str(body.get("query", "")).strip()
+        uid = None
+        if q.isdigit():
+            uid = int(q)
+        else:
+            ql = q.lstrip("@").lower()
+            for k, v in mm.memory.items():
+                if (v.get("username") or "").lstrip("@").lower() == ql:
+                    uid = k
+                    break
+        if not uid or uid not in mm.memory:
+            return web.json_response({"ok": True, "user": None})
+        u = mm.memory[uid]
+        data = {
+            "uid": uid,
+            "name": u.get("name") or u.get("username") or f"ID {uid}",
+            "xp": u.get("xp", 0),
+            "vip": bool(mm.is_premium(uid)),
+            "banned": bool(u.get("banned")),
+            "muted": bool(mm.is_muted(uid)),
+            "topics": 0,
+            "referrals": int(u.get("referrals", 0) or 0),
+        }
+        return web.json_response({"ok": True, "user": data})
+
+    async def api_mod_user_action(request):
+        body = await request.json() if request.can_read_body else {}
+        if not await _auth_mod(request, body):
+            return _err("forbidden", 403)
+        uid = int(body.get("uid", 0) or 0)
+        action = str(body.get("action", ""))
+        value = body.get("value", 0)
+        msg_out = ""
+        try:
+            if action == "mute":
+                mm.mute_user(uid, int(value or 60))
+                msg_out = f"Мут {value or 60} мин"
+            elif action == "reset":
+                mm.reset_limits(uid)
+                msg_out = "Лимиты сброшены"
+            elif action == "ban":
+                if mm.is_banned(uid):
+                    mm.unban_user(uid)
+                    msg_out = "Разбанен"
+                else:
+                    mm.ban_user(uid, "по решению модератора")
+                    msg_out = "Забанен"
+            else:
+                return _err("unknown action")
+            try:
+                mm.admin_log(f"Mod: {action} {uid}")
+            except Exception:
+                pass
         except Exception as e:
             return _err(str(e), 500)
-        if not result:
-            return _err(msg or "Промокод не подошёл")
-        try:
-            mm.admin_log(f"Промокод {code} активирован {uid}")
-        except Exception:
-            pass
-        return web.json_response({"ok": True, "message": msg or "Промокод активирован"})
+        return web.json_response({"ok": True, "message": msg_out})
 
     # ========== ADMIN ==========
     async def api_admin_overview(request):
@@ -2309,11 +2775,16 @@ def setup_routes(app, bot, mm):
     app.router.add_get("/app", page_app)
     app.router.add_post("/api/miniapp/profile", api_profile)
     app.router.add_get("/api/miniapp/profile", api_profile)
+    app.router.add_post("/api/miniapp/history", api_history)
+    app.router.add_get("/api/miniapp/history", api_history)
+    app.router.add_post("/api/miniapp/global_chat", api_global_chat)
+    app.router.add_get("/api/miniapp/global_chat", api_global_chat)
     app.router.add_post("/api/miniapp/settings", api_settings)
     app.router.add_post("/api/miniapp/toggle_voice", api_toggle_voice)
     app.router.add_post("/api/miniapp/toggle_vipmode", api_toggle_vipmode)
     app.router.add_post("/api/miniapp/clear_topic", api_clear_topic)
     app.router.add_post("/api/miniapp/spin", api_spin)
+    app.router.add_post("/api/miniapp/promo", api_promo)
     app.router.add_post("/api/miniapp/my_images", api_my_images)
     app.router.add_post("/api/miniapp/topics", api_topics)
     app.router.add_post("/api/miniapp/topic_switch", api_topic_switch)
@@ -2322,7 +2793,11 @@ def setup_routes(app, bot, mm):
     app.router.add_post("/api/miniapp/generate_image", api_generate_image)
     app.router.add_post("/api/miniapp/edit_photo", api_edit_photo)
     app.router.add_post("/api/miniapp/chat_stream", api_chat_stream)
-    app.router.add_post("/api/miniapp/promo", api_promo)
+
+    # moderator
+    app.router.add_post("/api/miniapp/mod/moderation", api_mod_moderation)
+    app.router.add_post("/api/miniapp/mod/user", api_mod_user)
+    app.router.add_post("/api/miniapp/mod/user_action", api_mod_user_action)
 
     # admin
     app.router.add_post("/api/miniapp/admin/overview", api_admin_overview)
@@ -2359,7 +2834,7 @@ def setup_routes(app, bot, mm):
     app.router.add_post("/api/miniapp/admin/action_log", api_admin_action_log)
     app.router.add_post("/api/miniapp/admin/logs", api_admin_logs)
 
-    logger.info("✅ Full Mini App routes registered (user + admin)")
+    logger.info("✅ Full Mini App routes registered (user + global chat + mod + admin)")
 
 
 def register_miniapp(dp, bot, mm):
@@ -2371,7 +2846,7 @@ def register_miniapp(dp, bot, mm):
         ])
         await message.answer(
             "📱 <b>Добрый Дон · Mini App</b>" + NL +
-            "<blockquote>Чат, картинки, фото-редактор, профиль, темы, настройки и полная админка в одном окне.</blockquote>",
+            "<blockquote>Чат с историей, глобальный чат, картинки, фото-редактор, профиль с промокодами, темы и панели управления — всё в одном окне.</blockquote>",
             reply_markup=kb,
             parse_mode="HTML"
         )
