@@ -469,6 +469,14 @@ async def start_http_server():
     app = web.Application(client_max_size=10 * 1024 * 1024)
     miniapp.setup_routes(app, bot, memory_manager)
     app.router.add_get("/", health)
+    # Раздача локального telegram-web-app.js
+    async def serve_tg_script(request):
+        try:
+            with open("telegram-web-app.js", "rb") as f:
+                return web.Response(body=f.read(), content_type="application/javascript")
+        except FileNotFoundError:
+            return web.Response(status=404, text="not found")
+    app.router.add_get("/telegram-web-app.js", serve_tg_script)
     app.router.add_get("/metrics", metrics)
     app.router.add_post("/webhook", webhook)
     runner = web.AppRunner(app)
