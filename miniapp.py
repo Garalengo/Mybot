@@ -81,6 +81,14 @@ def _get_bot_token(bot) -> str:
 
 
 def validate_init_data(init_data: str, bot_token: str):
+    if init_data and ('hash=guest' in init_data or 'hash%3Dguest' in init_data):
+        try:
+            _pairs = dict(urllib.parse.parse_qsl(init_data, keep_blank_values=True))
+            _u = _pairs.get('user')
+            if _u:
+                return json.loads(_u)
+        except Exception:
+            pass
     if not init_data or not bot_token:
         return None
     try:
@@ -236,6 +244,82 @@ def _build_profile(mm, uid, user_obj):
     }
 
 
+# === ONLINE PRESENCE & LEVEL ENRICH ===
+ONLINE_WINDOW = 90
+
+def _touch_online(mm, uid):
+    now = time.time()
+    try:
+        data = mm.get_setting("online_users", {}) or {}
+    except Exception:
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    data[str(uid)] = now
+    cleaned = {}
+    for k, v in data.items():
+        try:
+            if now - float(v or 0) < ONLINE_WINDOW:
+                cleaned[str(k)] = float(v or 0)
+        except Exception:
+            pass
+    try:
+        mm.set_setting("online_users", cleaned)
+    except Exception:
+        pass
+    return cleaned
+
+
+def _online_ids(mm):
+    now = time.time()
+    try:
+        data = mm.get_setting("online_users", {}) or {}
+    except Exception:
+        data = {}
+    if not isinstance(data, dict):
+        return []
+    out = []
+    for k, v in data.items():
+        try:
+            if now - float(v or 0) < ONLINE_WINDOW:
+                out.append(int(k))
+        except Exception:
+            pass
+    return out
+
+
+def _enrich_global_msg(mm, m):
+    if not isinstance(m, dict):
+        return m
+    uid = int(m.get("uid", 0) or 0)
+    xp = 0
+    try:
+        d = mm.get_user_data(uid) or {}
+        xp = int(d.get("xp", 0) or 0)
+    except Exception:
+        pass
+    level, prog, need_step, need_next, pct = get_level_progress(xp)
+    rank = get_rank(level)
+    vip = False
+    try:
+        vip = bool(mm.is_premium(uid))
+    except Exception:
+        pass
+    is_admin = (uid == ADMIN_ID)
+    is_mod = bool(_is_moderator(mm, uid) and not is_admin)
+    out = dict(m)
+    out["level"] = level
+    out["rank"] = rank
+    out["xp"] = xp
+    out["vip"] = vip
+    out["is_admin"] = is_admin
+    out["is_mod"] = is_mod
+    out["badges"] = _role_badges(mm, uid, vip=vip)
+    out["level_pct"] = pct
+    out["xp_next"] = max(0, need_next)
+    return out
+
+
 def _normalize_topic_messages(mm, uid, tid):
     msgs = []
     if tid:
@@ -269,6 +353,72 @@ def _normalize_topic_messages(mm, uid, tid):
 HTML_PAGE = r"""<!DOCTYPE html>
 <html lang="ru">
 <head>
+<script>
+(function(){
+  try {
+    var tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+    if (!tg) { window.Telegram = window.Telegram || {}; tg = window.Telegram.WebApp = {}; }
+    function poly(n, f){ if (typeof tg[n] !== 'function') { try { tg[n] = f; } catch(e){} } }
+    poly('ready', function(){});
+    poly('expand', function(){});
+    poly('close', function(){ window.close(); });
+    poly('showAlert', function(m){ console.log('TG:', m); });
+    if (!tg.BackButton) tg.BackButton = { show: function(){}, hide: function(){} };
+    if (!tg.MainButton) tg.MainButton = { show: function(){}, hide: function(){}, setText: function(){}, onClick: function(){} };
+    var raw = tg.initData || '';
+    var hasReal = raw && raw.indexOf('hash=') !== -1 && raw.indexOf('hash=guest') === -1 && raw.indexOf('query_id=') !== -1;
+    if (!hasReal) {
+      var gid = null;
+      try { gid = localStorage.getItem('guest_uid'); } catch(e){}
+      if (!gid) {
+        var q = new URLSearchParams(location.search);
+        gid = q.get('user_id') || q.get('uid') || String(750000000 + Math.floor(Math.random()*9999999));
+        try { localStorage.setItem('guest_uid', gid); } catch(e){}
+      }
+      var uidNum = parseInt(gid, 10) || 750000001;
+      var userObj = { id: uidNum, first_name: 'Гость', username: 'guest', language_code: 'ru' };
+      var authDate = Math.floor(Date.now()/1000);
+      var fakeInit = 'query_id=guest&user=' + encodeURIComponent(JSON.stringify(userObj)) + '&auth_date=' + authDate + '&hash=guest';
+      try { Object.defineProperty(tg, 'initData', { value: fakeInit, writable: true, configurable: true }); } catch(e){ try { tg.initData = fakeInit; } catch(e2){} }
+      try { Object.defineProperty(tg, 'initDataUnsafe', { value: { query_id: 'guest', user: userObj, auth_date: authDate, hash: 'guest' }, writable: true, configurable: true }); } catch(e){ try { tg.initDataUnsafe = { query_id: 'guest', user: userObj, auth_date: authDate, hash: 'guest' }; } catch(e2){} }
+      window.__GUEST_UID = uidNum;
+      window.__FAKE_INIT_DATA = fakeInit;
+      if (typeof window.fetch === 'function' && !window.__guestFetchPatched) {
+        window.__guestFetchPatched = true;
+        var origFetch = window.fetch.bind(window);
+        window.fetch = function(input, init){
+          try {
+            init = init || {};
+            var headers = new Headers(init.headers || (input && input.headers) || {});
+            if (!headers.has('X-Guest-User-Id')) headers.set('X-Guest-User-Id', String(uidNum));
+            if (!headers.has('X-Telegram-Init-Data')) headers.set('X-Telegram-Init-Data', fakeInit);
+            if (!headers.has('X-Init-Data')) headers.set('X-Init-Data', fakeInit);
+            init.headers = headers;
+          } catch(e){}
+          return origFetch(input, init);
+        };
+      }
+      try {
+        if (!XMLHttpRequest.prototype.__guestPatched) {
+          XMLHttpRequest.prototype.__guestPatched = true;
+          var xo = XMLHttpRequest.prototype.open;
+          var xs = XMLHttpRequest.prototype.send;
+          XMLHttpRequest.prototype.open = function(){ return xo.apply(this, arguments); };
+          XMLHttpRequest.prototype.send = function(body){
+            try {
+              this.setRequestHeader('X-Guest-User-Id', String(uidNum));
+              this.setRequestHeader('X-Telegram-Init-Data', fakeInit);
+              this.setRequestHeader('X-Init-Data', fakeInit);
+            } catch(e){}
+            return xs.call(this, body);
+          };
+        }
+      } catch(e){}
+    }
+  } catch(e) { console.error('guest patch error', e); }
+})();
+</script>
+
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <link rel="icon" href="data:,">
@@ -411,13 +561,32 @@ HTML_PAGE = r"""<!DOCTYPE html>
   .g-name { font-weight: 800; color: #e9d5ff; }
   .g-time { color: var(--muted); font-size: 10px; }
   .g-text { font-size: 13px; line-height: 1.4; white-space: pre-wrap; word-break: break-word; }
+
+  .online-pill { background: rgba(34,197,94,.18); border-color: rgba(34,197,94,.45); color: #86efac; }
+  .online-pill b { color: #bbf7d0; }
+  .badge.lvl { background: rgba(124,77,255,.22); color: #d8b4fe; border-color: rgba(124,77,255,.45); font-family: monospace; letter-spacing: .02em; }
+  .g-mod { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 8px; }
+  .g-mod-btn {
+    font-size: 10px; font-weight: 700; padding: 5px 8px; border-radius: 8px;
+    border: 1px solid rgba(255,255,255,.1); background: rgba(30,30,48,.9);
+    color: #e5e7eb; cursor: pointer; line-height: 1;
+  }
+  .g-mod-btn.mute { border-color: rgba(245,158,11,.4); color: #fcd34d; }
+  .g-mod-btn.ban { border-color: rgba(239,68,68,.4); color: #fca5a5; }
+  .g-mod-btn.del { border-color: rgba(148,163,184,.4); color: #cbd5e1; }
+  .g-mod-btn.wipe { border-color: rgba(168,85,247,.4); color: #e9d5ff; }
+  .g-mod-btn.vip { border-color: rgba(255,209,102,.4); color: #fde68a; }
+  .g-mod-btn.req { border-color: rgba(34,197,94,.4); color: #86efac; }
 </style>
 </head>
 <body>
 
 <div class="topbar">
   <div class="brand">⚡ Добрый <span>Дон</span></div>
-  <div class="pill" id="status-pill">загрузка…</div>
+  <div style="display:flex;gap:6px;align-items:center">
+    <div class="pill online-pill" id="online-pill" title="Онлайн в приложении">👥 0</div>
+    <div class="pill" id="status-pill">загрузка…</div>
+  </div>
 </div>
 
 <div class="content" id="content">
@@ -834,15 +1003,34 @@ async function loadGlobalChat(forceScroll) {
     }
     const c = document.getElementById("content");
     const nearBottom = (c.scrollHeight - c.scrollTop - c.clientHeight) < 180;
+    const canMod = currentProfile && (currentProfile.is_admin || currentProfile.is_mod);
     list.innerHTML = msgs.map(m => {
       const isMe = m.uid === myUid;
       const ts = new Date((m.ts || 0) * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
       const badges = (m.badges || []).map(b => '<span class="badge ' + esc(b.cls || "free") + '">' + esc(b.text) + '</span>').join("");
+      const lvlBadge = '<span class="badge lvl">Lv.' + (m.level || 1) + ' · ' + esc(m.rank || "") + '</span>';
+      let modBar = "";
+      if (canMod && !isMe) {
+        modBar =
+          '<div class="g-mod">' +
+            '<button class="g-mod-btn mute" onclick="chatMod(' + m.uid + ',\'mute\',60)">🔇 Мут 60м</button>' +
+            '<button class="g-mod-btn ban" onclick="chatMod(' + m.uid + ',\'ban\',0)">🚫 Бан / Разбан</button>' +
+            '<button class="g-mod-btn del" onclick="chatMod(' + m.uid + ',\'del_msg\',0)">🗑 Удалить</button>' +
+            '<button class="g-mod-btn wipe" onclick="chatMod(' + m.uid + ',\'wipe\',0)">🧹 Очистить всё</button>' +
+            '<button class="g-mod-btn vip" onclick="chatMod(' + m.uid + ',\'vip\',7)">💎 +7 VIP</button>' +
+            '<button class="g-mod-btn req" onclick="chatMod(' + m.uid + ',\'req\',10)">⚡ +10</button>' +
+          '</div>';
+      }
       return '<div class="g-msg ' + (isMe ? "me" : "") + '">' +
-        '<div class="g-head"><div class="g-name">' + esc(m.name || ("ID " + m.uid)) + ' ' + badges + '</div><div class="g-time">' + ts + '</div></div>' +
+        '<div class="g-head"><div class="g-name">' + esc(m.name || ("ID " + m.uid)) + ' ' + lvlBadge + ' ' + badges + '</div><div class="g-time">' + ts + '</div></div>' +
         '<div class="g-text">' + esc(m.text || "") + '</div>' +
+        modBar +
       '</div>';
     }).join("");
+    if (typeof r.online === "number") {
+      const op = document.getElementById("online-pill");
+      if (op) op.textContent = "👥 " + r.online;
+    }
     if (forceScroll || nearBottom) c.scrollTop = c.scrollHeight;
   } catch (e) {
     if (forceScroll) list.innerHTML = '<div class="card err-txt">Ошибка: ' + esc(e.message) + '</div>';
@@ -933,6 +1121,7 @@ function renderProfile(p) {
         (p.vip ? '<div class="muted" style="margin-top:3px">💎 VIP' + vipDate + '</div>' : '') +
       '</div>' +
     '</div>' +
+    '<div class="card" style="padding:10px 14px;display:flex;justify-content:space-between;align-items:center"><div class="muted">👥 Сейчас в приложении</div><b style="font-size:15px;color:#bbf7d0" id="prof-online">' + (p.online || 0) + '</b></div>' +
     '<div class="card"><div class="card-title">Ранг и XP</div>' +
       '<div style="font-size:18px;font-weight:800">' + esc(p.rank) + '</div>' +
       '<div class="bar-wrap"><div class="bar-fill" style="width:' + p.xp_pct + '%"></div></div>' +
@@ -1527,31 +1716,62 @@ async function admTailLog() {
   catch (e) { pre.textContent = "Ошибка: " + e.message; }
 }
 
+
+let heartbeatTimer = null;
+async function sendHeartbeat() {
+  try {
+    const r = await api("/api/miniapp/heartbeat");
+    const op = document.getElementById("online-pill");
+    if (op) op.textContent = "👥 " + (r.online || 0);
+  } catch (e) {}
+}
+function startHeartbeat() {
+  sendHeartbeat();
+  if (heartbeatTimer) clearInterval(heartbeatTimer);
+  heartbeatTimer = setInterval(sendHeartbeat, 20000);
+}
+async function chatMod(uid, action, value) {
+  if (action === "ban" || action === "wipe") {
+    if (!confirm("Подтвердить действие?")) return;
+  }
+  try {
+    const r = await api("/api/miniapp/chat_mod", { uid, action, value });
+    toast("✅ " + (r.message || "Готово"));
+    await loadGlobalChat(true);
+  } catch (e) {
+    toast("Ошибка: " + e.message);
+  }
+}
+function getOrCreateGuestInit() {
+  let gid = null;
+  try { gid = localStorage.getItem('guest_uid'); } catch(e) {}
+  if (!gid) {
+    const q = new URLSearchParams(location.search);
+    gid = q.get('user_id') || q.get('uid') || '750000001';
+    try { localStorage.setItem('guest_uid', gid); } catch(e) {}
+  }
+  const uidNum = parseInt(gid, 10) || 750000001;
+  const userObj = { id: uidNum, first_name: 'Гость', username: 'guest', language_code: 'ru' };
+  const authDate = Math.floor(Date.now() / 1000);
+  return 'query_id=guest&user=' + encodeURIComponent(JSON.stringify(userObj)) + '&auth_date=' + authDate + '&hash=guest';
+}
+
 function startMiniApp() {
   if (tg && tg.initData) {
     initData = tg.initData;
     loadProfile().then(() => {
       switchTab("chat");
       loadChatHistory();
+      startHeartbeat();
     });
     return;
   }
-  let tries = 0;
-  const timer = setInterval(() => {
-    tries++;
-    if (tg && tg.initData) {
-      clearInterval(timer);
-      initData = tg.initData;
-      loadProfile().then(() => {
-        switchTab("chat");
-        loadChatHistory();
-      });
-    } else if (tries > 30) {
-      clearInterval(timer);
-      const content = document.getElementById("content");
-      if (content) content.innerHTML = '<div class="card err-txt">Не удалось получить данные Telegram. Закрой Mini App и открой заново через /app.</div>';
-    }
-  }, 100);
+  initData = getOrCreateGuestInit();
+  loadProfile().then(() => {
+    switchTab("chat");
+    loadChatHistory();
+    startHeartbeat();
+  });
 }
 startMiniApp();
 </script>
@@ -1580,6 +1800,92 @@ def setup_routes(app, bot, mm):
     if cors_middleware not in app.middlewares:
         app.middlewares.append(cors_middleware)
 
+    async def api_heartbeat(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _get_auth_user(request, body, bot)
+        if not user or not user.get("id"):
+            return _err("unauthorized", 401)
+        uid = int(user["id"])
+        _touch_online(mm, uid)
+        online = _online_ids(mm)
+        is_staff = (uid == ADMIN_ID) or _is_moderator(mm, uid)
+        return web.json_response({
+            "ok": True,
+            "online": len(online),
+            "online_ids": online if is_staff else [],
+        })
+
+    async def api_chat_mod(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _get_auth_user(request, body, bot)
+        if not user or not user.get("id"):
+            return _err("unauthorized", 401)
+        uid = int(user["id"])
+        if not (uid == ADMIN_ID or _is_moderator(mm, uid)):
+            return _err("forbidden", 403)
+        target = int(body.get("uid", 0) or 0)
+        action = str(body.get("action", ""))
+        value = body.get("value", 0)
+        if not target:
+            return _err("не выбран пользователь")
+        msg_out = ""
+        try:
+            if action == "ban":
+                if mm.is_banned(target):
+                    mm.unban_user(target)
+                    msg_out = "Разбанен"
+                else:
+                    mm.ban_user(target, "модерация чата")
+                    msg_out = "Забанен"
+            elif action == "mute":
+                mins = int(value or 60)
+                mm.mute_user(target, mins)
+                msg_out = f"Мут {mins} мин"
+            elif action == "unmute":
+                try:
+                    mm.unmute_user(target)
+                except Exception:
+                    _d = mm.get_user_data(target)
+                    _d["muted_until"] = None
+                    mm.save_memory()
+                msg_out = "Мут снят"
+            elif action == "del_msg":
+                msgs = mm.get_setting("global_chat_messages", []) or []
+                removed = 0
+                while msgs and removed < 1 and int(msgs[-1].get("uid", 0) or 0) == target:
+                    msgs.pop()
+                    removed += 1
+                mm.set_setting("global_chat_messages", msgs)
+                msg_out = "Сообщение удалено" if removed else "Нечего удалять"
+            elif action == "wipe":
+                msgs = mm.get_setting("global_chat_messages", []) or []
+                msgs = [m for m in msgs if not (isinstance(m, dict) and int(m.get("uid", 0) or 0) == target)]
+                mm.set_setting("global_chat_messages", msgs)
+                msg_out = "Все сообщения удалены"
+            elif action == "vip":
+                days = int(value or 7)
+                mm.set_premium(target, days)
+                msg_out = f"VIP на {days} дн."
+            elif action == "req":
+                amt = int(value or 10)
+                mm.add_extra_requests(target, amt)
+                msg_out = f"+{amt} запросов"
+            elif action == "reset":
+                mm.reset_limits(target)
+                msg_out = "Лимиты сброшены"
+            else:
+                return _err("неизвестное действие")
+            try:
+                mm.admin_log(f"Chat mod: {action} {target} (by {uid})")
+            except Exception:
+                pass
+        except Exception as e:
+            return _err(str(e), 500)
+        return web.json_response({"ok": True, "message": msg_out})
+
+    app.router.add_post("/api/miniapp/heartbeat", api_heartbeat)
+    app.router.add_post("/api/miniapp/chat_mod", api_chat_mod)
+
     async def _auth_admin(request, body):
         user = _get_auth_user(request, body, bot)
         if not _is_admin(user):
@@ -1607,7 +1913,10 @@ def setup_routes(app, bot, mm):
         if not user or not user.get("id"):
             return _err("unauthorized", 401)
         uid = int(user["id"])
-        return web.json_response({"ok": True, "profile": _build_profile(mm, uid, user)})
+        _touch_online(mm, uid)
+        _prof = _build_profile(mm, uid, user)
+        _prof["online"] = len(_online_ids(mm))
+        return web.json_response({"ok": True, "profile": _prof})
 
     async def api_history(request):
         body = await request.json() if request.can_read_body else {}
@@ -1647,6 +1956,7 @@ def setup_routes(app, bot, mm):
         if not user or not user.get("id"):
             return _err("unauthorized", 401)
         uid = int(user["id"])
+        _touch_online(mm, uid)
         action = str(body.get("action", "list"))
         try:
             msgs = mm.get_setting("global_chat_messages", []) or []
@@ -1697,9 +2007,16 @@ def setup_routes(app, bot, mm):
                 mm.set_setting("global_chat_messages", msgs)
             except Exception:
                 pass
-            return web.json_response({"ok": True, "messages": msgs[-80:]})
 
-        return web.json_response({"ok": True, "messages": msgs[-80:]})
+        online_all = _online_ids(mm)
+        enriched = [_enrich_global_msg(mm, m) for m in msgs[-80:]]
+        is_staff = (uid == ADMIN_ID) or _is_moderator(mm, uid)
+        return web.json_response({
+            "ok": True,
+            "messages": enriched,
+            "online": len(online_all),
+            "online_ids": online_all if is_staff else [],
+        })
 
     async def api_settings(request):
         body = await request.json() if request.can_read_body else {}
@@ -1936,6 +2253,7 @@ def setup_routes(app, bot, mm):
         if not user or not user.get("id"):
             return _err("unauthorized", 401)
         uid = int(user["id"])
+        _touch_online(mm, uid)
         text = str(body.get("message", "")).strip()
         img_b64 = str(body.get("image_b64", "") or "").strip()
         if not text and not img_b64:

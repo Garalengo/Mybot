@@ -16,7 +16,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import (
     InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery, FSInputFile,
-    ReplyKeyboardMarkup, KeyboardButton, ReactionTypeEmoji, BufferedInputFile, WebAppInfo
+    ReplyKeyboardMarkup, KeyboardButton, ReactionTypeEmoji, BufferedInputFile, WebAppInfo, MenuButtonWebApp
 )
 from openai import AsyncOpenAI
 
@@ -1310,7 +1310,8 @@ def _miniapp_kb(for_channel: bool = False):
             [InlineKeyboardButton(text="🚀 Открыть Mini App", url=url)]
         ])
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🚀 Открыть Mini App", web_app=WebAppInfo(url=url))]
+        [InlineKeyboardButton(text="🚀 Открыть Mini App", web_app=WebAppInfo(url=url))],
+        [InlineKeyboardButton(text="🌐 Открыть в браузере", url=url)]
     ])
 
 def _resolve_channel_id():
@@ -1418,7 +1419,11 @@ async def main():
                     memory_manager.set_setting("model_override", "")
     except Exception:
         pass
-    await bot.delete_webhook(drop_pending_updates=True)
+        try:
+        await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="🚀 Mini App", web_app=WebAppInfo(url=_get_miniapp_url())))
+    except Exception as _mbe:
+        logger.warning(f"menu button: {_mbe}")
+await bot.delete_webhook(drop_pending_updates=True)
     use_webhook = (os.environ.get("USE_WEBHOOK", "").lower() in ("1", "true", "yes"))
     register_vip_ext(dp, bot, memory_manager)
     asyncio.create_task(start_http_server())
