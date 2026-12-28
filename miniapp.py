@@ -27,7 +27,6 @@ RANKS = [
     (15, "Легенда Доброго 🔥"),
 ]
 
-
 def get_public_url() -> str:
     base = (
         os.getenv("RENDER_EXTERNAL_URL")
@@ -40,10 +39,8 @@ def get_public_url() -> str:
         base = "https://" + base[len("http://"):]
     return base
 
-
 def get_miniapp_url() -> str:
     return get_public_url() + "/app"
-
 
 def get_rank(level: int) -> str:
     rank = RANKS[0][1]
@@ -51,7 +48,6 @@ def get_rank(level: int) -> str:
         if level >= lvl:
             rank = name
     return rank
-
 
 def get_level_progress(xp: int):
     level = 1
@@ -66,7 +62,6 @@ def get_level_progress(xp: int):
     pct = min(100, max(0, pct))
     return level, progress, need_step, need_next, pct
 
-
 def _get_bot_token(bot) -> str:
     tok = getattr(bot, "token", None)
     if tok is not None:
@@ -78,7 +73,6 @@ def _get_bot_token(bot) -> str:
         if tok and "***" not in str(tok):
             return str(tok)
     return os.getenv("TELEGRAM_BOT_TOKEN", "")
-
 
 def validate_init_data(init_data: str, bot_token: str):
     if init_data and ('hash=guest' in init_data or 'hash%3Dguest' in init_data):
@@ -115,7 +109,6 @@ def validate_init_data(init_data: str, bot_token: str):
         logger.warning(f"validate_init_data err: {e}")
         return None
 
-
 def _extract_init_data(request, body=None):
     hdr = request.headers.get("X-Telegram-Init-Data") or request.headers.get("X-Init-Data")
     if hdr:
@@ -124,16 +117,13 @@ def _extract_init_data(request, body=None):
         return str(body.get("init_data"))
     return request.query.get("init_data", "")
 
-
 def _get_auth_user(request, body, bot):
     token = _get_bot_token(bot)
     init_data = _extract_init_data(request, body)
     return validate_init_data(init_data, token)
 
-
 def _is_admin(user):
     return bool(user) and int(user.get("id", 0) or 0) == ADMIN_ID
-
 
 def _is_moderator(mm, uid):
     if uid == ADMIN_ID:
@@ -152,7 +142,6 @@ def _is_moderator(mm, uid):
         pass
     return False
 
-
 def _role_badges(mm, uid, vip=False):
     badges = []
     if uid == ADMIN_ID:
@@ -164,7 +153,6 @@ def _role_badges(mm, uid, vip=False):
     if not badges:
         badges.append({"text": "🎫 Участник", "cls": "free"})
     return badges
-
 
 def _build_profile(mm, uid, user_obj):
     data = {}
@@ -243,7 +231,6 @@ def _build_profile(mm, uid, user_obj):
         "badges": badges,
     }
 
-
 # === ONLINE PRESENCE & LEVEL ENRICH ===
 ONLINE_WINDOW = 90
 
@@ -269,7 +256,6 @@ def _touch_online(mm, uid):
         pass
     return cleaned
 
-
 def _online_ids(mm):
     now = time.time()
     try:
@@ -286,7 +272,6 @@ def _online_ids(mm):
         except Exception:
             pass
     return out
-
 
 def _enrich_global_msg(mm, m):
     if not isinstance(m, dict):
@@ -319,7 +304,6 @@ def _enrich_global_msg(mm, m):
     out["xp_next"] = max(0, need_next)
     return out
 
-
 def _normalize_topic_messages(mm, uid, tid):
     msgs = []
     if tid:
@@ -348,7 +332,6 @@ def _normalize_topic_messages(mm, uid, tid):
             continue
         out.append({"role": "user" if role == "user" else "bot", "content": str(content)})
     return out
-
 
 HTML_PAGE = r"""<!DOCTYPE html>
 <html lang="ru">
@@ -1716,7 +1699,6 @@ async function admTailLog() {
   catch (e) { pre.textContent = "Ошибка: " + e.message; }
 }
 
-
 let heartbeatTimer = null;
 async function sendHeartbeat() {
   try {
@@ -1778,7 +1760,6 @@ startMiniApp();
 </body>
 </html>
 """
-
 
 def setup_routes(app, bot, mm):
     from aiohttp import web
@@ -3153,7 +3134,6 @@ def setup_routes(app, bot, mm):
     app.router.add_post("/api/miniapp/admin/logs", api_admin_logs)
 
     logger.info("✅ Full Mini App routes registered (user + global chat + mod + admin)")
-
 
 def register_miniapp(dp, bot, mm):
     @dp.message(Command("app"), StateFilter("*"))

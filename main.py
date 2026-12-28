@@ -104,7 +104,6 @@ async def get_context_for_query(query, *args, **kwargs):
         return _WC_CACHE['text']
     return _WC_CACHE['text'] or ''
 
-
 bot = Bot(token=config.TELEGRAM_BOT_TOKEN)
 dp = Dispatcher(storage=MemoryStorage())
 memory_manager = MemoryManager()
@@ -129,18 +128,15 @@ RANKS = [
     (15, "Легенда Доброго 🔥"),
 ]
 
-
 class AdminStates(StatesGroup):
     waiting_for_broadcast = State()
     waiting_for_premium = State()
     waiting_for_requests = State()
     waiting_for_userinfo = State()
 
-
 class AdminTopicStates(StatesGroup):
     waiting_user = State()
     waiting_reply = State()
-
 
 def get_rank(level: int) -> str:
     rank = RANKS[0][1]
@@ -148,7 +144,6 @@ def get_rank(level: int) -> str:
         if level >= lvl:
             rank = name
     return rank
-
 
 def get_level_progress(xp: int):
     level = 1
@@ -198,7 +193,6 @@ def safe_format(text: str) -> str:
     if in_q:
         out.append('</blockquote>')
     return re.sub(r'\n{3,}', '\n\n', '\n'.join(out))
-
 
 def get_toxic_prompt(user_id: int) -> str:
     from datetime import datetime as _dt
@@ -256,7 +250,6 @@ def create_main_menu_keyboard() -> ReplyKeyboardMarkup:
     except Exception:
         pass
     return ReplyKeyboardMarkup(keyboard=keyboard, resize_keyboard=True)
-
 
 def build_stats_text() -> str:
     NL = chr(10)
@@ -429,9 +422,6 @@ def build_stats_text() -> str:
         f"🤖 Модель: <code>{config.OPENAI_MODEL}</code>",
     ])
 
-
-
-
 async def start_http_server():
     """HTTP сервер: / (health) + /webhook (Telegram) + /metrics (Prometheus)."""
     from aiohttp import web
@@ -481,7 +471,6 @@ async def start_http_server():
     await site.start()
     logger.info(f"HTTP server started on port {port}")
 
-
 async def grant_premium(target_id: int, days: int, notify_broadcast=False):
     memory_manager.set_premium(target_id, days)
     try:
@@ -515,7 +504,6 @@ async def grant_premium(target_id: int, days: int, notify_broadcast=False):
         )
         asyncio.create_task(broadcast_all(bot, memory_manager, announce, exclude_id=target_id))
 
-
 async def grant_requests(target_id: int, amount: int):
     total = memory_manager.add_extra_requests(target_id, amount)
     try:
@@ -528,7 +516,6 @@ async def grant_requests(target_id: int, amount: int):
     except Exception:
         pass
     return total
-
 
 @dp.message(Command("start"))
 async def cmd_start(message: types.Message):
@@ -579,7 +566,6 @@ async def cmd_start(message: types.Message):
     if _ban and _ban.get("text"):
         welcome = _ban["text"] + NL + NL + welcome
     await message.answer(welcome, reply_markup=create_main_menu_keyboard(), parse_mode="HTML")
-
 
 @dp.message(Command("profile"))
 async def cmd_profile(message: types.Message):
@@ -688,13 +674,11 @@ async def cmd_quota(message: types.Message):
         )
     await message.answer(text, parse_mode="HTML")
 
-
 @dp.message(Command("stats"))
 async def cmd_stats(message: types.Message):
     if message.from_user.id != ADMIN_ID:
         return
     await message.answer(build_stats_text(), parse_mode="HTML")
-
 
 @dp.message(Command("logs"))
 async def cmd_logs(message: types.Message):
@@ -714,7 +698,6 @@ async def cmd_logs(message: types.Message):
     except Exception as e:
         await message.answer(f"Ошибка чтения логов: {e}")
 
-
 @dp.message(Command("logs_file"))
 async def cmd_logs_file(message: types.Message):
     if message.from_user.id != ADMIN_ID:
@@ -724,12 +707,10 @@ async def cmd_logs_file(message: types.Message):
     except Exception as e:
         await message.answer(f"Ошибка отправки файла: {e}")
 
-
 @dp.message(Command("cancel"), StateFilter("*"))
 async def cmd_cancel(message: types.Message, state: FSMContext):
     await state.clear()
     await message.answer("✅ Действие отменено.")
-
 
 def topics_kb(user_id: int):
     topics = memory_manager.get_topics(user_id)
@@ -747,7 +728,6 @@ def topics_kb(user_id: int):
     ])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
-
 async def cmd_topics(message: types.Message):
     user_id = message.from_user.id
     topics = memory_manager.get_topics(user_id)
@@ -764,11 +744,9 @@ async def cmd_topics(message: types.Message):
         parse_mode="HTML"
     )
 
-
 @dp.message(Command("topics"))
 async def cmd_topics_cmd(message: types.Message):
     await cmd_topics(message)
-
 
 @dp.message(Command("newtopic"))
 async def cmd_newtopic(message: types.Message):
@@ -776,8 +754,6 @@ async def cmd_newtopic(message: types.Message):
     tid = memory_manager.create_topic(user_id, title="Новая тема")
     memory_manager.set_active_topic(user_id, tid)
     await message.answer("🆕 <b>Новая тема создана.</b>\n<blockquote>Напиши первое сообщение — я запомню тему.</blockquote>", parse_mode="HTML")
-
-
 
 @dp.callback_query(F.data.startswith("topicdel:"))
 async def topic_del_cb(cb: CallbackQuery):
@@ -797,7 +773,6 @@ async def topic_del_cb(cb: CallbackQuery):
     )
     await cb.answer()
 
-
 @dp.callback_query(F.data.startswith("topicdelok:"))
 async def topic_del_ok_cb(cb: CallbackQuery):
     tid = cb.data.split(":", 1)[1]
@@ -808,7 +783,6 @@ async def topic_del_ok_cb(cb: CallbackQuery):
         return
     await cb.answer("Тема удалена")
     await show_topics_after_delete(cb.message, uid)
-
 
 async def show_topics_after_delete(message, user_id):
     topics = memory_manager.get_topics(user_id)
@@ -827,7 +801,6 @@ async def show_topics_after_delete(message, user_id):
         reply_markup=topics_kb(user_id),
         parse_mode="HTML"
     )
-
 
 @dp.callback_query(F.data.startswith("topic:"))
 async def topic_cb(cb: CallbackQuery):
@@ -851,7 +824,6 @@ async def topic_cb(cb: CallbackQuery):
             await cb.answer("Тема не найдена", show_alert=True)
     await cb.answer()
 
-
 @dp.message(F.text == "💬 Чат с ИИ")
 async def button_chat(message: types.Message):
     await _send_miniapp_redirect(message)
@@ -862,7 +834,6 @@ async def button_chat(message: types.Message):
 
     await cmd_topics(message)
 
-
 @dp.message(F.text == "👤 Мой профиль")
 async def button_profile(message: types.Message):
     await _send_miniapp_redirect(message)
@@ -872,9 +843,6 @@ async def button_profile(message: types.Message):
     return
 
     await cmd_profile(message)
-
-
-
 
 @dp.message(F.text == "⚙️ Настройки")
 async def button_settings(message: types.Message):
@@ -907,7 +875,6 @@ async def button_support(message: types.Message):
         parse_mode="HTML"
     )
 
-
 @dp.message(F.text == "🧹 Очистить историю")
 async def button_reset(message: types.Message):
     await _send_miniapp_redirect(message)
@@ -918,7 +885,6 @@ async def button_reset(message: types.Message):
 
     memory_manager.clear_active_topic(message.from_user.id)
     await message.answer("🧹 <b>Текущая тема очищена!</b>\n<blockquote>Продолжай в той же теме или начни новую: /topics</blockquote>", parse_mode="HTML")
-
 
 @dp.message(F.text == "🎰 Бонус")
 async def button_spin(message: types.Message):
@@ -938,7 +904,6 @@ async def button_spin(message: types.Message):
             parse_mode="HTML"
         )
 
-
 @dp.message(F.text == "🎨 Нейрокартинки")
 async def button_pic(message: types.Message, state: FSMContext):
     await _send_miniapp_redirect(message)
@@ -948,7 +913,6 @@ async def button_pic(message: types.Message, state: FSMContext):
     return
 
     await start_pic_flow(message, state)
-
 
 @dp.message(F.text == "💎 Купить VIP")
 async def button_premium(message: types.Message):
@@ -960,7 +924,6 @@ async def button_premium(message: types.Message):
 
     await send_shop_premium(message, memory_manager)
 
-
 @dp.message(F.text == "⚡ Купить запросы")
 async def button_buy_requests(message: types.Message):
     await _send_miniapp_redirect(message)
@@ -970,7 +933,6 @@ async def button_buy_requests(message: types.Message):
     return
 
     await send_shop_requests(message, memory_manager)
-
 
 @dp.message(F.photo, StateFilter(None))
 async def handle_photo(message: types.Message, state: FSMContext):
@@ -1047,7 +1009,6 @@ async def handle_photo(message: types.Message, state: FSMContext):
         logger.error(f"Photo error: {e}", exc_info=True)
         await message.answer("😔 Ошибка при обработке фото. Попробуй ещё раз.")
 
-
 @dp.message(Command("users"))
 async def cmd_users(message: types.Message):
     if message.from_user.id != ADMIN_ID:
@@ -1075,7 +1036,6 @@ async def cmd_users(message: types.Message):
     else:
         await message.answer(text, parse_mode="HTML")
 
-
 @dp.message(Command("cleanup"))
 async def cmd_cleanup(message: types.Message):
     if message.from_user.id != ADMIN_ID:
@@ -1091,8 +1051,6 @@ async def cmd_cleanup(message: types.Message):
             removed += 1
     memory_manager.save_memory()
     await message.answer(f"🧹 Удалено {removed} неактивных (боты/пустые). Осталось: <b>{len(memory_manager.memory)}</b>", parse_mode="HTML")
-
-
 
 async def show_admin_topics(target, user_id: int, state: FSMContext = None):
     u = memory_manager.peek_user(user_id)
@@ -1126,7 +1084,6 @@ async def show_admin_topics(target, user_id: int, state: FSMContext = None):
     else:
         await target.answer(text, reply_markup=kb, parse_mode="HTML")
 
-
 @dp.message(Command("admintopics"))
 async def cmd_admintopics(message: types.Message, state: FSMContext):
     if message.from_user.id != ADMIN_ID:
@@ -1142,7 +1099,6 @@ async def cmd_admintopics(message: types.Message, state: FSMContext):
         await state.set_state(AdminTopicStates.waiting_user)
         await message.answer("🧠 Введи ID пользователя, чьи темы посмотреть.")
 
-
 @dp.message(AdminTopicStates.waiting_user)
 async def admin_topics_user_input(message: types.Message, state: FSMContext):
     if message.from_user.id != ADMIN_ID:
@@ -1154,7 +1110,6 @@ async def admin_topics_user_input(message: types.Message, state: FSMContext):
         return
     await state.clear()
     await show_admin_topics(message, uid, state)
-
 
 @dp.callback_query(F.data.startswith("atopic:"))
 async def admin_topic_view(cb: CallbackQuery):
@@ -1190,14 +1145,12 @@ async def admin_topic_view(cb: CallbackQuery):
     await cb.message.edit_text(f"🧠 <b>Тема:</b> {title}\n<code>ID юзера: {uid}</code>\n\n{body}", reply_markup=kb, parse_mode="HTML")
     await cb.answer()
 
-
 @dp.callback_query(F.data.startswith("atopics:"))
 async def admin_topics_back(cb: CallbackQuery, state: FSMContext):
     if cb.from_user.id != ADMIN_ID:
         return
     uid = int(cb.data.split(":")[1])
     await show_admin_topics(cb, uid, state)
-
 
 @dp.callback_query(F.data.startswith("areply:"))
 async def admin_topic_reply_start(cb: CallbackQuery, state: FSMContext):
@@ -1208,7 +1161,6 @@ async def admin_topic_reply_start(cb: CallbackQuery, state: FSMContext):
     await state.update_data(target_user_id=int(uid_s), topic_id=tid)
     await cb.message.edit_text("✍️ <b>Ответ в тему</b>\n<blockquote>Напиши текст ответа. Он появится у пользователя как сообщение от бота и сохранится в теме.</blockquote>", parse_mode="HTML")
     await cb.answer()
-
 
 @dp.message(AdminTopicStates.waiting_reply)
 async def admin_topic_reply_send(message: types.Message, state: FSMContext):
@@ -1241,8 +1193,6 @@ async def admin_topic_reply_send(message: types.Message, state: FSMContext):
     await message.answer("✅ <b>Ответ отправлен пользователю и сохранён в теме.</b>", parse_mode="HTML")
     await state.clear()
 
-
-
 @dp.message(Command("promo"))
 async def cmd_promo(message: types.Message):
     parts = (message.text or "").split(maxsplit=1)
@@ -1256,13 +1206,9 @@ async def cmd_promo(message: types.Message):
     else:
         await message.answer(f"❌ {html.escape(msg)}")
 
-
-
-
 def build_system_prompt(user_id, user_text="", reply_msg=None):
     base = get_toxic_prompt(user_id)
     return _feature_prompt_mod(base, user_id, user_text, reply_msg, bot, memory_manager)
-
 
 async def _graceful(bot, logger):
     import signal
@@ -1281,13 +1227,6 @@ async def _graceful(bot, logger):
         await bot.session.close()
     except Exception:
         pass
-
-
-
-
-
-_WC_CACHE = {'ts': 0.0, 'text': '', 'task': None}
-_WC_CACHE['task'] = None
 
 async def _update_world_cache_bg():
     try:
@@ -1317,8 +1256,6 @@ async def maybe_send_voice_reply(chat_id, uid, full_text):
         await bot.send_voice(chat_id, voice=voice, caption="🔊")
     except Exception as e:
         logger.warning(f"voice reply: {e}")
-
-
 
 MINIAPP_TEXT = (
     "📱 <b>Добрый Дон · Mini App</b>\n"
@@ -1485,8 +1422,6 @@ async def main():
         await bot.delete_webhook(drop_pending_updates=True)
         logger.info("📡 Polling mode")
         await dp.start_polling(bot)
-
-
 
 if __name__ == "__main__":
     asyncio.run(main())
