@@ -469,6 +469,8 @@ async def start_http_server():
     app = web.Application(client_max_size=10 * 1024 * 1024)
     miniapp.setup_routes(app, bot, memory_manager)
     app.router.add_get("/", health)
+    app.router.add_get("/app", health)
+    app.router.add_get("/miniapp", health)
     # Раздача локального telegram-web-app.js
     async def serve_tg_script(request):
         try:
