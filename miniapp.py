@@ -2214,3 +2214,10 @@ def setup_routes(app, bot, mm):
     app.router.add_post("/api/miniapp/admin/overview", api_admin_overview)
     app.router.add_post("/api/miniapp/toggle_voice", api_toggle_voice)
     app.router.add_post("/api/miniapp/toggle_vipmode", api_toggle_vipmode)
+
+def register_miniapp(dp, bot, mm):
+    """Совместимость с main.py: возвращает aiohttp.Application с роутами Mini App."""
+    from aiohttp import web
+    app = web.Application()
+    setup_routes(app, bot, mm)
+    return app
