@@ -69,8 +69,6 @@ DEFAULT_SHOP = [
 ]
 
 
-# ───────────── helpers ─────────────
-
 def _rank(level: int) -> str:
     r = RANKS[0][1]
     for l, n in RANKS:
@@ -485,6 +483,19 @@ def _set_mod(mm, uid: int, enable: bool) -> bool:
     return True
 
 
+def _role_badges(mm, uid: int, vip: bool) -> list:
+    b = []
+    if uid == ADMIN_ID:
+        b.append({"text": "👑 Создатель", "cls": "owner"})
+    elif _is_mod(mm, uid):
+        b.append({"text": "🛡 Модератор", "cls": "mod"})
+    if vip:
+        b.append({"text": "💎 VIP", "cls": "vip"})
+    if not b:
+        b.append({"text": "🎫 Участник", "cls": "free"})
+    return b
+
+
 def _online_users_info(mm) -> list:
     now = time.time()
     data = _get_setting(mm, ONLINE_KEY, {}) or {}
@@ -511,6 +522,7 @@ def _online_users_info(mm) -> list:
                 "rank": _rank(level),
                 "vip": vip,
                 "muted": _is_muted(mm, uid),
+                "banned": _is_banned(mm, uid),
                 "is_admin": uid == ADMIN_ID,
                 "is_mod": _is_mod(mm, uid),
                 "badges": _role_badges(mm, uid, vip),
@@ -518,6 +530,47 @@ def _online_users_info(mm) -> list:
         except Exception:
             pass
     out.sort(key=lambda x: (not x["is_admin"], not x["is_mod"], not x["vip"], -x["level"], x["uid"]))
+    return out
+
+
+def _get_user_topics(mm, uid: int) -> list:
+    out = []
+    try:
+        fn = getattr(mm, "get_topics", None)
+        if callable(fn):
+            raw = fn(uid) or []
+            for t in raw:
+                if isinstance(t, dict):
+                    out.append({
+                        "id": str(t.get("id", "")),
+                        "title": str(t.get("title", "Тема")),
+                        "count": int(t.get("count", 0) or 0),
+                        "active": bool(t.get("active")),
+                    })
+    except Exception:
+        pass
+    return out
+
+
+def _get_topic_messages(mm, uid: int, tid: str) -> list:
+    out = []
+    for method_name in ("get_topic_messages", "admin_get_topic_messages"):
+        fn = getattr(mm, method_name, None)
+        if callable(fn):
+            try:
+                raw = fn(uid, tid, limit=80) or []
+                if raw:
+                    for m in raw:
+                        if isinstance(m, dict) and m.get("content"):
+                            out.append({
+                                "role": str(m.get("role") or "assistant"),
+                                "content": str(m.get("content")),
+                                "admin": bool(m.get("admin")),
+                            })
+                    if out:
+                        return out
+            except Exception:
+                pass
     return out
 
 
@@ -576,8 +629,6 @@ def _grant(mm, uid: int, days: int, reqs: int) -> bool:
         return False
 
 
-# ───────────── Promos fallback ─────────────
-
 def _get_promos(mm) -> list:
     arr = _get_setting(mm, PROMO_KEY, None)
     if isinstance(arr, list):
@@ -613,7 +664,7 @@ def _create_promo(mm, code: str, days: int, uses: int) -> bool:
     arr.append({
         "code": code,
         "days": int(days or 0),
-        "requests": int(uses or 0) if days == 0 else 0,
+        "requests": 0,
         "uses_total": int(uses or 10),
         "uses_left": int(uses or 10),
         "created": int(time.time()),
@@ -718,19 +769,6 @@ def _get_history(mm, uid: int) -> list:
     return []
 
 
-def _role_badges(mm, uid: int, vip: bool) -> list:
-    b = []
-    if uid == ADMIN_ID:
-        b.append({"text": "👑 Создатель", "cls": "owner"})
-    elif _is_mod(mm, uid):
-        b.append({"text": "🛡 Модератор", "cls": "mod"})
-    if vip:
-        b.append({"text": "💎 VIP", "cls": "vip"})
-    if not b:
-        b.append({"text": "🎫 Участник", "cls": "free"})
-    return b
-
-
 def _build_profile(mm, uid: int, u: Optional[dict]) -> dict:
     d = _user_data(mm, uid)
     xp = int(d.get("xp", 0) or 0)
@@ -762,6 +800,7 @@ def _build_profile(mm, uid: int, u: Optional[dict]) -> dict:
         "xp": xp,
         "xp_prog": prog,
         "xp_need": step,
+        "xp_next": nxt,
         "xp_pct": pct,
         "vip": vip,
         "premium_until": d.get("premium_until") or "",
@@ -787,40 +826,53 @@ def _build_profile(mm, uid: int, u: Optional[dict]) -> dict:
     }
 
 
-def _build_admin_user_card(mm, uid: int) -> dict:
-    d = _user_data(mm, uid)
+def _build_public_user(mm, target_uid: int, viewer_uid: int) -> dict:
+    d = _user_data(mm, target_uid)
     xp = int(d.get("xp", 0) or 0)
-    level, *_ = _lvl_progress(xp)
-    vip = _is_premium(mm, uid)
-    banned = _is_banned(mm, uid)
-    muted = _is_muted(mm, uid)
+    level, prog, step, nxt, pct = _lvl_progress(xp)
+    vip = _is_premium(mm, target_uid)
     refs = int(d.get("referrals", 0) or 0)
-    topics = 0
+    streak = int(d.get("streak", 0) or 0)
+    ach_raw = d.get("achievements") or []
+    ach = len(ach_raw) if isinstance(ach_raw, (list, tuple, set)) else int(ach_raw or 0)
+    left_daily, extra, total_left = _requests_left(mm, target_uid)
+    base = 10 + max(0, level - 1) + refs * 5
+    limit_val = base * 2 if vip else base
+    uname = (d.get("username") or "").lstrip("@")
+    name = d.get("name") or (("@" + uname) if uname else f"ID {target_uid}")
+    muted_until = 0
     try:
-        fn = getattr(mm, "get_topics", None)
-        if callable(fn):
-            topics = len(fn(uid) or [])
+        muted_until = float(d.get("muted_until") or 0)
     except Exception:
         pass
-    if not topics:
-        topics = int(d.get("topics_count", 0) or 0)
-    uname = (d.get("username") or "").lstrip("@")
-    name = d.get("name") or (("@" + uname) if uname else str(uid))
     return {
-        "uid": uid,
+        "uid": target_uid,
         "name": name,
         "username": uname,
-        "xp": xp,
-        "level": level,
         "rank": _rank(level),
+        "level": level,
+        "xp": xp,
+        "xp_prog": prog,
+        "xp_need": step,
+        "xp_next": nxt,
+        "xp_pct": pct,
         "vip": vip,
-        "banned": banned,
-        "muted": muted,
-        "topics": topics,
+        "premium_until": d.get("premium_until") or "",
+        "requests_total": total_left,
+        "requests_daily": left_daily,
+        "requests_extra": extra,
+        "limit_val": limit_val,
+        "streak": streak,
         "referrals": refs,
-        "is_mod": _is_mod(mm, uid) and uid != ADMIN_ID,
-        "is_admin": uid == ADMIN_ID,
-        "badges": _role_badges(mm, uid, vip),
+        "achievements": ach,
+        "warns": int(d.get("warns", 0) or 0),
+        "muted": _is_muted(mm, target_uid),
+        "muted_until": int(muted_until),
+        "banned": _is_banned(mm, target_uid),
+        "is_admin": target_uid == ADMIN_ID,
+        "is_mod": _is_mod(mm, target_uid) and target_uid != ADMIN_ID,
+        "badges": _role_badges(mm, target_uid, vip),
+        "is_self": target_uid == viewer_uid,
     }
 
 
@@ -852,13 +904,12 @@ def _get_providers_stats(mm) -> dict:
                 "tokens_in": int(p.get("tokens_in", 0) or 0),
                 "tokens_out": int(p.get("tokens_out", 0) or 0),
                 "today": int(p.get("day_calls", p.get("total", 0)) or 0),
-                "status": "ok",
             })
     if not providers_out:
         for name in ("gemini", "groq", "pollinations"):
             providers_out.append({
                 "name": name, "ok": 0, "err": 0, "avg": "-",
-                "tokens_in": 0, "tokens_out": 0, "today": 0, "status": "ok",
+                "tokens_in": 0, "tokens_out": 0, "today": 0,
             })
     if not totals_in and not totals_out:
         try:
@@ -886,7 +937,7 @@ def get_miniapp_url() -> str:
     return u if u.endswith("/app") else u + "/app"
 
 
-# ───────────── HTML ─────────────
+# ───────────── HTML (redesigned) ─────────────
 
 HTML_PAGE = r"""<!DOCTYPE html>
 <html lang="ru">
@@ -894,355 +945,475 @@ HTML_PAGE = r"""<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="icon" href="data:,">
-<title>Добрый Дон · T...</title>
+<title>Добрый Дон</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{
-  --bg:#0b0818;
-  --bg2:#110d24;
-  --card:#141026;
-  --card2:#1b1634;
-  --card3:#231c42;
-  --border:rgba(255,255,255,.09);
+  --bg:#07040f;
+  --bg2:#0d0820;
+  --card:rgba(20,15,42,.72);
+  --card2:rgba(28,22,55,.78);
+  --card3:rgba(38,30,72,.82);
+  --border:rgba(255,255,255,.08);
+  --border2:rgba(255,255,255,.14);
   --purple:#8b5cf6;
   --purple2:#a855f7;
   --pink:#ec4899;
   --gold:#fbbf24;
+  --gold2:#f59e0b;
   --green:#22c55e;
   --red:#ef4444;
-  --text:#f5f3ff;
-  --muted:#8f8ca8;
+  --text:#f7f5ff;
+  --text2:#d8d4f0;
+  --muted:#8f8aa8;
   --r:20px;
+  --r2:14px;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
-  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;
-  overflow:hidden;font-size:14px;line-height:1.35}
+  font-family:'SF Pro Display',-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',Roboto,'Helvetica Neue',sans-serif;
+  overflow:hidden;font-size:14px;line-height:1.4;-webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;font-feature-settings:'cv11','ss01','ss03'}
 body{
   display:flex;flex-direction:column;height:100vh;
   background:
-    radial-gradient(500px 280px at 0% 0%, rgba(124,58,237,.22), transparent 65%),
-    radial-gradient(500px 280px at 100% 100%, rgba(168,85,247,.14), transparent 65%),
-    var(--bg);
+    radial-gradient(ellipse 70% 50% at 15% 0%, rgba(139,92,246,.28), transparent 55%),
+    radial-gradient(ellipse 60% 45% at 95% 100%, rgba(236,72,153,.18), transparent 55%),
+    radial-gradient(ellipse 50% 40% at 50% 50%, rgba(59,130,246,.07), transparent 60%),
+    linear-gradient(180deg,#0a0616 0%,#0d0820 40%,#07040f 100%);
 }
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/></filter><rect width='200' height='200' filter='url(%23n)' opacity='0.5'/></svg>");
+  opacity:.025;
+}
+body > *{position:relative;z-index:1}
 
-/* Topbar */
+/* ─── Topbar ─── */
 .topbar{
-  display:flex;align-items:center;justify-content:space-between;gap:6px;
-  padding:10px 10px 8px;margin:6px 8px 0;border-radius:18px;
-  background:rgba(20,16,38,.85);border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:11px 12px;margin:8px 8px 0;border-radius:18px;
+  background:var(--card);backdrop-filter:blur(24px) saturate(160%);
+  -webkit-backdrop-filter:blur(24px) saturate(160%);
+  border:1px solid var(--border);
+  box-shadow:0 8px 32px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06);
   flex-shrink:0;z-index:40;
 }
-.brand{display:flex;align-items:center;gap:5px;font-weight:900;font-size:16px;white-space:nowrap;letter-spacing:-.02em}
+.brand{display:flex;align-items:center;gap:6px;font-weight:900;font-size:16px;white-space:nowrap;letter-spacing:-.025em}
 .brand .b1{color:#fff}
-.brand .b2{color:#c084fc}
-.brand .bolt{color:#fbbf24;font-size:18px}
-.pills{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;overflow:hidden}
+.brand .b2{background:linear-gradient(135deg,#c084fc,#ec4899);-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand .bolt{font-size:18px;filter:drop-shadow(0 0 8px rgba(251,191,36,.5))}
+.pills{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;overflow:hidden}
 .pill{
-  display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:800;
-  padding:5px 10px;border-radius:999px;background:#1b1634;border:1px solid var(--border);
-  color:#e9e5ff;white-space:nowrap;cursor:default;
+  display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:800;
+  padding:5px 10px;border-radius:999px;background:var(--card2);
+  border:1px solid var(--border);color:var(--text2);
+  white-space:nowrap;backdrop-filter:blur(12px);transition:transform .12s ease
 }
 .pill.clickable{cursor:pointer}
+.pill.clickable:active{transform:scale(.94)}
 .pill.online{
-  color:#86efac;border-color:rgba(34,197,94,.4);background:rgba(34,197,94,.1);
+  color:#86efac;border-color:rgba(34,197,94,.42);background:rgba(34,197,94,.11);
+  box-shadow:0 0 12px rgba(34,197,94,.15)
 }
-.pill.online .dot{width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block}
+.pill.online .dot{width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block;
+  box-shadow:0 0 8px rgba(34,197,94,.7);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
 .pill.vip{
-  color:#fde68a;border-color:rgba(251,191,36,.55);background:rgba(251,191,36,.12);
+  color:#fde68a;border-color:rgba(251,191,36,.55);background:rgba(251,191,36,.13);
+  box-shadow:0 0 12px rgba(251,191,36,.15)
 }
-.pill.vip.off{
-  color:#8f8ca8;border-color:var(--border);background:#1b1634;
-}
-.pill.role{
-  color:#e9d5ff;border-color:rgba(168,85,247,.45);background:rgba(124,58,237,.16);
-  max-width:150px;overflow:hidden;text-overflow:ellipsis;
-}
+.pill.vip.off{color:var(--muted);border-color:var(--border);background:var(--card2);box-shadow:none}
+.pill.role{color:#e9d5ff;border-color:rgba(168,85,247,.45);background:rgba(124,58,237,.16);
+  max-width:160px;overflow:hidden;text-overflow:ellipsis}
 
-/* Content */
-.content{flex:1;overflow-y:auto;padding:10px 8px 142px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+/* ─── Content ─── */
+.content{flex:1;overflow-y:auto;padding:12px 10px 148px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .content::-webkit-scrollbar{width:0}
-.page{display:none;max-width:620px;margin:0 auto;animation:pageIn .14s ease}
+.page{display:none;max-width:620px;margin:0 auto;animation:pageIn .18s cubic-bezier(.22,1,.36,1)}
 .page.active{display:block}
-@keyframes pageIn{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes pageIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
 .card{
-  background:var(--card);border:1px solid var(--border);border-radius:var(--r);
-  padding:14px;margin-bottom:12px;
+  background:var(--card);backdrop-filter:blur(24px) saturate(150%);
+  -webkit-backdrop-filter:blur(24px) saturate(150%);
+  border:1px solid var(--border);border-radius:var(--r);
+  padding:15px;margin-bottom:12px;
+  box-shadow:0 6px 24px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.04);
 }
 .card-title{
-  display:flex;align-items:center;gap:7px;font-size:12px;font-weight:900;
-  color:#c4b5fd;text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px;
+  display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:900;
+  color:#c4b5fd;text-transform:uppercase;letter-spacing:.09em;margin-bottom:12px;
 }
 .muted{color:var(--muted);font-size:12px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
 
-/* Admin tabs */
-.adm-tabs{
-  display:flex;gap:7px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none;
-}
+/* ─── Admin tabs ─── */
+.adm-tabs{display:flex;gap:7px;overflow-x:auto;padding:2px 0 12px;scrollbar-width:none}
 .adm-tabs::-webkit-scrollbar{display:none}
 .adm-tab{
-  padding:8px 14px;border-radius:999px;background:#171330;border:1px solid var(--border);
+  padding:9px 15px;border-radius:999px;background:var(--card2);border:1px solid var(--border);
   font-size:12px;font-weight:800;color:#cbd5e1;white-space:nowrap;cursor:pointer;
-  display:inline-flex;align-items:center;gap:5px;
+  display:inline-flex;align-items:center;gap:5px;transition:all .15s ease;
+  backdrop-filter:blur(12px);
 }
+.adm-tab:active{transform:scale(.96)}
 .adm-tab.active{
   background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;border-color:transparent;
-  box-shadow:0 4px 14px rgba(124,58,237,.4);
+  box-shadow:0 4px 18px rgba(124,58,237,.5), inset 0 1px 0 rgba(255,255,255,.15);
 }
 
-/* 3x3 grid stats */
+/* ─── Grids & stats ─── */
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .stat{
   background:var(--card2);border:1px solid var(--border);border-radius:14px;
-  padding:11px 12px;min-width:0;
+  padding:12px 13px;min-width:0;transition:transform .12s ease;
 }
-.stat .l{font-size:11px;color:var(--muted);font-weight:700}
-.stat .v{font-size:20px;font-weight:900;margin-top:3px;color:#fff;letter-spacing:-.02em;
-  overflow-wrap:anywhere}
+.stat:active{transform:scale(.98)}
+.stat .l{font-size:10.5px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.stat .v{font-size:21px;font-weight:900;margin-top:4px;color:#fff;letter-spacing:-.03em;
+  overflow-wrap:anywhere;line-height:1.1}
+.stat.gold .v{color:#fde68a}
+.stat.green .v{color:#86efac}
+.stat.red .v{color:#fca5a5}
+.stat.purple .v{color:#d8b4fe}
 
-/* Providers */
+/* ─── Providers ─── */
 .prov-item{
   background:var(--card2);border:1px solid var(--border);border-radius:14px;
-  padding:11px 13px;margin-bottom:9px;
+  padding:12px 14px;margin-bottom:9px;
 }
-.prov-top{font-size:13px;font-weight:800;color:#fff;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.prov-sub{font-size:11.5px;color:var(--muted);margin-top:4px}
-.prov-dot{width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block}
+.prov-top{font-size:13px;font-weight:800;color:#fff;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.prov-sub{font-size:11.5px;color:var(--muted);margin-top:5px;line-height:1.4}
+.prov-dot{width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;
+  box-shadow:0 0 8px rgba(34,197,94,.6)}
+.prov-name{color:#c4b5fd;text-transform:lowercase}
 
-/* Buttons */
+/* ─── Buttons ─── */
 button{
-  border:0;border-radius:12px;padding:10px 13px;font-size:13px;font-weight:800;
+  border:0;border-radius:12px;padding:11px 14px;font-size:13px;font-weight:800;
   color:#fff;background:var(--card3);cursor:pointer;
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
-  font-family:inherit;transition:transform .07s ease,opacity .15s;
+  font-family:inherit;transition:transform .08s ease,box-shadow .15s ease;
+  position:relative;overflow:hidden;letter-spacing:-.01em;
 }
-button:active{transform:scale(.97)}
-button.primary{background:linear-gradient(135deg,#7c3aed,#a855f7);box-shadow:0 5px 16px rgba(124,58,237,.35)}
-button.ok{background:linear-gradient(135deg,#15803d,#22c55e)}
-button.danger{background:linear-gradient(135deg,#7f1d1d,#b91c1c)}
-button.gold{background:linear-gradient(135deg,#d97706,#ec4899)}
+button::after{
+  content:'';position:absolute;inset:0;background:rgba(255,255,255,.08);
+  opacity:0;transition:opacity .15s ease;pointer-events:none;
+}
+button:active{transform:scale(.96)}
+button:active::after{opacity:1}
+button.primary{
+  background:linear-gradient(135deg,#8b5cf6 0%,#a855f7 55%,#d946ef 100%);
+  box-shadow:0 5px 20px rgba(139,92,246,.45), inset 0 1px 0 rgba(255,255,255,.18);
+}
+button.ok{background:linear-gradient(135deg,#16a34a,#22c55e);box-shadow:0 4px 14px rgba(34,197,94,.35)}
+button.danger{background:linear-gradient(135deg,#b91c1c,#ef4444);box-shadow:0 4px 14px rgba(239,68,68,.3)}
+button.gold{background:linear-gradient(135deg,#d97706,#ec4899);box-shadow:0 4px 14px rgba(245,158,11,.35)}
 button.wide{width:100%}
-button.sm{padding:7px 11px;font-size:11.5px;border-radius:10px}
-button:disabled{opacity:.5;pointer-events:none}
+button.sm{padding:8px 12px;font-size:12px;border-radius:10px}
+button.xs{padding:6px 10px;font-size:11px;border-radius:9px}
+button:disabled{opacity:.45;pointer-events:none}
 
-/* Inputs */
+/* ─── Inputs ─── */
 input,textarea{
-  width:100%;background:#0d0a1c;color:var(--text);border:1px solid var(--border);
+  width:100%;background:rgba(13,10,28,.85);color:var(--text);border:1px solid var(--border);
   border-radius:14px;padding:12px 14px;font-size:14px;outline:none;font-family:inherit;
+  transition:border-color .15s ease, box-shadow .15s ease;
 }
-input:focus,textarea:focus{border-color:#8b5cf6}
-textarea{min-height:68px;resize:vertical}
+input:focus,textarea:focus{border-color:#a78bfa;box-shadow:0 0 0 3px rgba(139,92,246,.15)}
+textarea{min-height:70px;resize:vertical;line-height:1.45}
+input::placeholder,textarea::placeholder{color:#6b6885}
 
-/* Badges */
+/* ─── Badges ─── */
 .badge{
-  display:inline-flex;align-items:center;gap:3px;font-size:10.5px;font-weight:800;
-  padding:3px 8px;border-radius:999px;border:1px solid var(--border);line-height:1.15;
+  display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:800;
+  padding:3px 9px;border-radius:999px;border:1px solid var(--border);line-height:1.15;
+  white-space:nowrap;letter-spacing:.01em;
 }
-.badge.owner{color:#fde68a;background:rgba(251,191,36,.14);border-color:rgba(251,191,36,.55)}
-.badge.vip{color:#f3e8ff;background:rgba(168,85,247,.25);border-color:rgba(168,85,247,.6)}
-.badge.mod{color:#86efac;background:rgba(34,197,94,.15);border-color:rgba(34,197,94,.45)}
-.badge.free{color:#cbd5e1;background:rgba(148,163,184,.14);border-color:rgba(148,163,184,.35)}
-.badge.ban{color:#fca5a5;background:rgba(239,68,68,.16);border-color:rgba(239,68,68,.45)}
-.badge.warn{color:#fcd34d;background:rgba(245,158,11,.16);border-color:rgba(245,158,11,.45)}
+.badge.owner{color:#fde68a;background:linear-gradient(135deg,rgba(251,191,36,.22),rgba(245,158,11,.13));
+  border-color:rgba(251,191,36,.55);box-shadow:0 0 10px rgba(251,191,36,.15)}
+.badge.vip{color:#f5f3ff;background:linear-gradient(135deg,rgba(168,85,247,.35),rgba(139,92,246,.22));
+  border-color:rgba(168,85,247,.65);box-shadow:0 0 10px rgba(168,85,247,.2)}
+.badge.mod{color:#dcfce7;background:linear-gradient(135deg,rgba(34,197,94,.28),rgba(22,163,74,.16));
+  border-color:rgba(34,197,94,.5)}
+.badge.free{color:#cbd5e1;background:rgba(148,163,184,.14);border-color:rgba(148,163,184,.32)}
+.badge.ban{color:#fecaca;background:rgba(239,68,68,.2);border-color:rgba(239,68,68,.5)}
+.badge.warn{color:#fde68a;background:rgba(245,158,11,.2);border-color:rgba(245,158,11,.5)}
 
-/* User search & card */
-.user-result{
-  background:var(--card2);border:1px solid var(--border);border-radius:16px;
-  padding:13px;margin-top:12px;
-}
-.user-result-head{font-size:14px;font-weight:900;color:#fff;margin-bottom:4px}
-.user-result-sub{font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:11px}
-.act-grid{display:flex;flex-wrap:wrap;gap:7px}
-.act-btn{
-  padding:8px 12px;border-radius:10px;font-size:12px;font-weight:800;
-  background:#231c42;color:#e9e5ff;border:1px solid var(--border);cursor:pointer;
-}
-.act-btn.green{background:#14532d;border-color:rgba(34,197,94,.45);color:#dcfce7}
-.act-btn.red{background:#5b1919;border-color:rgba(239,68,68,.45);color:#fecaca}
-
-/* Online users modal & list */
+/* ─── Online & User cards ─── */
 .ov-user{
-  display:flex;align-items:center;gap:11px;padding:12px;
+  display:flex;align-items:center;gap:12px;padding:12px;
   background:var(--card2);border:1px solid var(--border);border-radius:16px;margin-bottom:9px;
+  cursor:pointer;transition:transform .12s ease, border-color .15s ease;
 }
+.ov-user:active{transform:scale(.98);border-color:rgba(168,85,247,.5)}
 .ov-av{
-  width:48px;height:48px;border-radius:50%;flex:0 0 48px;position:relative;
+  width:50px;height:50px;border-radius:50%;flex:0 0 50px;position:relative;
   background:linear-gradient(135deg,#7c3aed,#a855f7);
-  display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:900;color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:900;color:#fff;
+  box-shadow:0 4px 14px rgba(124,58,237,.35);
 }
+.ov-av.vip{background:linear-gradient(135deg,#fbbf24,#ec4899)}
+.ov-av.owner{background:linear-gradient(135deg,#fbbf24,#f59e0b)}
+.ov-av.mod{background:linear-gradient(135deg,#16a34a,#22c55e)}
 .ov-av .on-dot{
-  position:absolute;right:0;bottom:0;width:13px;height:13px;border-radius:50%;
-  background:#22c55e;border:2px solid #141026;
+  position:absolute;right:0;bottom:0;width:14px;height:14px;border-radius:50%;
+  background:#22c55e;border:2.5px solid #141026;box-shadow:0 0 6px rgba(34,197,94,.6)
 }
 .ov-info{flex:1;min-width:0}
-.ov-name{font-weight:900;font-size:14px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov-name{font-weight:900;font-size:14.5px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ov-sub{font-size:11.5px;color:var(--muted);margin-top:1px}
 .ov-rank{
-  display:inline-flex;align-items:center;gap:4px;margin-top:5px;
-  font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;
-  background:rgba(124,58,237,.18);border:1px solid rgba(168,85,247,.45);color:#d8b4fe;
+  display:inline-flex;align-items:center;gap:4px;margin-top:6px;
+  font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px;
+  background:rgba(124,58,237,.2);border:1px solid rgba(168,85,247,.5);color:#d8b4fe;
 }
-.ov-badges{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
-.ov-status{font-size:12px;color:var(--muted);white-space:nowrap}
+.ov-badges{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
+.ov-status{font-size:11.5px;color:#86efac;font-weight:700;white-space:nowrap}
 
-/* Chat */
-.chips{display:flex;gap:7px;overflow-x:auto;padding:2px 0 9px;scrollbar-width:none}
+/* ─── Chat ─── */
+.chips{display:flex;gap:7px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{
-  padding:8px 13px;border-radius:999px;background:#1b1634;border:1px solid var(--border);
+  padding:9px 14px;border-radius:999px;background:var(--card2);border:1px solid var(--border);
   font-size:12px;font-weight:800;color:#d8d4ee;white-space:nowrap;cursor:pointer;
-  display:inline-flex;align-items:center;gap:5px;
+  display:inline-flex;align-items:center;gap:5px;transition:transform .1s ease;
+  backdrop-filter:blur(12px);
 }
-.chat-list{display:flex;flex-direction:column;gap:10px}
-.msg-row{display:flex;gap:8px;align-items:flex-end}
+.chip:active{transform:scale(.95)}
+.chat-list{display:flex;flex-direction:column;gap:11px}
+.msg-row{display:flex;gap:9px;align-items:flex-end}
 .msg-row.user{flex-direction:row-reverse}
 .av-bot{
-  width:32px;height:32px;border-radius:50%;flex:0 0 32px;
-  background:linear-gradient(135deg,#7c3aed,#ec4899);
-  display:flex;align-items:center;justify-content:center;font-size:15px;
+  width:34px;height:34px;border-radius:50%;flex:0 0 34px;
+  background:linear-gradient(135deg,#8b5cf6,#ec4899);
+  display:flex;align-items:center;justify-content:center;font-size:16px;
+  box-shadow:0 3px 12px rgba(139,92,246,.4);
 }
 .msg{
-  max-width:82%;padding:11px 14px;border-radius:17px;font-size:14px;line-height:1.45;
+  max-width:82%;padding:12px 15px;border-radius:18px;font-size:14px;line-height:1.5;
   white-space:pre-wrap;word-break:break-word;
 }
-.msg.user{background:linear-gradient(135deg,#5b21b6,#7c3aed);border-bottom-right-radius:5px}
-.msg.bot{background:var(--card2);border:1px solid var(--border);border-bottom-left-radius:5px}
+.msg.user{
+  background:linear-gradient(135deg,#5b21b6,#7c3aed);border-bottom-right-radius:6px;
+  box-shadow:0 4px 14px rgba(124,58,237,.3);
+}
+.msg.bot{
+  background:var(--card2);border:1px solid var(--border);border-bottom-left-radius:6px;
+  backdrop-filter:blur(12px);
+}
 
-/* Global chat */
+/* ─── Global chat ─── */
 .g-msg{
   background:var(--card);border:1px solid var(--border);border-radius:16px;
-  padding:12px;margin-bottom:9px;
+  padding:13px;margin-bottom:10px;backdrop-filter:blur(16px);
 }
-.g-msg.me{border-color:rgba(168,85,247,.55);background:#1a1438}
-.g-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
-.g-user{display:flex;align-items:center;gap:9px;min-width:0}
+.g-msg.me{border-color:rgba(168,85,247,.55);background:rgba(28,20,60,.85);
+  box-shadow:0 4px 18px rgba(139,92,246,.2)}
+.g-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
+.g-user{display:flex;align-items:center;gap:10px;min-width:0;cursor:pointer}
 .g-av{
-  width:34px;height:34px;border-radius:50%;flex:0 0 34px;
+  width:36px;height:36px;border-radius:50%;flex:0 0 36px;
   background:linear-gradient(135deg,#7c3aed,#a855f7);
   display:flex;align-items:center;justify-content:center;font-weight:900;font-size:14px;
+  box-shadow:0 3px 10px rgba(124,58,237,.35);
 }
 .g-name{font-weight:900;font-size:13px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-.g-time{font-size:10.5px;color:var(--muted)}
-.g-text{font-size:13.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
-.mod-bar{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px;padding-top:8px;border-top:1px dashed rgba(255,255,255,.1)}
+.g-time{font-size:10.5px;color:var(--muted);margin-top:1px}
+.g-text{font-size:13.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word;color:var(--text2)}
+.mod-bar{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:9px;border-top:1px dashed rgba(255,255,255,.1)}
 
-/* Profile */
-.prof-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+/* ─── Profile ─── */
+.prof-head{display:flex;align-items:center;gap:13px;margin-bottom:14px}
 .prof-av{
-  width:54px;height:54px;border-radius:50%;flex:0 0 54px;
-  background:linear-gradient(135deg,#7c3aed,#ec4899);
-  display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;
+  width:60px;height:60px;border-radius:50%;flex:0 0 60px;position:relative;
+  background:linear-gradient(135deg,#8b5cf6,#ec4899);
+  display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:900;
+  box-shadow:0 6px 20px rgba(139,92,246,.4);
 }
-.bar{height:10px;background:#231c42;border-radius:999px;overflow:hidden;margin:9px 0 6px}
-.bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#7c3aed,#ec4899)}
+.prof-av.vip{background:linear-gradient(135deg,#fbbf24,#ec4899)}
+.prof-av.owner{background:linear-gradient(135deg,#fbbf24,#f59e0b)}
+.bar{height:10px;background:rgba(35,28,66,.9);border-radius:999px;overflow:hidden;margin:10px 0 7px;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.4)}
+.bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#8b5cf6,#ec4899);
+  box-shadow:0 0 12px rgba(139,92,246,.5);transition:width .4s ease}
 
-/* Settings switches */
+/* ─── Settings switches ─── */
 .switch{
-  width:46px;height:26px;border-radius:999px;background:#251e46;position:relative;
-  cursor:pointer;flex:0 0 46px;border:1px solid var(--border);
+  width:48px;height:28px;border-radius:999px;background:rgba(37,30,70,.9);position:relative;
+  cursor:pointer;flex:0 0 48px;border:1px solid var(--border);transition:background .18s ease;
 }
-.switch.on{background:#7c3aed;border-color:transparent}
+.switch.on{background:linear-gradient(135deg,#7c3aed,#a855f7);border-color:transparent;
+  box-shadow:0 0 12px rgba(139,92,246,.4)}
 .switch::after{
-  content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;
-  border-radius:50%;background:#fff;transition:transform .15s;
+  content:"";position:absolute;top:2px;left:2px;width:22px;height:22px;
+  border-radius:50%;background:#fff;transition:transform .18s cubic-bezier(.22,1,.36,1);
+  box-shadow:0 2px 4px rgba(0,0,0,.3);
 }
 .switch.on::after{transform:translateX(20px)}
 
-/* Nav bottom */
+/* ─── Nav bottom ─── */
 .nav{
-  position:fixed;left:8px;right:8px;bottom:7px;height:62px;
-  background:rgba(17,13,34,.97);border:1px solid var(--border);border-radius:20px;
-  display:flex;z-index:60;backdrop-filter:blur(12px);
+  position:fixed;left:8px;right:8px;bottom:7px;height:64px;
+  background:rgba(17,13,34,.92);backdrop-filter:blur(24px) saturate(160%);
+  -webkit-backdrop-filter:blur(24px) saturate(160%);
+  border:1px solid var(--border);border-radius:20px;
+  display:flex;z-index:60;
+  box-shadow:0 -4px 24px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.05);
 }
 .nav-btn{
-  flex:1;background:none;border:0;color:#7c7898;font-size:10px;font-weight:800;
+  flex:1;background:none;border:0;color:#7c7898;font-size:9.5px;font-weight:800;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
-  padding:0;border-radius:14px;position:relative;min-width:0;
+  padding:0;border-radius:14px;position:relative;min-width:0;letter-spacing:.02em;
 }
-.nav-btn .ic{font-size:20px;line-height:1}
+.nav-btn .ic{font-size:21px;line-height:1;filter:grayscale(.6);transition:filter .15s ease}
 .nav-btn.active{color:#fff}
+.nav-btn.active .ic{filter:none}
 .nav-btn.active::before{
-  content:"";position:absolute;top:3px;width:26px;height:3px;border-radius:999px;
-  background:linear-gradient(90deg,#7c3aed,#ec4899);
-}
-.nav-btn.admin-active{
-  background:linear-gradient(180deg,rgba(124,58,237,.25),transparent);
-  color:#e9d5ff;
+  content:"";position:absolute;top:3px;width:28px;height:3px;border-radius:999px;
+  background:linear-gradient(90deg,#8b5cf6,#ec4899);
+  box-shadow:0 0 8px rgba(139,92,246,.6);
 }
 
-/* Input bars */
+/* ─── Input bars ─── */
 .input-bar{
-  position:fixed;left:8px;right:8px;bottom:74px;background:#15112b;
-  border:1px solid var(--border);border-radius:16px;padding:6px 8px;
-  display:none;gap:7px;align-items:flex-end;z-index:55;
+  position:fixed;left:8px;right:8px;bottom:78px;background:rgba(21,17,43,.96);
+  backdrop-filter:blur(20px);border:1px solid var(--border);border-radius:18px;padding:7px 9px;
+  display:none;gap:8px;align-items:flex-end;z-index:55;
+  box-shadow:0 4px 20px rgba(0,0,0,.4);
 }
 .input-bar.show{display:flex}
-.input-bar textarea{min-height:38px;max-height:100px;border:0;background:#1e183c;padding:9px 12px;border-radius:12px}
+.input-bar textarea{min-height:40px;max-height:110px;border:0;background:rgba(30,24,60,.9);
+  padding:10px 13px;border-radius:14px}
 
-/* Modal / Sheet */
+/* ─── Modal / Sheet ─── */
 .overlay{
-  position:fixed;inset:0;background:rgba(5,3,12,.78);z-index:200;
-  display:none;align-items:flex-end;justify-content:center;backdrop-filter:blur(4px);
+  position:fixed;inset:0;background:rgba(5,3,12,.85);z-index:200;
+  display:none;align-items:flex-end;justify-content:center;
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
 }
-.overlay.show{display:flex}
+.overlay.show{display:flex;animation:ovIn .18s ease}
+@keyframes ovIn{from{opacity:0}to{opacity:1}}
 .sheet{
-  background:#141026;border:1px solid rgba(255,255,255,.14);
-  border-radius:24px 24px 0 0;width:100%;max-width:620px;max-height:90vh;
-  overflow-y:auto;padding:16px 12px 26px;-webkit-overflow-scrolling:touch;
+  background:linear-gradient(180deg,rgba(24,19,48,.98),rgba(16,12,34,.98));
+  border:1px solid rgba(255,255,255,.14);border-top-left-radius:26px;border-top-right-radius:26px;
+  width:100%;max-width:620px;max-height:92vh;overflow-y:auto;
+  padding:8px 12px 26px;-webkit-overflow-scrolling:touch;
+  animation:sheetUp .28s cubic-bezier(.22,1,.36,1);
+  box-shadow:0 -10px 40px rgba(0,0,0,.5);
 }
+@keyframes sheetUp{from{transform:translateY(80px);opacity:.4}to{transform:none;opacity:1}}
+.sheet .drag{width:44px;height:4px;border-radius:999px;background:rgba(255,255,255,.25);margin:6px auto 12px}
 .sheet-head{
-  display:flex;justify-content:space-between;align-items:center;gap:8px;
-  margin-bottom:14px;font-size:17px;font-weight:900;
+  display:flex;justify-content:space-between;align-items:center;gap:10px;
+  margin-bottom:14px;font-size:17px;font-weight:900;letter-spacing:-.02em;
 }
 .close-x{
-  width:38px;height:38px;border-radius:12px;background:#221c40;border:1px solid var(--border);
-  color:#fff;font-size:16px;padding:0;
+  width:38px;height:38px;border-radius:12px;background:var(--card2);border:1px solid var(--border);
+  color:#fff;font-size:16px;padding:0;flex:0 0 38px;
 }
 
-/* Shop */
+/* ─── Shop ─── */
 .shop-hero{
-  display:flex;align-items:center;gap:12px;padding:13px;border-radius:16px;
-  background:linear-gradient(135deg,rgba(251,191,36,.16),rgba(168,85,247,.16));
-  border:1px solid rgba(251,191,36,.35);margin-bottom:12px;
+  display:flex;align-items:center;gap:13px;padding:15px;border-radius:18px;
+  background:linear-gradient(135deg,rgba(251,191,36,.2),rgba(168,85,247,.2),rgba(236,72,153,.15));
+  border:1px solid rgba(251,191,36,.4);margin-bottom:14px;
 }
 .shop-hero-icon{
-  width:46px;height:46px;border-radius:13px;flex:0 0 46px;
+  width:50px;height:50px;border-radius:14px;flex:0 0 50px;
   background:linear-gradient(135deg,#fbbf24,#ec4899);
-  display:flex;align-items:center;justify-content:center;font-size:22px;
+  display:flex;align-items:center;justify-content:center;font-size:24px;
+  box-shadow:0 6px 18px rgba(251,191,36,.4);
 }
-.shop-sec-title{font-size:11px;font-weight:900;color:#a5a0c2;letter-spacing:.06em;margin:12px 0 8px}
-.shop-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.shop-sec-title{font-size:11px;font-weight:900;color:#a5a0c2;letter-spacing:.08em;margin:14px 0 9px;text-transform:uppercase}
+.shop-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .shop-grid.req{grid-template-columns:repeat(3,minmax(0,1fr))}
 .shop-card{
-  background:var(--card2);border:1px solid rgba(251,191,36,.35);border-radius:15px;
-  padding:11px;display:flex;flex-direction:column;gap:5px;
+  background:var(--card2);border:1px solid rgba(251,191,36,.38);border-radius:16px;
+  padding:12px;display:flex;flex-direction:column;gap:6px;
+  transition:transform .12s ease;backdrop-filter:blur(12px);
 }
-.shop-card.req{align-items:center;text-align:center;border-color:rgba(168,85,247,.4);padding:12px 6px}
-.shop-card .price{font-size:11px;font-weight:900;color:#fde68a;background:rgba(251,191,36,.16);
-  padding:2px 7px;border-radius:6px;align-self:flex-start}
-.shop-card .title{font-size:14px;font-weight:900}
-.shop-card .desc{font-size:11px;color:#cbd5e1;line-height:1.35;white-space:pre-line}
-.shop-card .buy{margin-top:auto;width:100%;padding:8px;font-size:12px;
-  background:linear-gradient(135deg,#d97706,#ec4899)}
-.shop-card.req .big{font-size:19px;font-weight:900;color:#c084fc}
+.shop-card:active{transform:scale(.97)}
+.shop-card.req{align-items:center;text-align:center;border-color:rgba(168,85,247,.45);padding:13px 6px}
+.shop-card .price{font-size:11px;font-weight:900;color:#fde68a;background:rgba(251,191,36,.18);
+  padding:3px 8px;border-radius:7px;align-self:flex-start}
+.shop-card .title{font-size:14px;font-weight:900;letter-spacing:-.01em}
+.shop-card .desc{font-size:11px;color:#cbd5e1;line-height:1.4;white-space:pre-line}
+.shop-card .buy{margin-top:auto;width:100%;padding:9px;font-size:12px;
+  background:linear-gradient(135deg,#d97706,#ec4899);border-radius:11px}
+.shop-card.req .big{font-size:20px;font-weight:900;color:#c084fc;letter-spacing:-.02em}
 .shop-card.req .buy{background:linear-gradient(135deg,#7c3aed,#ec4899)}
 
+/* ─── Rows & editors ─── */
 .row-item{
-  background:var(--card2);border:1px solid var(--border);border-radius:13px;
-  padding:10px 12px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  background:var(--card2);border:1px solid var(--border);border-radius:14px;
+  padding:11px 13px;margin-bottom:9px;display:flex;align-items:center;justify-content:space-between;gap:9px;
 }
-.editor-item{background:var(--card2);border:1px solid var(--border);border-radius:14px;padding:11px;margin-bottom:10px}
-.editor-item label{display:block;font-size:10.5px;color:var(--muted);font-weight:800;margin:6px 0 3px;text-transform:uppercase}
+.editor-item{background:var(--card2);border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:11px}
+.editor-item label{display:block;font-size:10.5px;color:var(--muted);font-weight:800;margin:7px 0 4px;text-transform:uppercase;letter-spacing:.04em}
 
-.toast{
-  display:none;position:fixed;left:50%;bottom:145px;transform:translateX(-50%);
-  background:#1f1942;color:#fff;padding:10px 16px;border-radius:14px;font-size:13px;
-  font-weight:800;border:1px solid rgba(168,85,247,.55);z-index:400;max-width:90%;text-align:center;
+/* ─── User profile modal ─── */
+.user-hero{
+  display:flex;align-items:center;gap:13px;padding:14px;
+  background:linear-gradient(135deg,rgba(139,92,246,.18),rgba(236,72,153,.1));
+  border:1px solid rgba(168,85,247,.35);border-radius:18px;margin-bottom:13px;
 }
+.user-hero-av{
+  width:62px;height:62px;border-radius:50%;flex:0 0 62px;position:relative;
+  display:flex;align-items:center;justify-content:center;font-size:25px;font-weight:900;color:#fff;
+  background:linear-gradient(135deg,#8b5cf6,#ec4899);
+  box-shadow:0 6px 20px rgba(139,92,246,.4);
+}
+.user-hero-av.owner{background:linear-gradient(135deg,#fbbf24,#f59e0b)}
+.user-hero-av.mod{background:linear-gradient(135deg,#16a34a,#22c55e)}
+.user-hero-av.vip{background:linear-gradient(135deg,#fbbf24,#ec4899)}
+.user-hero-info{flex:1;min-width:0}
+.user-hero-name{font-size:16px;font-weight:900;color:#fff;letter-spacing:-.02em;overflow-wrap:anywhere}
+.user-hero-un{font-size:12px;color:var(--muted);margin-top:2px}
+.user-hero-badges{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
+
+.topic-item{
+  display:flex;align-items:center;gap:10px;padding:11px 12px;
+  background:var(--card2);border:1px solid var(--border);border-radius:13px;margin-bottom:7px;
+  cursor:pointer;transition:transform .12s ease,border-color .15s ease;
+}
+.topic-item:active{transform:scale(.98);border-color:rgba(168,85,247,.5)}
+.topic-emoji{font-size:18px;flex:0 0 22px}
+.topic-info{flex:1;min-width:0}
+.topic-title{font-weight:800;font-size:13.5px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.topic-sub{font-size:11px;color:var(--muted);margin-top:1px}
+.topic-arrow{color:var(--muted);font-size:16px}
+
+.tmsg{
+  padding:11px 13px;border-radius:14px;margin-bottom:9px;font-size:13px;line-height:1.5;
+  white-space:pre-wrap;word-break:break-word;
+}
+.tmsg.user{background:rgba(91,33,182,.35);border:1px solid rgba(139,92,246,.3);border-bottom-right-radius:5px}
+.tmsg.assistant{background:var(--card2);border:1px solid var(--border);border-bottom-left-radius:5px}
+.tmsg.admin-msg{background:linear-gradient(135deg,rgba(251,191,36,.2),rgba(245,158,11,.1));
+  border:1px solid rgba(251,191,36,.4)}
+.tmsg-head{font-size:11px;font-weight:800;color:var(--muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:.04em}
+
+/* ─── Toast ─── */
+.toast{
+  display:none;position:fixed;left:50%;bottom:150px;transform:translateX(-50%);
+  background:linear-gradient(135deg,#231a4a,#1a1236);color:#fff;padding:11px 18px;border-radius:14px;
+  font-size:13px;font-weight:800;border:1px solid rgba(168,85,247,.55);z-index:400;
+  max-width:88%;text-align:center;backdrop-filter:blur(20px);
+  box-shadow:0 8px 28px rgba(0,0,0,.5), 0 0 20px rgba(139,92,246,.25);
+  animation:toastIn .2s ease;
+}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
 .toast.show{display:block}
+
+/* ─── Skeleton ─── */
+.skel{background:linear-gradient(90deg,rgba(255,255,255,.06),rgba(255,255,255,.1),rgba(255,255,255,.06));
+  background-size:200% 100%;animation:skel 1.4s ease infinite;border-radius:12px;height:16px;margin-bottom:8px}
+@keyframes skel{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -1269,7 +1440,7 @@ textarea{min-height:68px;resize:vertical}
   </div>
 
   <div class="page" id="page-global">
-    <div class="card" style="padding:12px 14px;margin-bottom:10px">
+    <div class="card" style="padding:13px 15px;margin-bottom:11px">
       <div class="row">
         <b style="font-size:14px">🌐 Глобальный чат</b>
         <span class="muted" id="globalOnlineTxt">Онлайн: 0</span>
@@ -1282,13 +1453,13 @@ textarea{min-height:68px;resize:vertical}
     <div class="card">
       <div class="card-title">🎨 Генератор картинок</div>
       <textarea id="imgPrompt" placeholder="Опиши картинку: кот в космосе, киберпанк Минск..."></textarea>
-      <div class="chips" style="margin-top:8px;padding-bottom:0">
+      <div class="chips" style="margin-top:9px;padding-bottom:0">
         <div class="chip" onclick="setPrompt('Кот в космосе, неон, киберпанк')">🐱 Кот</div>
         <div class="chip" onclick="setPrompt('Ночной Минск, дождь, неон, cinematic')">🌃 Минск</div>
         <div class="chip" onclick="setPrompt('Дерзкий гопник в очках, стиль GTA')">🧢 GTA</div>
       </div>
-      <button class="primary wide" style="margin-top:9px" id="genBtn" onclick="generateImage()">✨ Сгенерировать</button>
-      <div id="imgResult" style="margin-top:10px"></div>
+      <button class="primary wide" style="margin-top:11px" id="genBtn" onclick="generateImage()">✨ Сгенерировать</button>
+      <div id="imgResult" style="margin-top:11px"></div>
     </div>
   </div>
 
@@ -1326,17 +1497,10 @@ textarea{min-height:68px;resize:vertical}
   <button class="nav-btn" data-tab="admin" id="navAdmin" style="display:none" onclick="switchTab('admin')"><span class="ic">👑</span><span>Админка</span></button>
 </div>
 
-<div class="overlay" id="onlineModal">
-  <div class="sheet" id="onlineBody"></div>
-</div>
-
-<div class="overlay" id="shopModal">
-  <div class="sheet" id="shopBody"></div>
-</div>
-
-<div class="overlay" id="editorModal">
-  <div class="sheet" id="editorBody"></div>
-</div>
+<div class="overlay" id="onlineModal"><div class="sheet" id="onlineBody"></div></div>
+<div class="overlay" id="userModal"><div class="sheet" id="userBody"></div></div>
+<div class="overlay" id="topicModal"><div class="sheet" id="topicBody"></div></div>
+<div class="overlay" id="shopModal"><div class="sheet" id="shopBody"></div></div>
 
 <div class="toast" id="toast"></div>
 
@@ -1352,16 +1516,17 @@ const S = {
   global: [],
   shop: [],
   requests: [],
-  editorTab: 'products',
   foundUser: null,
   onlineUsers: [],
+  currentUser: null, // открытый профиль другого юзера
+  currentTopics: [],
+  currentTopic: null,
   sending: false,
   _chatSig: '',
   _profileSig: '',
   _loadingChat: false,
   _loadingGlobal: false,
   _loadingProfile: false,
-  _adminOverview: null,
 };
 
 function $(id){ return document.getElementById(id); }
@@ -1374,7 +1539,7 @@ function toast(msg){
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(_toastTimer);
-  _toastTimer = setTimeout(() => el.classList.remove('show'), 2300);
+  _toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
 }
 
 async function api(path, opts){
@@ -1472,37 +1637,43 @@ async function loadProfile(force){
   } finally { S._loadingProfile = false; }
 }
 
-// ── Online Modal ──
+// ─── Online Modal ───
 async function openOnline(){
   $('onlineModal').classList.add('show');
   const body = $('onlineBody');
-  body.innerHTML = '<div class="sheet-head"><span>👥 Кто сейчас в сети</span><button class="close-x" onclick="closeOnline()">✕</button></div><div class="muted" style="text-align:center;padding:20px">Загрузка...</div>';
+  body.innerHTML = '<div class="drag"></div><div class="sheet-head"><span>👥 Кто сейчас в сети</span><button class="close-x" onclick="closeOnline()">✕</button></div><div class="skel"></div><div class="skel" style="width:70%"></div><div class="skel"></div>';
   const res = await api('/api/online');
   const users = (res && res.users) || [];
   S.onlineUsers = users;
-  let html = '<div class="sheet-head"><span>👥 Кто сейчас в сети (' + (users.length || (S.profile ? S.profile.online : 1)) + ')</span>' +
+  let html = '<div class="drag"></div><div class="sheet-head"><span>👥 Кто сейчас в сети (' + (users.length || (S.profile ? S.profile.online : 1)) + ')</span>' +
     '<button class="close-x" onclick="closeOnline()">✕</button></div>';
   if (!users.length){
-    html += '<div class="muted" style="text-align:center;padding:20px">Никого нет</div>';
+    html += '<div class="card"><div class="muted" style="text-align:center;padding:14px">Никого нет</div></div>';
   } else {
     html += users.map(u => {
       const disp = esc(u.display || u.name || ('ID ' + u.uid));
       const sub = esc(u.username ? ('@' + u.username) : ('ID ' + u.uid));
-      const initial = esc(((u.display || u.name || '?')[0] || '?').toUpperCase());
       const isAt = (u.display || '').startsWith('@');
-      const avChar = isAt ? '@' : initial;
+      const avChar = isAt ? '@' : esc(((u.display || u.name || '?')[0] || '?').toUpperCase());
+      let avCls = 'ov-av';
+      if (u.is_admin) avCls += ' owner';
+      else if (u.is_mod) avCls += ' mod';
+      else if (u.vip) avCls += ' vip';
       const badges = (u.badges || []).map(b =>
         '<span class="badge ' + esc(b.cls || 'free') + '">' + esc(b.text) + '</span>'
       ).join('');
-      return '<div class="ov-user">' +
-        '<div class="ov-av">' + avChar + '<span class="on-dot"></span></div>' +
+      const status = u.banned ? '🚫 забанен' : (u.muted ? '🔇 мут' : 'онлайн');
+      const statusCls = (u.banned || u.muted) ? 'ov-status' : 'ov-status';
+      const statusColor = u.banned ? '#fca5a5' : (u.muted ? '#fcd34d' : '#86efac');
+      return '<div class="ov-user" onclick="openUserProfile(' + u.uid + ')">' +
+        '<div class="' + avCls + '">' + avChar + '<span class="on-dot"></span></div>' +
         '<div class="ov-info">' +
           '<div class="ov-name">' + disp + '</div>' +
           '<div class="ov-sub">' + sub + '</div>' +
           '<div class="ov-rank">Lv.' + u.level + ' · ' + esc(u.rank || 'Новичок') + '</div>' +
           '<div class="ov-badges">' + badges + '</div>' +
         '</div>' +
-        '<div class="ov-status">онлайн</div>' +
+        '<div class="' + statusCls + '" style="color:' + statusColor + '">' + status + '</div>' +
       '</div>';
     }).join('');
   }
@@ -1510,7 +1681,162 @@ async function openOnline(){
 }
 function closeOnline(){ $('onlineModal').classList.remove('show'); }
 
-// ── Chat ──
+// ─── User Profile Modal ───
+async function openUserProfile(uid){
+  closeOnline();
+  $('userModal').classList.add('show');
+  const body = $('userBody');
+  body.innerHTML = '<div class="drag"></div><div class="sheet-head"><span>Профиль</span><button class="close-x" onclick="closeUserProfile()">✕</button></div><div class="skel" style="height:70px"></div><div class="skel"></div><div class="skel" style="width:70%"></div>';
+  const res = await api('/api/user/profile', {method:'POST', body: JSON.stringify({uid: uid})});
+  if (!res || res.error){
+    body.innerHTML = '<div class="drag"></div><div class="sheet-head"><span>Профиль</span><button class="close-x" onclick="closeUserProfile()">✕</button></div><div class="card"><div class="muted">' + esc((res && res.error) || 'Ошибка') + '</div></div>';
+    return;
+  }
+  S.currentUser = res.user;
+  S.currentTopics = res.topics || [];
+  const perms = res.permissions || {};
+  renderUserProfileModal(res.user, res.topics || [], perms);
+}
+function closeUserProfile(){ $('userModal').classList.remove('show'); S.currentUser = null; }
+
+function renderUserProfileModal(u, topics, perms){
+  const body = $('userBody');
+  let avCls = 'user-hero-av';
+  if (u.is_admin) avCls += ' owner';
+  else if (u.is_mod) avCls += ' mod';
+  else if (u.vip) avCls += ' vip';
+  const initial = esc((u.name || '?')[0].toUpperCase());
+  const badgesHtml = (u.badges || []).map(b =>
+    '<span class="badge ' + esc(b.cls || 'free') + '">' + esc(b.text) + '</span>'
+  ).join(' ');
+  const vipLine = u.vip && u.premium_until
+    ? '<div class="muted" style="margin-top:4px">💎 VIP до ' + esc(String(u.premium_until).slice(0, 16)) + '</div>'
+    : '';
+  const statusLine = (u.banned ? '<span class="badge ban">🚫 Забанен</span>' : '') +
+    (u.muted ? '<span class="badge warn">🔇 Мут</span>' : '') +
+    (u.warns ? '<span class="badge warn">⚠ ' + u.warns + '</span>' : '');
+
+  let html = '<div class="drag"></div>' +
+    '<div class="sheet-head"><span>Профиль пользователя</span><button class="close-x" onclick="closeUserProfile()">✕</button></div>' +
+    '<div class="user-hero">' +
+      '<div class="' + avCls + '">' + initial + '</div>' +
+      '<div class="user-hero-info">' +
+        '<div class="user-hero-name">' + esc(u.name) + '</div>' +
+        '<div class="user-hero-un">' + (u.username ? '@' + esc(u.username) : 'ID ' + u.uid) + '</div>' +
+        '<div class="user-hero-badges">' + badgesHtml + '</div>' +
+        vipLine +
+      '</div>' +
+    '</div>';
+
+  if (statusLine) html += '<div class="card" style="padding:10px 13px">' + statusLine + '</div>';
+
+  html += '<div class="card">' +
+    '<div class="row" style="margin-bottom:5px"><b>' + esc(u.rank) + '</b><span class="muted">Ур. ' + u.level + '</span></div>' +
+    '<div class="bar"><div class="bar-fill" style="width:' + u.xp_pct + '%"></div></div>' +
+    '<div class="row" style="font-size:11.5px;color:var(--muted)"><span>' + u.xp_prog + '/' + u.xp_need + ' XP</span><span>до ' + (u.level + 1) + ': ' + u.xp_next + ' XP</span></div>' +
+    '<div class="grid3" style="margin-top:12px">' +
+      '<div class="stat"><div class="l">Запросов ⚡</div><div class="v">' + u.requests_total + '</div></div>' +
+      '<div class="stat"><div class="l">Стрик 🔥</div><div class="v">' + u.streak + '</div></div>' +
+      '<div class="stat"><div class="l">Рефералы 👥</div><div class="v">' + u.referrals + '</div></div>' +
+      '<div class="stat"><div class="l">Ачивки 🎖</div><div class="v">' + u.achievements + '</div></div>' +
+      '<div class="stat"><div class="l">Лимит</div><div class="v">' + u.limit_val + '</div></div>' +
+      '<div class="stat"><div class="l">Варны ⚠</div><div class="v">' + (u.warns || 0) + '</div></div>' +
+    '</div>' +
+  '</div>';
+
+  // Topics
+  if (topics.length){
+    html += '<div class="card"><div class="card-title">🧠 Темы (' + topics.length + ')</div>';
+    topics.forEach(t => {
+      html += '<div class="topic-item" onclick="openTopicMessages(' + u.uid + ', \'' + esc(t.id) + '\')">' +
+        '<div class="topic-emoji">' + (t.active ? '🟢' : '🧠') + '</div>' +
+        '<div class="topic-info">' +
+          '<div class="topic-title">' + esc(t.title) + '</div>' +
+          '<div class="topic-sub">' + t.count + ' сообщений</div>' +
+        '</div>' +
+        '<div class="topic-arrow">›</div>' +
+      '</div>';
+    });
+    html += '</div>';
+  } else if (perms.can_moderate || perms.is_self){
+    html += '<div class="card"><div class="card-title">🧠 Темы</div><div class="muted" style="text-align:center;padding:8px">Тем пока нет</div></div>';
+  }
+
+  // Actions
+  if (perms.can_manage || perms.can_moderate){
+    html += '<div class="card"><div class="card-title">⚙️ Действия</div><div class="act-grid" style="display:flex;flex-wrap:wrap;gap:8px">';
+    if (perms.can_manage){
+      html += '<button class="sm ok" onclick="userAct(\'give_vip\',7)">+7 VIP</button>';
+      html += '<button class="sm" onclick="userAct(\'remove_vip\')">-VIP</button>';
+      html += '<button class="sm primary" onclick="userAct(\'give_requests\',10)">+10 ⚡</button>';
+      html += '<button class="sm" onclick="userAct(\'give_requests\',50)">+50 ⚡</button>';
+      html += '<button class="sm" onclick="userAct(\'reset_limits\')">Сброс лимитов</button>';
+      html += '<button class="sm" onclick="userAct(\'reset_xp\')">Сброс XP</button>';
+    }
+    if (perms.can_moderate){
+      if (u.muted){
+        html += '<button class="sm ok" onclick="userAct(\'unmute\')">🔊 Снять мут</button>';
+      } else {
+        html += '<button class="sm danger" onclick="userAct(\'mute\',60)">🔇 Мут 60м</button>';
+        html += '<button class="sm danger" onclick="userAct(\'mute\',1440)">🔇 Мут 1д</button>';
+      }
+      html += '<button class="sm" onclick="userAct(\'warn\')">⚠ Варн</button>';
+      html += '<button class="sm danger" onclick="userAct(\'ban_toggle\')">' + (u.banned ? '✅ Разбанить' : '🚫 Забанить') + '</button>';
+    }
+    if (perms.can_manage && !u.is_admin){
+      html += '<button class="sm danger" onclick="userAct(\'delete\')">🗑 Удалить</button>';
+    }
+    html += '</div></div>';
+  }
+
+  body.innerHTML = html;
+}
+
+async function userAct(action, value){
+  if (!S.currentUser) return;
+  if (action === 'delete' && !confirm('Удалить пользователя ID ' + S.currentUser.uid + '?')) return;
+  const res = await api('/api/admin/user_action', {
+    method:'POST',
+    body: JSON.stringify({uid: S.currentUser.uid, action: action, value: value || 0})
+  });
+  toast((res && (res.message || res.error)) || 'Готово');
+  if (res && res.ok){
+    if (action === 'delete'){ closeUserProfile(); return; }
+    // Перезагружаем профиль
+    await openUserProfile(S.currentUser.uid);
+  }
+}
+
+// ─── Topic Messages ───
+async function openTopicMessages(uid, tid){
+  $('topicModal').classList.add('show');
+  const body = $('topicBody');
+  body.innerHTML = '<div class="drag"></div><div class="sheet-head"><span>Сообщения</span><button class="close-x" onclick="closeTopicMessages()">✕</button></div><div class="skel"></div><div class="skel"></div><div class="skel" style="width:60%"></div>';
+  const res = await api('/api/user/topic_messages', {method:'POST', body: JSON.stringify({uid: uid, tid: tid})});
+  const msgs = (res && res.messages) || [];
+  const topicTitle = res && res.topic ? res.topic.title : 'Тема';
+  let html = '<div class="drag"></div>' +
+    '<div class="sheet-head"><span>🧠 ' + esc(topicTitle) + '</span>' +
+    '<button class="close-x" onclick="closeTopicMessages()">✕</button></div>';
+  if (!msgs.length){
+    html += '<div class="card"><div class="muted" style="text-align:center;padding:14px">Сообщений нет</div></div>';
+  } else {
+    msgs.forEach(m => {
+      const role = m.role || 'assistant';
+      let cls = 'tmsg ' + (role === 'user' ? 'user' : 'assistant');
+      if (m.admin) cls = 'tmsg admin-msg';
+      let head = '';
+      if (role === 'user') head = '👤 Пользователь';
+      else if (m.admin) head = '👑 Создатель';
+      else head = '🤖 Бот';
+      html += '<div class="' + cls + '"><div class="tmsg-head">' + head + '</div>' + esc(m.content || '') + '</div>';
+    });
+  }
+  body.innerHTML = html;
+}
+function closeTopicMessages(){ $('topicModal').classList.remove('show'); }
+
+// ─── Chat ───
 async function loadChat(force){
   if (S._loadingChat && !force) return;
   S._loadingChat = true;
@@ -1553,7 +1879,7 @@ function makeChatRow(m){
 function renderChat(){
   const box = $('chatList');
   if (!S.messages.length){
-    box.innerHTML = '<div class="card"><div class="muted" style="text-align:center">Напиши первое сообщение — я отвечу.</div></div>';
+    box.innerHTML = '<div class="card"><div class="muted" style="text-align:center;padding:14px">Напиши первое сообщение — я отвечу.</div></div>';
     return;
   }
   const frag = document.createDocumentFragment();
@@ -1599,7 +1925,7 @@ async function sendChat(){
   S.sending = false;
 }
 
-// ── Global chat ──
+// ─── Global chat ───
 async function loadGlobal(force){
   if (S._loadingGlobal && !force) return;
   S._loadingGlobal = true;
@@ -1646,16 +1972,16 @@ function buildGlobalItem(m){
     const u = m.uid;
     modBar =
       '<div class="mod-bar">' +
-        '<button class="sm" onclick="modAction(\'warn\',' + u + ')">⚠ Варн</button>' +
+        '<button class="xs" onclick="event.stopPropagation();modAction(\'warn\',' + u + ')">⚠ Варн</button>' +
         (m.muted
-          ? '<button class="sm ok" onclick="modAction(\'unmute\',' + u + ')">🔊 Снять мут</button>'
-          : '<button class="sm danger" onclick="modAction(\'mute\',' + u + ', 10)">🔇 Мут 10м</button>') +
-        '<button class="sm danger" onclick="modAction(\'mute\',' + u + ', 1440)">🔇 1д</button>' +
-        '<button class="sm danger" onclick="modAction(\'ban\',' + u + ')">🚫 Бан</button>' +
+          ? '<button class="xs ok" onclick="event.stopPropagation();modAction(\'unmute\',' + u + ')">🔊 Снять мут</button>'
+          : '<button class="xs danger" onclick="event.stopPropagation();modAction(\'mute\',' + u + ', 10)">🔇 Мут 10м</button>') +
+        '<button class="xs danger" onclick="event.stopPropagation();modAction(\'mute\',' + u + ', 1440)">🔇 1д</button>' +
+        '<button class="xs danger" onclick="event.stopPropagation();modAction(\'ban\',' + u + ')">🚫 Бан</button>' +
       '</div>';
   }
   wrap.innerHTML =
-    '<div class="g-head"><div class="g-user">' +
+    '<div class="g-head"><div class="g-user" onclick="openUserProfile(' + m.uid + ')">' +
       '<div class="g-av">' + initial + '</div>' +
       '<div><div class="g-name">' + esc(m.name || 'Гость') + badges + warn + mute + '</div>' +
       '<div class="g-time">' + timeStr + '</div>' +
@@ -1668,7 +1994,7 @@ function buildGlobalItem(m){
 function renderGlobal(){
   const box = $('globalList');
   if (!S.global.length){
-    box.innerHTML = '<div class="card"><div class="muted" style="text-align:center">Пока никто не писал в глобальный чат.</div></div>';
+    box.innerHTML = '<div class="card"><div class="muted" style="text-align:center;padding:14px">Пока никто не писал в глобальный чат.</div></div>';
     return;
   }
   const frag = document.createDocumentFragment();
@@ -1712,7 +2038,7 @@ async function sendGlobal(){
   else toast((res && res.error) || 'Ошибка');
 }
 
-// ── Images ──
+// ─── Images ───
 function setPrompt(p){ $('imgPrompt').value = p; }
 
 async function generateImage(){
@@ -1727,7 +2053,7 @@ async function generateImage(){
   btn.disabled = false; btn.textContent = '✨ Сгенерировать';
 }
 
-// ── Profile ──
+// ─── Profile (self) ───
 function renderProfile(){
   const p = S.profile;
   if (!p) return;
@@ -1735,38 +2061,41 @@ function renderProfile(){
     '<span class="badge ' + esc(b.cls || 'free') + '">' + esc(b.text) + '</span>'
   ).join(' ');
   const initial = esc((p.name || 'Д')[0].toUpperCase());
+  let avCls = 'prof-av';
+  if (p.is_admin) avCls += ' owner';
+  else if (p.vip) avCls += ' vip';
   $('profileBox').innerHTML =
     '<div class="card">' +
       '<div class="prof-head">' +
-        '<div class="prof-av">' + initial + '</div>' +
+        '<div class="' + avCls + '">' + initial + '</div>' +
         '<div style="flex:1;min-width:0">' +
-          '<div style="font-weight:900;font-size:16px">' + esc(p.name) + '</div>' +
+          '<div style="font-weight:900;font-size:17px;letter-spacing:-.02em">' + esc(p.name) + '</div>' +
           '<div class="muted">' + (p.username ? '@' + esc(p.username) : ('ID ' + p.uid)) + '</div>' +
-          '<div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap">' + badgesHtml + '</div>' +
+          '<div style="margin-top:6px;display:flex;gap:5px;flex-wrap:wrap">' + badgesHtml + '</div>' +
         '</div>' +
       '</div>' +
-      '<div class="row" style="margin-bottom:4px"><b>' + esc(p.rank) + '</b><span class="muted">Ур. ' + p.level + '</span></div>' +
+      '<div class="row" style="margin-bottom:5px"><b>' + esc(p.rank) + '</b><span class="muted">Ур. ' + p.level + '</span></div>' +
       '<div class="bar"><div class="bar-fill" style="width:' + p.xp_pct + '%"></div></div>' +
       '<div class="row" style="font-size:11.5px;color:var(--muted)"><span>' + p.xp_prog + '/' + p.xp_need + ' XP</span><span>до ' + (p.level + 1) + ': ' + p.xp_next + ' XP</span></div>' +
-      '<div class="grid2" style="margin-top:12px">' +
-        '<div class="stat"><div class="l">Осталось ⚡</div><div class="v">' + p.requests_total + '</div><div class="muted" style="font-size:10.5px;margin-top:2px">дн: ' + p.requests_daily + ' · доп: ' + p.requests_extra + '</div></div>' +
+      '<div class="grid3" style="margin-top:13px">' +
+        '<div class="stat"><div class="l">Осталось ⚡</div><div class="v">' + p.requests_total + '</div></div>' +
         '<div class="stat"><div class="l">Сегодня</div><div class="v">' + p.used_today + '/' + p.limit_val + '</div></div>' +
         '<div class="stat"><div class="l">Стрик 🔥</div><div class="v">' + p.streak + '</div></div>' +
         '<div class="stat"><div class="l">Рефералы 👥</div><div class="v">' + p.referrals + '</div></div>' +
         '<div class="stat"><div class="l">Ачивки 🎖</div><div class="v">' + p.achievements + '</div></div>' +
         '<div class="stat"><div class="l">Рулетка 🎁</div><div class="v">' + (p.bonus_requests || 0) + '</div></div>' +
       '</div>' +
-      '<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">' +
+      '<div style="display:flex;flex-direction:column;gap:9px;margin-top:13px">' +
         '<button class="gold wide" onclick="spinRoulette()">🎰 Крутить рулетку</button>' +
         '<button class="primary wide" onclick="openShop()">🛒 VIP Магазин & Запросы</button>' +
       '</div>' +
     '</div>' +
     '<div class="card"><div class="card-title">🎟 Промокод</div>' +
-      '<div style="display:flex;gap:7px"><input id="promoInput" placeholder="Введи промокод..."><button class="primary sm" onclick="applyPromo()">ОК</button></div>' +
+      '<div style="display:flex;gap:8px"><input id="promoInput" placeholder="Введи промокод..."><button class="primary sm" onclick="applyPromo()">ОК</button></div>' +
     '</div>' +
     '<div class="card"><div class="card-title">🔗 Реф-ссылка</div>' +
-      '<div style="font-size:12px;word-break:break-all;background:#0d0a1c;padding:10px;border-radius:12px;border:1px solid var(--border)">' + esc(p.ref_link) + '</div>' +
-      '<button class="sm" style="margin-top:8px" onclick="copyRef()">📋 Скопировать</button>' +
+      '<div style="font-size:12px;word-break:break-all;background:rgba(13,10,28,.85);padding:11px;border-radius:12px;border:1px solid var(--border)">' + esc(p.ref_link) + '</div>' +
+      '<button class="sm" style="margin-top:9px" onclick="copyRef()">📋 Скопировать</button>' +
     '</div>';
 }
 
@@ -1792,26 +2121,26 @@ function copyRef(){
   } catch(e){ toast('Не удалось скопировать'); }
 }
 
-// ── Settings ──
+// ─── Settings ───
 function renderSettings(){
   const p = S.profile;
   const box = $('settingsBox');
   if (!p){
-    box.innerHTML = '<div class="card"><div class="muted">Загрузка...</div></div>';
+    box.innerHTML = '<div class="card"><div class="skel"></div><div class="skel"></div></div>';
     return;
   }
   box.innerHTML =
     '<div class="card"><div class="card-title">⚙️ Настройки стиля</div>' +
-      '<div class="row" style="margin-bottom:10px"><div>🔊 Голосовые ответы</div>' +
+      '<div class="row" style="margin-bottom:12px"><div>🔊 Голосовые ответы</div>' +
       '<div class="switch ' + (p.voice_reply ? 'on' : '') + '" onclick="toggleSetting(\'voice_reply\')"></div></div>' +
-      '<div class="row" style="margin-bottom:10px"><div>🤬 Маты</div>' +
+      '<div class="row" style="margin-bottom:12px"><div>🤬 Маты</div>' +
       '<div class="switch ' + (p.mat ? 'on' : '') + '" onclick="toggleSetting(\'mat\')"></div></div>' +
-      '<div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:8px">' +
+      '<div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:10px">' +
         '<div class="chip" style="' + (p.style === 'toxic' ? 'background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;border-color:transparent' : '') + '" onclick="setStyle(\'toxic\')">😈 Дерзкий</div>' +
         '<div class="chip" style="' + (p.style === 'friendly' ? 'background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;border-color:transparent' : '') + '" onclick="setStyle(\'friendly\')">🙂 Дружелюбный</div>' +
         '<div class="chip" style="' + (p.style === 'short' ? 'background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;border-color:transparent' : '') + '" onclick="setStyle(\'short\')">⚡ Короткий</div>' +
       '</div>' +
-      '<button class="primary wide" style="margin-top:12px" onclick="openShop()">🛒 VIP Магазин & Запросы</button>' +
+      '<button class="primary wide" style="margin-top:13px" onclick="openShop()">🛒 VIP Магазин & Запросы</button>' +
     '</div>';
 }
 
@@ -1830,7 +2159,7 @@ async function setStyle(style){
   renderSettings();
 }
 
-// ── Admin panel ──
+// ─── Admin panel ───
 function renderAdminTabs(){
   const tabs = [
     ['overview', '📊 Обзор'],
@@ -1839,6 +2168,7 @@ function renderAdminTabs(){
     ['broadcast', '📢 Рассылка'],
     ['shop', '🛒 Магазин'],
     ['requests', '📥 Заявки'],
+    ['mods', '🛡 Модеры'],
   ];
   $('adminTabs').innerHTML = tabs.map(([id, label]) =>
     '<div class="adm-tab ' + (S.adminTab === id ? 'active' : '') + '" onclick="setAdminTab(\'' + id + '\')">' + label + '</div>'
@@ -1855,19 +2185,19 @@ async function renderAdmin(){
   if (!p || (!p.is_admin && !p.is_mod)) return;
   renderAdminTabs();
   const box = $('adminBox');
+  
   if (S.adminTab === 'overview'){
-    box.innerHTML = '<div class="card"><div class="muted">Загрузка...</div></div>';
+    box.innerHTML = '<div class="card"><div class="skel"></div><div class="skel" style="width:70%"></div></div>';
     const res = await api('/api/admin/overview');
     if (!res || res.error){
       box.innerHTML = '<div class="card"><div class="muted">' + esc((res && res.error) || 'Ошибка') + '</div></div>';
       return;
     }
-    S._adminOverview = res;
     const provs = res.providers || [];
     const provHtml = provs.map(pv =>
       '<div class="prov-item">' +
-        '<div class="prov-top"><span>' + esc(pv.name) + ' - <span class="prov-dot"></span> · OK: ' + (pv.ok || 0) +
-        ' · ERR: ' + (pv.err || 0) + ' · ср. ' + esc(pv.avg || '-') + '</span></div>' +
+        '<div class="prov-top"><span class="prov-name">' + esc(pv.name) + '</span> - <span class="prov-dot"></span> · OK: ' + (pv.ok || 0) +
+        ' · ERR: ' + (pv.err || 0) + ' · ср. ' + esc(pv.avg || '-') + '</div>' +
         '<div class="prov-sub">токены: ' + (pv.tokens_in || 0) + ' вх / ' + (pv.tokens_out || 0) + ' исх · сегодня: ' + (pv.today || 0) + '</div>' +
       '</div>'
     ).join('');
@@ -1876,14 +2206,14 @@ async function renderAdmin(){
         '<div class="card-title">👑 ОБЗОР</div>' +
         '<div class="grid3">' +
           '<div class="stat"><div class="l">Юзеров</div><div class="v">' + (res.users || 0) + '</div></div>' +
-          '<div class="stat"><div class="l">VIP</div><div class="v">' + (res.vip || 0) + '</div></div>' +
-          '<div class="stat"><div class="l">Сегодня</div><div class="v">' + (res.active_today || 0) + '</div></div>' +
-          '<div class="stat"><div class="l">Запросов</div><div class="v">' + (res.requests_today || 0) + '</div></div>' +
+          '<div class="stat gold"><div class="l">VIP</div><div class="v">' + (res.vip || 0) + '</div></div>' +
+          '<div class="stat green"><div class="l">Сегодня</div><div class="v">' + (res.active_today || 0) + '</div></div>' +
+          '<div class="stat purple"><div class="l">Запросов</div><div class="v">' + (res.requests_today || 0) + '</div></div>' +
           '<div class="stat"><div class="l">Рефералы</div><div class="v">' + (res.referrals || 0) + '</div></div>' +
           '<div class="stat"><div class="l">Модеры</div><div class="v">' + (res.mods || 0) + '</div></div>' +
-          '<div class="stat"><div class="l">Бан</div><div class="v">' + (res.banned || 0) + '</div></div>' +
-          '<div class="stat"><div class="l">Мут</div><div class="v">' + (res.muted || 0) + '</div></div>' +
-          '<div class="stat"><div class="l">Токены</div><div class="v">' + (res.tokens || 0) + '</div></div>' +
+          '<div class="stat red"><div class="l">Бан</div><div class="v">' + (res.banned || 0) + '</div></div>' +
+          '<div class="stat gold"><div class="l">Мут</div><div class="v">' + (res.muted || 0) + '</div></div>' +
+          '<div class="stat purple"><div class="l">Токены</div><div class="v">' + (res.tokens || 0) + '</div></div>' +
         '</div>' +
       '</div>' +
       '<div class="card">' +
@@ -1892,40 +2222,19 @@ async function renderAdmin(){
       '</div>' +
       '<div class="card">' +
         '<div class="card-title">⚙️ ЛИМИТ ПО УМОЛЧАНИЮ</div>' +
-        '<div class="row"><span class="muted">Базовый дневной лимит</span><b style="font-size:16px">' + (res.default_limit || 10) + ' ⚡</b></div>' +
-        (res.pending_requests ? '<div class="row" style="margin-top:8px"><span class="muted">Новых заявок в магазине</span><b style="color:#fde68a">' + res.pending_requests + '</b></div>' : '') +
-        '<button class="primary wide" style="margin-top:10px" onclick="setAdminTab(\'users\')">👥 Найти пользователя</button>' +
-        (p.is_admin ? '<button class="sm wide" style="margin-top:8px" onclick="openOnline()">🟢 Кто сейчас в сети (' + (res.online || 1) + ')</button>' : '') +
+        '<div class="row"><span class="muted">Базовый дневной лимит</span><b style="font-size:17px;color:#fde68a">' + (res.default_limit || 10) + ' ⚡</b></div>' +
+        (res.pending_requests ? '<div class="row" style="margin-top:9px"><span class="muted">Новых заявок в магазине</span><b style="color:#fde68a">' + res.pending_requests + '</b></div>' : '') +
+        '<button class="primary wide" style="margin-top:11px" onclick="setAdminTab(\'users\')">👥 Найти пользователя</button>' +
+        '<button class="sm wide" style="margin-top:8px" onclick="openOnline()">🟢 Кто сейчас в сети (' + (res.online || 1) + ')</button>' +
       '</div>';
   }
   else if (S.adminTab === 'users'){
-    let foundHtml = '';
-    if (S.foundUser){
-      const u = S.foundUser;
-      foundHtml =
-        '<div class="user-result">' +
-          '<div class="user-result-head">ID ' + u.uid + ' · ' + esc(u.name) + '</div>' +
-          '<div class="user-result-sub">XP: ' + u.xp + ' · VIP: ' + (u.vip ? 'да' : 'нет') +
-            ' · бан: ' + (u.banned ? 'да' : 'нет') + ' · мут: ' + (u.muted ? 'да' : 'нет') +
-            ' · тем: ' + u.topics + ' · реф: ' + u.referrals + '</div>' +
-          '<div class="act-grid">' +
-            '<button class="act-btn green" onclick="adminUserAct(\'give_vip\',7)">+7 VIP</button>' +
-            '<button class="act-btn" onclick="adminUserAct(\'remove_vip\')">-VIP</button>' +
-            '<button class="act-btn" onclick="adminUserAct(\'give_requests\',10)">+10 ⚡</button>' +
-            '<button class="act-btn" onclick="adminUserAct(\'reset_limits\')">Сброс лимитов</button>' +
-            '<button class="act-btn" onclick="adminUserAct(\'reset_xp\')">Сброс XP</button>' +
-            '<button class="act-btn" onclick="adminUserAct(\'mute\',60)">Мут 60м</button>' +
-            '<button class="act-btn red" onclick="adminUserAct(\'ban_toggle\')">Бан/Разбан</button>' +
-            '<button class="act-btn red" onclick="adminUserAct(\'delete\')">Удалить</button>' +
-          '</div>' +
-        '</div>';
-    }
     box.innerHTML =
       '<div class="card">' +
         '<div class="card-title">👥 ПОИСК ПОЛЬЗОВАТЕЛЯ</div>' +
-        '<input id="adminSearchInput" placeholder="ID или @username" value="' + (S.foundUser ? S.foundUser.uid : '') + '">' +
-        '<button class="primary wide" style="margin-top:10px" onclick="adminFindUser()">Найти</button>' +
-        foundHtml +
+        '<input id="adminSearchInput" placeholder="ID или @username">' +
+        '<button class="primary wide" style="margin-top:11px" onclick="adminFindUser()">Найти</button>' +
+        '<div class="muted" style="margin-top:10px;text-align:center">Нажми на пользователя из «Кто в сети» или введи ID/username</div>' +
       '</div>';
   }
   else if (S.adminTab === 'promos'){
@@ -1935,18 +2244,18 @@ async function renderAdmin(){
       '<div class="card">' +
         '<div class="card-title">🎟 СОЗДАТЬ ПРОМОКОД</div>' +
         '<input id="newPromoCode" placeholder="КОД (например VIP2025)">' +
-        '<div class="grid2" style="margin-top:8px">' +
+        '<div class="grid2" style="margin-top:9px">' +
           '<input id="newPromoDays" type="number" placeholder="Дней VIP" value="7">' +
           '<input id="newPromoUses" type="number" placeholder="Активаций" value="10">' +
         '</div>' +
-        '<button class="primary wide" style="margin-top:10px" onclick="adminCreatePromo()">➕ Создать</button>' +
+        '<button class="primary wide" style="margin-top:11px" onclick="adminCreatePromo()">➕ Создать</button>' +
       '</div>' +
       '<div class="card"><div class="card-title">СПИСОК ПРОМОКОДОВ</div>' +
         (promos.length ? promos.map(pr =>
           '<div class="row-item"><div><b>' + esc(pr.code) + '</b><div class="muted">+' + (pr.days || 0) + 'д VIP · ' +
           (pr.uses_left != null ? pr.uses_left : pr.uses || 0) + ' активаций</div></div>' +
           '<button class="sm danger" onclick="adminDelPromo(\'' + esc(pr.code) + '\')">🗑</button></div>'
-        ).join('') : '<div class="muted">Промокодов пока нет</div>') +
+        ).join('') : '<div class="muted" style="text-align:center;padding:8px">Промокодов пока нет</div>') +
       '</div>';
   }
   else if (S.adminTab === 'broadcast'){
@@ -1954,7 +2263,7 @@ async function renderAdmin(){
       '<div class="card">' +
         '<div class="card-title">📢 РАССЫЛКА ВСЕМ</div>' +
         '<textarea id="bcText" placeholder="Текст рассылки (поддерживается HTML)"></textarea>' +
-        '<button class="primary wide" style="margin-top:10px" onclick="adminBroadcast()">🚀 Отправить всем</button>' +
+        '<button class="primary wide" style="margin-top:11px" onclick="adminBroadcast()">🚀 Отправить всем</button>' +
       '</div>';
   }
   else if (S.adminTab === 'shop'){
@@ -1966,7 +2275,7 @@ async function renderAdmin(){
         '<label>Название</label><input class="f-title" value="' + esc(it.title || '') + '">' +
         '<label>Цена</label><input class="f-price" value="' + esc(it.price || '') + '">' +
         '<label>Бейдж</label><input class="f-badge" value="' + esc(it.badge || '') + '">' +
-        '<div class="grid2" style="margin-top:6px">' +
+        '<div class="grid2" style="margin-top:7px">' +
           '<div><label>Дней VIP</label><input class="f-days" type="number" value="' + (it.days || 0) + '"></div>' +
           '<div><label>Запросов</label><input class="f-req" type="number" value="' + (it.requests || 0) + '"></div>' +
         '</div>' +
@@ -1980,21 +2289,44 @@ async function renderAdmin(){
     const res = await api('/api/shop/requests');
     const reqs = (res && res.requests) || [];
     if (!reqs.length){
-      box.innerHTML = '<div class="card"><div class="muted" style="text-align:center">Заявок нет</div></div>';
+      box.innerHTML = '<div class="card"><div class="muted" style="text-align:center;padding:14px">Заявок нет</div></div>';
     } else {
       box.innerHTML = '<div class="card"><div class="card-title">📥 ЗАЯВКИ</div>' +
         reqs.map(r => {
           const dt = new Date((r.ts || 0) * 1000).toLocaleString();
           return '<div class="editor-item">' +
             '<div style="font-weight:900">' + esc(r.title || r.item_id) + ' <span style="color:#fde68a">' + esc(r.price || '') + '</span></div>' +
-            '<div class="muted" style="margin:4px 0">👤 ' + esc(r.name || '') + ' (ID ' + r.uid + ') · ' + dt + '</div>' +
-            '<div style="display:flex;gap:7px;margin-top:8px">' +
+            '<div class="muted" style="margin:5px 0">👤 ' + esc(r.name || '') + ' (ID ' + r.uid + ') · ' + dt + '</div>' +
+            '<div style="display:flex;gap:8px;margin-top:9px">' +
               '<button class="ok sm" style="flex:1" onclick="approveReq(\'' + esc(r.id) + '\')">✅ Выдать</button>' +
               '<button class="danger sm" style="flex:1" onclick="rejectReq(\'' + esc(r.id) + '\')">❌ Отклонить</button>' +
             '</div>' +
           '</div>';
         }).join('') + '</div>';
     }
+  }
+  else if (S.adminTab === 'mods'){
+    const res = await api('/api/admin/moderators');
+    const mods = (res && res.moderators) || [];
+    box.innerHTML =
+      '<div class="card">' +
+        '<div class="card-title">🛡 УПРАВЛЕНИЕ МОДЕРАМИ</div>' +
+        '<input id="modUid" placeholder="ID пользователя">' +
+        '<div class="grid2" style="margin-top:9px">' +
+          '<button class="ok sm" onclick="setMod(true)">➕ Выдать</button>' +
+          '<button class="danger sm" onclick="setMod(false)">➖ Снять</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="card"><div class="card-title">СПИСОК МОДЕРАТОРОВ</div>' +
+        (mods.length ? mods.map(u =>
+          '<div class="row-item">' +
+            '<div style="display:flex;align-items:center;gap:9px;cursor:pointer" onclick="openUserProfile(' + u + ')">' +
+              '<div class="badge mod">🛡 Мод</div><b>ID ' + u + '</b>' +
+            '</div>' +
+            '<button class="xs danger" onclick="setModUid(' + u + ', false)">Снять</button>' +
+          '</div>'
+        ).join('') : '<div class="muted" style="text-align:center;padding:8px">Модераторов пока нет</div>') +
+      '</div>';
   }
 }
 
@@ -2006,23 +2338,7 @@ async function adminFindUser(){
     toast((res && res.error) || 'Пользователь не найден');
     return;
   }
-  S.foundUser = res.user;
-  renderAdmin();
-}
-
-async function adminUserAct(action, value){
-  if (!S.foundUser) return;
-  if (action === 'delete' && !confirm('Удалить пользователя ID ' + S.foundUser.uid + '?')) return;
-  const res = await api('/api/admin/user_action', {
-    method:'POST',
-    body: JSON.stringify({uid: S.foundUser.uid, action: action, value: value || 0})
-  });
-  toast((res && (res.message || res.error)) || 'Готово');
-  if (res && res.ok){
-    if (action === 'delete') S.foundUser = null;
-    else if (res.user) S.foundUser = res.user;
-    renderAdmin();
-  }
+  openUserProfile(res.user.uid);
 }
 
 async function adminCreatePromo(){
@@ -2081,7 +2397,23 @@ async function rejectReq(id){
   if (res && res.ok) renderAdmin();
 }
 
-// ── Shop Modal ──
+async function setMod(enable){
+  const el = $('modUid');
+  const uid = parseInt((el && el.value || '').trim(), 10);
+  if (!uid){ toast('Введи ID'); return; }
+  await setModUid(uid, enable);
+  if (el) el.value = '';
+}
+
+async function setModUid(uid, enable){
+  const res = await api('/api/admin/moderators/set', {
+    method:'POST', body: JSON.stringify({uid: uid, enable: !!enable})
+  });
+  toast((res && (res.message || res.error)) || 'Готово');
+  if (res && res.ok) renderAdmin();
+}
+
+// ─── Shop Modal ───
 function openShop(){
   $('shopModal').classList.add('show');
   loadShop();
@@ -2118,10 +2450,11 @@ function cardReq(it){
 function renderShop(){
   const vip = S.shop.filter(i => i.section === 'vip');
   const req = S.shop.filter(i => i.section !== 'vip');
-  const html = '<div class="sheet-head"><span>🛒 VIP Магазин</span><button class="close-x" onclick="closeShop()">✕</button></div>' +
+  const html = '<div class="drag"></div>' +
+    '<div class="sheet-head"><span>🛒 VIP Магазин</span><button class="close-x" onclick="closeShop()">✕</button></div>' +
     '<div class="shop-hero"><div class="shop-hero-icon">💎</div>' +
-    '<div><div style="font-weight:900;font-size:15px">VIP Пропуск & Запросы</div>' +
-    '<div class="muted" style="margin-top:2px">👑 Выдача после подтверждения заявки</div></div></div>' +
+    '<div><div style="font-weight:900;font-size:15px;letter-spacing:-.01em">VIP Пропуск & Запросы</div>' +
+    '<div class="muted" style="margin-top:3px">👑 Выдача после подтверждения заявки</div></div></div>' +
     '<div class="shop-sec-title">👑 VIP ПРОПУСК (БЕЗЛИМИТ + X2 XP)</div>' +
     '<div class="shop-grid">' + vip.map(cardVip).join('') + '</div>' +
     '<div class="shop-sec-title">⚡ ДОП. ЗАПРОСЫ (НАВСЕГДА)</div>' +
@@ -2184,6 +2517,71 @@ def setup_routes(app, bot, memory_manager):
         _touch_online(mm, uid)
         users = _online_users_info(mm)
         return _j({"ok": True, "users": users, "online": len(users) or 1})
+
+    async def api_user_profile(request):
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        u = _auth(request, body)
+        if not u:
+            return _err("unauthorized", 401)
+        actor = int(u["id"])
+        try:
+            target = int(body.get("uid") or actor)
+        except Exception:
+            target = actor
+        _touch_online(mm, actor)
+        is_admin = actor == ADMIN_ID
+        is_mod = _is_mod(mm, actor)
+        can_moderate = is_admin or is_mod
+        can_manage = is_admin
+        is_self = target == actor
+        
+        user_info = _build_public_user(mm, target, actor)
+        
+        topics = []
+        if can_moderate or is_self:
+            topics = _get_user_topics(mm, target)
+        
+        return _j({
+            "ok": True,
+            "user": user_info,
+            "topics": topics,
+            "permissions": {
+                "can_moderate": can_moderate,
+                "can_manage": can_manage,
+                "is_self": is_self,
+            },
+        })
+
+    async def api_user_topic_messages(request):
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        u = _auth(request, body)
+        if not u:
+            return _err("unauthorized", 401)
+        actor = int(u["id"])
+        try:
+            target = int(body.get("uid") or actor)
+        except Exception:
+            target = actor
+        tid = body.get("tid")
+        if not tid:
+            return _err("нет id темы", 400)
+        is_admin = actor == ADMIN_ID
+        is_mod = _is_mod(mm, actor)
+        if not (is_admin or is_mod or target == actor):
+            return _err("forbidden", 403)
+        msgs = _get_topic_messages(mm, target, str(tid))
+        topic = None
+        for t in _get_user_topics(mm, target):
+            if str(t.get("id")) == str(tid):
+                topic = t
+                break
+        return _j({"ok": True, "messages": msgs, "topic": topic or {"title": "Тема"}})
 
     async def api_chat_history(request):
         u = _auth(request)
@@ -2535,7 +2933,6 @@ def setup_routes(app, bot, memory_manager):
         banned_total = 0
         muted_total = 0
         today = datetime.now().strftime("%Y-%m-%d")
-        now = time.time()
         for k, d in mem.items():
             if not isinstance(d, dict):
                 continue
@@ -2605,9 +3002,7 @@ def setup_routes(app, bot, memory_manager):
                         pass
         if not target_uid:
             return _j({"ok": False, "error": "Пользователь не найден"})
-        if target_uid not in mem and not isinstance(mem, dict):
-            return _j({"ok": False, "error": "Не найден в базе"})
-        return _j({"ok": True, "user": _build_admin_user_card(mm, target_uid)})
+        return _j({"ok": True, "user": _build_public_user(mm, target_uid, int(u["id"]))})
 
     async def api_admin_user_action(request):
         try:
@@ -2615,7 +3010,12 @@ def setup_routes(app, bot, memory_manager):
         except Exception:
             body = {}
         u = _auth(request, body)
-        if not u or int(u.get("id", 0)) != ADMIN_ID:
+        if not u:
+            return _err("unauthorized", 401)
+        actor = int(u["id"])
+        is_admin = actor == ADMIN_ID
+        is_mod = _is_mod(mm, actor)
+        if not (is_admin or is_mod):
             return _err("forbidden", 403)
         try:
             target = int(body.get("uid") or 0)
@@ -2625,6 +3025,13 @@ def setup_routes(app, bot, memory_manager):
         val = int(body.get("value") or 0)
         if not target or target == ADMIN_ID:
             return _err("Нельзя изменить этого пользователя", 400)
+        # Проверка прав для админских действий
+        admin_only_actions = {"give_vip", "remove_vip", "give_requests", "reset_limits", "reset_xp", "delete"}
+        if action in admin_only_actions and not is_admin:
+            return _err("Только создатель может это делать", 403)
+        mod_actions = {"mute", "unmute", "warn", "ban_toggle"}
+        if action in mod_actions and not (is_admin or is_mod):
+            return _err("forbidden", 403)
         msg = "Готово"
         if action == "give_vip":
             days = val or 7
@@ -2651,6 +3058,12 @@ def setup_routes(app, bot, memory_manager):
             mins = val or 60
             _set_muted(mm, target, True, mins)
             msg = f"🔇 Мут на {mins}м"
+        elif action == "unmute":
+            _set_muted(mm, target, False)
+            msg = "🔊 Мут снят"
+        elif action == "warn":
+            w = _warn(mm, target)
+            msg = f"⚠ Варн ({w})"
         elif action == "ban_toggle":
             cur = _is_banned(mm, target)
             _set_banned(mm, target, not cur)
@@ -2664,7 +3077,7 @@ def setup_routes(app, bot, memory_manager):
             return _j({"ok": True, "message": "🗑 Пользователь удалён"})
         else:
             return _err("unknown action", 400)
-        return _j({"ok": True, "message": msg, "user": _build_admin_user_card(mm, target)})
+        return _j({"ok": True, "message": msg})
 
     async def api_admin_promos(request):
         u = _auth(request)
@@ -2753,6 +3166,8 @@ def setup_routes(app, bot, memory_manager):
 
     app.router.add_get("/api/profile", api_profile)
     app.router.add_get("/api/online", api_online)
+    app.router.add_post("/api/user/profile", api_user_profile)
+    app.router.add_post("/api/user/topic_messages", api_user_topic_messages)
     app.router.add_get("/api/chat/history", api_chat_history)
     app.router.add_post("/api/chat", api_chat)
     app.router.add_get("/api/global/messages", api_global_messages)
