@@ -971,12 +971,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
 html,body{
   margin:0;height:100%;background:var(--bg);color:var(--text);
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;
-  overflow:hidden;font-size:14px;line-height:1.38;
-  touch-action:manipulation;
+  overflow:hidden;font-size:14px;line-height:1.38;touch-action:manipulation;
 }
 body{
-  display:flex;flex-direction:column;height:100vh;position:relative;
-  isolation:isolate;
+  display:flex;flex-direction:column;height:100vh;position:relative;isolation:isolate;
   background:
     radial-gradient(800px 520px at 10% -5%, rgba(124,58,237,.28), transparent 62%),
     radial-gradient(700px 500px at 95% 10%, rgba(236,72,153,.2), transparent 62%),
@@ -997,38 +995,21 @@ html::before{
 
 /* ═══ TOPBAR ═══ */
 .topbar{
-  position:relative;z-index:40;flex-shrink:0;
-  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  position:relative;z-index:40;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:6px;
   padding:9px 10px;margin:8px 10px 0;border-radius:17px;
   background:linear-gradient(145deg, rgba(20,20,48,.94), rgba(10,10,24,.94));
-  border:1px solid var(--border);
-  box-shadow:0 8px 26px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.06);
-  overflow:hidden;
+  border:1px solid var(--border);box-shadow:0 8px 26px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.06);overflow:hidden;
 }
-.brand{
-  display:flex;align-items:center;gap:7px;
-  font-weight:800;font-size:14.5px;letter-spacing:-.02em;color:#fff;
-  white-space:nowrap;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;
-}
+.brand{display:flex;align-items:center;gap:7px;font-weight:800;font-size:14.5px;letter-spacing:-.02em;color:#fff;white-space:nowrap;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .brand::before{
   content:"";width:26px;height:26px;flex:0 0 26px;border-radius:8px;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M13 2L4.5 13.5H11L9.5 22L19.5 9.5H13L13 2Z'/%3E%3C/svg%3E") center/14px 14px no-repeat,
-    linear-gradient(135deg,#7c3aed,#ec4899);
-  box-shadow:0 0 14px rgba(139,92,246,.65);
-  animation:boltGlow 2.8s ease-in-out infinite;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M13 2L4.5 13.5H11L9.5 22L19.5 9.5H13L13 2Z'/%3E%3C/svg%3E") center/14px 14px no-repeat, linear-gradient(135deg,#7c3aed,#ec4899);
+  box-shadow:0 0 14px rgba(139,92,246,.65);animation:boltGlow 2.8s ease-in-out infinite;
 }
-@keyframes boltGlow{
-  0%,100%{transform:scale(1);filter:brightness(1)}
-  50%{transform:scale(1.06);filter:brightness(1.22)}
-}
+@keyframes boltGlow{0%,100%{transform:scale(1);filter:brightness(1)}50%{transform:scale(1.06);filter:brightness(1.22)}}
 .bolt{display:none}
 .pills{display:flex;align-items:center;gap:3.5px;flex:0 1 auto;min-width:0;justify-content:flex-end;overflow:hidden}
-.pill{
-  display:inline-flex;align-items:center;gap:3px;font-size:9.5px;font-weight:800;
-  padding:3px 6.5px;border-radius:999px;background:#171736;border:1px solid var(--border);
-  color:var(--text);white-space:nowrap;line-height:1.15;max-width:110px;overflow:hidden;text-overflow:ellipsis;
-}
+.pill{display:inline-flex;align-items:center;gap:3px;font-size:9.5px;font-weight:800;padding:3px 6.5px;border-radius:999px;background:#171736;border:1px solid var(--border);color:var(--text);white-space:nowrap;line-height:1.15;max-width:110px;overflow:hidden;text-overflow:ellipsis}
 .pill.online{color:#86efac;border-color:rgba(34,197,94,.45);background:rgba(34,197,94,.1)}
 .pill.vip{color:#fde68a;border-color:rgba(251,191,36,.55);background:rgba(251,191,36,.12)}
 .pill.owner{color:#fde68a;border-color:rgba(251,191,36,.65);background:rgba(251,191,36,.16)}
@@ -1037,56 +1018,27 @@ html::before{
 @keyframes dotPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.35);opacity:.65}}
 
 /* ═══ CONTENT ═══ */
-.content{
-  position:relative;z-index:1;flex:1;overflow-y:auto;
-  padding:10px 10px 156px;
-  -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
-}
+.content{position:relative;z-index:1;flex:1;overflow-y:auto;padding:10px 10px 156px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .content::-webkit-scrollbar{width:0}
 .page{display:none;max-width:600px;margin:0 auto;animation:pageSlide .2s cubic-bezier(.22,1,.36,1)}
 .page.active{display:block}
 @keyframes pageSlide{from{opacity:0;transform:translate3d(0,10px,0) scale(.99)}to{opacity:1;transform:none}}
 
-/* ═══ CARDS ═══ */
-.card{
-  background:linear-gradient(155deg, rgba(20,20,46,.92), rgba(11,11,26,.92));
-  border:1px solid var(--border);border-radius:var(--r);
-  padding:13px;margin-bottom:10px;
-  box-shadow:0 6px 22px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.04);
-  contain:layout style;
-}
+.card{background:linear-gradient(155deg, rgba(20,20,46,.92), rgba(11,11,26,.92));border:1px solid var(--border);border-radius:var(--r);padding:13px;margin-bottom:10px;box-shadow:0 6px 22px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.04);contain:layout style}
 .card-title{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:10px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .muted{color:var(--muted);font-size:12px}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.stat{
-  background:linear-gradient(150deg,#181838,#101026);
-  border:1px solid var(--border);border-radius:14px;padding:11px;min-width:0;
-  contain:layout style paint;position:relative;overflow:hidden;
-}
+.stat{background:linear-gradient(150deg,#181838,#101026);border:1px solid var(--border);border-radius:14px;padding:11px;min-width:0;contain:layout style paint;position:relative;overflow:hidden}
 .stat::after{content:"";position:absolute;top:-35%;right:-35%;width:80px;height:80px;border-radius:50%;background:radial-gradient(circle, rgba(139,92,246,.16), transparent 70%);pointer-events:none}
 .stat .l{font-size:11px;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:4px}
 .stat .v{font-size:21px;font-weight:800;margin-top:2px;letter-spacing:-.02em;background:linear-gradient(135deg,#fff,#b89cff);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 .stat .s{font-size:10px;color:var(--muted);margin-top:1px}
 
-/* ═══ BUTTONS ═══ */
-button{
-  border:0;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:700;
-  color:#fff;background:var(--card3);cursor:pointer;
-  display:inline-flex;align-items:center;justify-content:center;gap:6px;
-  font-family:inherit;position:relative;overflow:hidden;
-  transition:transform .1s ease, opacity .15s ease;
-  box-shadow:0 2px 8px rgba(0,0,0,.28);user-select:none;
-}
+button{border:0;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:700;color:#fff;background:var(--card3);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-family:inherit;position:relative;overflow:hidden;transition:transform .1s ease, opacity .15s ease;box-shadow:0 2px 8px rgba(0,0,0,.28);user-select:none}
 button:active{transform:scale(.955)}
 button.primary{background:linear-gradient(135deg,#7c3aed,#ec4899);box-shadow:0 4px 16px rgba(139,92,246,.4)}
-button.primary::after{
-  content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;
-  background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent);
-  transform:skewX(-20deg);animation:btnShine 3.6s ease-in-out infinite;pointer-events:none;
-}
-@keyframes btnShine{0%,60%{transform:translateX(-120%) skewX(-20deg)}100%{transform:translateX(380%) skewX(-20deg)}}
 button.gold{background:linear-gradient(135deg,#f59e0b,#ec4899);box-shadow:0 4px 16px rgba(245,158,11,.35)}
 button.ok{background:#14532d;border:1px solid rgba(34,197,94,.45)}
 button.danger{background:#7f1d1d;border:1px solid rgba(239,68,68,.45)}
@@ -1095,21 +1047,11 @@ button.xs{padding:5px 8px;font-size:10.5px;border-radius:8px}
 button.wide{width:100%}
 button:disabled{opacity:.5;pointer-events:none}
 
-/* ═══ INPUTS ═══ */
-input,textarea{
-  width:100%;background:#0a0a19;color:var(--text);border:1px solid var(--border);
-  border-radius:12px;padding:10px 12px;font-size:14px;outline:none;font-family:inherit;
-  transition:border-color .16s ease;
-}
+input,textarea{width:100%;background:#0a0a19;color:var(--text);border:1px solid var(--border);border-radius:12px;padding:10px 12px;font-size:14px;outline:none;font-family:inherit;transition:border-color .16s ease}
 input:focus,textarea:focus{border-color:#a78bfa}
 textarea{min-height:64px;resize:vertical}
 
-/* ═══ BADGES ═══ */
-.badge{
-  display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:800;
-  padding:2px 7px;border-radius:999px;border:1px solid var(--border);
-  vertical-align:middle;line-height:1.2;
-}
+.badge{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;border:1px solid var(--border);vertical-align:middle;line-height:1.2}
 .badge.vip{color:#fde68a;background:rgba(251,191,36,.14);border-color:rgba(251,191,36,.58)}
 .badge.owner{color:#fde68a;background:rgba(251,191,36,.17);border-color:rgba(251,191,36,.65)}
 .badge.mod{color:#86efac;background:rgba(34,197,94,.14);border-color:rgba(34,197,94,.48)}
@@ -1117,72 +1059,50 @@ textarea{min-height:64px;resize:vertical}
 .badge.warn{color:#fcd34d;background:rgba(245,158,11,.17);border-color:rgba(245,158,11,.52)}
 .badge.free{color:#cbd5e1;background:rgba(148,163,184,.14)}
 
-/* ═══ FIXED STRICT AVATARS (НЕ РАСТЯГИВАЮТСЯ НИКОГДА) ═══ */
+/* ═══ STRICT AVATARS ═══ */
 .u-avatar, .g-avatar, .avatar, .online-av, .profile-av{
-  width:40px!important;height:40px!important;min-width:40px!important;max-width:40px!important;
-  min-height:40px!important;max-height:40px!important;flex:0 0 40px!important;
+  width:42px!important;height:42px!important;min-width:42px!important;max-width:42px!important;
+  min-height:42px!important;max-height:42px!important;flex:0 0 42px!important;
   border-radius:50%!important;overflow:hidden!important;position:relative;
   display:inline-flex!important;align-items:center!important;justify-content:center!important;
-  border:2px solid rgba(139,92,246,.75);background:#141430;
-  box-shadow:0 0 12px rgba(139,92,246,.35);vertical-align:middle;
+  border:2px solid rgba(139,92,246,.75);background:#141430;box-shadow:0 0 12px rgba(139,92,246,.35);vertical-align:middle;
 }
 .u-avatar img, .g-avatar img, .avatar img, .online-av img, .profile-av img,
 .sheet img.avatar-img, .sheet .u-avatar img{
-  width:100%!important;height:100%!important;max-width:40px!important;max-height:40px!important;
+  width:100%!important;height:100%!important;max-width:42px!important;max-height:42px!important;
   object-fit:cover!important;border-radius:50%!important;display:block!important;
 }
-.u-avatar .fallback, .u-avatar-fallback, .g-avatar .fallback{
-  width:100%;height:100%;display:flex;align-items:center;justify-content:center;
-  font-weight:900;color:#fff;font-size:15px;text-shadow:0 1px 3px rgba(0,0,0,.45);
-}
+.u-avatar-fallback{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-weight:900;color:#fff;font-size:16px;text-shadow:0 1px 3px rgba(0,0,0,.45)}
 .u-avatar.vip-ring, .profile-av.vip-ring{border-color:rgba(251,191,36,.85);box-shadow:0 0 14px rgba(251,191,36,.4)}
 .u-avatar.owner-ring, .profile-av.owner-ring{border-color:rgba(251,191,36,.95);box-shadow:0 0 16px rgba(251,191,36,.5)}
-.u-online-dot{
-  position:absolute;right:0;bottom:1px;width:10px;height:10px;border-radius:50%;
-  background:#22c55e;border:2px solid #0a0a1c;box-shadow:0 0 8px rgba(34,197,94,.9);z-index:2;
-}
-/* Защита от гигантских картинок в любых модалках */
+.u-online-dot{position:absolute;right:0;bottom:1px;width:10px;height:10px;border-radius:50%;background:#22c55e;border:2px solid #0a0a1c;box-shadow:0 0 8px rgba(34,197,94,.9);z-index:2}
 .sheet img:not(.img-result-img){max-width:100%;height:auto}
-.sheet img.avatar-img, .sheet .u-avatar img{width:40px!important;height:40px!important;max-width:40px!important;max-height:40px!important}
 
-/* ═══ GLOBAL CHAT ═══ */
+/* ═══ GLOBAL CHAT (NEWEST AT TOP) ═══ */
 .g-msg{
   position:relative;
-  background:
-    linear-gradient(155deg, rgba(26,26,58,.95), rgba(13,13,30,.97)) padding-box,
-    linear-gradient(135deg, rgba(139,92,246,.45), rgba(236,72,153,.28), rgba(6,182,212,.3)) border-box;
+  background:linear-gradient(155deg, rgba(26,26,58,.95), rgba(13,13,30,.97)) padding-box,
+             linear-gradient(135deg, rgba(139,92,246,.45), rgba(236,72,153,.28), rgba(6,182,212,.3)) border-box;
   border:1.5px solid transparent;border-radius:18px;padding:12px 13px;margin-bottom:10px;
   contain:layout style paint;content-visibility:auto;contain-intrinsic-size:auto 110px;
-  box-shadow:0 8px 24px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.06);
-  animation:msgIn .2s ease-out;
+  box-shadow:0 8px 24px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.06);animation:msgIn .2s ease-out;
 }
 .g-msg.me{
-  background:
-    linear-gradient(155deg, rgba(34,24,68,.97), rgba(18,14,38,.97)) padding-box,
-    linear-gradient(135deg, rgba(251,191,36,.65), rgba(236,72,153,.55), rgba(139,92,246,.65)) border-box;
+  background:linear-gradient(155deg, rgba(34,24,68,.97), rgba(18,14,38,.97)) padding-box,
+             linear-gradient(135deg, rgba(251,191,36,.65), rgba(236,72,153,.55), rgba(139,92,246,.65)) border-box;
   box-shadow:0 8px 28px rgba(139,92,246,.22), inset 0 1px 0 rgba(255,255,255,.08);
 }
 .g-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px}
 .g-user{display:flex;align-items:center;gap:10px;min-width:0}
-.g-avatar{
-  width:40px;height:40px;flex:0 0 40px;display:flex;align-items:center;justify-content:center;
-  font-weight:800;font-size:15px;background:linear-gradient(135deg,#6d28d9,#ec4899);
-}
+.g-avatar{width:42px;height:42px;flex:0 0 42px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;background:linear-gradient(135deg,#6d28d9,#ec4899)}
 .g-name-row{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
 .g-name{font-weight:800;font-size:13.5px;color:#fff}
 .g-meta{font-size:10.5px;color:var(--muted);margin-top:2px;display:flex;gap:6px;align-items:center}
 .g-time{color:var(--muted);font-size:10px}
-.g-text{
-  font-size:14px;line-height:1.48;color:#f1f2ff;background:rgba(8,8,20,.58);
-  border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:9px 11px;
-  white-space:pre-wrap;word-break:break-word;
-}
+.g-text{font-size:14px;line-height:1.48;color:#f1f2ff;background:rgba(8,8,20,.58);border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:9px 11px;white-space:pre-wrap;word-break:break-word}
 .mod-bar{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;padding-top:9px;border-top:1px dashed rgba(255,255,255,.12)}
-.mod-bar button.xs{background:rgba(32,32,64,.85);border:1px solid var(--border)}
-.mod-bar button.danger{background:rgba(127,29,29,.65);border:1px solid rgba(239,68,68,.45)}
-.mod-bar button.ok{background:rgba(20,83,45,.65);border:1px solid rgba(34,197,94,.45)}
 
-/* ═══ CHAT & TYPING CLOUD ═══ */
+/* ═══ CHAT & TYPING ═══ */
 .chat-list{display:flex;flex-direction:column;gap:10px}
 .msg-row{display:flex;gap:8px;align-items:flex-end;contain:layout style paint;animation:msgIn .18s cubic-bezier(.22,1,.36,1)}
 @keyframes msgIn{from{opacity:0;transform:translate3d(0,6px,0)}to{opacity:1;transform:none}}
@@ -1190,24 +1110,14 @@ textarea{min-height:64px;resize:vertical}
 .msg{max-width:82%;padding:10px 13px;border-radius:17px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-break:break-word;box-shadow:0 3px 10px rgba(0,0,0,.22)}
 .msg.user{background:linear-gradient(135deg,#5b21b6,#8b5cf6);border-bottom-right-radius:4px}
 .msg.bot{background:linear-gradient(155deg, rgba(24,24,54,.95), rgba(14,14,32,.95));border:1px solid var(--border);border-bottom-left-radius:4px}
-.typing-cloud{
-  position:relative;display:inline-flex;align-items:center;gap:7px;padding:14px 18px;
-  border-radius:20px 20px 20px 6px;
-  background:radial-gradient(circle at 20% 0%, rgba(139,92,246,.28), transparent 60%),linear-gradient(145deg, rgba(32,28,74,.95), rgba(15,15,36,.98));
-  border:1px solid rgba(139,92,246,.5);box-shadow:0 6px 22px rgba(139,92,246,.25), inset 0 1px 0 rgba(255,255,255,.08);
-}
+.typing-cloud{position:relative;display:inline-flex;align-items:center;gap:7px;padding:14px 18px;border-radius:20px 20px 20px 6px;background:radial-gradient(circle at 20% 0%, rgba(139,92,246,.28), transparent 60%),linear-gradient(145deg, rgba(32,28,74,.95), rgba(15,15,36,.98));border:1px solid rgba(139,92,246,.5);box-shadow:0 6px 22px rgba(139,92,246,.25), inset 0 1px 0 rgba(255,255,255,.08)}
 .typing-dot{width:8px;height:8px;border-radius:50%;background:linear-gradient(135deg,#c4b5fd,#f472b6);box-shadow:0 0 10px rgba(167,139,250,.9);animation:typingBounce 1.2s infinite ease-in-out}
 .typing-dot:nth-child(2){animation-delay:.16s}
 .typing-dot:nth-child(3){animation-delay:.32s}
 @keyframes typingBounce{0%,60%,100%{transform:translate3d(0,0,0) scale(.85);opacity:.45}30%{transform:translate3d(0,-8px,0) scale(1.18);opacity:1}}
 
 /* ═══ NAV ═══ */
-.nav{
-  position:fixed;left:10px;right:10px;bottom:8px;height:62px;
-  background:linear-gradient(180deg, rgba(18,18,42,.96), rgba(8,8,20,.96));
-  border:1px solid var(--border);border-radius:20px;display:flex;z-index:50;
-  box-shadow:0 -6px 28px rgba(0,0,0,.6), 0 4px 18px rgba(139,92,246,.14);padding:0 4px;
-}
+.nav{position:fixed;left:10px;right:10px;bottom:8px;height:62px;background:linear-gradient(180deg, rgba(18,18,42,.96), rgba(8,8,20,.96));border:1px solid var(--border);border-radius:20px;display:flex;z-index:50;box-shadow:0 -6px 28px rgba(0,0,0,.6), 0 4px 18px rgba(139,92,246,.14);padding:0 4px}
 .nav-btn{flex:1;min-width:0;background:none;border:0;color:var(--muted);font-size:9.5px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0;border-radius:16px;position:relative;transition:color .2s ease,transform .12s ease;box-shadow:none}
 .nav-btn:active{transform:scale(.93)}
 .nav-btn.active{color:#fff}
@@ -1217,129 +1127,143 @@ textarea{min-height:64px;resize:vertical}
 .nav-btn.active .ic{transform:translateY(-2px) scale(1.14);filter:drop-shadow(0 0 8px rgba(139,92,246,.9))}
 
 /* ═══ INPUT BAR ═══ */
-.input-bar{
-  position:fixed;left:10px;right:10px;bottom:76px;background:linear-gradient(180deg,#13132e,#0e0e22);
-  border:1px solid var(--border2);border-radius:16px;padding:6px 8px;display:none;gap:6px;align-items:flex-end;z-index:45;
-  box-shadow:0 -4px 18px rgba(0,0,0,.4);
-}
+.input-bar{position:fixed;left:10px;right:10px;bottom:76px;background:linear-gradient(180deg,#13132e,#0e0e22);border:1px solid var(--border2);border-radius:16px;padding:6px 8px;display:none;gap:6px;align-items:flex-end;z-index:45;box-shadow:0 -4px 18px rgba(0,0,0,.4)}
 .input-bar.show{display:flex;animation:barUp .2s cubic-bezier(.22,1,.36,1)}
 @keyframes barUp{from{opacity:0;transform:translate3d(0,8px,0)}to{opacity:1;transform:none}}
 .input-bar textarea{min-height:38px;max-height:96px;border:0;background:#19193a}
 
-/* ═══ SHEETS / MODALS ═══ */
+/* ═══ SHEETS ═══ */
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.84);z-index:200;display:none;align-items:flex-end;justify-content:center}
 .overlay.show{display:flex;animation:ovFade .16s ease}
 @keyframes ovFade{from{opacity:0}to{opacity:1}}
-.sheet{
-  background:linear-gradient(180deg,#141432,#0c0c1e);border:1px solid var(--border2);
-  border-radius:24px 24px 0 0;width:100%;max-width:600px;max-height:90vh;overflow-y:auto;
-  padding:14px 12px 26px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
-  box-shadow:0 -10px 44px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.06);
-  animation:sheetSlide .24s cubic-bezier(.22,1,.36,1);
-}
+.sheet{background:linear-gradient(180deg,#141432,#0c0c1e);border:1px solid var(--border2);border-radius:24px 24px 0 0;width:100%;max-width:600px;max-height:90vh;overflow-y:auto;padding:14px 12px 26px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;box-shadow:0 -10px 44px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.06);animation:sheetSlide .24s cubic-bezier(.22,1,.36,1)}
 @keyframes sheetSlide{from{transform:translate3d(0,50px,0);opacity:.5}to{transform:none;opacity:1}}
 .sheet-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;font-size:16px;font-weight:800}
 .drag{width:40px;height:4px;border-radius:999px;background:rgba(255,255,255,.2);margin:0 auto 10px}
 
-/* ═══ ONLINE LIST & PROFILE MODAL ═══ */
-.online-card{
-  display:flex;align-items:center;justify-content:space-between;gap:10px;
-  background:linear-gradient(145deg, rgba(24,24,56,.95), rgba(13,13,30,.95));
-  border:1px solid rgba(139,92,246,.28);border-radius:15px;
-  padding:10px 12px;margin-bottom:8px;cursor:pointer;
-  transition:transform .12s ease,border-color .18s ease;
+/* ═══ GORGEOUS SETTINGS (FIXED) ═══ */
+#settingsBox, #page-admin .card{
+  position:relative;
 }
-.online-card:active{transform:scale(.985);border-color:rgba(139,92,246,.6)}
-.online-left{display:flex;align-items:center;gap:11px;min-width:0}
-.online-name{font-weight:800;font-size:13.5px;color:#fff;display:flex;gap:5px;align-items:center;flex-wrap:wrap}
-.online-sub{font-size:10.5px;color:var(--muted);margin-top:2px}
-.prof-hero{
+.settings-hero{
+  display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:16px;margin-bottom:12px;
+  background:linear-gradient(135deg,rgba(139,92,246,.22),rgba(236,72,153,.14),rgba(6,182,212,.14));
+  border:1px solid rgba(139,92,246,.42);
+}
+.settings-hero-icon{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:20px}
+.settings-title{font-size:15px;font-weight:900;color:#fff}
+.settings-sub{font-size:11px;color:var(--muted);margin-top:2px}
+.set-list{display:flex;flex-direction:column;gap:9px}
+.set-row{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:12px 13px;border-radius:15px;
+  background:linear-gradient(150deg, rgba(24,24,54,.92), rgba(13,13,30,.94));
+  border:1px solid var(--border);
+}
+.set-row-left{display:flex;align-items:center;gap:10px;min-width:0}
+.set-ico{width:34px;height:34px;border-radius:10px;background:rgba(139,92,246,.14);border:1px solid rgba(139,92,246,.3);display:flex;align-items:center;justify-content:center;font-size:17px;flex:0 0 34px}
+.set-name{font-weight:800;font-size:13.5px;color:#fff}
+.set-desc{font-size:11px;color:var(--muted);margin-top:2px}
+.switch{
+  width:46px;height:26px;border-radius:999px;background:#23234a;position:relative;
+  cursor:pointer;flex:0 0 46px;border:1px solid var(--border);transition:background .18s ease;
+}
+.switch.on{background:linear-gradient(135deg,#7c3aed,#ec4899);border-color:transparent;box-shadow:0 0 12px rgba(139,92,246,.55)}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;transform:translate3d(0,0,0);transition:transform .2s cubic-bezier(.34,1.56,.64,1);box-shadow:0 2px 4px rgba(0,0,0,.35)}
+.switch.on::after{transform:translate3d(20px,0,0)}
+
+.style-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.style-card{
+  display:flex;align-items:center;gap:8px;padding:10px 11px;border-radius:13px;
+  background:linear-gradient(150deg, rgba(24,24,54,.9), rgba(13,13,30,.92));
+  border:1px solid var(--border);cursor:pointer;transition:transform .12s ease,border-color .18s;
+}
+.style-card:active{transform:scale(.97)}
+.style-card.active{
+  background:linear-gradient(135deg, rgba(124,58,237,.35), rgba(236,72,153,.25));
+  border-color:rgba(139,92,246,.8);box-shadow:0 4px 16px rgba(139,92,246,.22);
+}
+.style-card .sc-emoji{font-size:18px}
+.style-card .sc-title{font-weight:800;font-size:12.5px;color:#fff}
+.style-card .sc-sub{font-size:10px;color:var(--muted)}
+
+.len-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;background:#0c0c1c;padding:4px;border-radius:13px;border:1px solid var(--border)}
+.len-btn{padding:8px 6px;border-radius:10px;font-size:11.5px;font-weight:800;color:var(--muted);background:transparent;border:0;cursor:pointer;box-shadow:none}
+.len-btn.active{background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;box-shadow:0 2px 10px rgba(139,92,246,.4)}
+
+/* ═══ GORGEOUS VIP SHOP ═══ */
+.shop-hero{
   display:flex;align-items:center;gap:12px;padding:14px;border-radius:18px;margin-bottom:12px;
-  background:radial-gradient(circle at 100% 0%, rgba(251,191,36,.16), transparent 48%),linear-gradient(135deg, rgba(139,92,246,.22), rgba(236,72,153,.12)),#101024;
+  background:radial-gradient(circle at 90% 10%, rgba(251,191,36,.25), transparent 50%),linear-gradient(135deg,rgba(139,92,246,.22),rgba(236,72,153,.15));
+  border:1px solid rgba(251,191,36,.45);box-shadow:0 8px 26px rgba(251,191,36,.12);
+}
+.shop-hero-ico{
+  width:46px;height:46px;border-radius:14px;flex:0 0 46px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M3 18h18v2H3v-2zm0-2L5 7l4.5 4L12 5l2.5 6L19 7l2 9H3z'/%3E%3C/svg%3E") center/24px no-repeat,linear-gradient(135deg,#fbbf24,#ec4899);
+  box-shadow:0 4px 18px rgba(251,191,36,.45);display:flex;align-items:center;justify-content:center;
+}
+.shop-sec-title{font-size:11px;font-weight:800;color:#94a3b8;letter-spacing:.06em;margin:12px 0 8px;text-transform:uppercase;display:flex;align-items:center;gap:5px}
+.shop-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.shop-grid.req{grid-template-columns:repeat(3,minmax(0,1fr))}
+.shop-card{
+  background:linear-gradient(155deg, rgba(28,28,62,.96), rgba(14,14,32,.96));
+  border:1px solid rgba(251,191,36,.36);border-radius:16px;padding:12px;
+  display:flex;flex-direction:column;gap:6px;position:relative;overflow:hidden;
+  box-shadow:0 6px 20px rgba(0,0,0,.3);
+}
+.shop-card.req{border-color:rgba(139,92,246,.42);align-items:center;text-align:center;padding:12px 8px}
+.shop-card .badge-top{position:absolute;top:8px;right:8px;font-size:9.5px;font-weight:900;padding:2px 7px;border-radius:999px;background:rgba(251,191,36,.2);border:1px solid rgba(251,191,36,.6);color:#fde68a}
+.shop-card .price{font-size:14px;font-weight:900;color:#fde68a;margin-top:2px}
+.shop-card .title{font-size:14.5px;font-weight:900;color:#fff}
+.shop-card .desc{font-size:11px;color:#cbd5e1;line-height:1.4;white-space:pre-line}
+.shop-card .buy{margin-top:auto;width:100%;padding:9px;font-size:12px;border-radius:11px;background:linear-gradient(135deg,#f59e0b,#ec4899);font-weight:800;box-shadow:0 3px 12px rgba(245,158,11,.35)}
+.shop-card.req .buy{background:linear-gradient(135deg,#7c3aed,#ec4899)}
+.shop-card.req .big{font-size:20px;font-weight:900;background:linear-gradient(135deg,#a78bfa,#ec4899);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+
+/* ═══ PROFILE MODAL WITH XP BAR ═══ */
+.prof-hero{
+  display:flex;align-items:center;gap:12px;padding:14px;border-radius:18px;margin-bottom:10px;
+  background:radial-gradient(circle at 100% 0%, rgba(251,191,36,.15), transparent 48%),linear-gradient(135deg, rgba(139,92,246,.22), rgba(236,72,153,.12)),#101024;
   border:1px solid rgba(139,92,246,.45);box-shadow:0 8px 28px rgba(139,92,246,.18);
 }
+.xp-box{background:linear-gradient(150deg,#171736,#101026);border:1px solid var(--border);border-radius:15px;padding:12px;margin-bottom:10px}
+.xp-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.xp-rank{font-weight:900;font-size:14px;color:#fff}
+.xp-lvl{font-size:11px;font-weight:800;color:#c4b5fd}
+.bar{height:9px;background:#1e1e3e;border-radius:999px;overflow:hidden;margin:6px 0}
+.bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#ec4899,#8b5cf6,#06b6d4);background-size:200% 100%;transition:width .35s ease;box-shadow:0 0 10px rgba(139,92,246,.55)}
+.xp-sub{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted)}
 
-/* ═══ ADMIN PROVIDERS (КАК GEMINI) ═══ */
+.mgmt-group{margin-bottom:10px}
+.mgmt-label{font-size:10.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:0 0 6px 2px}
+.mgmt-btns{display:flex;flex-wrap:wrap;gap:6px}
+
+/* ═══ ADMIN & MISC ═══ */
 .adm-tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
-.adm-tab{padding:7px 12px;border-radius:999px;background:#18183a;border:1px solid var(--border);font-size:11.5px;font-weight:800;color:#cbd5e1;cursor:pointer;transition:transform .1s,background .15s}
-.adm-tab:active{transform:scale(.95)}
+.adm-tab{padding:7px 12px;border-radius:999px;background:#18183a;border:1px solid var(--border);font-size:11.5px;font-weight:800;color:#cbd5e1;cursor:pointer}
 .adm-tab.active{background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;border-color:transparent;box-shadow:0 3px 14px rgba(139,92,246,.45)}
 .prov-grid{display:flex;flex-direction:column;gap:10px;margin-top:8px}
-.prov-card{
-  background:linear-gradient(150deg, rgba(24,24,56,.96), rgba(13,13,30,.96));
-  border:1px solid rgba(139,92,246,.34);border-radius:16px;padding:13px;
-  box-shadow:0 6px 20px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.05);
-}
-.prov-card.active-prov{
-  border-color:rgba(34,197,94,.65);
-  box-shadow:0 8px 26px rgba(34,197,94,.18), inset 0 1px 0 rgba(255,255,255,.07);
-  background:linear-gradient(150deg, rgba(20,42,42,.88), rgba(12,24,26,.96));
-}
+.prov-card{background:linear-gradient(150deg, rgba(24,24,56,.96), rgba(13,13,30,.96));border:1px solid rgba(139,92,246,.34);border-radius:16px;padding:13px}
+.prov-card.active-prov{border-color:rgba(34,197,94,.65);background:linear-gradient(150deg, rgba(20,42,42,.88), rgba(12,24,26,.96))}
 .prov-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-.prov-name{font-weight:900;font-size:15px;text-transform:capitalize;background:linear-gradient(135deg,#fff,#c4b5fd);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-.prov-status{font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:999px;border:1px solid rgba(255,255,255,.15)}
+.prov-name{font-weight:900;font-size:15px;text-transform:capitalize;color:#fff}
+.prov-status{font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:999px;border:1px solid var(--border)}
 .prov-status.ok{color:#86efac;background:rgba(34,197,94,.14);border-color:rgba(34,197,94,.45)}
 .prov-status.warn{color:#fde68a;background:rgba(251,191,36,.14);border-color:rgba(251,191,36,.45)}
 .prov-status.err{color:#fca5a5;background:rgba(239,68,68,.14);border-color:rgba(239,68,68,.45)}
 .prov-metrics{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .prov-pill{font-size:11px;font-weight:700;padding:4px 8px;border-radius:8px;background:rgba(10,10,26,.72);border:1px solid var(--border);color:#dbe0f5}
-.prov-pill b{color:#fff}
-.prov-pill.green b{color:#86efac}
-.prov-pill.red b{color:#fca5a5}
-.prov-pill.gold b{color:#fde68a}
-.prov-pill.cyan b{color:#67e8f9}
 .prov-bar{height:6px;border-radius:999px;background:#1b1b3e;overflow:hidden;margin-top:6px}
 .prov-bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#22c55e,#06b6d4,#8b5cf6)}
-.prov-actions{display:flex;gap:8px;margin-top:10px}
 
-.adm-stats-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 12px}
-.adm-stat{position:relative;overflow:hidden;background:linear-gradient(150deg,#18183a,#101026);border:1px solid var(--border);border-radius:14px;padding:10px}
-.adm-stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--acc,#8b5cf6)}
-.adm-stat .k{font-size:10px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-.adm-stat .val{font-size:20px;font-weight:900;color:#fff;margin-top:3px}
-.adm-stat.c-purple{--acc:#8b5cf6}.adm-stat.c-pink{--acc:#ec4899}.adm-stat.c-cyan{--acc:#06b6d4}
-.adm-stat.c-gold{--acc:#fbbf24}.adm-stat.c-green{--acc:#22c55e}.adm-stat.c-red{--acc:#ef4444}
+.online-card{display:flex;align-items:center;justify-content:space-between;gap:10px;background:linear-gradient(145deg, rgba(24,24,56,.95), rgba(13,13,30,.95));border:1px solid rgba(139,92,246,.28);border-radius:15px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.online-left{display:flex;align-items:center;gap:11px;min-width:0}
+.online-name{font-weight:800;font-size:13.5px;color:#fff;display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.online-sub{font-size:10.5px;color:var(--muted);margin-top:2px}
 
-/* ═══ NEURO-STUDIO ═══ */
-.studio-hero{
-  display:flex;align-items:center;gap:12px;padding:14px;border-radius:18px;margin-bottom:12px;
-  background:radial-gradient(circle at 90% 10%, rgba(6,182,212,.25), transparent 50%),radial-gradient(circle at 10% 90%, rgba(236,72,153,.22), transparent 50%),linear-gradient(135deg, rgba(139,92,246,.22), rgba(20,20,48,.95));
-  border:1px solid rgba(139,92,246,.42);box-shadow:0 8px 28px rgba(139,92,246,.18);
-}
-.studio-hero-icon{width:46px;height:46px;border-radius:14px;flex:0 0 46px;background:linear-gradient(135deg,#06b6d4,#8b5cf6,#ec4899);display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 4px 18px rgba(139,92,246,.45)}
-.studio-title{font-size:17px;font-weight:900;color:#fff;letter-spacing:-.02em}
-.studio-sub{font-size:11.5px;color:var(--muted);margin-top:2px}
-.studio-card{background:linear-gradient(155deg, rgba(20,20,48,.94), rgba(10,10,24,.96));border:1px solid var(--border);border-radius:18px;padding:13px;box-shadow:0 8px 26px rgba(0,0,0,.35)}
-.studio-prompt-wrap textarea{min-height:86px;border-radius:14px;background:#090918;border:1px solid rgba(139,92,246,.35);padding:12px 14px;font-size:14px}
-.studio-actions{display:flex;gap:8px;margin-top:10px}
-.studio-actions .studio-rand{flex:0 0 auto;background:#1c1c40;border:1px solid var(--border2)}
-.studio-gen{flex:1;padding:12px 14px;font-size:14px;font-weight:800}
-.img-result-box{margin-top:12px}
-.img-skeleton{position:relative;height:210px;border-radius:16px;overflow:hidden;background:linear-gradient(145deg,#151532,#0e0e22);border:1px solid rgba(139,92,246,.35);display:flex;align-items:center;justify-content:center}
-.img-skeleton-shine{position:absolute;inset:0;background:linear-gradient(110deg,transparent 25%,rgba(139,92,246,.18) 50%,transparent 75%);background-size:200% 100%;animation:shineMove 1.4s linear infinite}
-@keyframes shineMove{0%{background-position:200% 0}100%{background-position:-200% 0}}
-.img-skeleton-text{position:relative;z-index:1;font-size:12.5px;font-weight:800;color:#c4b5fd;padding:8px 14px;border-radius:999px;background:rgba(10,10,26,.8);border:1px solid rgba(139,92,246,.4)}
-.img-result-card{border-radius:16px;overflow:hidden;background:#0b0b1a;border:1px solid rgba(139,92,246,.4);box-shadow:0 8px 28px rgba(139,92,246,.22)}
-.img-result-img{width:100%;display:block;border-radius:14px}
-.img-result-bar{display:flex;gap:8px;padding:10px;background:rgba(15,15,36,.92)}
-
-/* ═══ MISC ═══ */
-.row-item{background:linear-gradient(150deg,#171736,#111126);border:1px solid var(--border);border-radius:13px;padding:9px 11px;margin-bottom:7px;display:flex;align-items:center;justify-content:space-between;gap:8px;contain:layout style paint}
-.row-item .info{min-width:0;flex:1}
-.row-item .name{font-weight:800;font-size:13px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-.row-item .sub{font-size:10.5px;color:var(--muted);margin-top:2px}
-.toast{display:none;position:fixed;left:50%;bottom:144px;transform:translate3d(-50%,0,0);background:linear-gradient(135deg,#202048,#151534);color:#fff;padding:10px 16px;border-radius:14px;font-size:13px;font-weight:800;border:1px solid rgba(139,92,246,.65);z-index:400;max-width:90%;text-align:center;box-shadow:0 8px 30px rgba(139,92,246,.35),0 4px 14px rgba(0,0,0,.5)}
+.toast{display:none;position:fixed;left:50%;bottom:144px;transform:translate3d(-50%,0,0);background:linear-gradient(135deg,#202048,#151534);color:#fff;padding:10px 16px;border-radius:14px;font-size:13px;font-weight:800;border:1px solid rgba(139,92,246,.65);z-index:400;max-width:90%;text-align:center;box-shadow:0 8px 30px rgba(139,92,246,.35)}
 .toast.show{display:block;animation:toastPop .2s cubic-bezier(.22,1,.36,1)}
 @keyframes toastPop{from{opacity:0;transform:translate3d(-50%,12px,0) scale(.94)}to{opacity:1;transform:translate3d(-50%,0,0) scale(1)}}
-
-#page-profile .card:first-child, #profileBox > .card:first-child{
-  background:radial-gradient(circle at 100% 0%, rgba(251,191,36,.14), transparent 48%),radial-gradient(circle at 0% 100%, rgba(236,72,153,.14), transparent 48%),linear-gradient(135deg, rgba(139,92,246,.2), rgba(236,72,153,.11), rgba(251,191,36,.07)),#101024;
-  border-color:rgba(139,92,246,.42);box-shadow:0 8px 28px rgba(139,92,246,.18), inset 0 1px 0 rgba(255,255,255,.06);
-}
-.settings-grid{display:flex;flex-direction:column;gap:10px}
-.settings-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;background:#15152e;border:1px solid var(--border);border-radius:13px}
-.settings-row .s-title{font-weight:700;font-size:13px}
-.settings-row .s-sub{font-size:11px;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 
 </style>
@@ -2567,20 +2491,18 @@ async function buyItem(id){
 })();
 </script>
 
-<script id="ultra-ui-v4">
+<script id="ultra-ui-v5">
 (function(){
-  if (window.__ultraV4Loaded) return;
-  window.__ultraV4Loaded = true;
+  if (window.__ultraV5Loaded) return;
+  window.__ultraV5Loaded = true;
 
   window._AVATARS = window._AVATARS || {};
   window._ONLINE_USERS = window._ONLINE_USERS || [];
   window._PROFILES = window._PROFILES || {};
+  window._SHOP_ITEMS = window._SHOP_ITEMS || [];
 
   function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-
-  function selfPhoto(){
-    try { return (window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user && Telegram.WebApp.initDataUnsafe.user.photo_url) || ''; } catch(e){ return ''; }
-  }
+  function selfPhoto(){ try { return (window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user && Telegram.WebApp.initDataUnsafe.user.photo_url) || ''; } catch(e){ return ''; } }
 
   window.getAvatarHtml = function(uid, name, avatarUrl, size, extraClass){
     const uidStr = String(uid == null ? '' : uid);
@@ -2588,18 +2510,14 @@ async function buyItem(id){
     if (!url && S && S.profile && String(S.profile.uid) === uidStr) url = S.profile.avatar || selfPhoto() || '';
     const initial = (name || '?').trim().charAt(0).toUpperCase() || '?';
     const hues = [265, 320, 195, 155, 35, 15, 280];
-    let hash = 0;
-    for (let i = 0; i < uidStr.length; i++) hash = (hash * 31 + uidStr.charCodeAt(i)) & 0xffff;
+    let hash = 0; for (let i = 0; i < uidStr.length; i++) hash = (hash * 31 + uidStr.charCodeAt(i)) & 0xffff;
     const hue = hues[hash % hues.length];
-    const cls = 'u-avatar ' + (extraClass || '');
-    const fallbackStyle = `display:flex;width:100%;height:100%;align-items:center;justify-content:center;font-weight:900;color:#fff;background:linear-gradient(135deg,hsl(${hue},75%,55%),hsl(${(hue+55)%360},78%,45%))`;
-    if (url) {
-      return `<span class="${cls}"><img src="${esc(url)}" class="avatar-img" loading="lazy" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';"><span class="u-avatar-fallback" style="display:none;${fallbackStyle}">${esc(initial)}</span></span>`;
-    }
-    return `<span class="${cls}"><span class="u-avatar-fallback" style="${fallbackStyle}">${esc(initial)}</span></span>`;
+    const fb = `display:flex;width:100%;height:100%;align-items:center;justify-content:center;font-weight:900;color:#fff;background:linear-gradient(135deg,hsl(${hue},75%,55%),hsl(${(hue+55)%360},78%,45%))`;
+    if (url) return `<span class="u-avatar ${extraClass||''}"><img src="${esc(url)}" class="avatar-img" loading="lazy" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';"><span class="u-avatar-fallback" style="display:none;${fb}">${esc(initial)}</span></span>`;
+    return `<span class="u-avatar ${extraClass||''}"><span class="u-avatar-fallback" style="${fb}">${esc(initial)}</span></span>`;
   };
 
-  // Сбор аватаров и онлайн-юзеров из API
+  // Перехват API для аватаров и сбора магазина
   const origFetch = window.fetch;
   window.fetch = async function(url, opts){
     const resp = await origFetch.apply(this, arguments);
@@ -2608,30 +2526,30 @@ async function buyItem(id){
       if (u.includes('/api/')) {
         resp.clone().json().then(data => {
           if (!data) return;
-          const walk = (obj) => {
-            if (!obj) return;
-            if (Array.isArray(obj)) { obj.forEach(walk); return; }
-            if (typeof obj === 'object') {
-              const uid = obj.uid || obj.user_id || obj.id;
+          const walk = (o) => {
+            if (!o) return;
+            if (Array.isArray(o)) { o.forEach(walk); return; }
+            if (typeof o === 'object') {
+              const uid = o.uid || o.user_id || o.id;
               if (uid != null) {
-                if (obj.avatar) window._AVATARS[String(uid)] = obj.avatar;
-                if (obj.name || obj.username || obj.first_name) {
-                  window._PROFILES[String(uid)] = Object.assign({}, window._PROFILES[String(uid)] || {}, obj);
-                }
+                if (o.avatar) window._AVATARS[String(uid)] = o.avatar;
+                if (o.name || o.username || o.first_name) window._PROFILES[String(uid)] = Object.assign({}, window._PROFILES[String(uid)] || {}, o);
               }
-              for (const k in obj) walk(obj[k]);
+              for (const k in o) walk(o[k]);
             }
           };
           walk(data);
           if (Array.isArray(data.online_users)) window._ONLINE_USERS = data.online_users;
           if (Array.isArray(data.users)) window._ONLINE_USERS = data.users;
+          if (Array.isArray(data.shop)) window._SHOP_ITEMS = data.shop;
+          if (Array.isArray(data.items)) window._SHOP_ITEMS = data.items;
         }).catch(()=>{});
       }
     } catch(e){}
     return resp;
   };
 
-  // 1. Глобальный чат
+  // 1. ГЛОБАЛЬНЫЙ ЧАТ: НОВЫЕ СВЕРХУ
   window.renderGlobal = function(){
     const box = document.getElementById('globalList');
     if (!box) return;
@@ -2641,13 +2559,15 @@ async function buyItem(id){
     }
     const my = S.profile ? S.profile.uid : 0;
     const canMod = S.profile && (S.profile.is_admin || S.profile.is_mod);
-    box.innerHTML = S.global.map(m => {
+    // Новые сверху (reverse)
+    const list = S.global.slice().reverse();
+    box.innerHTML = list.map(m => {
       const me = String(m.uid) === String(my) ? ' me' : '';
       const badges = (m.badges || []).map(b => `<span class="badge ${esc(b.cls||'')}">${esc(b.text)}</span>`).join('');
       const warn = m.warns ? `<span class="badge warn">⚠ ${m.warns}</span>` : '';
       const mute = m.muted ? `<span class="badge ban">🔇 мут</span>` : '';
       const avCls = m.uid === 7516994147 ? 'owner-ring' : ((m.badges||[]).some(b=>b.cls==='vip') ? 'vip-ring' : '');
-      const av = window.getAvatarHtml(m.uid, m.name || 'Гость', m.avatar, 40, avCls);
+      const av = window.getAvatarHtml(m.uid, m.name || 'Гость', m.avatar, 42, avCls);
       let modBar = '';
       if (canMod && String(m.uid) !== String(my) && m.uid !== 7516994147){
         modBar = '<div class="mod-bar">' +
@@ -2662,68 +2582,50 @@ async function buyItem(id){
       const timeStr = m.ts ? new Date(m.ts * 1000).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : '';
       return `<div class="g-msg${me}"><div class="g-head"><div class="g-user">${av}<div><div class="g-name-row"><span class="g-name">${esc(m.name||'Гость')}</span>${badges}${warn}${mute}</div><div class="g-meta"><span class="g-time">${esc(timeStr)}</span></div></div></div></div><div class="g-text">${esc(m.text||'')}</div>${modBar}</div>`;
     }).join('');
+    const c = document.getElementById('content');
+    if (c && S.tab === 'global') c.scrollTop = 0;
   };
 
-  // 2. Чат с ботом + облако + очистка
+  // 2. ЧАТ С БОТОМ
   window.renderChat = function(){
     const box = document.getElementById('chatList');
     if (!box) return;
     if (!S.messages || !S.messages.length){
-      box.innerHTML = '<div class="card"><div class="muted" style="text-align:center">Напиши первое сообщение — я отвечу. История сохранена.</div></div>';
+      box.innerHTML = '<div class="card"><div class="muted" style="text-align:center">Напиши первое сообщение — я отвечу.</div></div>';
       return;
     }
     box.innerHTML = S.messages.map(m => {
-      if (m.typing) {
-        return `<div class="msg-row"><div class="avatar">⚡</div><div class="msg bot typing-cloud"><span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span></div></div>`;
-      }
+      if (m.typing) return `<div class="msg-row"><div class="avatar">⚡</div><div class="msg bot typing-cloud"><span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span></div></div>`;
       if (m.role === 'user') return `<div class="msg-row user"><div class="msg user">${esc(m.content)}</div></div>`;
       return `<div class="msg-row"><div class="avatar">⚡</div><div class="msg bot">${esc(m.content)}</div></div>`;
     }).join('');
-    const c = document.getElementById('content');
-    if (c) c.scrollTop = c.scrollHeight;
+    const c = document.getElementById('content'); if (c) c.scrollTop = c.scrollHeight;
   };
 
   window.sendChat = async function(){
     if (S.sending) return;
-    const inp = document.getElementById('chatInput');
-    if (!inp) return;
-    const text = inp.value.trim();
-    if (!text) return;
+    const inp = document.getElementById('chatInput'); if (!inp) return;
+    const text = inp.value.trim(); if (!text) return;
     inp.value = '';
     S.messages.push({role:'user', content:text});
     const typingMsg = {role:'assistant', typing:true};
     S.messages.push(typingMsg);
-    renderChat();
-    S.sending = true;
+    renderChat(); S.sending = true;
     try {
-      const res = await api('/api/chat', {method:'POST', body: JSON.stringify({text: text})});
-      const idx = S.messages.indexOf(typingMsg);
-      if (idx !== -1) S.messages.splice(idx, 1);
+      const res = await api('/api/chat', {method:'POST', body: JSON.stringify({text})});
+      const idx = S.messages.indexOf(typingMsg); if (idx !== -1) S.messages.splice(idx, 1);
       if (res.reply) S.messages.push({role:'assistant', content: res.reply});
       else if (res.error) toast(res.error);
-      if (res.audio && res.audio.length > 50) { try { new Audio('data:audio/mp3;base64,' + res.audio).play().catch(()=>{}); } catch(e){} }
     } catch(e){
-      const idx = S.messages.indexOf(typingMsg);
-      if (idx !== -1) S.messages.splice(idx, 1);
+      const idx = S.messages.indexOf(typingMsg); if (idx !== -1) S.messages.splice(idx, 1);
       toast('Ошибка сети');
     }
-    S.sending = false;
-    renderChat();
+    S.sending = false; renderChat();
   };
 
-  window.clearBotChat = async function(){
-    S.messages = [];
-    try { localStorage.removeItem('miniapp_chat_' + (S.profile ? S.profile.uid : '')); } catch(e){}
-    renderChat();
-    try { await api('/api/chat/clear', {method:'POST', body: JSON.stringify({})}); } catch(e){}
-    toast('🧹 Чат очищен');
-  };
-
-  // Убираем чипсы Погода/Биткоин/Новости/Очистить и ставим аккуратную кнопку очистки
-  function cleanChatChips(){
-    const pg = document.getElementById('page-chat');
-    if (!pg) return;
-    pg.querySelectorAll('.chips, .chip, button').forEach(el => {
+  // Чистим мусорные чипсы
+  function cleanChips(){
+    document.querySelectorAll('.chip, button').forEach(el => {
       const t = (el.textContent || '').trim().toLowerCase();
       if (t.includes('погод') || t.includes('биткоин') || t.includes('курс') || t.includes('новост') || t === 'очистить' || t.includes('очистит')) {
         if (el.parentElement && el.parentElement.classList.contains('chips')) el.parentElement.style.display = 'none';
@@ -2732,127 +2634,346 @@ async function buyItem(id){
     });
   }
 
-  // 3. Онлайн список и модалка профиля с нормальными аватарками
-  async function renderOnlineSheet(){
-    const sheet = document.querySelector('.overlay.show .sheet');
-    if (!sheet) return;
-    const headTxt = sheet.textContent || '';
-    if (!headTxt.includes('Кто сейчас в сети')) return;
+  // 3. КРАСИВЫЕ НАСТРОЙКИ (ПЕРЕПИСЫВАЕМ БЛОК НАСТРОЕК)
+  async function renderBeautifulSettings(){
+    const box = document.getElementById('settingsBox') || document.getElementById('page-admin');
+    if (!box) return;
+    // Ищем карточку "НАСТРОЙКИ СТИЛЯ" в оригинальном DOM
+    let targetCard = null;
+    box.querySelectorAll('.card, div').forEach(c => {
+      if (!targetCard && (c.textContent||'').includes('НАСТРОЙКИ СТИЛЯ') && (c.textContent||'').includes('Голосовые ответы')) targetCard = c;
+    });
+    if (!targetCard) return;
 
-    let users = window._ONLINE_USERS;
-    if (!users || !users.length) {
+    let st = {mat:true, voice_reply:false, emoji:true, memory:true, style:'toxic', length:'medium'};
+    try {
+      const p = S.profile || {};
+      if (typeof p.mat === 'boolean') st.mat = p.mat;
+      if (typeof p.voice_reply === 'boolean') st.voice_reply = p.voice_reply;
+      if (typeof p.emoji === 'boolean') st.emoji = p.emoji;
+      if (typeof p.memory === 'boolean') st.memory = p.memory;
+      if (p.style) st.style = p.style;
+      if (p.length) st.length = p.length;
+      const res = await api('/api/settings');
+      if (res && res.settings) Object.assign(st, res.settings);
+    } catch(e){}
+
+    const styles = [
+      {id:'toxic', emoji:'😈', title:'Дерзкий', sub:'Сарказм и троллинг'},
+      {id:'friendly', emoji:'🤝', title:'Добрый', sub:'Тёплый и вежливый'},
+      {id:'smart', emoji:'🧠', title:'Эксперт', sub:'Чётко и по делу'},
+      {id:'funny', emoji:'😂', title:'Юмор', sub:'Шутки и мемы'},
+      {id:'short', emoji:'⚡', title:'Краткий', sub:'1–2 предложения'},
+      {id:'flirty', emoji:'😏', title:'Флирт', sub:'Игривый тон'}
+    ];
+
+    targetCard.innerHTML = `
+      <div class="settings-hero">
+        <div class="settings-hero-icon">⚙️</div>
+        <div><div class="settings-title">Настройки бота</div><div class="settings-sub">Меняй стиль и поведение — сохраняется сразу</div></div>
+      </div>
+      <div class="set-list">
+        <div class="set-row">
+          <div class="set-row-left"><div class="set-ico">🔊</div><div><div class="set-name">Голосовые ответы</div><div class="set-desc">Озвучивать ответы бота</div></div></div>
+          <div class="switch ${st.voice_reply?'on':''}" data-k="voice_reply"></div>
+        </div>
+        <div class="set-row">
+          <div class="set-row-left"><div class="set-ico">🤬</div><div><div class="set-name">Маты и жёсткий юмор</div><div class="set-desc">Разрешить нецензурную лексику</div></div></div>
+          <div class="switch ${st.mat?'on':''}" data-k="mat"></div>
+        </div>
+        <div class="set-row">
+          <div class="set-row-left"><div class="set-ico">😀</div><div><div class="set-name">Эмодзи в ответах</div><div class="set-desc">Использовать смайлики</div></div></div>
+          <div class="switch ${st.emoji?'on':''}" data-k="emoji"></div>
+        </div>
+        <div class="set-row">
+          <div class="set-row-left"><div class="set-ico">🧠</div><div><div class="set-name">Помнить контекст</div><div class="set-desc">Учитывать историю и темы</div></div></div>
+          <div class="switch ${st.memory?'on':''}" data-k="memory"></div>
+        </div>
+      </div>
+      <div style="margin-top:12px">
+        <div class="card-title">🎭 Стиль общения</div>
+        <div class="style-grid" id="v5StyleGrid">
+          ${styles.map(x => `<div class="style-card ${st.style===x.id?'active':''}" data-style="${x.id}"><span class="sc-emoji">${x.emoji}</span><div><div class="sc-title">${x.title}</div><div class="sc-sub">${x.sub}</div></div></div>`).join('')}
+        </div>
+      </div>
+      <div style="margin-top:12px">
+        <div class="card-title">📏 Длина ответов</div>
+        <div class="len-seg" id="v5LenSeg">
+          <button class="len-btn ${st.length==='short'?'active':''}" data-len="short">Коротко</button>
+          <button class="len-btn ${st.length==='medium'?'active':''}" data-len="medium">Средне</button>
+          <button class="len-btn ${st.length==='detailed'?'active':''}" data-len="detailed">Подробно</button>
+        </div>
+      </div>
+    `;
+
+    const save = async () => {
       try {
-        const res = await api('/api/admin/online');
-        if (res && Array.isArray(res.users)) users = res.users;
-        if (res && Array.isArray(res.online_users)) users = res.online_users;
-        if (Array.isArray(users)) window._ONLINE_USERS = users;
-      } catch(e){}
-    }
-    if (!users || !users.length) return;
+        const res = await api('/api/settings', {method:'POST', body: JSON.stringify(st)});
+        if (res && res.ok) {
+          if (S.profile) Object.assign(S.profile, st);
+          toast('✅ Настройки сохранены');
+        } else toast('Ошибка сохранения');
+      } catch(e){ toast('Ошибка сети'); }
+    };
 
-    const bodyHtml = users.map(u => {
-      const uid = u.uid || u.id || u.user_id;
-      const name = u.name || u.first_name || ('ID ' + uid);
-      const uname = (u.username || '').replace(/^@/, '');
-      const avCls = (u.is_admin ? 'owner-ring' : (u.vip ? 'vip-ring' : ''));
-      const av = window.getAvatarHtml(uid, name, u.avatar, 40, avCls);
-      const badges = [];
-      if (u.is_admin) badges.push('<span class="badge owner">👑 Создатель</span>');
-      else if (u.is_mod) badges.push('<span class="badge mod">🛡 Модератор</span>');
-      if (u.vip) badges.push('<span class="badge vip">💎 VIP</span>');
-      return `<div class="online-card" onclick="window.openUserProfileModal(${Number(uid)},'${esc(name)}','${esc(uname)}')">
-        <div class="online-left">${av}<div>
-          <div class="online-name">${esc(name)} ${badges.join('')}</div>
-          <div class="online-sub">${uname ? '@' + esc(uname) + ' · ' : ''}Lv.${u.level || 1} · 🟢 онлайн</div>
-        </div></div>
-        <button class="xs primary">Профиль</button>
-      </div>`;
-    }).join('');
-
-    const oldList = sheet.querySelectorAll('.online-card');
-    if (oldList.length === users.length) return; // уже отрендерено
-    // Очищаем текстовый мусор и вставляем красивые карточки
-    sheet.innerHTML = `<div class="drag"></div>
-      <div class="sheet-head"><span>👥 Кто сейчас в сети (${users.length})</span><button class="sm" onclick="document.getElementById('onlineModal')?.classList.remove('show');document.querySelectorAll('.overlay.show').forEach(o=>o.classList.remove('show'))">✕</button></div>
-      <div id="onlineUsersBody">${bodyHtml}</div>`;
+    targetCard.querySelectorAll('.switch').forEach(sw => {
+      sw.onclick = () => {
+        const k = sw.dataset.k;
+        st[k] = !st[k];
+        sw.classList.toggle('on', !!st[k]);
+        save();
+      };
+    });
+    targetCard.querySelectorAll('.style-card').forEach(sc => {
+      sc.onclick = () => {
+        st.style = sc.dataset.style;
+        targetCard.querySelectorAll('.style-card').forEach(x => x.classList.toggle('active', x.dataset.style === st.style));
+        save();
+      };
+    });
+    targetCard.querySelectorAll('.len-btn').forEach(btn => {
+      btn.onclick = () => {
+        st.length = btn.dataset.len;
+        targetCard.querySelectorAll('.len-btn').forEach(x => x.classList.toggle('active', x.dataset.len === st.length));
+        save();
+      };
+    });
   }
 
+  // 4. КРАСИВЫЙ VIP МАГАЗИН
+  window.openShop = async function(){
+    const modal = document.getElementById('shopModal');
+    const body = document.getElementById('shopBody');
+    if (!modal || !body) return;
+    modal.classList.add('show');
+    body.innerHTML = `<div class="drag"></div><div class="sheet-head"><span>🛒 VIP Магазин</span><button class="sm" onclick="document.getElementById('shopModal').classList.remove('show')">✕</button></div><div class="muted" style="text-align:center;padding:20px">Загрузка товаров...</div>`;
+    let items = window._SHOP_ITEMS;
+    if (!items || !items.length) {
+      try {
+        const res = await api('/api/shop');
+        if (Array.isArray(res.shop)) items = res.shop;
+        else if (Array.isArray(res.items)) items = res.items;
+        else if (Array.isArray(res)) items = res;
+        window._SHOP_ITEMS = items || [];
+      } catch(e){ items = []; }
+    }
+    if (!items || !items.length) {
+      body.innerHTML = `<div class="drag"></div><div class="sheet-head"><span>🛒 VIP Магазин</span><button class="sm" onclick="document.getElementById('shopModal').classList.remove('show')">✕</button></div><div class="card"><div class="muted" style="text-align:center">Магазин временно недоступен</div></div>`;
+      return;
+    }
+    const vipItems = items.filter(x => (x.section||'vip') === 'vip');
+    const reqItems = items.filter(x => (x.section||'') === 'requests');
+    const isVip = S.profile && S.profile.vip;
+
+    body.innerHTML = `
+      <div class="drag"></div>
+      <div class="sheet-head">
+        <span>🛒 VIP Магазин</span>
+        <button class="sm" onclick="document.getElementById('shopModal').classList.remove('show')">✕</button>
+      </div>
+      <div class="shop-hero">
+        <div class="shop-hero-ico"></div>
+        <div>
+          <div style="font-size:16px;font-weight:900;color:#fff">VIP Пропуск & Запросы</div>
+          <div class="muted" style="margin-top:2px">${isVip ? '💎 У тебя активен VIP' : 'Выбери подходящий тариф — выдача после подтверждения'}</div>
+        </div>
+      </div>
+      <div class="shop-sec-title">💎 VIP Пропуск (безлимит + x2 XP)</div>
+      <div class="shop-grid">
+        ${vipItems.map(it => `
+          <div class="shop-card">
+            ${it.badge ? `<span class="badge-top">${esc(it.badge)}</span>` : ''}
+            <div class="title">${esc(it.title)}</div>
+            <div class="price">${esc(it.price)}</div>
+            <div class="desc">${(it.lines||[]).map(l => '✓ ' + esc(l)).join('\n')}</div>
+            <button class="buy" onclick="window.buyShopItem('${esc(it.id)}')">💎 Купить</button>
+          </div>`).join('')}
+      </div>
+      <div class="shop-sec-title">⚡ Доп. запросы (навсегда)</div>
+      <div class="shop-grid req">
+        ${reqItems.map(it => `
+          <div class="shop-card req">
+            <div class="big">${esc(it.title)}</div>
+            <div class="price">${esc(it.price)}</div>
+            <button class="buy" onclick="window.buyShopItem('${esc(it.id)}')">Купить</button>
+          </div>`).join('')}
+      </div>
+    `;
+  };
+
+  window.buyShopItem = async function(itemId){
+    const res = await api('/api/shop/buy', {method:'POST', body: JSON.stringify({item_id: itemId})});
+    if (res && res.ok) {
+      toast(res.message || '✅ Заявка отправлена создателю!');
+      document.getElementById('shopModal')?.classList.remove('show');
+    } else {
+      toast((res && res.error) || 'Ошибка заявки');
+    }
+  };
+
+  // 5. ПРОФИЛЬ ПОЛЬЗОВАТЕЛЯ С XP-БАРОМ И ПОЛНЫМ УПРАВЛЕНИЕМ
   window.openUserProfileModal = async function(uid, name, uname){
     document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show'));
-    const modal = document.getElementById('profileModal') || document.getElementById('userProfileModal') || document.getElementById('editorModal');
-    const sheet = modal ? modal.querySelector('.sheet') : null;
-    if (!modal || !sheet){
-      // создаём свой overlay если нет
-      const ov = document.createElement('div');
-      ov.className = 'overlay show';
+    let ov = document.getElementById('ultraProfileModal');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.className = 'overlay';
       ov.id = 'ultraProfileModal';
       ov.innerHTML = '<div class="sheet" id="ultraProfileSheet"></div>';
       document.body.appendChild(ov);
       ov.onclick = (e) => { if (e.target === ov) ov.classList.remove('show'); };
-      return window._renderUltraProfile(uid, name, uname, document.getElementById('ultraProfileSheet'));
     }
-    await window._renderUltraProfile(uid, name, uname, sheet);
-    modal.classList.add('show');
+    ov.classList.add('show');
+    await window._renderUltraProfile(uid, name, uname, document.getElementById('ultraProfileSheet'));
   };
 
   window._renderUltraProfile = async function(uid, name, uname, sheet){
-    let p = window._PROFILES[String(uid)] || {};
+    sheet.innerHTML = '<div class="drag"></div><div class="muted" style="text-align:center;padding:24px">Загрузка профиля...</div>';
+    let p = {};
     try {
-      const res = await api('/api/user/profile?uid=' + encodeURIComponent(uid));
-      if (res && !res.error) p = Object.assign({}, p, res);
+      const res = await api('/api/admin/user/full?uid=' + encodeURIComponent(uid));
+      if (res && !res.error) p = res;
     } catch(e){}
-    const realName = p.name || p.first_name || name || ('ID ' + uid);
+    const realName = p.name || name || ('ID ' + uid);
     const realUname = (p.username || uname || '').replace(/^@/, '');
     const avCls = (uid == 7516994147 || p.is_admin) ? 'owner-ring' : (p.vip ? 'vip-ring' : '');
-    const av = window.getAvatarHtml(uid, realName, p.avatar, 40, avCls);
+    const av = window.getAvatarHtml(uid, realName, p.avatar, 42, avCls);
     const badges = [];
     if (uid == 7516994147 || p.is_admin) badges.push('<span class="badge owner">👑 Создатель</span>');
     else if (p.is_mod) badges.push('<span class="badge mod">🛡 Модератор</span>');
     if (p.vip) badges.push('<span class="badge vip">💎 VIP</span>');
+    if (p.muted) badges.push('<span class="badge ban">🔇 Мут</span>');
+    if (p.banned) badges.push('<span class="badge ban">🚫 Бан</span>');
     if (!badges.length) badges.push('<span class="badge free">🎫 Участник</span>');
+
+    const xp = Number(p.xp || 0);
+    const level = Number(p.level || 1);
+    const prog = Number(p.xp_prog || 0);
+    const need = Math.max(1, Number(p.xp_need || 10));
+    const next = Math.max(0, Number(p.xp_need_next || (need - prog)));
+    const pct = Math.min(100, Math.max(0, Math.round(prog / need * 100)));
 
     sheet.innerHTML = `
       <div class="drag"></div>
       <div class="sheet-head">
         <span>👤 Профиль пользователя</span>
-        <button class="sm" onclick="this.closest('.overlay').classList.remove('show')">✕</button>
+        <button class="sm" onclick="document.getElementById('ultraProfileModal').classList.remove('show')">✕</button>
       </div>
       <div class="prof-hero">
         ${av}
         <div style="min-width:0;flex:1">
           <div style="font-size:17px;font-weight:900;color:#fff">${esc(realName)}</div>
-          <div class="muted" style="margin-top:2px">${realUname ? '@' + esc(realUname) : 'ID ' + esc(uid)}</div>
+          <div class="muted" style="margin-top:2px">${realUname ? '@' + esc(realUname) + ' · ' : ''}ID ${esc(uid)}</div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px">${badges.join('')}</div>
+          ${p.vip && p.premium_until ? `<div class="muted" style="margin-top:4px">💎 VIP до ${esc(p.premium_until)}</div>` : ''}
         </div>
       </div>
-      <div class="card">
-        <div class="row" style="margin-bottom:8px">
-          <div><b>${esc(p.rank || 'Новичок')}</b> <span class="muted">· Ур. ${p.level || 1}</span></div>
-          <span class="muted">XP: ${p.xp || 0}</span>
+      <div class="xp-box">
+        <div class="xp-top">
+          <span class="xp-rank">${esc(p.rank || 'Новичок')} · Ур. ${level}</span>
+          <span class="xp-lvl">${pct}%</span>
         </div>
-        <div class="grid2">
-          <div class="stat"><div class="l">⚡ Запросы</div><div class="v">${p.requests_total ?? p.requests ?? 0}</div></div>
-          <div class="stat"><div class="l">👥 Рефералы</div><div class="v">${p.referrals ?? 0}</div></div>
-          <div class="stat"><div class="l">🔥 Стрик</div><div class="v">${p.streak ?? 0}</div></div>
-          <div class="stat"><div class="l">⚠ Варны</div><div class="v">${p.warns ?? 0}</div></div>
-        </div>
+        <div class="bar"><div class="bar-fill" style="width:${pct}%"></div></div>
+        <div class="xp-sub"><span>XP: ${prog}/${need}</span><span>до след. ур.: ${next} XP</span></div>
+      </div>
+      <div class="grid2" style="margin-bottom:10px">
+        <div class="stat"><div class="l">⚡ Запросы</div><div class="v">${p.requests_left ?? 0}</div><div class="s">лимит: ${p.limit_val ?? 10}/день · доп: ${p.extra_requests ?? 0}</div></div>
+        <div class="stat"><div class="l">👥 Рефералы</div><div class="v">${p.referrals ?? 0}</div><div class="s">+${(p.referrals||0)*5} к лимиту</div></div>
+        <div class="stat"><div class="l">🔥 Стрик</div><div class="v">${p.streak ?? 0}</div><div class="s">дней подряд</div></div>
+        <div class="stat"><div class="l">⚠ Варны</div><div class="v">${p.warns ?? 0}</div><div class="s">${p.muted ? '🔇 в муте' : '🟢 активен'}</div></div>
       </div>
       <div class="card">
-        <div class="card-title">🛠 Управление</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="sm gold" onclick="api('/api/admin/user/action',{method:'POST',body:JSON.stringify({uid:${Number(uid)},action:'vip7'})}).then(()=>toast('VIP 7д выдан'))">💎 VIP 7д</button>
-          <button class="sm primary" onclick="api('/api/admin/user/action',{method:'POST',body:JSON.stringify({uid:${Number(uid)},action:'vip30'})}).then(()=>toast('VIP 30д выдан'))">💎 VIP 30д</button>
-          <button class="sm ok" onclick="api('/api/admin/user/action',{method:'POST',body:JSON.stringify({uid:${Number(uid)},action:'req100'})}).then(()=>toast('+100 запросов'))">⚡ +100</button>
-          <button class="sm danger" onclick="api('/api/admin/user/action',{method:'POST',body:JSON.stringify({uid:${Number(uid)},action:'ban'})}).then(()=>toast('Забанен'))">🚫 Бан</button>
+        <div class="mgmt-group">
+          <div class="mgmt-label">💎 VIP управление</div>
+          <div class="mgmt-btns">
+            <button class="sm gold" onclick="window.userAct(${Number(uid)},'vip7')">+7д VIP</button>
+            <button class="sm gold" onclick="window.userAct(${Number(uid)},'vip30')">+30д VIP</button>
+            <button class="sm danger" onclick="window.userAct(${Number(uid)},'vip_remove')">Снять VIP</button>
+          </div>
+        </div>
+        <div class="mgmt-group">
+          <div class="mgmt-label">⚡ Запросы</div>
+          <div class="mgmt-btns">
+            <button class="sm ok" onclick="window.userAct(${Number(uid)},'req_add',50)">+50</button>
+            <button class="sm ok" onclick="window.userAct(${Number(uid)},'req_add',100)">+100</button>
+            <button class="sm ok" onclick="window.userAct(${Number(uid)},'req_add',500)">+500</button>
+            <button class="sm danger" onclick="window.userAct(${Number(uid)},'req_remove',50)">-50</button>
+            <button class="sm danger" onclick="window.userAct(${Number(uid)},'req_clear')">Снять все доп.</button>
+          </div>
+        </div>
+        <div class="mgmt-group">
+          <div class="mgmt-label">⭐ XP</div>
+          <div class="mgmt-btns">
+            <button class="sm primary" onclick="window.userAct(${Number(uid)},'xp_add',100)">+100 XP</button>
+            <button class="sm primary" onclick="window.userAct(${Number(uid)},'xp_add',500)">+500 XP</button>
+            <button class="sm danger" onclick="window.userAct(${Number(uid)},'xp_remove',100)">-100 XP</button>
+          </div>
+        </div>
+        <div class="mgmt-group" style="margin-bottom:0">
+          <div class="mgmt-label">🛡 Модерация</div>
+          <div class="mgmt-btns">
+            <button class="sm danger" onclick="window.userAct(${Number(uid)},'mute',60)">🔇 Мут 1ч</button>
+            <button class="sm danger" onclick="window.userAct(${Number(uid)},'mute',1440)">🔇 Мут 1д</button>
+            <button class="sm ok" onclick="window.userAct(${Number(uid)},'unmute')">🔊 Размут</button>
+            <button class="sm" onclick="window.userAct(${Number(uid)},'warn')">⚠ Варн</button>
+            ${p.banned
+              ? `<button class="sm ok" onclick="window.userAct(${Number(uid)},'unban')">✅ Разбан</button>`
+              : `<button class="sm danger" onclick="window.userAct(${Number(uid)},'ban')">🚫 Бан</button>`}
+          </div>
         </div>
       </div>
     `;
   };
 
-  // 4. Красивая Админка + ВСЕ провайдеры карточками + переключение провайдера
-  async function parseProvidersToCards(root){
+  window.userAct = async function(uid, action, amount){
+    const res = await api('/api/admin/user/action', {method:'POST', body: JSON.stringify({uid, action, amount: amount || 0})});
+    if (res && res.ok) {
+      toast(res.message || '✅ Выполнено');
+      const sheet = document.getElementById('ultraProfileSheet');
+      if (sheet) setTimeout(() => window._renderUltraProfile(uid, '', '', sheet), 150);
+    } else {
+      toast((res && res.error) || 'Ошибка действия');
+    }
+  };
+
+  // Онлайн-модалка
+  async function renderOnlineSheet(){
+    const sheet = document.querySelector('.overlay.show .sheet');
+    if (!sheet) return;
+    if (!(sheet.textContent || '').includes('Кто сейчас в сети')) return;
+    let users = window._ONLINE_USERS;
+    if (!users || !users.length) {
+      try { const res = await api('/api/admin/online'); users = res.users || res.online_users || []; if (Array.isArray(users)) window._ONLINE_USERS = users; } catch(e){}
+    }
+    if (!users || !users.length) return;
+    if (sheet.dataset.onlineRendered === String(users.length)) return;
+    sheet.dataset.onlineRendered = String(users.length);
+    const html = users.map(u => {
+      const uid = u.uid || u.id;
+      const name = u.name || u.first_name || ('ID ' + uid);
+      const uname = (u.username || '').replace(/^@/, '');
+      const avCls = u.is_admin ? 'owner-ring' : (u.vip ? 'vip-ring' : '');
+      const av = window.getAvatarHtml(uid, name, u.avatar, 42, avCls);
+      const badges = [];
+      if (u.is_admin) badges.push('<span class="badge owner">👑 Создатель</span>');
+      else if (u.is_mod) badges.push('<span class="badge mod">🛡 Мод</span>');
+      if (u.vip) badges.push('<span class="badge vip">💎 VIP</span>');
+      return `<div class="online-card" onclick="window.openUserProfileModal(${Number(uid)},'${esc(name)}','${esc(uname)}')">
+        <div class="online-left">${av}<div>
+          <div class="online-name">${esc(name)} ${badges.join('')}</div>
+          <div class="online-sub">${uname ? '@'+esc(uname)+' · ' : ''}Lv.${u.level||1} · 🟢 онлайн</div>
+        </div></div>
+        <button class="xs primary">Профиль</button>
+      </div>`;
+    }).join('');
+    sheet.innerHTML = `<div class="drag"></div><div class="sheet-head"><span>👥 Кто сейчас в сети (${users.length})</span><button class="sm" onclick="document.querySelectorAll('.overlay.show').forEach(o=>o.classList.remove('show'))">✕</button></div>${html}`;
+  }
+
+  // Админка: провайдеры + статистика
+  async function beautifyAdmin(){
+    const root = document.getElementById('adminBox');
     if (!root) return;
-    const all = root.querySelectorAll('div, p, pre, blockquote, span');
+    const all = root.querySelectorAll('div, p, pre, blockquote');
     for (const el of all) {
       const txt = el.textContent || '';
       if (txt.includes('gemini') && txt.includes('OK:')) {
@@ -2860,136 +2981,96 @@ async function buyItem(id){
         const provs = [];
         const regex = /(gemini|groq|pollinations)\b([^\n]*)/gi;
         let m;
-        while ((m = regex.exec(txt)) !== null) {
-          provs.push({name: m[1], rest: m[2] || ''});
-        }
+        while ((m = regex.exec(txt)) !== null) provs.push({name: m[1], rest: m[2] || ''});
         if (!provs.length) continue;
-        let currentProv = 'gemini';
-        try { const st = await api('/api/admin/provider'); if (st && st.current) currentProv = String(st.current).toLowerCase(); } catch(e){}
+        let current = 'gemini';
+        try { const st = await api('/api/admin/provider'); if (st && st.current) current = String(st.current).toLowerCase(); } catch(e){}
         const grid = document.createElement('div');
         grid.className = 'prov-grid';
         grid.innerHTML = provs.map(p => {
           const nm = p.name.toLowerCase();
-          const okM = p.rest.match(/OK:\s*(\d+)/i);
-          const errM = p.rest.match(/ERR:\s*(\d+)/i);
-          const spdM = p.rest.match(/ср\.\s*([\d.]+c|-)/i);
-          const ok = okM ? parseInt(okM[1]) : 0;
-          const err = errM ? parseInt(errM[1]) : 0;
-          const speed = spdM ? spdM[1] : '—';
-          const total = ok + err;
-          const pct = total > 0 ? Math.round(ok / total * 100) : 0;
-          const isActive = nm === currentProv;
-          const statusCls = total === 0 ? 'warn' : (pct >= 80 ? 'ok' : 'err');
-          const statusTxt = isActive ? '⭐ Основной' : (total === 0 ? '⚪ ожидание' : (pct >= 80 ? '🟢 активен' : '🟡 ошибки'));
-          return `<div class="prov-card ${isActive ? 'active-prov' : ''}">
-            <div class="prov-head"><span class="prov-name">${esc(p.name)}</span><span class="prov-status ${statusCls}">${statusTxt}</span></div>
-            <div class="prov-metrics">
-              <span class="prov-pill green">OK: <b>${ok}</b></span>
-              <span class="prov-pill red">ERR: <b>${err}</b></span>
-              <span class="prov-pill gold">⚡ ср. <b>${esc(speed)}</b></span>
-            </div>
+          const ok = (p.rest.match(/OK:\s*(\d+)/i)||[])[1] ? parseInt((p.rest.match(/OK:\s*(\d+)/i)||[])[1]) : 0;
+          const err = (p.rest.match(/ERR:\s*(\d+)/i)||[])[1] ? parseInt((p.rest.match(/ERR:\s*(\d+)/i)||[])[1]) : 0;
+          const speed = (p.rest.match(/ср\.\s*([\d.]+c|-)/i)||[])[1] || '—';
+          const total = ok + err; const pct = total ? Math.round(ok/total*100) : 0;
+          const isAct = nm === current;
+          return `<div class="prov-card ${isAct?'active-prov':''}">
+            <div class="prov-head"><span class="prov-name">${esc(p.name)}</span><span class="prov-status ${isAct?'ok':'warn'}">${isAct?'⭐ Основной':'⚪ ожидание'}</span></div>
+            <div class="prov-metrics"><span class="prov-pill">OK: <b>${ok}</b></span><span class="prov-pill">ERR: <b>${err}</b></span><span class="prov-pill">⚡ <b>${esc(speed)}</b></span></div>
             <div class="prov-bar"><div class="prov-bar-fill" style="width:${pct}%"></div></div>
-            <div class="prov-actions">
-              <button class="sm ${isActive ? 'ok' : 'primary'} wide" onclick="window.switchProvider('${nm}')">${isActive ? '✅ Активен' : '⚡ Сделать основным'}</button>
-            </div>
+            <div style="margin-top:8px"><button class="sm ${isAct?'ok':'primary'} wide" onclick="window.switchProvider('${nm}')">${isAct?'✅ Активен':'⚡ Сделать основным'}</button></div>
           </div>`;
         }).join('');
-        el.parentNode.insertBefore(grid, el);
-        el.style.display = 'none';
-        break;
+        el.parentNode.insertBefore(grid, el); el.style.display = 'none'; break;
       }
     }
   }
-
   window.switchProvider = async function(prov){
     const res = await api('/api/admin/provider', {method:'POST', body: JSON.stringify({provider: prov})});
-    if (res && res.ok) {
-      toast('✅ Провайдер переключён: ' + prov);
-      setTimeout(() => window.beautifyAdmin(), 100);
-    } else {
-      toast((res && res.error) || 'Ошибка переключения');
-    }
+    if (res && res.ok){ toast('✅ Провайдер: ' + prov); setTimeout(beautifyAdmin, 100); }
+    else toast('Ошибка');
   };
 
-  window.beautifyAdmin = async function(){
-    const root = document.getElementById('adminBox');
-    if (!root) return;
-    await parseProvidersToCards(root);
-    const stats = root.querySelectorAll('.stat');
-    if (stats.length >= 3) {
-      const colors = ['c-purple','c-gold','c-green','c-pink','c-cyan','c-red'];
-      stats.forEach((st, i) => st.classList.add('adm-stat', colors[i % colors.length]));
-    }
-  };
-
-  // 5. Страница картинок
-  function upgradeImagesPage(){
+  // Нейро-студия
+  function upgradeImages(){
     const pg = document.getElementById('page-images');
-    if (!pg || pg.dataset.upgradedV4) return;
-    pg.dataset.upgradedV4 = '1';
+    if (!pg || pg.dataset.v5) return;
+    pg.dataset.v5 = '1';
     pg.innerHTML = `
-      <div class="studio-hero">
-        <div class="studio-hero-icon">✨</div>
-        <div><div class="studio-title">Нейро-Студия</div><div class="studio-sub">Опиши идею — нейросеть нарисует за секунды</div></div>
+      <div class="shop-hero">
+        <div class="shop-hero-ico" style="background:linear-gradient(135deg,#06b6d4,#8b5cf6,#ec4899);display:flex;align-items:center;justify-content:center;font-size:22px">✨</div>
+        <div><div style="font-size:16px;font-weight:900;color:#fff">Нейро-Студия</div><div class="muted">Опиши идею — нарисуем за секунды</div></div>
       </div>
-      <div class="studio-card">
-        <div class="studio-prompt-wrap"><textarea id="imgPrompt" placeholder="Опиши картинку: кот в космосе, киберпанк Минск..."></textarea></div>
+      <div class="card">
+        <textarea id="imgPrompt" placeholder="Опиши картинку: кот в космосе, киберпанк Минск..."></textarea>
         <div class="chips" style="margin-top:9px">
-          <div class="chip" onclick="document.getElementById('imgPrompt').value='Кот в космосе, неон, киберпанк, 8K'">🐱 Кот</div>
-          <div class="chip" onclick="document.getElementById('imgPrompt').value='Ночной Минск, дождь, неон, cinematic'">🌃 Минск</div>
-          <div class="chip" onclick="document.getElementById('imgPrompt').value='Киберпанк гопник в очках, стиль GTA V'">🧢 GTA</div>
+          <div class="chip" onclick="document.getElementById('imgPrompt').value='Кот в космосе, неон, 8K'">🐱 Кот</div>
+          <div class="chip" onclick="document.getElementById('imgPrompt').value='Ночной Минск, дождь, неон'">🌃 Минск</div>
+          <div class="chip" onclick="document.getElementById('imgPrompt').value='Киберпанк гопник, GTA V'">🧢 GTA</div>
         </div>
-        <div class="studio-actions">
-          <button class="sm studio-rand" onclick="document.getElementById('imgPrompt').value='Космический дракон над неоновым городом, арт'">🎲 Идея</button>
-          <button class="primary studio-gen" id="genBtn" onclick="window.generateImage()">✨ Сгенерировать</button>
-        </div>
-        <div id="imgResult" class="img-result-box"></div>
+        <button class="primary wide" style="margin-top:10px" id="genBtn" onclick="window.generateImage()">✨ Сгенерировать</button>
+        <div id="imgResult" style="margin-top:10px"></div>
       </div>`;
   }
-
   window.generateImage = async function(){
-    const el = document.getElementById('imgPrompt');
-    const prompt = el ? el.value.trim() : '';
+    const prompt = (document.getElementById('imgPrompt')?.value || '').trim();
     if (!prompt) return toast('Опиши картинку');
     const btn = document.getElementById('genBtn');
     const box = document.getElementById('imgResult');
-    if (btn) { btn.disabled = true; btn.textContent = '⏳ Рисую...'; }
-    if (box) box.innerHTML = `<div class="img-skeleton"><div class="img-skeleton-shine"></div><div class="img-skeleton-text">🎨 Нейросеть рисует...</div></div>`;
+    if (btn){ btn.disabled = true; btn.textContent = '⏳ Рисую...'; }
+    if (box) box.innerHTML = `<div class="card"><div class="muted" style="text-align:center">🎨 Нейросеть рисует...</div></div>`;
     try {
       const res = await api('/api/image', {method:'POST', body: JSON.stringify({prompt})});
-      if (res.url) {
-        const safe = esc(res.url);
-        box.innerHTML = `<div class="img-result-card"><img src="${safe}" class="img-result-img"><div class="img-result-bar"><button class="sm primary" onclick="window.open('${safe}','_blank')">🔍 Открыть</button><button class="sm" onclick="window.generateImage()">🔄 Ещё</button></div></div>`;
-      } else {
-        box.innerHTML = `<div class="card"><div class="muted" style="text-align:center">${esc(res.error||'Ошибка')}</div></div>`;
-      }
-    } catch(e){ box.innerHTML = `<div class="card"><div class="muted" style="text-align:center">Ошибка сети</div></div>`; }
-    if (btn) { btn.disabled = false; btn.textContent = '✨ Сгенерировать'; }
+      if (res.url) box.innerHTML = `<img src="${esc(res.url)}" style="width:100%;border-radius:14px"><div style="margin-top:8px"><button class="sm primary" onclick="window.open('${esc(res.url)}','_blank')">🔍 Открыть</button></div>`;
+      else box.innerHTML = `<div class="muted" style="text-align:center">${esc(res.error||'Ошибка')}</div>`;
+    } catch(e){ box.innerHTML = '<div class="muted" style="text-align:center">Ошибка сети</div>'; }
+    if (btn){ btn.disabled = false; btn.textContent = '✨ Сгенерировать'; }
   };
 
-  // Патчим переключение вкладок
   const origSwitch = window.switchTab;
   window.switchTab = function(tab){
     if (origSwitch) origSwitch(tab);
-    if (tab === 'images') upgradeImagesPage();
-    if (tab === 'admin') setTimeout(() => window.beautifyAdmin(), 120);
-    if (tab === 'chat') setTimeout(cleanChatChips, 50);
+    if (tab === 'images') upgradeImages();
+    if (tab === 'admin') { setTimeout(() => { renderBeautifulSettings(); beautifyAdmin(); }, 150); }
+    if (tab === 'chat') setTimeout(cleanChips, 50);
   };
 
-  // Наблюдатель за модалками онлайна/профиля и админкой
   const obs = new MutationObserver(() => {
-    cleanChatChips();
+    cleanChips();
     if (document.querySelector('.overlay.show')) renderOnlineSheet();
+    if (document.getElementById('settingsBox')) {
+      clearTimeout(window._setT);
+      window._setT = setTimeout(renderBeautifulSettings, 120);
+    }
     if (document.getElementById('adminBox')) {
       clearTimeout(window._admT);
-      window._admT = setTimeout(() => window.beautifyAdmin(), 80);
+      window._admT = setTimeout(beautifyAdmin, 120);
     }
   });
   window.addEventListener('DOMContentLoaded', () => {
     obs.observe(document.body, {childList:true, subtree:true});
-    cleanChatChips();
-    upgradeImagesPage();
-    setTimeout(() => { window.beautifyAdmin(); if (document.querySelector('.overlay.show')) renderOnlineSheet(); }, 400);
+    cleanChips(); upgradeImages();
+    setTimeout(() => { renderBeautifulSettings(); beautifyAdmin(); }, 500);
   });
 })();
 
@@ -4039,4 +4120,151 @@ if not globals().get("_ultra_v4_setup_wrapped", False):
         _prev_setup_v4(app, bot, memory_manager)
         if not any(getattr(m, "__name__", "") == "ultra4_mw" for m in app.middlewares):
             app.middlewares.append(ultra4_mw)
+
+# ═══ ULTRA V5 BACKEND: FULL PROFILE MANAGEMENT, SHOP BUY, SETTINGS ═══
+_ultra_v5_be = True
+
+def _v5_xp_progress(xp):
+    xp = int(xp or 0)
+    lvl = 1
+    while 5 * lvl * (lvl + 1) <= xp:
+        lvl += 1
+    start = 5 * (lvl - 1) * lvl
+    end = 5 * lvl * (lvl + 1)
+    step = max(1, end - start)
+    prog = max(0, xp - start)
+    nxt = max(0, end - xp)
+    return lvl, prog, step, nxt
+
+@web.middleware
+async def ultra5_mw(request, handler):
+    # 1. Полный профиль юзера для админки
+    if request.path == "/api/admin/user/full" and request.method == "GET":
+        u = _auth(request)
+        if not u or int(u.get("id", 0)) != ADMIN_ID:
+            return web.json_response({"ok": False, "error": "admin only"}, status=403)
+        try: uid = int(request.query.get("uid", "0"))
+        except Exception: uid = 0
+        if not uid:
+            return web.json_response({"ok": False, "error": "uid required"}, status=400)
+        d = _user_data(memory_manager, uid)
+        xp = int(d.get("xp", 0) or 0)
+        lvl, prog, need, nxt = _v5_xp_progress(xp)
+        left_daily, extra, total_left = _requests_left(memory_manager, uid)
+        vip = _is_premium(memory_manager, uid)
+        refs = int(d.get("referrals", 0) or 0)
+        base_lim = 10 + max(0, lvl - 1) + refs * 5 + int(d.get("bonus_requests", 0) or 0)
+        lim_val = base_lim * 2 if vip else base_lim
+        av = await _ultra4_avatar(uid, BOT_REF) if "_ultra4_avatar" in globals() else ""
+        return web.json_response({
+            "ok": True,
+            "uid": uid,
+            "name": d.get("name") or f"ID {uid}",
+            "username": (d.get("username") or "").lstrip("@"),
+            "avatar": av or d.get("avatar") or "",
+            "vip": vip,
+            "premium_until": d.get("premium_until") or "",
+            "is_admin": uid == ADMIN_ID,
+            "is_mod": _is_mod(memory_manager, uid),
+            "level": lvl,
+            "rank": _rank(lvl),
+            "xp": xp,
+            "xp_prog": prog,
+            "xp_need": need,
+            "xp_need_next": nxt,
+            "requests_left": total_left,
+            "requests_daily": left_daily,
+            "extra_requests": extra,
+            "limit_val": lim_val,
+            "referrals": refs,
+            "streak": int(d.get("streak", 0) or 0),
+            "warns": int(d.get("warns", 0) or 0),
+            "muted": _is_muted(memory_manager, uid),
+            "banned": _is_banned(memory_manager, uid),
+        })
+
+    # 2. Действия с профилем юзера
+    if request.path == "/api/admin/user/action" and request.method == "POST":
+        u = _auth(request)
+        if not u or int(u.get("id", 0)) != ADMIN_ID:
+            return web.json_response({"ok": False, "error": "admin only"}, status=403)
+        try: body = await request.json()
+        except Exception: body = {}
+        uid = int(body.get("uid", 0))
+        action = str(body.get("action", "")).lower()
+        amount = int(body.get("amount", 0) or 0)
+        if not uid:
+            return web.json_response({"ok": False, "error": "uid required"}, status=400)
+        d = _user_data(memory_manager, uid)
+        msg = "✅ Готово"
+        if action == "vip7":
+            _set_premium(memory_manager, uid, 7); msg = "💎 Выдан VIP на 7 дней"
+        elif action == "vip30":
+            _set_premium(memory_manager, uid, 30); msg = "💎 Выдан VIP на 30 дней"
+        elif action in ("vip_remove", "vip_off"):
+            d.pop("premium_until", None); _save_mm(memory_manager); msg = "💎 VIP снят"
+        elif action == "req_add":
+            n = amount or 50; _add_extra(memory_manager, uid, n); msg = f"⚡ Добавлено +{n} запросов"
+        elif action == "req_remove":
+            n = amount or 50; d["extra_requests"] = max(0, int(d.get("extra_requests", 0) or 0) - n); _save_mm(memory_manager); msg = f"⚡ Списано -{n} запросов"
+        elif action == "req_clear":
+            d["extra_requests"] = 0; d["daily_requests"] = 0; _save_mm(memory_manager); msg = "⚡ Доп. запросы сброшены"
+        elif action == "xp_add":
+            n = amount or 100; d["xp"] = int(d.get("xp", 0) or 0) + n; _save_mm(memory_manager); msg = f"⭐ Добавлено +{n} XP"
+        elif action == "xp_remove":
+            n = amount or 100; d["xp"] = max(0, int(d.get("xp", 0) or 0) - n); _save_mm(memory_manager); msg = f"⭐ Списано -{n} XP"
+        elif action == "mute":
+            mins = amount or 60; _set_muted(memory_manager, uid, True, mins); msg = f"🔇 Мут на {mins} мин."
+        elif action == "unmute":
+            _set_muted(memory_manager, uid, False); msg = "🔊 Мут снят"
+        elif action == "warn":
+            w = _warn(memory_manager, uid); msg = f"⚠ Варн выдан (всего: {w})"
+        elif action == "ban":
+            _set_banned(memory_manager, uid, True); msg = "🚫 Пользователь забанен"
+        elif action == "unban":
+            _set_banned(memory_manager, uid, False); msg = "✅ Пользователь разбанен"
+        else:
+            return web.json_response({"ok": False, "error": "unknown action"}, status=400)
+        return web.json_response({"ok": True, "message": msg})
+
+    # 3. Покупка в магазине (создаёт заявку)
+    if request.path in ("/api/shop/buy", "/api/shop/request") and request.method == "POST":
+        try: body = await request.json()
+        except Exception: body = {}
+        u = _auth(request, body)
+        uid = int(u["id"]) if (u and u.get("id")) else 0
+        item_id = str(body.get("item_id") or body.get("id") or "")
+        shop = _get_shop(memory_manager)
+        item = _find_item(shop, item_id)
+        if not item:
+            return web.json_response({"ok": False, "error": "Товар не найден"}, status=404)
+        arr = _get_requests(memory_manager)
+        arr.append({
+            "ts": time.time(),
+            "uid": uid,
+            "username": (u or {}).get("username", ""),
+            "item_id": item_id,
+            "title": item.get("title", ""),
+            "price": item.get("price", ""),
+            "days": item.get("days", 0),
+            "requests": item.get("requests", 0),
+            "status": "pending",
+        })
+        _save_requests(memory_manager, arr)
+        try:
+            await bot.send_message(ADMIN_ID, f"🛒 <b>Новая заявка в магазине!</b>\n<blockquote>Юзер: <code>{uid}</code>\nТовар: <b>{item.get('title')}</b> — {item.get('price')}</blockquote>", parse_mode="HTML")
+        except Exception: pass
+        return web.json_response({"ok": True, "message": "✅ Заявка отправлена создателю!"})
+
+    return await handler(request)
+
+if not globals().get("_ultra_v5_setup", False):
+    _ultra_v5_setup = True
+    _prev_setup_v5 = setup_routes
+    def setup_routes(app, bot, memory_manager):
+        global BOT_REF
+        BOT_REF = bot
+        _prev_setup_v5(app, bot, memory_manager)
+        if not any(getattr(m, "__name__", "") == "ultra5_mw" for m in app.middlewares):
+            app.middlewares.insert(0, ultra5_mw)
 
