@@ -33,6 +33,7 @@ GLOBAL_KEY = "global_chat_messages"
 SHOP_KEY = "miniapp_shop_v3"
 REQ_KEY = "miniapp_shop_requests_v3"
 MODS_KEY = "miniapp_moderators_v3"
+PROMO_KEY = "miniapp_promos_v3"
 
 RANKS = [
     (1, "Новичок 🐣"),
@@ -67,6 +68,8 @@ DEFAULT_SHOP = [
      "lines": ["доп. запросов", "навсегда"]},
 ]
 
+
+# ───────────── helpers ─────────────
 
 def _rank(level: int) -> str:
     r = RANKS[0][1]
@@ -254,6 +257,13 @@ def _set_premium(mm, uid: int, days: int) -> bool:
         pass
     d = _user_data(mm, uid)
     d["premium_until"] = (datetime.now() + timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
+    _save_mm(mm)
+    return True
+
+
+def _remove_premium(mm, uid: int) -> bool:
+    d = _user_data(mm, uid)
+    d["premium_until"] = ""
     _save_mm(mm)
     return True
 
@@ -489,14 +499,21 @@ def _online_users_info(mm) -> list:
             d = _user_data(mm, uid)
             xp = int(d.get("xp", 0) or 0)
             level, *_ = _lvl_progress(xp)
+            name = d.get("name") or f"ID {uid}"
+            uname = (d.get("username") or "").lstrip("@")
+            vip = _is_premium(mm, uid)
             out.append({
                 "uid": uid,
-                "name": d.get("name") or f"ID {uid}",
+                "name": name,
+                "username": uname,
+                "display": ("@" + uname) if uname else name,
                 "level": level,
-                "vip": _is_premium(mm, uid),
+                "rank": _rank(level),
+                "vip": vip,
                 "muted": _is_muted(mm, uid),
                 "is_admin": uid == ADMIN_ID,
                 "is_mod": _is_mod(mm, uid),
+                "badges": _role_badges(mm, uid, vip),
             })
         except Exception:
             pass
@@ -559,6 +576,111 @@ def _grant(mm, uid: int, days: int, reqs: int) -> bool:
         return False
 
 
+# ───────────── Promos fallback ─────────────
+
+def _get_promos(mm) -> list:
+    arr = _get_setting(mm, PROMO_KEY, None)
+    if isinstance(arr, list):
+        return arr
+    try:
+        fn = getattr(mm, "list_promos", None)
+        if callable(fn):
+            r = fn()
+            if isinstance(r, list):
+                return r
+    except Exception:
+        pass
+    return []
+
+
+def _save_promos(mm, arr: list):
+    _set_setting(mm, PROMO_KEY, arr)
+
+
+def _create_promo(mm, code: str, days: int, uses: int) -> bool:
+    code = code.strip().upper()
+    if not code:
+        return False
+    try:
+        fn = getattr(mm, "create_promo", None)
+        if callable(fn):
+            fn(code, days=days, uses=uses)
+            return True
+    except Exception:
+        pass
+    arr = _get_promos(mm)
+    arr = [p for p in arr if str(p.get("code", "")).upper() != code]
+    arr.append({
+        "code": code,
+        "days": int(days or 0),
+        "requests": int(uses or 0) if days == 0 else 0,
+        "uses_total": int(uses or 10),
+        "uses_left": int(uses or 10),
+        "created": int(time.time()),
+    })
+    _save_promos(mm, arr)
+    return True
+
+
+def _delete_promo(mm, code: str) -> bool:
+    code = code.strip().upper()
+    try:
+        fn = getattr(mm, "delete_promo", None)
+        if callable(fn):
+            fn(code)
+            return True
+    except Exception:
+        pass
+    arr = _get_promos(mm)
+    arr = [p for p in arr if str(p.get("code", "")).upper() != code]
+    _save_promos(mm, arr)
+    return True
+
+
+def _use_promo(mm, uid: int, code: str):
+    code = code.strip().upper()
+    try:
+        fn = getattr(mm, "use_promo", None)
+        if callable(fn):
+            r = fn(uid, code)
+            if isinstance(r, (tuple, list)) and len(r) >= 2:
+                return bool(r[0]), str(r[1])
+            return bool(r), ("Промокод применён" if r else "Неверный промокод")
+    except Exception:
+        pass
+    arr = _get_promos(mm)
+    found = None
+    for p in arr:
+        if str(p.get("code", "")).upper() == code:
+            found = p
+            break
+    if not found:
+        return False, "Неверный промокод"
+    if int(found.get("uses_left", 0)) <= 0:
+        return False, "Промокод исчерпан"
+    d = _user_data(mm, uid)
+    used_list = d.get("used_promos") or []
+    if code in used_list:
+        return False, "Ты уже активировал этот промокод"
+    days = int(found.get("days", 0) or 0)
+    reqs = int(found.get("requests", 0) or 0)
+    if days:
+        _set_premium(mm, uid, days)
+    if reqs:
+        _add_extra(mm, uid, reqs)
+    used_list.append(code)
+    d["used_promos"] = used_list
+    found["uses_left"] = max(0, int(found.get("uses_left", 0)) - 1)
+    _save_promos(mm, arr)
+    _save_mm(mm)
+    parts = []
+    if days:
+        parts.append(f"VIP +{days}д")
+    if reqs:
+        parts.append(f"+{reqs} запросов")
+    return True, "Активировано: " + (", ".join(parts) or "бонус")
+
+
 def _add_history(mm, uid: int, role: str, content: str):
     key = f"miniapp_chat_{uid}"
     arr = _get_setting(mm, key, []) or []
@@ -570,7 +692,7 @@ def _add_history(mm, uid: int, role: str, content: str):
 
 def _get_history(mm, uid: int) -> list:
     arr = _get_setting(mm, f"miniapp_chat_{uid}", []) or []
-    if isinstance(arr, list):
+    if isinstance(arr, list) and arr:
         out = []
         for m in arr[-50:]:
             if isinstance(m, dict) and m.get("content"):
@@ -579,6 +701,20 @@ def _get_history(mm, uid: int) -> list:
                     "content": str(m.get("content")),
                 })
         return out
+    try:
+        fn = getattr(mm, "get_topic_history", None)
+        if callable(fn):
+            raw = fn(uid, limit=50) or []
+            out = []
+            for m in raw:
+                if isinstance(m, dict) and m.get("content"):
+                    out.append({
+                        "role": "user" if m.get("role") == "user" else "assistant",
+                        "content": str(m.get("content")),
+                    })
+            return out
+    except Exception:
+        pass
     return []
 
 
@@ -610,8 +746,12 @@ def _build_profile(mm, uid: int, u: Optional[dict]) -> dict:
     base = 10 + max(0, level - 1) + refs * 5 + bonus
     limit_val = base * 2 if vip else base
     us = _user_settings(mm, uid)
-    name = ((u or {}).get("first_name") or d.get("name") or f"ID {uid}").strip()
+    first = ((u or {}).get("first_name") or "").strip()
+    last = ((u or {}).get("last_name") or "").strip()
+    name = (first + " " + last).strip() or d.get("name") or f"ID {uid}"
     uname = ((u or {}).get("username") or d.get("username") or "").lstrip("@")
+    if uname and not (u or {}).get("first_name"):
+        name = "@" + uname
     return {
         "ok": True,
         "uid": uid,
@@ -647,6 +787,97 @@ def _build_profile(mm, uid: int, u: Optional[dict]) -> dict:
     }
 
 
+def _build_admin_user_card(mm, uid: int) -> dict:
+    d = _user_data(mm, uid)
+    xp = int(d.get("xp", 0) or 0)
+    level, *_ = _lvl_progress(xp)
+    vip = _is_premium(mm, uid)
+    banned = _is_banned(mm, uid)
+    muted = _is_muted(mm, uid)
+    refs = int(d.get("referrals", 0) or 0)
+    topics = 0
+    try:
+        fn = getattr(mm, "get_topics", None)
+        if callable(fn):
+            topics = len(fn(uid) or [])
+    except Exception:
+        pass
+    if not topics:
+        topics = int(d.get("topics_count", 0) or 0)
+    uname = (d.get("username") or "").lstrip("@")
+    name = d.get("name") or (("@" + uname) if uname else str(uid))
+    return {
+        "uid": uid,
+        "name": name,
+        "username": uname,
+        "xp": xp,
+        "level": level,
+        "rank": _rank(level),
+        "vip": vip,
+        "banned": banned,
+        "muted": muted,
+        "topics": topics,
+        "referrals": refs,
+        "is_mod": _is_mod(mm, uid) and uid != ADMIN_ID,
+        "is_admin": uid == ADMIN_ID,
+        "badges": _role_badges(mm, uid, vip),
+    }
+
+
+def _get_providers_stats(mm) -> dict:
+    providers_out = []
+    totals_in = 0
+    totals_out = 0
+    snap = None
+    try:
+        import llm_router
+        r = getattr(llm_router, "router", llm_router)
+        fn = getattr(r, "get_stats_snapshot", None)
+        if callable(fn):
+            snap = fn()
+    except Exception:
+        snap = None
+    if isinstance(snap, dict):
+        totals = snap.get("totals") or {}
+        totals_in = int(totals.get("tokens_in", 0) or 0)
+        totals_out = int(totals.get("tokens_out", 0) or 0)
+        for p in snap.get("providers", []):
+            avg_ms = int(p.get("avg_ms", 0) or 0)
+            avg_s = f"{avg_ms / 1000:.2f}с" if avg_ms else "-"
+            providers_out.append({
+                "name": p.get("name", "?"),
+                "ok": int(p.get("ok", 0) or 0),
+                "err": int(p.get("err", 0) or 0),
+                "avg": avg_s,
+                "tokens_in": int(p.get("tokens_in", 0) or 0),
+                "tokens_out": int(p.get("tokens_out", 0) or 0),
+                "today": int(p.get("day_calls", p.get("total", 0)) or 0),
+                "status": "ok",
+            })
+    if not providers_out:
+        for name in ("gemini", "groq", "pollinations"):
+            providers_out.append({
+                "name": name, "ok": 0, "err": 0, "avg": "-",
+                "tokens_in": 0, "tokens_out": 0, "today": 0, "status": "ok",
+            })
+    if not totals_in and not totals_out:
+        try:
+            mfn = getattr(mm, "get_metrics", None)
+            if callable(mfn):
+                met = mfn() or {}
+                if isinstance(met, dict):
+                    totals_in = int(met.get("tokens_in", 0) or 0)
+                    totals_out = int(met.get("tokens_out", 0) or 0)
+        except Exception:
+            pass
+    return {
+        "providers": providers_out,
+        "tokens_total": totals_in + totals_out,
+        "tokens_in": totals_in,
+        "tokens_out": totals_out,
+    }
+
+
 def get_miniapp_url() -> str:
     u = (os.environ.get("MINIAPP_URL")
          or os.environ.get("RENDER_EXTERNAL_URL")
@@ -655,195 +886,390 @@ def get_miniapp_url() -> str:
     return u if u.endswith("/app") else u + "/app"
 
 
+# ───────────── HTML ─────────────
+
 HTML_PAGE = r"""<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="icon" href="data:,">
-<title>Добрый Дон · Mini App</title>
+<title>Добрый Дон · T...</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{
-  --bg:#070710;--card:#121224;--card2:#191932;--card3:#20203e;
-  --border:rgba(255,255,255,.09);--border2:rgba(255,255,255,.16);
-  --purple:#8b5cf6;--pink:#ec4899;--gold:#fbbf24;--text:#f6f6fd;--muted:#9298b2;
-  --ok:#22c55e;--err:#ef4444;--r:16px;
+  --bg:#0b0818;
+  --bg2:#110d24;
+  --card:#141026;
+  --card2:#1b1634;
+  --card3:#231c42;
+  --border:rgba(255,255,255,.09);
+  --purple:#8b5cf6;
+  --purple2:#a855f7;
+  --pink:#ec4899;
+  --gold:#fbbf24;
+  --green:#22c55e;
+  --red:#ef4444;
+  --text:#f5f3ff;
+  --muted:#8f8ca8;
+  --r:20px;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;
   overflow:hidden;font-size:14px;line-height:1.35}
-body{display:flex;flex-direction:column;height:100vh;
-  background:radial-gradient(600px 300px at 10% -10%,rgba(139,92,246,.18),transparent 60%),
-    radial-gradient(600px 300px at 110% 110%,rgba(236,72,153,.12),transparent 60%),#070710;}
-.topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;
-  padding:10px 12px;margin:8px 10px 0;border-radius:18px;background:#101022;
-  border:1px solid var(--border);flex-shrink:0;z-index:40;contain:content}
-.brand{display:flex;align-items:center;gap:7px;font-weight:800;font-size:16px;
-  letter-spacing:-.02em;color:#fff;line-height:1.05}
-.bolt{color:#a78bfa;font-size:19px}
-.pills{display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end}
-.pill{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;
-  padding:4px 9px;border-radius:999px;background:#1b1b36;border:1px solid var(--border);
-  color:var(--text);white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}
-.pill.online{color:#86efac;border-color:rgba(34,197,94,.35);background:rgba(34,197,94,.08)}
-.pill.vip{color:#fde68a;border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.1)}
-.pill.user{color:#e9d5ff;border-color:rgba(168,85,247,.4);background:rgba(168,85,247,.1)}
-.dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
-.content{flex:1;overflow-y:auto;padding:10px 10px 142px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+body{
+  display:flex;flex-direction:column;height:100vh;
+  background:
+    radial-gradient(500px 280px at 0% 0%, rgba(124,58,237,.22), transparent 65%),
+    radial-gradient(500px 280px at 100% 100%, rgba(168,85,247,.14), transparent 65%),
+    var(--bg);
+}
+
+/* Topbar */
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  padding:10px 10px 8px;margin:6px 8px 0;border-radius:18px;
+  background:rgba(20,16,38,.85);border:1px solid var(--border);
+  flex-shrink:0;z-index:40;
+}
+.brand{display:flex;align-items:center;gap:5px;font-weight:900;font-size:16px;white-space:nowrap;letter-spacing:-.02em}
+.brand .b1{color:#fff}
+.brand .b2{color:#c084fc}
+.brand .bolt{color:#fbbf24;font-size:18px}
+.pills{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;overflow:hidden}
+.pill{
+  display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:800;
+  padding:5px 10px;border-radius:999px;background:#1b1634;border:1px solid var(--border);
+  color:#e9e5ff;white-space:nowrap;cursor:default;
+}
+.pill.clickable{cursor:pointer}
+.pill.online{
+  color:#86efac;border-color:rgba(34,197,94,.4);background:rgba(34,197,94,.1);
+}
+.pill.online .dot{width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block}
+.pill.vip{
+  color:#fde68a;border-color:rgba(251,191,36,.55);background:rgba(251,191,36,.12);
+}
+.pill.vip.off{
+  color:#8f8ca8;border-color:var(--border);background:#1b1634;
+}
+.pill.role{
+  color:#e9d5ff;border-color:rgba(168,85,247,.45);background:rgba(124,58,237,.16);
+  max-width:150px;overflow:hidden;text-overflow:ellipsis;
+}
+
+/* Content */
+.content{flex:1;overflow-y:auto;padding:10px 8px 142px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .content::-webkit-scrollbar{width:0}
-.page{display:none;max-width:600px;margin:0 auto;animation:pageIn .15s ease}
+.page{display:none;max-width:620px;margin:0 auto;animation:pageIn .14s ease}
 .page.active{display:block}
-@keyframes pageIn{from{opacity:.4;transform:translateY(5px)}to{opacity:1;transform:none}}
-.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);
-  padding:13px;margin-bottom:10px;contain:content}
-.card-title{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800;
-  color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:10px}
-.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+@keyframes pageIn{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+.card{
+  background:var(--card);border:1px solid var(--border);border-radius:var(--r);
+  padding:14px;margin-bottom:12px;
+}
+.card-title{
+  display:flex;align-items:center;gap:7px;font-size:12px;font-weight:900;
+  color:#c4b5fd;text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px;
+}
 .muted{color:var(--muted);font-size:12px}
-.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.stat{background:var(--card2);border:1px solid var(--border);border-radius:13px;padding:11px;min-width:0}
-.stat .l{font-size:11px;color:var(--muted);font-weight:600}
-.stat .v{font-size:20px;font-weight:800;margin-top:2px;color:#fff;letter-spacing:-.02em}
-.stat .s{font-size:10px;color:var(--muted);margin-top:1px}
-button{border:0;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:700;
-  color:#fff;background:var(--card3);cursor:pointer;display:inline-flex;align-items:center;
-  justify-content:center;gap:6px;font-family:inherit;transition:transform .08s ease}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+
+/* Admin tabs */
+.adm-tabs{
+  display:flex;gap:7px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none;
+}
+.adm-tabs::-webkit-scrollbar{display:none}
+.adm-tab{
+  padding:8px 14px;border-radius:999px;background:#171330;border:1px solid var(--border);
+  font-size:12px;font-weight:800;color:#cbd5e1;white-space:nowrap;cursor:pointer;
+  display:inline-flex;align-items:center;gap:5px;
+}
+.adm-tab.active{
+  background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;border-color:transparent;
+  box-shadow:0 4px 14px rgba(124,58,237,.4);
+}
+
+/* 3x3 grid stats */
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.stat{
+  background:var(--card2);border:1px solid var(--border);border-radius:14px;
+  padding:11px 12px;min-width:0;
+}
+.stat .l{font-size:11px;color:var(--muted);font-weight:700}
+.stat .v{font-size:20px;font-weight:900;margin-top:3px;color:#fff;letter-spacing:-.02em;
+  overflow-wrap:anywhere}
+
+/* Providers */
+.prov-item{
+  background:var(--card2);border:1px solid var(--border);border-radius:14px;
+  padding:11px 13px;margin-bottom:9px;
+}
+.prov-top{font-size:13px;font-weight:800;color:#fff;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.prov-sub{font-size:11.5px;color:var(--muted);margin-top:4px}
+.prov-dot{width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block}
+
+/* Buttons */
+button{
+  border:0;border-radius:12px;padding:10px 13px;font-size:13px;font-weight:800;
+  color:#fff;background:var(--card3);cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  font-family:inherit;transition:transform .07s ease,opacity .15s;
+}
 button:active{transform:scale(.97)}
-button.primary{background:linear-gradient(135deg,#7c3aed,#ec4899)}
-button.gold{background:linear-gradient(135deg,#f59e0b,#ec4899)}
-button.ok{background:#166534;border:1px solid rgba(34,197,94,.35)}
-button.danger{background:#7f1d1d;border:1px solid rgba(239,68,68,.35)}
-button.sm{padding:7px 10px;font-size:11.5px;border-radius:10px}
-button.xs{padding:5px 8px;font-size:10.5px;border-radius:8px}
+button.primary{background:linear-gradient(135deg,#7c3aed,#a855f7);box-shadow:0 5px 16px rgba(124,58,237,.35)}
+button.ok{background:linear-gradient(135deg,#15803d,#22c55e)}
+button.danger{background:linear-gradient(135deg,#7f1d1d,#b91c1c)}
+button.gold{background:linear-gradient(135deg,#d97706,#ec4899)}
 button.wide{width:100%}
+button.sm{padding:7px 11px;font-size:11.5px;border-radius:10px}
 button:disabled{opacity:.5;pointer-events:none}
-input,textarea{width:100%;background:#0b0b19;color:var(--text);border:1px solid var(--border);
-  border-radius:11px;padding:10px 12px;font-size:14px;outline:none;font-family:inherit}
-input:focus,textarea:focus{border-color:#a78bfa}
-textarea{min-height:64px;resize:vertical}
-.badge{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:800;
-  padding:2px 7px;border-radius:999px;border:1px solid var(--border);vertical-align:middle;line-height:1.2}
-.badge.vip{color:#fde68a;background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.5)}
-.badge.owner{color:#fde68a;background:rgba(251,191,36,.15);border-color:rgba(251,191,36,.55)}
-.badge.mod{color:#86efac;background:rgba(34,197,94,.12);border-color:rgba(34,197,94,.4)}
-.badge.ban{color:#fca5a5;background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.45)}
-.badge.warn{color:#fcd34d;background:rgba(245,158,11,.15);border-color:rgba(245,158,11,.45)}
-.badge.free{color:#cbd5e1;background:rgba(148,163,184,.12)}
-.bar{height:9px;background:#222242;border-radius:999px;overflow:hidden;margin:9px 0 5px}
-.bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#8b5cf6,#ec4899);transition:width .3s ease}
-.switch{width:44px;height:25px;border-radius:999px;background:#25254a;position:relative;
-  cursor:pointer;flex:0 0 44px;border:1px solid var(--border)}
-.switch.on{background:#7c3aed;border-color:transparent}
-.switch::after{content:"";position:absolute;top:2px;left:2px;width:19px;height:19px;border-radius:50%;
-  background:#fff;transition:transform .15s}
-.switch.on::after{transform:translateX(19px)}
-.chip{display:inline-flex;align-items:center;gap:5px;padding:7px 11px;border-radius:999px;
-  background:#1b1b36;border:1px solid var(--border);font-size:11.5px;font-weight:700;
-  color:#cbd5e1;cursor:pointer;white-space:nowrap}
-.chip.active{background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;border-color:transparent}
-.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+
+/* Inputs */
+input,textarea{
+  width:100%;background:#0d0a1c;color:var(--text);border:1px solid var(--border);
+  border-radius:14px;padding:12px 14px;font-size:14px;outline:none;font-family:inherit;
+}
+input:focus,textarea:focus{border-color:#8b5cf6}
+textarea{min-height:68px;resize:vertical}
+
+/* Badges */
+.badge{
+  display:inline-flex;align-items:center;gap:3px;font-size:10.5px;font-weight:800;
+  padding:3px 8px;border-radius:999px;border:1px solid var(--border);line-height:1.15;
+}
+.badge.owner{color:#fde68a;background:rgba(251,191,36,.14);border-color:rgba(251,191,36,.55)}
+.badge.vip{color:#f3e8ff;background:rgba(168,85,247,.25);border-color:rgba(168,85,247,.6)}
+.badge.mod{color:#86efac;background:rgba(34,197,94,.15);border-color:rgba(34,197,94,.45)}
+.badge.free{color:#cbd5e1;background:rgba(148,163,184,.14);border-color:rgba(148,163,184,.35)}
+.badge.ban{color:#fca5a5;background:rgba(239,68,68,.16);border-color:rgba(239,68,68,.45)}
+.badge.warn{color:#fcd34d;background:rgba(245,158,11,.16);border-color:rgba(245,158,11,.45)}
+
+/* User search & card */
+.user-result{
+  background:var(--card2);border:1px solid var(--border);border-radius:16px;
+  padding:13px;margin-top:12px;
+}
+.user-result-head{font-size:14px;font-weight:900;color:#fff;margin-bottom:4px}
+.user-result-sub{font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:11px}
+.act-grid{display:flex;flex-wrap:wrap;gap:7px}
+.act-btn{
+  padding:8px 12px;border-radius:10px;font-size:12px;font-weight:800;
+  background:#231c42;color:#e9e5ff;border:1px solid var(--border);cursor:pointer;
+}
+.act-btn.green{background:#14532d;border-color:rgba(34,197,94,.45);color:#dcfce7}
+.act-btn.red{background:#5b1919;border-color:rgba(239,68,68,.45);color:#fecaca}
+
+/* Online users modal & list */
+.ov-user{
+  display:flex;align-items:center;gap:11px;padding:12px;
+  background:var(--card2);border:1px solid var(--border);border-radius:16px;margin-bottom:9px;
+}
+.ov-av{
+  width:48px;height:48px;border-radius:50%;flex:0 0 48px;position:relative;
+  background:linear-gradient(135deg,#7c3aed,#a855f7);
+  display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:900;color:#fff;
+}
+.ov-av .on-dot{
+  position:absolute;right:0;bottom:0;width:13px;height:13px;border-radius:50%;
+  background:#22c55e;border:2px solid #141026;
+}
+.ov-info{flex:1;min-width:0}
+.ov-name{font-weight:900;font-size:14px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov-sub{font-size:11.5px;color:var(--muted);margin-top:1px}
+.ov-rank{
+  display:inline-flex;align-items:center;gap:4px;margin-top:5px;
+  font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;
+  background:rgba(124,58,237,.18);border:1px solid rgba(168,85,247,.45);color:#d8b4fe;
+}
+.ov-badges{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.ov-status{font-size:12px;color:var(--muted);white-space:nowrap}
+
+/* Chat */
+.chips{display:flex;gap:7px;overflow-x:auto;padding:2px 0 9px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
+.chip{
+  padding:8px 13px;border-radius:999px;background:#1b1634;border:1px solid var(--border);
+  font-size:12px;font-weight:800;color:#d8d4ee;white-space:nowrap;cursor:pointer;
+  display:inline-flex;align-items:center;gap:5px;
+}
 .chat-list{display:flex;flex-direction:column;gap:10px}
-.msg-row{display:flex;gap:8px;align-items:flex-end;contain:content}
+.msg-row{display:flex;gap:8px;align-items:flex-end}
 .msg-row.user{flex-direction:row-reverse}
-.avatar{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#ec4899);
-  display:flex;align-items:center;justify-content:center;font-size:14px;flex:0 0 30px}
-.msg{max-width:82%;padding:10px 13px;border-radius:16px;font-size:14px;line-height:1.45;
-  white-space:pre-wrap;word-break:break-word}
-.msg.user{background:#5b21b6;border-bottom-right-radius:4px}
-.msg.bot{background:var(--card2);border:1px solid var(--border);border-bottom-left-radius:4px}
-.g-msg{background:var(--card2);border:1px solid var(--border);border-radius:14px;
-  padding:11px 12px;margin-bottom:8px;contain:content}
-.g-msg.me{border-color:rgba(139,92,246,.5);background:#1c1735}
-.g-head{display:flex;justify-content:space-between;gap:7px;margin-bottom:5px}
-.g-user{display:flex;align-items:center;gap:8px;min-width:0}
-.g-avatar{width:32px;height:32px;border-radius:50%;flex:0 0 32px;display:flex;align-items:center;
-  justify-content:center;font-weight:800;font-size:13px;background:linear-gradient(135deg,#6d28d9,#9333ea)}
-.g-name{font-weight:800;font-size:12.5px;display:flex;gap:4px;align-items:center;flex-wrap:wrap}
-.g-time{color:var(--muted);font-size:10px}
+.av-bot{
+  width:32px;height:32px;border-radius:50%;flex:0 0 32px;
+  background:linear-gradient(135deg,#7c3aed,#ec4899);
+  display:flex;align-items:center;justify-content:center;font-size:15px;
+}
+.msg{
+  max-width:82%;padding:11px 14px;border-radius:17px;font-size:14px;line-height:1.45;
+  white-space:pre-wrap;word-break:break-word;
+}
+.msg.user{background:linear-gradient(135deg,#5b21b6,#7c3aed);border-bottom-right-radius:5px}
+.msg.bot{background:var(--card2);border:1px solid var(--border);border-bottom-left-radius:5px}
+
+/* Global chat */
+.g-msg{
+  background:var(--card);border:1px solid var(--border);border-radius:16px;
+  padding:12px;margin-bottom:9px;
+}
+.g-msg.me{border-color:rgba(168,85,247,.55);background:#1a1438}
+.g-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.g-user{display:flex;align-items:center;gap:9px;min-width:0}
+.g-av{
+  width:34px;height:34px;border-radius:50%;flex:0 0 34px;
+  background:linear-gradient(135deg,#7c3aed,#a855f7);
+  display:flex;align-items:center;justify-content:center;font-weight:900;font-size:14px;
+}
+.g-name{font-weight:900;font-size:13px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.g-time{font-size:10.5px;color:var(--muted)}
 .g-text{font-size:13.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
-.mod-bar{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;padding-top:8px;border-top:1px dashed rgba(255,255,255,.1)}
-.nav{position:fixed;left:10px;right:10px;bottom:8px;height:58px;background:#101022;
-  border:1px solid var(--border);border-radius:19px;display:flex;z-index:50}
-.nav-btn{flex:1;background:none;border:0;color:var(--muted);font-size:10px;font-weight:700;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;border-radius:15px;position:relative}
+.mod-bar{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px;padding-top:8px;border-top:1px dashed rgba(255,255,255,.1)}
+
+/* Profile */
+.prof-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.prof-av{
+  width:54px;height:54px;border-radius:50%;flex:0 0 54px;
+  background:linear-gradient(135deg,#7c3aed,#ec4899);
+  display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;
+}
+.bar{height:10px;background:#231c42;border-radius:999px;overflow:hidden;margin:9px 0 6px}
+.bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#7c3aed,#ec4899)}
+
+/* Settings switches */
+.switch{
+  width:46px;height:26px;border-radius:999px;background:#251e46;position:relative;
+  cursor:pointer;flex:0 0 46px;border:1px solid var(--border);
+}
+.switch.on{background:#7c3aed;border-color:transparent}
+.switch::after{
+  content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;
+  border-radius:50%;background:#fff;transition:transform .15s;
+}
+.switch.on::after{transform:translateX(20px)}
+
+/* Nav bottom */
+.nav{
+  position:fixed;left:8px;right:8px;bottom:7px;height:62px;
+  background:rgba(17,13,34,.97);border:1px solid var(--border);border-radius:20px;
+  display:flex;z-index:60;backdrop-filter:blur(12px);
+}
+.nav-btn{
+  flex:1;background:none;border:0;color:#7c7898;font-size:10px;font-weight:800;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  padding:0;border-radius:14px;position:relative;min-width:0;
+}
+.nav-btn .ic{font-size:20px;line-height:1}
 .nav-btn.active{color:#fff}
-.nav-btn.active::before{content:"";position:absolute;top:4px;width:22px;height:3px;border-radius:999px;
-  background:linear-gradient(90deg,#8b5cf6,#ec4899)}
-.nav-btn .ic{font-size:19px;line-height:1}
-.input-bar{position:fixed;left:10px;right:10px;bottom:72px;background:#13132a;border:1px solid var(--border);
-  border-radius:16px;padding:6px 8px;display:none;gap:6px;align-items:flex-end;z-index:45}
+.nav-btn.active::before{
+  content:"";position:absolute;top:3px;width:26px;height:3px;border-radius:999px;
+  background:linear-gradient(90deg,#7c3aed,#ec4899);
+}
+.nav-btn.admin-active{
+  background:linear-gradient(180deg,rgba(124,58,237,.25),transparent);
+  color:#e9d5ff;
+}
+
+/* Input bars */
+.input-bar{
+  position:fixed;left:8px;right:8px;bottom:74px;background:#15112b;
+  border:1px solid var(--border);border-radius:16px;padding:6px 8px;
+  display:none;gap:7px;align-items:flex-end;z-index:55;
+}
 .input-bar.show{display:flex}
-.input-bar textarea{min-height:38px;max-height:100px;border:0;background:#1e1e3a}
-.overlay{position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:200;display:none;align-items:flex-end;justify-content:center}
+.input-bar textarea{min-height:38px;max-height:100px;border:0;background:#1e183c;padding:9px 12px;border-radius:12px}
+
+/* Modal / Sheet */
+.overlay{
+  position:fixed;inset:0;background:rgba(5,3,12,.78);z-index:200;
+  display:none;align-items:flex-end;justify-content:center;backdrop-filter:blur(4px);
+}
 .overlay.show{display:flex}
-.sheet{background:#111124;border:1px solid var(--border2);border-radius:22px 22px 0 0;width:100%;
-  max-width:600px;max-height:90vh;overflow-y:auto;padding:14px 12px 24px;-webkit-overflow-scrolling:touch}
-.sheet-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;font-size:16px;font-weight:800}
-.drag{width:40px;height:4px;border-radius:999px;background:rgba(255,255,255,.22);margin:0 auto 10px}
-.shop-hero{display:flex;align-items:center;gap:12px;padding:13px;border-radius:16px;
-  background:linear-gradient(135deg,rgba(251,191,36,.16),rgba(236,72,153,.13),rgba(139,92,246,.16));
-  border:1px solid rgba(251,191,36,.38);margin-bottom:12px}
-.shop-hero-icon{width:48px;height:48px;border-radius:13px;flex:0 0 48px;
-  background:linear-gradient(135deg,#fbbf24,#ec4899);display:flex;align-items:center;justify-content:center;font-size:23px}
-.shop-sec-title{font-size:11px;font-weight:800;color:#94a3b8;letter-spacing:.06em;margin:12px 0 8px;text-transform:uppercase}
+.sheet{
+  background:#141026;border:1px solid rgba(255,255,255,.14);
+  border-radius:24px 24px 0 0;width:100%;max-width:620px;max-height:90vh;
+  overflow-y:auto;padding:16px 12px 26px;-webkit-overflow-scrolling:touch;
+}
+.sheet-head{
+  display:flex;justify-content:space-between;align-items:center;gap:8px;
+  margin-bottom:14px;font-size:17px;font-weight:900;
+}
+.close-x{
+  width:38px;height:38px;border-radius:12px;background:#221c40;border:1px solid var(--border);
+  color:#fff;font-size:16px;padding:0;
+}
+
+/* Shop */
+.shop-hero{
+  display:flex;align-items:center;gap:12px;padding:13px;border-radius:16px;
+  background:linear-gradient(135deg,rgba(251,191,36,.16),rgba(168,85,247,.16));
+  border:1px solid rgba(251,191,36,.35);margin-bottom:12px;
+}
+.shop-hero-icon{
+  width:46px;height:46px;border-radius:13px;flex:0 0 46px;
+  background:linear-gradient(135deg,#fbbf24,#ec4899);
+  display:flex;align-items:center;justify-content:center;font-size:22px;
+}
+.shop-sec-title{font-size:11px;font-weight:900;color:#a5a0c2;letter-spacing:.06em;margin:12px 0 8px}
 .shop-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .shop-grid.req{grid-template-columns:repeat(3,minmax(0,1fr))}
-.shop-card{background:#191932;border:1px solid rgba(251,191,36,.32);border-radius:15px;padding:11px;
-  display:flex;flex-direction:column;gap:5px;position:relative}
-.shop-card.req{border-color:rgba(139,92,246,.35);align-items:center;text-align:center;padding:12px 6px}
-.shop-card .price{font-size:11px;font-weight:800;color:#fde68a;background:rgba(251,191,36,.16);
+.shop-card{
+  background:var(--card2);border:1px solid rgba(251,191,36,.35);border-radius:15px;
+  padding:11px;display:flex;flex-direction:column;gap:5px;
+}
+.shop-card.req{align-items:center;text-align:center;border-color:rgba(168,85,247,.4);padding:12px 6px}
+.shop-card .price{font-size:11px;font-weight:900;color:#fde68a;background:rgba(251,191,36,.16);
   padding:2px 7px;border-radius:6px;align-self:flex-start}
-.shop-card .title{font-size:14px;font-weight:800}
-.shop-card .desc{font-size:11px;color:#cbd5e1;line-height:1.38;white-space:pre-line}
-.shop-card .buy{margin-top:auto;width:100%;padding:8px;font-size:12px;border-radius:10px;
-  background:linear-gradient(135deg,#f59e0b,#ec4899);font-weight:800}
-.shop-card.req .big{font-size:19px;font-weight:900;color:#a78bfa}
+.shop-card .title{font-size:14px;font-weight:900}
+.shop-card .desc{font-size:11px;color:#cbd5e1;line-height:1.35;white-space:pre-line}
+.shop-card .buy{margin-top:auto;width:100%;padding:8px;font-size:12px;
+  background:linear-gradient(135deg,#d97706,#ec4899)}
+.shop-card.req .big{font-size:19px;font-weight:900;color:#c084fc}
 .shop-card.req .buy{background:linear-gradient(135deg,#7c3aed,#ec4899)}
-.adm-tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
-.adm-tab{padding:6px 11px;border-radius:999px;background:#1e1e3a;border:1px solid var(--border);
-  font-size:11px;font-weight:700;color:#cbd5e1;cursor:pointer}
-.adm-tab.active{background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;border-color:transparent}
-.row-item{background:var(--card2);border:1px solid var(--border);border-radius:12px;
-  padding:9px 11px;margin-bottom:7px;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.row-item .info{min-width:0;flex:1}
-.row-item .name{font-weight:800;font-size:13px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-.row-item .sub{font-size:10.5px;color:var(--muted);margin-top:2px}
-.editor-item{background:var(--card2);border:1px solid var(--border);border-radius:13px;padding:10px;margin-bottom:9px}
-.editor-item label{display:block;font-size:10px;color:var(--muted);font-weight:800;margin:6px 0 3px;text-transform:uppercase}
-.toast{display:none;position:fixed;left:50%;bottom:142px;transform:translateX(-50%);
-  background:#1f1f3a;color:#fff;padding:10px 16px;border-radius:14px;font-size:13px;font-weight:800;
-  border:1px solid rgba(139,92,246,.55);z-index:400;max-width:90%;text-align:center}
+
+.row-item{
+  background:var(--card2);border:1px solid var(--border);border-radius:13px;
+  padding:10px 12px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;
+}
+.editor-item{background:var(--card2);border:1px solid var(--border);border-radius:14px;padding:11px;margin-bottom:10px}
+.editor-item label{display:block;font-size:10.5px;color:var(--muted);font-weight:800;margin:6px 0 3px;text-transform:uppercase}
+
+.toast{
+  display:none;position:fixed;left:50%;bottom:145px;transform:translateX(-50%);
+  background:#1f1942;color:#fff;padding:10px 16px;border-radius:14px;font-size:13px;
+  font-weight:800;border:1px solid rgba(168,85,247,.55);z-index:400;max-width:90%;text-align:center;
+}
 .toast.show{display:block}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 
 <div class="topbar">
-  <div class="brand"><span class="bolt">⚡</span><span>Добрый<br>Дон</span></div>
+  <div class="brand"><span class="bolt">⚡</span><span class="b1">Добрый</span> <span class="b2">Дон</span></div>
   <div class="pills">
-    <div class="pill online"><span class="dot"></span><span id="onlineCount">0</span></div>
-    <div class="pill vip" id="vipPill">💎 VIP</div>
-    <div class="pill user" id="userPill">👤 загрузка...</div>
+    <div class="pill online clickable" id="onlinePill" onclick="openOnline()"><span class="dot"></span><span id="onlineCount">0</span></div>
+    <div class="pill vip off" id="vipPill">💎 VIP</div>
+    <div class="pill role" id="rolePill">👤 загрузка...</div>
   </div>
 </div>
 
 <div class="content" id="content">
+
   <div class="page active" id="page-chat">
     <div class="chips">
-      <button class="chip" onclick="quickAsk('Погода в Минске')">🌤 Погода</button>
-      <button class="chip" onclick="quickAsk('Курс биткоина')">💲 Биткоин</button>
-      <button class="chip" onclick="quickAsk('Что нового в мире?')">📰 Новости</button>
-      <button class="chip" onclick="clearChat()">🧹 Очистить</button>
+      <div class="chip" onclick="quickAsk('Погода в Минске')">☀ Погода</div>
+      <div class="chip" onclick="quickAsk('Курс биткоина')">💲 Биткоин</div>
+      <div class="chip" onclick="quickAsk('Что нового в мире?')">📰 Новости</div>
+      <div class="chip" onclick="clearChat()">🧹 Очистить</div>
     </div>
     <div class="chat-list" id="chatList"></div>
   </div>
 
   <div class="page" id="page-global">
-    <div class="card" style="padding:10px 12px;margin-bottom:10px">
+    <div class="card" style="padding:12px 14px;margin-bottom:10px">
       <div class="row">
         <b style="font-size:14px">🌐 Глобальный чат</b>
         <span class="muted" id="globalOnlineTxt">Онлайн: 0</span>
@@ -856,7 +1282,7 @@ textarea{min-height:64px;resize:vertical}
     <div class="card">
       <div class="card-title">🎨 Генератор картинок</div>
       <textarea id="imgPrompt" placeholder="Опиши картинку: кот в космосе, киберпанк Минск..."></textarea>
-      <div class="chips" style="margin-top:8px">
+      <div class="chips" style="margin-top:8px;padding-bottom:0">
         <div class="chip" onclick="setPrompt('Кот в космосе, неон, киберпанк')">🐱 Кот</div>
         <div class="chip" onclick="setPrompt('Ночной Минск, дождь, неон, cinematic')">🌃 Минск</div>
         <div class="chip" onclick="setPrompt('Дерзкий гопник в очках, стиль GTA')">🧢 GTA</div>
@@ -872,8 +1298,13 @@ textarea{min-height:64px;resize:vertical}
 
   <div class="page" id="page-settings">
     <div id="settingsBox"></div>
+  </div>
+
+  <div class="page" id="page-admin">
+    <div class="adm-tabs" id="adminTabs"></div>
     <div id="adminBox"></div>
   </div>
+
 </div>
 
 <div class="input-bar" id="chatBar">
@@ -886,12 +1317,17 @@ textarea{min-height:64px;resize:vertical}
   <button class="primary sm" onclick="sendGlobal()">➤</button>
 </div>
 
-<div class="nav">
+<div class="nav" id="bottomNav">
   <button class="nav-btn active" data-tab="chat" onclick="switchTab('chat')"><span class="ic">💬</span><span>Чат</span></button>
-  <button class="nav-btn" data-tab="global" onclick="switchTab('global')"><span class="ic">🌐</span><span>Глобал</span></button>
+  <button class="nav-btn" data-tab="global" onclick="switchTab('global')"><span class="ic">🌍</span><span>Глобал</span></button>
   <button class="nav-btn" data-tab="images" onclick="switchTab('images')"><span class="ic">🎨</span><span>Картинки</span></button>
   <button class="nav-btn" data-tab="profile" onclick="switchTab('profile')"><span class="ic">👤</span><span>Профиль</span></button>
   <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')"><span class="ic">⚙️</span><span>Настройки</span></button>
+  <button class="nav-btn" data-tab="admin" id="navAdmin" style="display:none" onclick="switchTab('admin')"><span class="ic">👑</span><span>Админка</span></button>
+</div>
+
+<div class="overlay" id="onlineModal">
+  <div class="sheet" id="onlineBody"></div>
 </div>
 
 <div class="overlay" id="shopModal">
@@ -909,9 +1345,23 @@ const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : 
 if (tg) { try { tg.ready(); tg.expand(); } catch(e){} }
 
 const S = {
-  profile: null, tab: 'chat', messages: [], global: [], shop: [], requests: [],
-  editorTab: 'products', sending: false, _chatSig: '', _profileSig: '',
-  _loadingChat: false, _loadingGlobal: false, _loadingProfile: false,
+  profile: null,
+  tab: 'chat',
+  adminTab: 'overview',
+  messages: [],
+  global: [],
+  shop: [],
+  requests: [],
+  editorTab: 'products',
+  foundUser: null,
+  onlineUsers: [],
+  sending: false,
+  _chatSig: '',
+  _profileSig: '',
+  _loadingChat: false,
+  _loadingGlobal: false,
+  _loadingProfile: false,
+  _adminOverview: null,
 };
 
 function $(id){ return document.getElementById(id); }
@@ -932,7 +1382,7 @@ async function api(path, opts){
   let ctrl = null, timer = null;
   try {
     ctrl = new AbortController();
-    timer = setTimeout(() => { try{ ctrl.abort(); }catch(e){} }, 18000);
+    timer = setTimeout(() => { try{ ctrl.abort(); }catch(e){} }, 20000);
   } catch(e){}
   try {
     const r = await fetch(path, {
@@ -963,26 +1413,24 @@ async function api(path, opts){
   }
 }
 
-function setUserPill(text, cls){
-  const el = $('userPill');
-  if (!el) return;
-  el.textContent = text;
-  el.className = 'pill user' + (cls ? ' ' + cls : '');
-}
-
 function renderTop(){
   const p = S.profile;
   if (!p) return;
   const o = $('onlineCount'); if (o) o.textContent = p.online || 1;
   const vp = $('vipPill');
   if (vp) {
-    vp.textContent = p.vip ? '💎 VIP' : ('⭐ Ур.' + p.level);
-    vp.classList.toggle('vip', !!p.vip);
+    vp.textContent = '💎 VIP';
+    vp.className = 'pill vip' + (p.vip ? '' : ' off');
   }
-  let label = '👤 ' + (p.name || ('ID ' + p.uid));
-  if (p.is_admin) label = '👑 ' + (p.name || 'Создатель');
-  else if (p.is_mod) label = '🛡 ' + (p.name || 'Модератор');
-  setUserPill(label);
+  const rp = $('rolePill');
+  if (rp) {
+    let txt = '👤 ' + (p.name || ('ID ' + p.uid));
+    if (p.is_admin) txt = '👑 Создатель · 💎';
+    else if (p.is_mod) txt = '🛡 Модератор' + (p.vip ? ' · 💎' : '');
+    rp.textContent = txt;
+  }
+  const na = $('navAdmin');
+  if (na) na.style.display = (p.is_admin || p.is_mod) ? 'flex' : 'none';
 }
 
 function switchTab(tab){
@@ -997,7 +1445,8 @@ function switchTab(tab){
   if (tab === 'chat') loadChat();
   else if (tab === 'global') loadGlobal(true);
   else if (tab === 'profile') { if (S.profile) renderProfile(); else loadProfile(true); }
-  else if (tab === 'settings') renderSettingsTab();
+  else if (tab === 'settings') renderSettings();
+  else if (tab === 'admin') renderAdmin();
 }
 
 async function loadProfile(force){
@@ -1006,7 +1455,8 @@ async function loadProfile(force){
   try {
     const res = await api('/api/profile');
     if (!res || res.error){
-      setUserPill('👤 ' + ((res && res.error) ? res.error.slice(0,14) : 'ошибка'));
+      const rp = $('rolePill');
+      if (rp) rp.textContent = '👤 ' + ((res && res.error) || 'ошибка');
       return;
     }
     const sig = JSON.stringify(res);
@@ -1016,11 +1466,51 @@ async function loadProfile(force){
     renderTop();
     if (changed){
       if (S.tab === 'profile') renderProfile();
-      if (S.tab === 'settings') renderSettingsTab();
+      if (S.tab === 'settings') renderSettings();
+      if (S.tab === 'admin') renderAdmin();
     }
   } finally { S._loadingProfile = false; }
 }
 
+// ── Online Modal ──
+async function openOnline(){
+  $('onlineModal').classList.add('show');
+  const body = $('onlineBody');
+  body.innerHTML = '<div class="sheet-head"><span>👥 Кто сейчас в сети</span><button class="close-x" onclick="closeOnline()">✕</button></div><div class="muted" style="text-align:center;padding:20px">Загрузка...</div>';
+  const res = await api('/api/online');
+  const users = (res && res.users) || [];
+  S.onlineUsers = users;
+  let html = '<div class="sheet-head"><span>👥 Кто сейчас в сети (' + (users.length || (S.profile ? S.profile.online : 1)) + ')</span>' +
+    '<button class="close-x" onclick="closeOnline()">✕</button></div>';
+  if (!users.length){
+    html += '<div class="muted" style="text-align:center;padding:20px">Никого нет</div>';
+  } else {
+    html += users.map(u => {
+      const disp = esc(u.display || u.name || ('ID ' + u.uid));
+      const sub = esc(u.username ? ('@' + u.username) : ('ID ' + u.uid));
+      const initial = esc(((u.display || u.name || '?')[0] || '?').toUpperCase());
+      const isAt = (u.display || '').startsWith('@');
+      const avChar = isAt ? '@' : initial;
+      const badges = (u.badges || []).map(b =>
+        '<span class="badge ' + esc(b.cls || 'free') + '">' + esc(b.text) + '</span>'
+      ).join('');
+      return '<div class="ov-user">' +
+        '<div class="ov-av">' + avChar + '<span class="on-dot"></span></div>' +
+        '<div class="ov-info">' +
+          '<div class="ov-name">' + disp + '</div>' +
+          '<div class="ov-sub">' + sub + '</div>' +
+          '<div class="ov-rank">Lv.' + u.level + ' · ' + esc(u.rank || 'Новичок') + '</div>' +
+          '<div class="ov-badges">' + badges + '</div>' +
+        '</div>' +
+        '<div class="ov-status">онлайн</div>' +
+      '</div>';
+    }).join('');
+  }
+  body.innerHTML = html;
+}
+function closeOnline(){ $('onlineModal').classList.remove('show'); }
+
+// ── Chat ──
 async function loadChat(force){
   if (S._loadingChat && !force) return;
   S._loadingChat = true;
@@ -1049,7 +1539,7 @@ function makeChatRow(m){
   } else {
     row.className = 'msg-row';
     const av = document.createElement('div');
-    av.className = 'avatar';
+    av.className = 'av-bot';
     av.textContent = '⚡';
     const msg = document.createElement('div');
     msg.className = 'msg bot';
@@ -1084,12 +1574,7 @@ function appendChatMessage(m){
 }
 
 function clearChat(){ S.messages = []; S._chatSig = ''; renderChat(); }
-function quickAsk(t){
-  const inp = $('chatInput');
-  if (!inp) return;
-  inp.value = t;
-  sendChat();
-}
+function quickAsk(t){ const inp = $('chatInput'); if (!inp) return; inp.value = t; sendChat(); }
 
 async function sendChat(){
   if (S.sending) return;
@@ -1114,6 +1599,7 @@ async function sendChat(){
   S.sending = false;
 }
 
+// ── Global chat ──
 async function loadGlobal(force){
   if (S._loadingGlobal && !force) return;
   S._loadingGlobal = true;
@@ -1149,7 +1635,7 @@ function buildGlobalItem(m){
   const wrap = document.createElement('div');
   wrap.className = 'g-msg' + me;
   const badges = (m.badges || []).map(b =>
-    '<span class="badge ' + esc(b.cls || '') + '">' + esc(b.text) + '</span>'
+    '<span class="badge ' + esc(b.cls || 'free') + '">' + esc(b.text) + '</span>'
   ).join('');
   const warn = m.warns ? '<span class="badge warn">⚠ ' + m.warns + '</span>' : '';
   const mute = m.muted ? '<span class="badge ban">🔇 мут</span>' : '';
@@ -1160,17 +1646,17 @@ function buildGlobalItem(m){
     const u = m.uid;
     modBar =
       '<div class="mod-bar">' +
-        '<button class="xs" onclick="modAction(\'warn\',' + u + ')">⚠ Варн</button>' +
+        '<button class="sm" onclick="modAction(\'warn\',' + u + ')">⚠ Варн</button>' +
         (m.muted
-          ? '<button class="xs ok" onclick="modAction(\'unmute\',' + u + ')">🔊 Снять мут</button>'
-          : '<button class="xs danger" onclick="modAction(\'mute\',' + u + ', 10)">🔇 Мут 10м</button>') +
-        '<button class="xs danger" onclick="modAction(\'mute\',' + u + ', 1440)">🔇 1д</button>' +
-        '<button class="xs" onclick="modAction(\'ban\',' + u + ')">🚫 Бан</button>' +
+          ? '<button class="sm ok" onclick="modAction(\'unmute\',' + u + ')">🔊 Снять мут</button>'
+          : '<button class="sm danger" onclick="modAction(\'mute\',' + u + ', 10)">🔇 Мут 10м</button>') +
+        '<button class="sm danger" onclick="modAction(\'mute\',' + u + ', 1440)">🔇 1д</button>' +
+        '<button class="sm danger" onclick="modAction(\'ban\',' + u + ')">🚫 Бан</button>' +
       '</div>';
   }
   wrap.innerHTML =
     '<div class="g-head"><div class="g-user">' +
-      '<div class="g-avatar">' + initial + '</div>' +
+      '<div class="g-av">' + initial + '</div>' +
       '<div><div class="g-name">' + esc(m.name || 'Гость') + badges + warn + mute + '</div>' +
       '<div class="g-time">' + timeStr + '</div>' +
       '</div></div></div>' +
@@ -1210,10 +1696,9 @@ async function modAction(action, uid, minutes){
     method:'POST',
     body: JSON.stringify({action: action, uid: uid, minutes: minutes || 0})
   });
-  toast((res && (res.message || res.error)) || (res && res.ok ? 'Готово' : 'Ошибка'));
+  toast((res && (res.message || res.error)) || 'Готово');
   if (res && res.ok){
     if (S.tab === 'global') loadGlobal(true);
-    if (S.tab === 'settings') renderSettingsTab();
   }
 }
 
@@ -1227,6 +1712,7 @@ async function sendGlobal(){
   else toast((res && res.error) || 'Ошибка');
 }
 
+// ── Images ──
 function setPrompt(p){ $('imgPrompt').value = p; }
 
 async function generateImage(){
@@ -1236,38 +1722,50 @@ async function generateImage(){
   btn.disabled = true; btn.textContent = '⏳ Рисую...';
   const res = await api('/api/image', {method:'POST', body: JSON.stringify({prompt: prompt})});
   if (res && res.url){
-    $('imgResult').innerHTML = '<img decoding="async" loading="lazy" src="' + esc(res.url) + '" style="width:100%;border-radius:13px;margin-top:8px">';
+    $('imgResult').innerHTML = '<img decoding="async" loading="lazy" src="' + esc(res.url) + '" style="width:100%;border-radius:16px;margin-top:8px">';
   } else toast((res && res.error) || 'Не удалось');
   btn.disabled = false; btn.textContent = '✨ Сгенерировать';
 }
 
+// ── Profile ──
 function renderProfile(){
   const p = S.profile;
   if (!p) return;
-  const vipBadge = p.vip ? '<span class="badge vip">💎 VIP</span>' : '<span class="badge free">🎫 Участник</span>';
+  const badgesHtml = (p.badges || []).map(b =>
+    '<span class="badge ' + esc(b.cls || 'free') + '">' + esc(b.text) + '</span>'
+  ).join(' ');
+  const initial = esc((p.name || 'Д')[0].toUpperCase());
   $('profileBox').innerHTML =
     '<div class="card">' +
-      '<div class="row" style="margin-bottom:6px"><div><b style="font-size:16px">' + esc(p.name) + '</b> ' + vipBadge + '</div>' +
-      '<span class="muted">' + esc(p.rank) + '</span></div>' +
-      '<div class="bar"><div class="bar-fill" style="width:' + p.xp_pct + '%"></div></div>' +
-      '<div class="row" style="font-size:11px;color:var(--muted)"><span>Ур. ' + p.level + '</span><span>' + p.xp_prog + '/' + p.xp_need + ' XP</span></div>' +
-      '<div class="grid2" style="margin-top:10px">' +
-        '<div class="stat"><div class="l">📈 Запросов</div><div class="v">' + p.requests_total + '</div><div class="s">из ' + p.limit_val + ' в день</div></div>' +
-        '<div class="stat"><div class="l">🔥 Стрик</div><div class="v">' + p.streak + '</div><div class="s">дней подряд</div></div>' +
-        '<div class="stat"><div class="l">👥 Рефералы</div><div class="v">' + p.referrals + '</div><div class="s">+' + (p.referrals * 5) + ' к лимиту</div></div>' +
-        '<div class="stat"><div class="l">🎖 Ачивки</div><div class="v">' + p.achievements + '</div><div class="s">открыто</div></div>' +
-        '<div class="stat" style="grid-column:span 2"><div class="l">🎰 Рулетка</div><div class="v">' + (p.bonus_requests || 0) + '</div><div class="s">бонус к дневному лимиту</div></div>' +
+      '<div class="prof-head">' +
+        '<div class="prof-av">' + initial + '</div>' +
+        '<div style="flex:1;min-width:0">' +
+          '<div style="font-weight:900;font-size:16px">' + esc(p.name) + '</div>' +
+          '<div class="muted">' + (p.username ? '@' + esc(p.username) : ('ID ' + p.uid)) + '</div>' +
+          '<div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap">' + badgesHtml + '</div>' +
+        '</div>' +
       '</div>' +
-      '<div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">' +
+      '<div class="row" style="margin-bottom:4px"><b>' + esc(p.rank) + '</b><span class="muted">Ур. ' + p.level + '</span></div>' +
+      '<div class="bar"><div class="bar-fill" style="width:' + p.xp_pct + '%"></div></div>' +
+      '<div class="row" style="font-size:11.5px;color:var(--muted)"><span>' + p.xp_prog + '/' + p.xp_need + ' XP</span><span>до ' + (p.level + 1) + ': ' + p.xp_next + ' XP</span></div>' +
+      '<div class="grid2" style="margin-top:12px">' +
+        '<div class="stat"><div class="l">Осталось ⚡</div><div class="v">' + p.requests_total + '</div><div class="muted" style="font-size:10.5px;margin-top:2px">дн: ' + p.requests_daily + ' · доп: ' + p.requests_extra + '</div></div>' +
+        '<div class="stat"><div class="l">Сегодня</div><div class="v">' + p.used_today + '/' + p.limit_val + '</div></div>' +
+        '<div class="stat"><div class="l">Стрик 🔥</div><div class="v">' + p.streak + '</div></div>' +
+        '<div class="stat"><div class="l">Рефералы 👥</div><div class="v">' + p.referrals + '</div></div>' +
+        '<div class="stat"><div class="l">Ачивки 🎖</div><div class="v">' + p.achievements + '</div></div>' +
+        '<div class="stat"><div class="l">Рулетка 🎁</div><div class="v">' + (p.bonus_requests || 0) + '</div></div>' +
+      '</div>' +
+      '<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">' +
         '<button class="gold wide" onclick="spinRoulette()">🎰 Крутить рулетку</button>' +
         '<button class="primary wide" onclick="openShop()">🛒 VIP Магазин & Запросы</button>' +
       '</div>' +
     '</div>' +
-    '<div class="card"><div class="card-title">🎟️ Промокод</div>' +
-      '<div style="display:flex;gap:6px"><input id="promoInput" placeholder="Введи промокод..."><button class="primary sm" onclick="applyPromo()">ОК</button></div>' +
+    '<div class="card"><div class="card-title">🎟 Промокод</div>' +
+      '<div style="display:flex;gap:7px"><input id="promoInput" placeholder="Введи промокод..."><button class="primary sm" onclick="applyPromo()">ОК</button></div>' +
     '</div>' +
     '<div class="card"><div class="card-title">🔗 Реф-ссылка</div>' +
-      '<div style="font-size:12px;word-break:break-all;background:#0b0b19;padding:9px;border-radius:10px;border:1px solid var(--border)">' + esc(p.ref_link) + '</div>' +
+      '<div style="font-size:12px;word-break:break-all;background:#0d0a1c;padding:10px;border-radius:12px;border:1px solid var(--border)">' + esc(p.ref_link) + '</div>' +
       '<button class="sm" style="margin-top:8px" onclick="copyRef()">📋 Скопировать</button>' +
     '</div>';
 }
@@ -1279,7 +1777,7 @@ async function spinRoulette(){
 }
 
 async function applyPromo(){
-  const code = $('promoInput').value.trim();
+  const code = ($('promoInput').value || '').trim();
   if (!code) return;
   const res = await api('/api/promo', {method:'POST', body: JSON.stringify({code: code})});
   toast((res && (res.message || res.error)) || 'Готово');
@@ -1294,95 +1792,34 @@ function copyRef(){
   } catch(e){ toast('Не удалось скопировать'); }
 }
 
-function renderSettingsTab(){
+// ── Settings ──
+function renderSettings(){
   const p = S.profile;
   const box = $('settingsBox');
-  const adminBox = $('adminBox');
   if (!p){
     box.innerHTML = '<div class="card"><div class="muted">Загрузка...</div></div>';
-    adminBox.innerHTML = '';
     return;
   }
   box.innerHTML =
     '<div class="card"><div class="card-title">⚙️ Настройки стиля</div>' +
-      '<div class="row" style="margin-bottom:8px"><div>🔊 Голосовые ответы</div>' +
+      '<div class="row" style="margin-bottom:10px"><div>🔊 Голосовые ответы</div>' +
       '<div class="switch ' + (p.voice_reply ? 'on' : '') + '" onclick="toggleSetting(\'voice_reply\')"></div></div>' +
-      '<div class="row" style="margin-bottom:8px"><div>🤬 Маты</div>' +
+      '<div class="row" style="margin-bottom:10px"><div>🤬 Маты</div>' +
       '<div class="switch ' + (p.mat ? 'on' : '') + '" onclick="toggleSetting(\'mat\')"></div></div>' +
-      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' +
-        '<div class="chip ' + (p.style === 'toxic' ? 'active' : '') + '" onclick="setStyle(\'toxic\')">😈 Дерзкий</div>' +
-        '<div class="chip ' + (p.style === 'friendly' ? 'active' : '') + '" onclick="setStyle(\'friendly\')">🙂 Дружелюбный</div>' +
-        '<div class="chip ' + (p.style === 'short' ? 'active' : '') + '" onclick="setStyle(\'short\')">⚡ Короткий</div>' +
+      '<div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:8px">' +
+        '<div class="chip" style="' + (p.style === 'toxic' ? 'background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;border-color:transparent' : '') + '" onclick="setStyle(\'toxic\')">😈 Дерзкий</div>' +
+        '<div class="chip" style="' + (p.style === 'friendly' ? 'background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;border-color:transparent' : '') + '" onclick="setStyle(\'friendly\')">🙂 Дружелюбный</div>' +
+        '<div class="chip" style="' + (p.style === 'short' ? 'background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;border-color:transparent' : '') + '" onclick="setStyle(\'short\')">⚡ Короткий</div>' +
       '</div>' +
-      '<button class="primary wide" style="margin-top:10px" onclick="openShop()">🛒 VIP Магазин & Запросы</button>' +
+      '<button class="primary wide" style="margin-top:12px" onclick="openShop()">🛒 VIP Магазин & Запросы</button>' +
     '</div>';
-  if (!p.is_admin && !p.is_mod){
-    adminBox.innerHTML = '';
-    return;
-  }
-  renderAdminPanel();
-}
-
-async function renderAdminPanel(){
-  const p = S.profile;
-  const adminBox = $('adminBox');
-  if (!p || (!p.is_admin && !p.is_mod)){ adminBox.innerHTML = ''; return; }
-  const res = await api('/api/admin/overview');
-  if (!res || res.error){
-    adminBox.innerHTML = '<div class="card"><div class="muted">' + esc((res && res.error) || 'Ошибка') + '</div></div>';
-    return;
-  }
-  let modsHtml = '';
-  if (p.is_admin){
-    const mr = await api('/api/admin/moderators');
-    const mods = (mr && mr.moderators) || [];
-    modsHtml = '<div class="card"><div class="card-title">👮 Модераторы</div>' +
-      '<div style="display:flex;gap:6px;margin-bottom:8px">' +
-        '<input id="modUid" placeholder="ID пользователя" style="flex:1">' +
-        '<button class="primary sm" onclick="setMod(true)">Выдать</button>' +
-        '<button class="danger sm" onclick="setMod(false)">Снять</button>' +
-      '</div>' +
-      (mods.length ? mods.map(u => '<div class="row-item"><span>ID ' + u + '</span>' +
-        '<button class="xs danger" onclick="setModUid(' + u + ', false)">Снять</button></div>').join('')
-        : '<div class="muted">Модераторов пока нет</div>') +
-      '</div>';
-  }
-  const onlineHtml = (res.online_users || []).map(u =>
-    '<div class="row-item">' +
-      '<div class="info"><div class="name">' + esc(u.name) + ' <span class="muted">ID ' + u.uid + '</span>' +
-      (u.vip ? ' <span class="badge vip">VIP</span>' : '') +
-      (u.muted ? ' <span class="badge ban">🔇 мут</span>' : '') + '</div>' +
-      '<div class="sub">Ур. ' + u.level + (u.is_admin ? ' · 👑' : (u.is_mod ? ' · 🛡' : '')) + '</div></div>' +
-      '<div style="display:flex;gap:5px">' +
-        (u.muted
-          ? '<button class="xs ok" onclick="modAction(\'unmute\',' + u.uid + ')">🔊 Снять</button>'
-          : '<button class="xs danger" onclick="modAction(\'mute\',' + u.uid + ', 60)">🔇 Мут</button>') +
-      '</div>' +
-    '</div>'
-  ).join('') || '<div class="muted" style="text-align:center;padding:12px">Никого онлайн</div>';
-
-  adminBox.innerHTML =
-    '<div class="card"><div class="card-title">👑 Админ-панель</div>' +
-      '<div class="grid2">' +
-        '<div class="stat"><div class="l">👥 Юзеров</div><div class="v">' + (res.users || 0) + '</div></div>' +
-        '<div class="stat"><div class="l">💎 VIP</div><div class="v">' + (res.vip || 0) + '</div></div>' +
-        '<div class="stat"><div class="l">📈 Сегодня</div><div class="v">' + (res.requests_today || 0) + '</div></div>' +
-        '<div class="stat"><div class="l">⚡ Онлайн</div><div class="v">' + (res.online || 0) + '</div></div>' +
-      '</div>' +
-      '<div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">' +
-        (p.is_admin ? '<button class="primary wide" onclick="openShopEditor(\'products\')">✏️ Редактировать магазин</button>' : '') +
-        (p.is_admin ? '<button class="gold wide" onclick="openShopEditor(\'requests\')">📥 Заявки (' + (res.pending_requests || 0) + ')</button>' : '') +
-      '</div>' +
-    '</div>' +
-    modsHtml +
-    '<div class="card"><div class="card-title">🟢 Онлайн</div>' + onlineHtml + '</div>';
 }
 
 async function toggleSetting(key){
   if (!S.profile) return;
   S.profile[key] = !S.profile[key];
   await api('/api/settings', {method:'POST', body: JSON.stringify({[key]: S.profile[key]})});
-  renderSettingsTab();
+  renderSettings();
 }
 
 async function setStyle(style){
@@ -1390,25 +1827,261 @@ async function setStyle(style){
   S.profile.style = style;
   await api('/api/settings', {method:'POST', body: JSON.stringify({style: style})});
   toast('Стиль: ' + style);
-  renderSettingsTab();
+  renderSettings();
 }
 
-async function setMod(enable){
-  const el = $('modUid');
-  const uid = parseInt((el && el.value || '').trim(), 10);
-  if (!uid){ toast('Введи ID'); return; }
-  await setModUid(uid, enable);
-  if (el) el.value = '';
+// ── Admin panel ──
+function renderAdminTabs(){
+  const tabs = [
+    ['overview', '📊 Обзор'],
+    ['users', '👥 Юзеры'],
+    ['promos', '🎟 Промокоды'],
+    ['broadcast', '📢 Рассылка'],
+    ['shop', '🛒 Магазин'],
+    ['requests', '📥 Заявки'],
+  ];
+  $('adminTabs').innerHTML = tabs.map(([id, label]) =>
+    '<div class="adm-tab ' + (S.adminTab === id ? 'active' : '') + '" onclick="setAdminTab(\'' + id + '\')">' + label + '</div>'
+  ).join('');
 }
 
-async function setModUid(uid, enable){
-  const res = await api('/api/admin/moderators/set', {
-    method:'POST', body: JSON.stringify({uid: uid, enable: !!enable})
+function setAdminTab(t){
+  S.adminTab = t;
+  renderAdmin();
+}
+
+async function renderAdmin(){
+  const p = S.profile;
+  if (!p || (!p.is_admin && !p.is_mod)) return;
+  renderAdminTabs();
+  const box = $('adminBox');
+  if (S.adminTab === 'overview'){
+    box.innerHTML = '<div class="card"><div class="muted">Загрузка...</div></div>';
+    const res = await api('/api/admin/overview');
+    if (!res || res.error){
+      box.innerHTML = '<div class="card"><div class="muted">' + esc((res && res.error) || 'Ошибка') + '</div></div>';
+      return;
+    }
+    S._adminOverview = res;
+    const provs = res.providers || [];
+    const provHtml = provs.map(pv =>
+      '<div class="prov-item">' +
+        '<div class="prov-top"><span>' + esc(pv.name) + ' - <span class="prov-dot"></span> · OK: ' + (pv.ok || 0) +
+        ' · ERR: ' + (pv.err || 0) + ' · ср. ' + esc(pv.avg || '-') + '</span></div>' +
+        '<div class="prov-sub">токены: ' + (pv.tokens_in || 0) + ' вх / ' + (pv.tokens_out || 0) + ' исх · сегодня: ' + (pv.today || 0) + '</div>' +
+      '</div>'
+    ).join('');
+    box.innerHTML =
+      '<div class="card">' +
+        '<div class="card-title">👑 ОБЗОР</div>' +
+        '<div class="grid3">' +
+          '<div class="stat"><div class="l">Юзеров</div><div class="v">' + (res.users || 0) + '</div></div>' +
+          '<div class="stat"><div class="l">VIP</div><div class="v">' + (res.vip || 0) + '</div></div>' +
+          '<div class="stat"><div class="l">Сегодня</div><div class="v">' + (res.active_today || 0) + '</div></div>' +
+          '<div class="stat"><div class="l">Запросов</div><div class="v">' + (res.requests_today || 0) + '</div></div>' +
+          '<div class="stat"><div class="l">Рефералы</div><div class="v">' + (res.referrals || 0) + '</div></div>' +
+          '<div class="stat"><div class="l">Модеры</div><div class="v">' + (res.mods || 0) + '</div></div>' +
+          '<div class="stat"><div class="l">Бан</div><div class="v">' + (res.banned || 0) + '</div></div>' +
+          '<div class="stat"><div class="l">Мут</div><div class="v">' + (res.muted || 0) + '</div></div>' +
+          '<div class="stat"><div class="l">Токены</div><div class="v">' + (res.tokens || 0) + '</div></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="card">' +
+        '<div class="card-title">📡 ПРОВАЙДЕРЫ</div>' +
+        (provHtml || '<div class="muted">Нет данных</div>') +
+      '</div>' +
+      '<div class="card">' +
+        '<div class="card-title">⚙️ ЛИМИТ ПО УМОЛЧАНИЮ</div>' +
+        '<div class="row"><span class="muted">Базовый дневной лимит</span><b style="font-size:16px">' + (res.default_limit || 10) + ' ⚡</b></div>' +
+        (res.pending_requests ? '<div class="row" style="margin-top:8px"><span class="muted">Новых заявок в магазине</span><b style="color:#fde68a">' + res.pending_requests + '</b></div>' : '') +
+        '<button class="primary wide" style="margin-top:10px" onclick="setAdminTab(\'users\')">👥 Найти пользователя</button>' +
+        (p.is_admin ? '<button class="sm wide" style="margin-top:8px" onclick="openOnline()">🟢 Кто сейчас в сети (' + (res.online || 1) + ')</button>' : '') +
+      '</div>';
+  }
+  else if (S.adminTab === 'users'){
+    let foundHtml = '';
+    if (S.foundUser){
+      const u = S.foundUser;
+      foundHtml =
+        '<div class="user-result">' +
+          '<div class="user-result-head">ID ' + u.uid + ' · ' + esc(u.name) + '</div>' +
+          '<div class="user-result-sub">XP: ' + u.xp + ' · VIP: ' + (u.vip ? 'да' : 'нет') +
+            ' · бан: ' + (u.banned ? 'да' : 'нет') + ' · мут: ' + (u.muted ? 'да' : 'нет') +
+            ' · тем: ' + u.topics + ' · реф: ' + u.referrals + '</div>' +
+          '<div class="act-grid">' +
+            '<button class="act-btn green" onclick="adminUserAct(\'give_vip\',7)">+7 VIP</button>' +
+            '<button class="act-btn" onclick="adminUserAct(\'remove_vip\')">-VIP</button>' +
+            '<button class="act-btn" onclick="adminUserAct(\'give_requests\',10)">+10 ⚡</button>' +
+            '<button class="act-btn" onclick="adminUserAct(\'reset_limits\')">Сброс лимитов</button>' +
+            '<button class="act-btn" onclick="adminUserAct(\'reset_xp\')">Сброс XP</button>' +
+            '<button class="act-btn" onclick="adminUserAct(\'mute\',60)">Мут 60м</button>' +
+            '<button class="act-btn red" onclick="adminUserAct(\'ban_toggle\')">Бан/Разбан</button>' +
+            '<button class="act-btn red" onclick="adminUserAct(\'delete\')">Удалить</button>' +
+          '</div>' +
+        '</div>';
+    }
+    box.innerHTML =
+      '<div class="card">' +
+        '<div class="card-title">👥 ПОИСК ПОЛЬЗОВАТЕЛЯ</div>' +
+        '<input id="adminSearchInput" placeholder="ID или @username" value="' + (S.foundUser ? S.foundUser.uid : '') + '">' +
+        '<button class="primary wide" style="margin-top:10px" onclick="adminFindUser()">Найти</button>' +
+        foundHtml +
+      '</div>';
+  }
+  else if (S.adminTab === 'promos'){
+    const res = await api('/api/admin/promos');
+    const promos = (res && res.promos) || [];
+    box.innerHTML =
+      '<div class="card">' +
+        '<div class="card-title">🎟 СОЗДАТЬ ПРОМОКОД</div>' +
+        '<input id="newPromoCode" placeholder="КОД (например VIP2025)">' +
+        '<div class="grid2" style="margin-top:8px">' +
+          '<input id="newPromoDays" type="number" placeholder="Дней VIP" value="7">' +
+          '<input id="newPromoUses" type="number" placeholder="Активаций" value="10">' +
+        '</div>' +
+        '<button class="primary wide" style="margin-top:10px" onclick="adminCreatePromo()">➕ Создать</button>' +
+      '</div>' +
+      '<div class="card"><div class="card-title">СПИСОК ПРОМОКОДОВ</div>' +
+        (promos.length ? promos.map(pr =>
+          '<div class="row-item"><div><b>' + esc(pr.code) + '</b><div class="muted">+' + (pr.days || 0) + 'д VIP · ' +
+          (pr.uses_left != null ? pr.uses_left : pr.uses || 0) + ' активаций</div></div>' +
+          '<button class="sm danger" onclick="adminDelPromo(\'' + esc(pr.code) + '\')">🗑</button></div>'
+        ).join('') : '<div class="muted">Промокодов пока нет</div>') +
+      '</div>';
+  }
+  else if (S.adminTab === 'broadcast'){
+    box.innerHTML =
+      '<div class="card">' +
+        '<div class="card-title">📢 РАССЫЛКА ВСЕМ</div>' +
+        '<textarea id="bcText" placeholder="Текст рассылки (поддерживается HTML)"></textarea>' +
+        '<button class="primary wide" style="margin-top:10px" onclick="adminBroadcast()">🚀 Отправить всем</button>' +
+      '</div>';
+  }
+  else if (S.adminTab === 'shop'){
+    const res = await api('/api/shop');
+    S.shop = (res && res.items) || [];
+    let html = '<div class="card"><div class="card-title">🛒 РЕДАКТОР МАГАЗИНА</div>';
+    html += S.shop.map(it =>
+      '<div class="editor-item" data-id="' + esc(it.id) + '" data-section="' + esc(it.section || 'vip') + '">' +
+        '<label>Название</label><input class="f-title" value="' + esc(it.title || '') + '">' +
+        '<label>Цена</label><input class="f-price" value="' + esc(it.price || '') + '">' +
+        '<label>Бейдж</label><input class="f-badge" value="' + esc(it.badge || '') + '">' +
+        '<div class="grid2" style="margin-top:6px">' +
+          '<div><label>Дней VIP</label><input class="f-days" type="number" value="' + (it.days || 0) + '"></div>' +
+          '<div><label>Запросов</label><input class="f-req" type="number" value="' + (it.requests || 0) + '"></div>' +
+        '</div>' +
+        '<label>Описание (по строке)</label><textarea class="f-lines">' + esc((it.lines || []).join('\n')) + '</textarea>' +
+      '</div>'
+    ).join('');
+    html += '<button class="primary wide" onclick="saveShop()">💾 Сохранить магазин</button></div>';
+    box.innerHTML = html;
+  }
+  else if (S.adminTab === 'requests'){
+    const res = await api('/api/shop/requests');
+    const reqs = (res && res.requests) || [];
+    if (!reqs.length){
+      box.innerHTML = '<div class="card"><div class="muted" style="text-align:center">Заявок нет</div></div>';
+    } else {
+      box.innerHTML = '<div class="card"><div class="card-title">📥 ЗАЯВКИ</div>' +
+        reqs.map(r => {
+          const dt = new Date((r.ts || 0) * 1000).toLocaleString();
+          return '<div class="editor-item">' +
+            '<div style="font-weight:900">' + esc(r.title || r.item_id) + ' <span style="color:#fde68a">' + esc(r.price || '') + '</span></div>' +
+            '<div class="muted" style="margin:4px 0">👤 ' + esc(r.name || '') + ' (ID ' + r.uid + ') · ' + dt + '</div>' +
+            '<div style="display:flex;gap:7px;margin-top:8px">' +
+              '<button class="ok sm" style="flex:1" onclick="approveReq(\'' + esc(r.id) + '\')">✅ Выдать</button>' +
+              '<button class="danger sm" style="flex:1" onclick="rejectReq(\'' + esc(r.id) + '\')">❌ Отклонить</button>' +
+            '</div>' +
+          '</div>';
+        }).join('') + '</div>';
+    }
+  }
+}
+
+async function adminFindUser(){
+  const val = ($('adminSearchInput').value || '').trim();
+  if (!val){ toast('Введи ID или @username'); return; }
+  const res = await api('/api/admin/user_find', {method:'POST', body: JSON.stringify({query: val})});
+  if (!res || res.error || !res.user){
+    toast((res && res.error) || 'Пользователь не найден');
+    return;
+  }
+  S.foundUser = res.user;
+  renderAdmin();
+}
+
+async function adminUserAct(action, value){
+  if (!S.foundUser) return;
+  if (action === 'delete' && !confirm('Удалить пользователя ID ' + S.foundUser.uid + '?')) return;
+  const res = await api('/api/admin/user_action', {
+    method:'POST',
+    body: JSON.stringify({uid: S.foundUser.uid, action: action, value: value || 0})
   });
   toast((res && (res.message || res.error)) || 'Готово');
-  if (res && res.ok) renderAdminPanel();
+  if (res && res.ok){
+    if (action === 'delete') S.foundUser = null;
+    else if (res.user) S.foundUser = res.user;
+    renderAdmin();
+  }
 }
 
+async function adminCreatePromo(){
+  const code = ($('newPromoCode').value || '').trim().toUpperCase();
+  const days = parseInt($('newPromoDays').value || '7', 10);
+  const uses = parseInt($('newPromoUses').value || '10', 10);
+  if (!code){ toast('Введи код'); return; }
+  const res = await api('/api/admin/promo_create', {method:'POST', body: JSON.stringify({code, days, uses})});
+  toast((res && (res.message || res.error)) || 'Готово');
+  if (res && res.ok) renderAdmin();
+}
+
+async function adminDelPromo(code){
+  const res = await api('/api/admin/promo_delete', {method:'POST', body: JSON.stringify({code})});
+  toast((res && (res.message || res.error)) || 'Удалён');
+  if (res && res.ok) renderAdmin();
+}
+
+async function adminBroadcast(){
+  const text = ($('bcText').value || '').trim();
+  if (!text){ toast('Напиши текст'); return; }
+  if (!confirm('Отправить всем пользователям?')) return;
+  const res = await api('/api/admin/broadcast', {method:'POST', body: JSON.stringify({text})});
+  toast((res && (res.message || res.error)) || 'Готово');
+  if (res && res.ok) $('bcText').value = '';
+}
+
+async function saveShop(){
+  const items = [];
+  document.querySelectorAll('#adminBox .editor-item').forEach(el => {
+    items.push({
+      id: el.dataset.id,
+      section: el.dataset.section || 'vip',
+      title: el.querySelector('.f-title').value,
+      price: el.querySelector('.f-price').value,
+      days: parseInt(el.querySelector('.f-days').value || '0', 10),
+      requests: parseInt(el.querySelector('.f-req').value || '0', 10),
+      badge: el.querySelector('.f-badge').value,
+      lines: el.querySelector('.f-lines').value.split('\n').filter(Boolean),
+    });
+  });
+  const res = await api('/api/shop/save', {method:'POST', body: JSON.stringify({items})});
+  toast(res && res.ok ? '✅ Магазин сохранён' : ((res && res.error) || 'Ошибка'));
+  if (res && res.ok) renderAdmin();
+}
+
+async function approveReq(id){
+  const res = await api('/api/shop/requests/approve', {method:'POST', body: JSON.stringify({id})});
+  toast(res && res.ok ? '✅ Выдано' : ((res && res.error) || 'Ошибка'));
+  if (res && res.ok) renderAdmin();
+}
+
+async function rejectReq(id){
+  const res = await api('/api/shop/requests/reject', {method:'POST', body: JSON.stringify({id})});
+  toast(res && res.ok ? 'Отклонено' : ((res && res.error) || 'Ошибка'));
+  if (res && res.ok) renderAdmin();
+}
+
+// ── Shop Modal ──
 function openShop(){
   $('shopModal').classList.add('show');
   loadShop();
@@ -1445,12 +2118,10 @@ function cardReq(it){
 function renderShop(){
   const vip = S.shop.filter(i => i.section === 'vip');
   const req = S.shop.filter(i => i.section !== 'vip');
-  let html = '<div class="drag"></div>' +
-    '<div class="sheet-head"><span>🛒 VIP Магазин</span>' +
-    '<button class="sm" onclick="closeShop()">Закрыть</button></div>' +
+  const html = '<div class="sheet-head"><span>🛒 VIP Магазин</span><button class="close-x" onclick="closeShop()">✕</button></div>' +
     '<div class="shop-hero"><div class="shop-hero-icon">💎</div>' +
-    '<div><div style="font-weight:800;font-size:15px">VIP Пропуск &amp; Запросы</div>' +
-    '<div style="font-size:11px;color:#cbd5e1;margin-top:2px">👑 Выдача после подтверждения заявки</div></div></div>' +
+    '<div><div style="font-weight:900;font-size:15px">VIP Пропуск & Запросы</div>' +
+    '<div class="muted" style="margin-top:2px">👑 Выдача после подтверждения заявки</div></div></div>' +
     '<div class="shop-sec-title">👑 VIP ПРОПУСК (БЕЗЛИМИТ + X2 XP)</div>' +
     '<div class="shop-grid">' + vip.map(cardVip).join('') + '</div>' +
     '<div class="shop-sec-title">⚡ ДОП. ЗАПРОСЫ (НАВСЕГДА)</div>' +
@@ -1459,133 +2130,12 @@ function renderShop(){
 }
 
 async function buyItem(id){
-  const res = await api('/api/shop/buy', {method:'POST', body: JSON.stringify({id: id})});
+  const res = await api('/api/shop/buy', {method:'POST', body: JSON.stringify({id})});
   toast((res && (res.message || res.error)) || 'Готово');
   if (res && res.ok) closeShop();
 }
 
-function openShopEditor(tab){
-  S.editorTab = tab || 'products';
-  $('editorModal').classList.add('show');
-  loadEditor();
-}
-function closeEditor(){ $('editorModal').classList.remove('show'); }
-
-async function loadEditor(){
-  const body = $('editorBody');
-  body.innerHTML = '<div class="drag"></div><div class="sheet-head"><span>🛒 Редактор магазина</span>' +
-    '<button class="sm" onclick="closeEditor()">Закрыть</button></div>' +
-    '<div class="muted" style="text-align:center;padding:20px">Загрузка...</div>';
-  if (S.editorTab === 'products'){
-    const res = await api('/api/shop');
-    S.shop = (res && res.items) || [];
-    renderEditorProducts();
-  } else {
-    const res = await api('/api/shop/requests');
-    S.requests = (res && res.requests) || [];
-    renderEditorRequests();
-  }
-}
-
-function editorTabsHtml(){
-  const reqCount = S.requests ? S.requests.length : 0;
-  return '<div class="adm-tabs">' +
-    '<div class="adm-tab ' + (S.editorTab === 'products' ? 'active' : '') + '" onclick="editorSwitch(\'products\')">Товары</div>' +
-    '<div class="adm-tab ' + (S.editorTab === 'requests' ? 'active' : '') + '" onclick="editorSwitch(\'requests\')">Заявки (' + reqCount + ')</div>' +
-  '</div>';
-}
-
-function editorSwitch(tab){
-  S.editorTab = tab;
-  loadEditor();
-}
-
-function renderEditorProducts(){
-  const body = $('editorBody');
-  let html = '<div class="drag"></div><div class="sheet-head"><span>🛒 Редактор магазина</span>' +
-    '<button class="sm" onclick="closeEditor()">Закрыть</button></div>' + editorTabsHtml();
-  html += S.shop.map(it =>
-    '<div class="editor-item" data-id="' + esc(it.id) + '" data-section="' + esc(it.section || 'vip') + '">' +
-      '<label>Название</label><input class="f-title" value="' + esc(it.title || '') + '">' +
-      '<label>Цена</label><input class="f-price" value="' + esc(it.price || '') + '">' +
-      '<label>Бейдж</label><input class="f-badge" value="' + esc(it.badge || '') + '">' +
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:5px">' +
-        '<div><label>Дней VIP</label><input class="f-days" type="number" value="' + (it.days || 0) + '"></div>' +
-        '<div><label>Запросов</label><input class="f-req" type="number" value="' + (it.requests || 0) + '"></div>' +
-      '</div>' +
-      '<label>Описание (по строке)</label><textarea class="f-lines">' + esc((it.lines || []).join('\n')) + '</textarea>' +
-    '</div>'
-  ).join('');
-  html += '<button class="primary wide" onclick="saveShop()">💾 Сохранить изменения</button>';
-  body.innerHTML = html;
-}
-
-async function saveShop(){
-  const items = [];
-  document.querySelectorAll('#editorBody .editor-item').forEach(el => {
-    items.push({
-      id: el.dataset.id,
-      section: el.dataset.section || 'vip',
-      title: el.querySelector('.f-title').value,
-      price: el.querySelector('.f-price').value,
-      days: parseInt(el.querySelector('.f-days').value || '0', 10),
-      requests: parseInt(el.querySelector('.f-req').value || '0', 10),
-      badge: el.querySelector('.f-badge').value,
-      lines: el.querySelector('.f-lines').value.split('\n').filter(Boolean),
-    });
-  });
-  const res = await api('/api/shop/save', {method:'POST', body: JSON.stringify({items: items})});
-  toast(res && res.ok ? '✅ Магазин сохранён' : ((res && res.error) || 'Ошибка сохранения'));
-  if (res && res.ok){
-    const sr = await api('/api/shop');
-    S.shop = (sr && sr.items) || [];
-    renderEditorProducts();
-  }
-}
-
-function renderEditorRequests(){
-  const body = $('editorBody');
-  let html = '<div class="drag"></div><div class="sheet-head"><span>📥 Заявки</span>' +
-    '<button class="sm" onclick="closeEditor()">Закрыть</button></div>' + editorTabsHtml();
-  if (!S.requests.length){
-    html += '<div class="muted" style="text-align:center;padding:20px">Заявок нет</div>';
-  } else {
-    html += S.requests.map(r => {
-      const dt = new Date((r.ts || 0) * 1000).toLocaleString();
-      return '<div class="editor-item">' +
-        '<div style="font-weight:800;font-size:13px">' + esc(r.title || r.item_id) +
-        ' <span style="color:#fde68a">' + esc(r.price || '') + '</span></div>' +
-        '<div class="muted" style="margin:4px 0">👤 ' + esc(r.name || '') + ' (ID ' + r.uid + ') · ' + dt + '</div>' +
-        '<div style="display:flex;gap:6px;margin-top:8px">' +
-          '<button class="ok sm" style="flex:1" onclick="approveReq(\'' + esc(r.id) + '\')">✅ Выдать</button>' +
-          '<button class="danger sm" style="flex:1" onclick="rejectReq(\'' + esc(r.id) + '\')">❌ Отклонить</button>' +
-        '</div>' +
-      '</div>';
-    }).join('');
-  }
-  body.innerHTML = html;
-}
-
-async function approveReq(id){
-  const res = await api('/api/shop/requests/approve', {method:'POST', body: JSON.stringify({id: id})});
-  toast(res && res.ok ? '✅ Выдано' : ((res && res.error) || 'Ошибка'));
-  if (res && res.ok){
-    const rr = await api('/api/shop/requests');
-    S.requests = (rr && rr.requests) || [];
-    renderEditorRequests();
-  }
-}
-
-async function rejectReq(id){
-  const res = await api('/api/shop/requests/reject', {method:'POST', body: JSON.stringify({id: id})});
-  toast(res && res.ok ? 'Отклонено' : ((res && res.error) || 'Ошибка'));
-  if (res && res.ok){
-    const rr = await api('/api/shop/requests');
-    S.requests = (rr && rr.requests) || [];
-    renderEditorRequests();
-  }
-}
-
+// init
 (async function init(){
   try {
     await loadProfile(true);
@@ -1625,6 +2175,15 @@ def setup_routes(app, bot, memory_manager):
         uid = int(u["id"])
         _touch_online(mm, uid)
         return _j(_build_profile(mm, uid, u))
+
+    async def api_online(request):
+        u = _auth(request)
+        if not u:
+            return _err("unauthorized", 401)
+        uid = int(u["id"])
+        _touch_online(mm, uid)
+        users = _online_users_info(mm)
+        return _j({"ok": True, "users": users, "online": len(users) or 1})
 
     async def api_chat_history(request):
         u = _auth(request)
@@ -1812,17 +2371,7 @@ def setup_routes(app, bot, memory_manager):
         code = (body.get("code") or "").strip().upper()
         if not code:
             return _j({"ok": False, "error": "Пусто"})
-        ok, msg = False, "Неверный промокод"
-        try:
-            fn = getattr(mm, "use_promo", None)
-            if callable(fn):
-                r = fn(uid, code)
-                if isinstance(r, (tuple, list)) and len(r) >= 2:
-                    ok, msg = bool(r[0]), str(r[1])
-                else:
-                    ok, msg = bool(r), "Промокод применён"
-        except Exception:
-            pass
+        ok, msg = _use_promo(mm, uid, code)
         if not ok and code == "DOBRY":
             _add_extra(mm, uid, 5)
             ok, msg = True, "+5 запросов"
@@ -1899,7 +2448,7 @@ def setup_routes(app, bot, memory_manager):
                 f"👤 {req['name']} ({req['username'] or '—'}, ID <code>{uid}</code>)\n"
                 f"📦 <b>{req['title']}</b> — {req['price']}\n"
                 f"🆔 <code>{req['id']}</code>\n\n"
-                f"Mini App → Настройки → Заявки",
+                f"Mini App → Админка → Заявки",
                 parse_mode="HTML"
             )
         except Exception:
@@ -1980,29 +2529,200 @@ def setup_routes(app, bot, memory_manager):
         mem = getattr(mm, "memory", {}) or {}
         users_total = len(mem)
         vip_total = 0
+        active_today = 0
         reqs_today = 0
+        referrals_total = 0
+        banned_total = 0
+        muted_total = 0
         today = datetime.now().strftime("%Y-%m-%d")
+        now = time.time()
         for k, d in mem.items():
             if not isinstance(d, dict):
                 continue
             try:
-                if _is_premium(mm, int(k)):
+                ku = int(k)
+                if _is_premium(mm, ku):
                     vip_total += 1
+                if _is_banned(mm, ku):
+                    banned_total += 1
+                if _is_muted(mm, ku):
+                    muted_total += 1
             except Exception:
                 pass
+            referrals_total += int(d.get("referrals", 0) or 0)
             if d.get("last_request_date") == today:
+                active_today += 1
                 reqs_today += int(d.get("daily_requests", 0) or 0)
         online_users = _online_users_info(mm)
         pending = len([r for r in _get_requests(mm) if r.get("status") == "pending"])
+        pstats = _get_providers_stats(mm)
+        mods = len(_list_mods(mm))
         return _j({
             "ok": True,
             "users": users_total,
             "vip": vip_total,
+            "active_today": active_today,
             "requests_today": reqs_today,
+            "referrals": referrals_total,
+            "mods": mods,
+            "banned": banned_total,
+            "muted": muted_total,
+            "tokens": pstats["tokens_total"],
+            "providers": pstats["providers"],
+            "default_limit": 10,
             "online": len(online_users) or 1,
             "online_users": online_users,
             "pending_requests": pending,
         })
+
+    async def api_admin_user_find(request):
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        u = _auth(request, body)
+        if not u or int(u.get("id", 0)) != ADMIN_ID:
+            return _err("forbidden", 403)
+        q = str(body.get("query") or "").strip()
+        if not q:
+            return _err("Введи ID или username", 400)
+        mem = getattr(mm, "memory", {}) or {}
+        target_uid = None
+        if q.isdigit():
+            target_uid = int(q)
+        else:
+            ql = q.lstrip("@").lower()
+            for k, d in mem.items():
+                if not isinstance(d, dict):
+                    continue
+                un = str(d.get("username") or "").lstrip("@").lower()
+                nm = str(d.get("name") or "").lower()
+                if un == ql or nm == ql:
+                    try:
+                        target_uid = int(k)
+                        break
+                    except Exception:
+                        pass
+        if not target_uid:
+            return _j({"ok": False, "error": "Пользователь не найден"})
+        if target_uid not in mem and not isinstance(mem, dict):
+            return _j({"ok": False, "error": "Не найден в базе"})
+        return _j({"ok": True, "user": _build_admin_user_card(mm, target_uid)})
+
+    async def api_admin_user_action(request):
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        u = _auth(request, body)
+        if not u or int(u.get("id", 0)) != ADMIN_ID:
+            return _err("forbidden", 403)
+        try:
+            target = int(body.get("uid") or 0)
+        except Exception:
+            target = 0
+        action = str(body.get("action") or "")
+        val = int(body.get("value") or 0)
+        if not target or target == ADMIN_ID:
+            return _err("Нельзя изменить этого пользователя", 400)
+        msg = "Готово"
+        if action == "give_vip":
+            days = val or 7
+            _set_premium(mm, target, days)
+            msg = f"💎 VIP +{days}д"
+        elif action == "remove_vip":
+            _remove_premium(mm, target)
+            msg = "💎 VIP снят"
+        elif action == "give_requests":
+            amount = val or 10
+            _add_extra(mm, target, amount)
+            msg = f"⚡ +{amount} запросов"
+        elif action == "reset_limits":
+            d = _user_data(mm, target)
+            d["daily_requests"] = 0
+            _save_mm(mm)
+            msg = "Лимиты сброшены"
+        elif action == "reset_xp":
+            d = _user_data(mm, target)
+            d["xp"] = 0
+            _save_mm(mm)
+            msg = "XP сброшен"
+        elif action == "mute":
+            mins = val or 60
+            _set_muted(mm, target, True, mins)
+            msg = f"🔇 Мут на {mins}м"
+        elif action == "ban_toggle":
+            cur = _is_banned(mm, target)
+            _set_banned(mm, target, not cur)
+            msg = "Разбанен" if cur else "🚫 Забанен"
+        elif action == "delete":
+            mem = getattr(mm, "memory", None)
+            if isinstance(mem, dict):
+                mem.pop(target, None)
+                mem.pop(str(target), None)
+                _save_mm(mm)
+            return _j({"ok": True, "message": "🗑 Пользователь удалён"})
+        else:
+            return _err("unknown action", 400)
+        return _j({"ok": True, "message": msg, "user": _build_admin_user_card(mm, target)})
+
+    async def api_admin_promos(request):
+        u = _auth(request)
+        if not u or int(u.get("id", 0)) != ADMIN_ID:
+            return _err("forbidden", 403)
+        return _j({"ok": True, "promos": _get_promos(mm)})
+
+    async def api_admin_promo_create(request):
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        u = _auth(request, body)
+        if not u or int(u.get("id", 0)) != ADMIN_ID:
+            return _err("forbidden", 403)
+        code = (body.get("code") or "").strip().upper()
+        days = int(body.get("days") or 7)
+        uses = int(body.get("uses") or 10)
+        if not code:
+            return _err("Пустой код", 400)
+        _create_promo(mm, code, days, uses)
+        return _j({"ok": True, "message": f"🎟 Промокод {code} создан"})
+
+    async def api_admin_promo_delete(request):
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        u = _auth(request, body)
+        if not u or int(u.get("id", 0)) != ADMIN_ID:
+            return _err("forbidden", 403)
+        code = (body.get("code") or "").strip().upper()
+        if not code:
+            return _err("Пустой код", 400)
+        _delete_promo(mm, code)
+        return _j({"ok": True, "message": "🗑 Промокод удалён"})
+
+    async def api_admin_broadcast(request):
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        u = _auth(request, body)
+        if not u or int(u.get("id", 0)) != ADMIN_ID:
+            return _err("forbidden", 403)
+        text = (body.get("text") or "").strip()
+        if not text:
+            return _err("Пустое сообщение", 400)
+        users = list((getattr(mm, "memory", {}) or {}).keys())
+        sent = 0
+        for target in users:
+            try:
+                await bot.send_message(int(target), text, parse_mode="HTML")
+                sent += 1
+                await asyncio.sleep(0.04)
+            except Exception:
+                continue
+        return _j({"ok": True, "sent": sent, "total": len(users), "message": f"📢 Отправлено {sent}/{len(users)}"})
 
     async def api_admin_mods(request):
         u = _auth(request)
@@ -2032,6 +2752,7 @@ def setup_routes(app, bot, memory_manager):
         })
 
     app.router.add_get("/api/profile", api_profile)
+    app.router.add_get("/api/online", api_online)
     app.router.add_get("/api/chat/history", api_chat_history)
     app.router.add_post("/api/chat", api_chat)
     app.router.add_get("/api/global/messages", api_global_messages)
@@ -2048,6 +2769,12 @@ def setup_routes(app, bot, memory_manager):
     app.router.add_post("/api/shop/requests/approve", api_shop_approve)
     app.router.add_post("/api/shop/requests/reject", api_shop_reject)
     app.router.add_get("/api/admin/overview", api_admin_overview)
+    app.router.add_post("/api/admin/user_find", api_admin_user_find)
+    app.router.add_post("/api/admin/user_action", api_admin_user_action)
+    app.router.add_get("/api/admin/promos", api_admin_promos)
+    app.router.add_post("/api/admin/promo_create", api_admin_promo_create)
+    app.router.add_post("/api/admin/promo_delete", api_admin_promo_delete)
+    app.router.add_post("/api/admin/broadcast", api_admin_broadcast)
     app.router.add_get("/api/admin/moderators", api_admin_mods)
     app.router.add_post("/api/admin/moderators/set", api_admin_mods_set)
 
