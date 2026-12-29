@@ -1065,14 +1065,14 @@ textarea{min-height:64px;resize:vertical}
 .chip:active{transform:scale(.95)}
 .chip.active{background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;border-color:transparent;box-shadow:0 2px 10px rgba(139,92,246,.4)}
 
-/* FIXED AVATARS (РЕАЛЬНЫЕ ФОТО + РОВНЫЙ КРУГ) */
+/* AVATARS (КАК НА СКРИНЕ: КРУГ + ЗОЛОТОЕ КОЛЬЦО) */
 .u-avatar, .g-avatar, .avatar, .bot-avatar, .online-av, .profile-av{
   position:relative!important;overflow:hidden!important;border-radius:50%!important;
-  width:44px!important;height:44px!important;min-width:44px!important;max-width:44px!important;
-  min-height:44px!important;max-height:44px!important;flex:0 0 44px!important;
+  width:46px!important;height:46px!important;min-width:46px!important;max-width:46px!important;
+  min-height:46px!important;max-height:46px!important;flex:0 0 46px!important;
   display:inline-flex!important;align-items:center!important;justify-content:center!important;
-  border:2px solid rgba(139,92,246,.8);background:#141430;
-  box-shadow:0 0 12px rgba(139,92,246,.38);vertical-align:middle;
+  border:2.5px solid rgba(251,191,36,.85);background:#141430;
+  box-shadow:0 0 14px rgba(251,191,36,.38);vertical-align:middle;
 }
 .avatar:not(.bot-avatar), .bot-avatar{width:36px!important;height:36px!important;min-width:36px!important;max-width:36px!important;min-height:36px!important;max-height:36px!important;flex:0 0 36px!important}
 .u-avatar img, .g-avatar img, .avatar img, .bot-avatar img, .online-av img, .profile-av img,
@@ -1084,10 +1084,10 @@ textarea{min-height:64px;resize:vertical}
 .u-avatar-fallback{
   position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
   border-radius:50%!important;display:flex!important;align-items:center!important;justify-content:center!important;
-  font-weight:900!important;color:#fff!important;font-size:16px!important;text-shadow:0 1px 3px rgba(0,0,0,.45);
+  font-weight:900!important;color:#fff!important;font-size:17px!important;text-shadow:0 1px 3px rgba(0,0,0,.45);
 }
-.u-avatar.vip-ring, .profile-av.vip-ring{border-color:rgba(251,191,36,.9);box-shadow:0 0 14px rgba(251,191,36,.45)}
-.u-avatar.owner-ring, .profile-av.owner-ring{border-color:rgba(251,191,36,.98);box-shadow:0 0 16px rgba(251,191,36,.55)}
+.u-avatar.vip-ring, .profile-av.vip-ring{border-color:rgba(251,191,36,.95);box-shadow:0 0 16px rgba(251,191,36,.5)}
+.u-avatar.owner-ring, .profile-av.owner-ring{border-color:rgba(251,191,36,1);box-shadow:0 0 18px rgba(251,191,36,.6)}
 .u-online-dot{position:absolute;right:0;bottom:1px;width:11px;height:11px;border-radius:50%;background:#22c55e;border:2px solid #0a0a1c;box-shadow:0 0 8px rgba(34,197,94,.95);z-index:2}
 .bot-avatar{border-color:rgba(236,72,153,.85);box-shadow:0 0 12px rgba(236,72,153,.4);background:linear-gradient(135deg,#141432,#2a1650)}
 .sheet img:not(.img-result-img){max-width:100%;height:auto}
@@ -1108,7 +1108,7 @@ textarea{min-height:64px;resize:vertical}
 }
 .g-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px}
 .g-user{display:flex;align-items:center;gap:10px;min-width:0}
-.g-avatar{width:44px;height:44px;flex:0 0 44px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;background:linear-gradient(135deg,#6d28d9,#ec4899)}
+.g-avatar{width:46px;height:46px;flex:0 0 46px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;background:linear-gradient(135deg,#6d28d9,#ec4899)}
 .g-name-row{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
 .g-name{font-weight:800;font-size:14px;color:#fff}
 .g-meta{font-size:10.5px;color:var(--muted);margin-top:2px;display:flex;gap:6px;align-items:center}
@@ -1131,13 +1131,13 @@ textarea{min-height:64px;resize:vertical}
 @keyframes typingBounce{0%,60%,100%{transform:translate3d(0,0,0) scale(.85);opacity:.45}30%{transform:translate3d(0,-8px,0) scale(1.18);opacity:1}}
 
 /* TOPICS BAR */
-.v8-topics-bar{
+.v9-topics-bar{
   background:linear-gradient(150deg, rgba(22,22,52,.96), rgba(12,12,28,.97));
   border:1px solid rgba(139,92,246,.35);border-radius:16px;padding:11px 12px;margin-bottom:10px;
 }
-.v8-topics-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-.v8-topic-title{font-size:12.5px;font-weight:800;color:#fff}
-.v8-topic-actions{display:flex;gap:8px;margin-top:9px}
+.v9-topics-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.v9-topic-title{font-size:12.5px;font-weight:800;color:#fff}
+.v9-topic-actions{display:flex;gap:8px;margin-top:9px}
 
 /* NAV */
 .nav{position:fixed;left:10px;right:10px;bottom:8px;height:62px;background:linear-gradient(180deg, rgba(18,18,42,.96), rgba(8,8,20,.96));border:1px solid var(--border);border-radius:20px;display:flex;z-index:50;box-shadow:0 -6px 28px rgba(0,0,0,.6), 0 4px 18px rgba(139,92,246,.14);padding:0 4px}
@@ -1207,11 +1207,15 @@ textarea{min-height:64px;resize:vertical}
 .shop-card.req .buy{background:linear-gradient(135deg,#7c3aed,#ec4899)}
 .shop-card.req .big{font-size:20px;font-weight:900;background:linear-gradient(135deg,#a78bfa,#ec4899);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 
-/* PROFILE MODAL */
-.prof-hero{display:flex;align-items:center;gap:12px;padding:14px;border-radius:18px;margin-bottom:10px;background:radial-gradient(circle at 100% 0%, rgba(251,191,36,.15), transparent 48%),linear-gradient(135deg, rgba(139,92,246,.22), rgba(236,72,153,.12)),#101024;border:1px solid rgba(139,92,246,.45);box-shadow:0 8px 28px rgba(139,92,246,.18)}
+/* PROFILE MODAL (КАК НА СКРИНЕ) */
+.prof-hero{
+  display:flex;align-items:center;gap:13px;padding:14px;border-radius:18px;margin-bottom:10px;
+  background:radial-gradient(circle at 100% 0%, rgba(251,191,36,.16), transparent 48%),linear-gradient(135deg, rgba(139,92,246,.22), rgba(236,72,153,.12)),#101024;
+  border:1px solid rgba(139,92,246,.45);box-shadow:0 8px 28px rgba(139,92,246,.18);
+}
 .xp-box{background:linear-gradient(150deg,#171736,#101026);border:1px solid var(--border);border-radius:15px;padding:12px;margin-bottom:10px}
 .xp-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
-.xp-rank{font-weight:900;font-size:14px;color:#fff}
+.xp-rank{font-weight:900;font-size:14.5px;color:#fff}
 .xp-lvl{font-size:11px;font-weight:800;color:#c4b5fd}
 .bar{height:9px;background:#1e1e3e;border-radius:999px;overflow:hidden;margin:6px 0}
 .bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#ec4899,#8b5cf6,#06b6d4);background-size:200% 100%;transition:width .35s ease;box-shadow:0 0 10px rgba(139,92,246,.55)}
@@ -1224,7 +1228,7 @@ textarea{min-height:64px;resize:vertical}
 .adm-tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
 .adm-tab{padding:7px 12px;border-radius:999px;background:#18183a;border:1px solid var(--border);font-size:11.5px;font-weight:800;color:#cbd5e1;cursor:pointer}
 .adm-tab.active{background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;border-color:transparent;box-shadow:0 3px 14px rgba(139,92,246,.45)}
-#v8ProvSection{margin-bottom:12px}
+#v9ProvSection{margin-bottom:12px}
 .prov-grid{display:flex;flex-direction:column;gap:10px;margin-top:8px}
 .prov-card{background:linear-gradient(150deg, rgba(24,24,56,.96), rgba(13,13,30,.96));border:1px solid rgba(139,92,246,.34);border-radius:16px;padding:13px}
 .prov-card.active-prov{border-color:rgba(34,197,94,.65);background:linear-gradient(150deg, rgba(20,42,42,.88), rgba(12,24,26,.96))}
@@ -2482,30 +2486,32 @@ async function buyItem(id){
 })();
 </script>
 
-<script id="ultra-ui-v8">
+<script id="ultra-ui-v9">
 (function(){
-  if (window.__ultraV8Loaded) return;
-  window.__ultraV8Loaded = true;
+  if (window.__ultraV9Loaded) return;
+  window.__ultraV9Loaded = true;
 
   window._AVATARS = window._AVATARS || {};
   window._ONLINE_USERS = window._ONLINE_USERS || [];
   window._PROFILES = window._PROFILES || {};
   window._SHOP_ITEMS = window._SHOP_ITEMS || [];
+  window._v9DomBusy = false;
 
   function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-  function selfPhoto(){ try { return (window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user && Telegram.WebApp.initDataUnsafe.user.photo_url) || ''; } catch(e){ return ''; } }
 
   const BOT_AVATAR_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%237c3aed'/%3E%3Cstop offset='50%25' stop-color='%23ec4899'/%3E%3Cstop offset='100%25' stop-color='%23f59e0b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='32' fill='%230b0b1e'/%3E%3Ccircle cx='32' cy='32' r='29' fill='url(%23g)' opacity='0.22'/%3E%3Crect x='16' y='21' width='32' height='25' rx='10' fill='%23141432' stroke='url(%23g)' stroke-width='2.5'/%3E%3Ccircle cx='25' cy='33' r='3.5' fill='%2367e8f9'/%3E%3Ccircle cx='39' cy='33' r='3.5' fill='%2367e8f9'/%3E%3Cpath d='M27 40 Q32 43.5 37 40' stroke='%23f472b6' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3Cpath d='M32 9 L35 16 L42 17 L36.5 22 L38 30 L32 26 L26 30 L27.5 22 L22 17 L29 16 Z' fill='%23fbbf24'/%3E%3C/svg%3E";
 
   window.getBotAvatarHtml = function(){
-    return `<div class="avatar bot-avatar"><img src="/api/bot_avatar?v=8" class="avatar-img" alt="Бот" onerror="this.onerror=null;this.src='${BOT_AVATAR_SVG}';"></div>`;
+    return `<div class="avatar bot-avatar"><img src="/api/bot_avatar?v=9" class="avatar-img" alt="Бот" onerror="this.onerror=null;this.src='${BOT_AVATAR_SVG}';"></div>`;
   };
 
   window.getAvatarHtml = function(uid, name, avatarUrl, size, extraClass){
     const uidStr = String(uid == null ? '' : uid);
     let url = avatarUrl || window._AVATARS[uidStr] || '';
-    if (url && url.startsWith('/api/avatar/') && !url.includes('v=')) url += '?v=8';
-    if (!url && uidStr && uidStr !== '0') url = '/api/avatar/' + encodeURIComponent(uidStr) + '?v=8';
+    // Если пришёл относительный /api/avatar — добавим версию
+    if (url && url.startsWith('/api/avatar/') && !url.includes('v=')) url += '?v=9';
+    // Если вообще пусто — пробуем прокси
+    if (!url && uidStr && uidStr !== '0') url = '/api/avatar/' + encodeURIComponent(uidStr) + '?v=9';
     const initial = (name || '?').trim().charAt(0).toUpperCase() || '?';
     const hues = [265, 320, 195, 155, 35, 15, 280];
     let hash = 0; for (let i = 0; i < uidStr.length; i++) hash = (hash * 31 + uidStr.charCodeAt(i)) & 0xffff;
@@ -2517,7 +2523,6 @@ async function buyItem(id){
     return `<span class="u-avatar ${extraClass||''}"><span class="u-avatar-fallback" style="${fb}">${esc(initial)}</span></span>`;
   };
 
-  // Синхронизация аватара текущего юзера из Telegram
   function syncTelegramAvatar(){
     try {
       const u = window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user;
@@ -2561,7 +2566,7 @@ async function buyItem(id){
     return resp;
   };
 
-  // 1. ГЛОБАЛЬНЫЙ ЧАТ: НОВЫЕ СВЕРХУ + АВАТАРКИ ИЗ АККАУНТА
+  // 1. ГЛОБАЛЬНЫЙ ЧАТ: НОВЫЕ СВЕРХУ + РЕАЛЬНЫЕ АВАТАРКИ
   window.renderGlobal = function(){
     const box = document.getElementById('globalList');
     if (!box) return;
@@ -2578,7 +2583,8 @@ async function buyItem(id){
       const warn = m.warns ? `<span class="badge warn">⚠ ${m.warns}</span>` : '';
       const mute = m.muted ? `<span class="badge ban">🔇 мут</span>` : '';
       const avCls = m.uid === 7516994147 ? 'owner-ring' : ((m.badges||[]).some(b=>b.cls==='vip') ? 'vip-ring' : '');
-      const av = window.getAvatarHtml(m.uid, m.name || 'Гость', m.avatar, 44, avCls);
+      const avUrl = m.avatar || window._AVATARS[String(m.uid)] || '';
+      const av = window.getAvatarHtml(m.uid, m.name || 'Гость', avUrl, 46, avCls);
       let modBar = '';
       if (canMod && String(m.uid) !== String(my) && m.uid !== 7516994147){
         modBar = '<div class="mod-bar">' +
@@ -2664,14 +2670,14 @@ async function buyItem(id){
 
   // 3. ТЕМЫ В ЧАТЕ
   async function loadTopics(){
-    const bar = document.getElementById('v8TopicsBar');
+    const bar = document.getElementById('v9TopicsBar');
     if (!bar) return;
     try {
       const res = await api('/api/topics');
       const topics = res.topics || [];
       const active = res.active || '';
-      const chipsEl = document.getElementById('v8TopicsChips');
-      const titleEl = document.getElementById('v8TopicTitle');
+      const chipsEl = document.getElementById('v9TopicsChips');
+      const titleEl = document.getElementById('v9TopicTitle');
       if (titleEl) {
         const t = topics.find(x => String(x.id) === String(active));
         titleEl.textContent = t ? `${t.title} (${t.count || 0})` : 'Нет темы';
@@ -2704,17 +2710,17 @@ async function buyItem(id){
   function ensureTopicsBar(){
     const pg = document.getElementById('page-chat');
     if (!pg) return;
-    if (document.getElementById('v8TopicsBar')) return;
+    if (document.getElementById('v9TopicsBar')) return;
     const bar = document.createElement('div');
-    bar.id = 'v8TopicsBar';
-    bar.className = 'v8-topics-bar';
+    bar.id = 'v9TopicsBar';
+    bar.className = 'v9-topics-bar';
     bar.innerHTML = `
-      <div class="v8-topics-head">
-        <div class="v8-topic-title">🧠 Тема: <span id="v8TopicTitle">Загрузка...</span></div>
+      <div class="v9-topics-head">
+        <div class="v9-topic-title">🧠 Тема: <span id="v9TopicTitle">Загрузка...</span></div>
         <button class="xs" onclick="window.loadTopics()">🔄</button>
       </div>
-      <div class="chips" id="v8TopicsChips"></div>
-      <div class="v8-topic-actions">
+      <div class="chips" id="v9TopicsChips"></div>
+      <div class="v9-topic-actions">
         <button class="sm primary" style="flex:1" onclick="window.newTopic()">➕ Новая тема</button>
         <button class="sm danger" style="flex:1" onclick="window.clearTopic()">🧹 Очистить тему</button>
       </div>
@@ -2745,8 +2751,8 @@ async function buyItem(id){
       });
     }
     if (!targetCard) return;
-    if (targetCard.dataset.v8Settings === '1') return;
-    targetCard.dataset.v8Settings = '1';
+    if (targetCard.dataset.v9Settings === '1') return;
+    targetCard.dataset.v9Settings = '1';
 
     let st = {mat:true, voice_reply:false, emoji:true, memory:true, style:'toxic', length:'medium'};
     try {
@@ -2795,13 +2801,13 @@ async function buyItem(id){
       </div>
       <div style="margin-top:12px">
         <div class="card-title">🎭 Стиль общения</div>
-        <div class="style-grid" id="v8StyleGrid">
+        <div class="style-grid" id="v9StyleGrid">
           ${styles.map(x => `<div class="style-card ${st.style===x.id?'active':''}" data-style="${x.id}"><span class="sc-emoji">${x.emoji}</span><div><div class="sc-title">${x.title}</div><div class="sc-sub">${x.sub}</div></div></div>`).join('')}
         </div>
       </div>
       <div style="margin-top:12px">
         <div class="card-title">📏 Длина ответов</div>
-        <div class="len-seg" id="v8LenSeg">
+        <div class="len-seg" id="v9LenSeg">
           <button class="len-btn ${st.length==='short'?'active':''}" data-len="short">Коротко</button>
           <button class="len-btn ${st.length==='medium'?'active':''}" data-len="medium">Средне</button>
           <button class="len-btn ${st.length==='detailed'?'active':''}" data-len="detailed">Подробно</button>
@@ -2871,29 +2877,29 @@ async function buyItem(id){
     else toast((res && res.error) || 'Ошибка заявки');
   };
 
-  // 6. ОНЛАЙН-МОДАЛКА (СВОЯ, С АВАТАРКАМИ)
+  // 6. ОНЛАЙН-МОДАЛКА С РЕАЛЬНЫМИ АВАТАРКАМИ
   window.openOnlineModal = async function(){
     document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show'));
-    let ov = document.getElementById('v8OnlineModal');
+    let ov = document.getElementById('v9OnlineModal');
     if (!ov) {
       ov = document.createElement('div');
       ov.className = 'overlay';
-      ov.id = 'v8OnlineModal';
-      ov.innerHTML = '<div class="sheet" id="v8OnlineSheet"></div>';
+      ov.id = 'v9OnlineModal';
+      ov.innerHTML = '<div class="sheet" id="v9OnlineSheet"></div>';
       document.body.appendChild(ov);
       ov.onclick = (e) => { if (e.target === ov) ov.classList.remove('show'); };
     }
     ov.classList.add('show');
-    const sheet = document.getElementById('v8OnlineSheet');
+    const sheet = document.getElementById('v9OnlineSheet');
     sheet.innerHTML = '<div class="drag"></div><div class="muted" style="text-align:center;padding:24px">Загрузка онлайна...</div>';
     let users = [];
     try {
-      const res = await api('/api/v8/online');
+      const res = await api('/api/v9/online');
       users = res.users || res.online_users || [];
       if (Array.isArray(users)) window._ONLINE_USERS = users;
     } catch(e){}
     if (!users.length && window._ONLINE_USERS.length) users = window._ONLINE_USERS;
-    const closeBtn = `<button class="sm" onclick="document.getElementById('v8OnlineModal').classList.remove('show')">✕</button>`;
+    const closeBtn = `<button class="sm" onclick="document.getElementById('v9OnlineModal').classList.remove('show')">✕</button>`;
     if (!users.length) {
       sheet.innerHTML = `<div class="drag"></div><div class="sheet-head"><span>👥 Кто сейчас в сети (0)</span>${closeBtn}</div><div class="card"><div class="muted" style="text-align:center">Никого нет в сети</div></div>`;
       return;
@@ -2903,7 +2909,7 @@ async function buyItem(id){
       const name = u.name || u.first_name || ('ID ' + uid);
       const uname = (u.username || '').replace(/^@/, '');
       const avCls = u.is_admin ? 'owner-ring' : (u.vip ? 'vip-ring' : '');
-      const av = window.getAvatarHtml(uid, name, u.avatar, 44, avCls);
+      const av = window.getAvatarHtml(uid, name, u.avatar, 46, avCls);
       const badges = [];
       if (u.is_admin) badges.push('<span class="badge owner">👑 Создатель</span>');
       else if (u.is_mod) badges.push('<span class="badge mod">🛡 Модератор</span>');
@@ -2919,7 +2925,7 @@ async function buyItem(id){
     sheet.innerHTML = `<div class="drag"></div><div class="sheet-head"><span>👥 Кто сейчас в сети (${users.length})</span>${closeBtn}</div>${html}`;
   };
 
-  // 7. ПРОФИЛЬ ПОЛЬЗОВАТЕЛЯ
+  // 7. ПРОФИЛЬ ПОЛЬЗОВАТЕЛЯ (КАК НА СКРИНЕ + ВСЕ КНОПКИ)
   window.openUserProfileModal = async function(uid, name, uname){
     document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show'));
     let ov = document.getElementById('ultraProfileModal');
@@ -2945,7 +2951,7 @@ async function buyItem(id){
     const realName = p.name || name || ('ID ' + uid);
     const realUname = (p.username || uname || '').replace(/^@/, '');
     const avCls = (uid == 7516994147 || p.is_admin) ? 'owner-ring' : (p.vip ? 'vip-ring' : '');
-    const av = window.getAvatarHtml(uid, realName, p.avatar, 44, avCls);
+    const av = window.getAvatarHtml(uid, realName, p.avatar || window._AVATARS[String(uid)] || '', 46, avCls);
     const badges = [];
     if (uid == 7516994147 || p.is_admin) badges.push('<span class="badge owner">👑 Создатель</span>');
     else if (p.is_mod) badges.push('<span class="badge mod">🛡 Модератор</span>');
@@ -2973,7 +2979,7 @@ async function buyItem(id){
         </div>
       </div>
       <div class="xp-box">
-        <div class="xp-top"><span class="xp-rank">${esc(p.rank || 'Новичок')} · Ур. ${level}</span><span class="xp-lvl">${pct}%</span></div>
+        <div class="xp-top"><span class="xp-rank">${esc(p.rank || 'Новичок')} · Ур. ${level}</span><span class="xp-lvl">XP: ${xp} · ${pct}%</span></div>
         <div class="bar"><div class="bar-fill" style="width:${pct}%"></div></div>
         <div class="xp-sub"><span>XP: ${prog}/${need}</span><span>до след. ур.: ${next} XP</span></div>
       </div>
@@ -2984,9 +2990,10 @@ async function buyItem(id){
         <div class="stat"><div class="l">⚠ Варны</div><div class="v">${p.warns ?? 0}</div><div class="s">${p.muted ? '🔇 в муте' : '🟢 активен'}</div></div>
       </div>
       <div class="card">
-        <div class="mgmt-group"><div class="mgmt-label">💎 VIP управление</div><div class="mgmt-btns">
-          <button class="sm gold" onclick="window.userAct(${Number(uid)},'vip7')">+7д VIP</button>
-          <button class="sm gold" onclick="window.userAct(${Number(uid)},'vip30')">+30д VIP</button>
+        <div class="card-title">🛠 УПРАВЛЕНИЕ</div>
+        <div class="mgmt-group"><div class="mgmt-label">💎 VIP</div><div class="mgmt-btns">
+          <button class="sm gold" onclick="window.userAct(${Number(uid)},'vip7')">💎 VIP 7д</button>
+          <button class="sm gold" onclick="window.userAct(${Number(uid)},'vip30')">💎 VIP 30д</button>
           <button class="sm danger" onclick="window.userAct(${Number(uid)},'vip_remove')">Снять VIP</button>
         </div></div>
         <div class="mgmt-group"><div class="mgmt-label">⚡ Запросы</div><div class="mgmt-btns">
@@ -2994,7 +3001,7 @@ async function buyItem(id){
           <button class="sm ok" onclick="window.userAct(${Number(uid)},'req_add',100)">+100</button>
           <button class="sm ok" onclick="window.userAct(${Number(uid)},'req_add',500)">+500</button>
           <button class="sm danger" onclick="window.userAct(${Number(uid)},'req_remove',50)">-50</button>
-          <button class="sm danger" onclick="window.userAct(${Number(uid)},'req_clear')">Снять все доп.</button>
+          <button class="sm danger" onclick="window.userAct(${Number(uid)},'req_clear')">Сброс лимитов</button>
         </div></div>
         <div class="mgmt-group"><div class="mgmt-label">⭐ XP</div><div class="mgmt-btns">
           <button class="sm primary" onclick="window.userAct(${Number(uid)},'xp_add',100)">+100 XP</button>
@@ -3024,7 +3031,7 @@ async function buyItem(id){
     } else toast((res && res.message) || (res && res.error) || 'Ошибка действия');
   };
 
-  // 8. ИСПРАВЛЕНИЕ КНОПОК "ВЫДАТЬ / ОТКЛОНИТЬ" В ЗАЯВКАХ
+  // 8. ЗАЯВКИ (ВЫДАТЬ / ОТКЛОНИТЬ)
   async function handleRequestBtn(btn, approve){
     const card = btn.closest('.row-item, .card, div');
     const txt = card ? (card.textContent || '') : '';
@@ -3040,8 +3047,7 @@ async function buyItem(id){
     const reqM = txt.match(/\+(\d+)/);
     if (reqM) reqs = parseInt(reqM[1]);
     if (!reqs && !days) reqs = 50;
-
-    const res = await api('/api/v8/admin/request_action', {
+    const res = await api('/api/v9/admin/request_action', {
       method:'POST',
       body: JSON.stringify({uid, days, requests: reqs, action: approve ? 'approve' : 'reject', raw: txt})
     });
@@ -3049,75 +3055,88 @@ async function buyItem(id){
       toast(res.message || (approve ? '✅ Выдано!' : '❌ Отклонено'));
       if (card && card.parentElement) card.remove();
       if (window.switchTab && S.tab === 'admin') setTimeout(() => window.switchTab('admin'), 200);
-    } else {
-      toast((res && res.error) || 'Ошибка заявки');
-    }
+    } else toast((res && res.error) || 'Ошибка заявки');
   }
 
-  // 9. ПРОВАЙДЕРЫ
-  async function renderProvidersSection(){
+  // 9. ПРОВАЙДЕРЫ БЕЗ МОРГАНИЯ (подпись + in-place обновление)
+  async function renderProvidersSection(force){
     const root = document.getElementById('adminBox');
     if (!root) return;
-    root.querySelectorAll('div, p, pre, blockquote').forEach(el => {
-      const t = el.textContent || '';
-      if ((t.includes('ПРОВАЙДЕРЫ') || (t.includes('gemini') && t.includes('OK:'))) && !el.id.startsWith('v8Prov')) {
-        el.style.display = 'none';
+    if (window._v9ProvBusy) return;
+    window._v9ProvBusy = true;
+    window._v9DomBusy = true;
+    try {
+      if (!root.dataset.v9OldProvHidden) {
+        root.querySelectorAll('div, p, pre, blockquote').forEach(el => {
+          if (el.closest('#v9ProvSection')) return;
+          const t = el.textContent || '';
+          if ((t.includes('ПРОВАЙДЕРЫ') || (t.includes('gemini') && t.includes('OK:'))) && !el.querySelector('.prov-grid')) {
+            el.style.display = 'none';
+          }
+        });
+        root.dataset.v9OldProvHidden = '1';
       }
-    });
-    let data = null;
-    try { data = await api('/api/admin/provider'); } catch(e){}
-    const current = (data && data.current ? String(data.current) : 'gemini').toLowerCase();
-    const providers = (data && Array.isArray(data.providers)) ? data.providers : [
-      {name:'gemini', ok:0, err:0, speed:'—', active: current==='gemini'},
-      {name:'groq', ok:0, err:0, speed:'—', active: current==='groq'},
-      {name:'pollinations', ok:0, err:0, speed:'—', active: current==='pollinations'}
-    ];
-    let sec = document.getElementById('v8ProvSection');
-    if (!sec) {
-      sec = document.createElement('div');
-      sec.id = 'v8ProvSection';
-      sec.className = 'card';
-      const overview = root.querySelector('.card');
-      if (overview && overview.parentNode === root) root.insertBefore(sec, overview.nextSibling);
-      else root.insertBefore(sec, root.firstChild);
+      let data = null;
+      try { data = await api('/api/admin/provider'); } catch(e){}
+      const current = (data && data.current ? String(data.current) : 'gemini').toLowerCase();
+      const providers = (data && Array.isArray(data.providers)) ? data.providers : [
+        {name:'gemini', ok:0, err:0, speed:'—', active: current==='gemini'},
+        {name:'groq', ok:0, err:0, speed:'—', active: current==='groq'},
+        {name:'pollinations', ok:0, err:0, speed:'—', active: current==='pollinations'}
+      ];
+      const sig = JSON.stringify({current, providers});
+      let sec = document.getElementById('v9ProvSection');
+      if (sec && !force && sec.dataset.sig === sig) return;
+      if (!sec) {
+        sec = document.createElement('div');
+        sec.id = 'v9ProvSection';
+        sec.className = 'card';
+        const overview = root.querySelector('.card');
+        if (overview && overview.parentNode === root) root.insertBefore(sec, overview.nextSibling);
+        else root.insertBefore(sec, root.firstChild);
+      }
+      sec.dataset.sig = sig;
+      sec.innerHTML = `<div class="card-title">📡 Провайдеры ИИ</div>
+        <div class="prov-grid">
+          ${providers.map(p => {
+            const nm = (p.name || '').toLowerCase();
+            const ok = Number(p.ok || 0), err = Number(p.err || 0);
+            const speed = p.speed || '—';
+            const total = ok + err;
+            const pct = total ? Math.round(ok / total * 100) : 0;
+            const isAct = nm === current || p.active;
+            const statusCls = isAct ? 'ok' : (total === 0 ? 'warn' : (pct >= 80 ? 'ok' : 'err'));
+            const statusTxt = isAct ? '⭐ Основной' : (total === 0 ? '⚪ ожидание' : (pct >= 80 ? '🟢 активен' : '🟡 ошибки'));
+            return `<div class="prov-card ${isAct?'active-prov':''}">
+              <div class="prov-head"><span class="prov-name">${esc(p.name)}</span><span class="prov-status ${statusCls}">${statusTxt}</span></div>
+              <div class="prov-metrics">
+                <span class="prov-pill">OK: <b>${ok}</b></span>
+                <span class="prov-pill">ERR: <b>${err}</b></span>
+                <span class="prov-pill">⚡ <b>${esc(speed)}</b></span>
+              </div>
+              <div class="prov-bar"><div class="prov-bar-fill" style="width:${pct}%"></div></div>
+              <div style="margin-top:8px"><button class="sm ${isAct?'ok':'primary'} wide" onclick="window.switchProvider('${nm}')">${isAct?'✅ Активен':'⚡ Сделать основным'}</button></div>
+            </div>`;
+          }).join('')}
+        </div>`;
+    } finally {
+      window._v9DomBusy = false;
+      window._v9ProvBusy = false;
     }
-    sec.innerHTML = `<div class="card-title">📡 Провайдеры ИИ</div>
-      <div class="prov-grid">
-        ${providers.map(p => {
-          const nm = (p.name || '').toLowerCase();
-          const ok = Number(p.ok || 0), err = Number(p.err || 0);
-          const speed = p.speed || '—';
-          const total = ok + err;
-          const pct = total ? Math.round(ok / total * 100) : 0;
-          const isAct = nm === current || p.active;
-          const statusCls = isAct ? 'ok' : (total === 0 ? 'warn' : (pct >= 80 ? 'ok' : 'err'));
-          const statusTxt = isAct ? '⭐ Основной' : (total === 0 ? '⚪ ожидание' : (pct >= 80 ? '🟢 активен' : '🟡 ошибки'));
-          return `<div class="prov-card ${isAct?'active-prov':''}">
-            <div class="prov-head"><span class="prov-name">${esc(p.name)}</span><span class="prov-status ${statusCls}">${statusTxt}</span></div>
-            <div class="prov-metrics">
-              <span class="prov-pill">OK: <b>${ok}</b></span>
-              <span class="prov-pill">ERR: <b>${err}</b></span>
-              <span class="prov-pill">⚡ <b>${esc(speed)}</b></span>
-            </div>
-            <div class="prov-bar"><div class="prov-bar-fill" style="width:${pct}%"></div></div>
-            <div style="margin-top:8px"><button class="sm ${isAct?'ok':'primary'} wide" onclick="window.switchProvider('${nm}')">${isAct?'✅ Активен':'⚡ Сделать основным'}</button></div>
-          </div>`;
-        }).join('')}
-      </div>`;
   }
   window.renderProvidersSection = renderProvidersSection;
 
   window.switchProvider = async function(prov){
     const res = await api('/api/admin/provider', {method:'POST', body: JSON.stringify({provider: prov})});
-    if (res && res.ok){ toast('✅ Провайдер: ' + prov); setTimeout(renderProvidersSection, 100); }
+    if (res && res.ok){ toast('✅ Провайдер: ' + prov); setTimeout(() => renderProvidersSection(true), 100); }
     else toast((res && res.error) || 'Ошибка');
   };
 
   // 10. КАРТИНКИ
   function upgradeImages(){
     const pg = document.getElementById('page-images');
-    if (!pg || pg.dataset.v8) return;
-    pg.dataset.v8 = '1';
+    if (!pg || pg.dataset.v9) return;
+    pg.dataset.v9 = '1';
     pg.innerHTML = `
       <div class="shop-hero">
         <div class="shop-hero-ico" style="background:linear-gradient(135deg,#06b6d4,#8b5cf6,#ec4899);display:flex;align-items:center;justify-content:center;font-size:22px">✨</div>
@@ -3153,18 +3172,16 @@ async function buyItem(id){
     if (btn){ btn.disabled = false; btn.textContent = '✨ Сгенерировать'; }
   };
 
-  // ГЛОБАЛЬНЫЙ ПЕРЕХВАТ КЛИКОВ (ОНЛАЙН, ЗАЯВКИ)
+  // Перехват кликов (онлайн, заявки)
   document.addEventListener('click', function(e){
     const btn = e.target.closest('button, .online-card');
     if (!btn) return;
     const txt = (btn.textContent || '').trim();
-    // Открытие онлайна
     if (txt.includes('Кто сейчас в сети')) {
       e.preventDefault(); e.stopImmediatePropagation();
       window.openOnlineModal();
       return;
     }
-    // Заявки Выдать/Отклонить
     if (txt === '✅ Выдать' || txt.includes('Выдать') || txt === '❌ Отклонить' || txt.includes('Отклонить')) {
       e.preventDefault(); e.stopImmediatePropagation();
       handleRequestBtn(btn, txt.includes('Выдать'));
@@ -3172,7 +3189,6 @@ async function buyItem(id){
     }
   }, true);
 
-  // Патч переключения вкладок
   const origSwitch = window.switchTab;
   window.switchTab = function(tab){
     if (origSwitch) origSwitch(tab);
@@ -3181,44 +3197,58 @@ async function buyItem(id){
     if (tab === 'admin') setTimeout(() => { renderBeautifulSettings(); renderProvidersSection(); }, 150);
   };
 
-  // Замена зависших старых модалок онлайна
   function fixOldOnlineModal(){
     document.querySelectorAll('.overlay.show .sheet').forEach(sh => {
       const t = sh.textContent || '';
-      if (t.includes('Кто сейчас в сети') && !sh.querySelector('.online-card') && sh.dataset.v8Fixing !== '1') {
-        sh.dataset.v8Fixing = '1';
+      if (t.includes('Кто сейчас в сети') && !sh.querySelector('.online-card') && sh.dataset.v9Fixing !== '1') {
+        sh.dataset.v9Fixing = '1';
         window.openOnlineModal();
       }
     });
   }
 
   const obs = new MutationObserver(() => {
+    if (window._v9DomBusy) return;
     cleanChips();
     fixOldOnlineModal();
     if (document.getElementById('page-chat')) ensureTopicsBar();
     if (document.getElementById('settingsBox')) {
       clearTimeout(window._setT);
-      window._setT = setTimeout(renderBeautifulSettings, 120);
+      window._setT = setTimeout(renderBeautifulSettings, 150);
     }
     if (document.getElementById('adminBox')) {
       clearTimeout(window._provT);
-      window._provT = setTimeout(renderProvidersSection, 150);
+      window._provT = setTimeout(() => renderProvidersSection(false), 180);
     }
   });
 
+  function initBotAvatar(){
+    fetch('/api/bot_avatar_info').then(r => r.json()).then(j => {
+      if (j && j.url) {
+        window._BOT_AVATAR = j.url + '?v=' + Date.now();
+        const img = document.querySelector('.bot-avatar img');
+        if (img) img.src = window._BOT_AVATAR;
+      }
+    }).catch(()=>{});
+  }
+
   window.addEventListener('DOMContentLoaded', () => {
     syncTelegramAvatar();
+    initBotAvatar();
     obs.observe(document.body, {childList:true, subtree:true});
     cleanChips();
     upgradeImages();
     ensureTopicsBar();
-    setTimeout(() => { renderBeautifulSettings(); renderProvidersSection(); }, 400);
+    setTimeout(() => { renderBeautifulSettings(); renderProvidersSection(false); }, 400);
   });
 
+  // Обновляем провайдеров редко (раз в 12 сек) и только если данные изменились
   setInterval(() => {
-    if (document.getElementById('adminBox') && document.getElementById('page-admin')?.classList.contains('active')) renderProvidersSection();
+    if (document.getElementById('adminBox') && document.getElementById('page-admin')?.classList.contains('active')) {
+      renderProvidersSection(false);
+    }
     fixOldOnlineModal();
-  }, 4000);
+  }, 12000);
 })();
 
 </script>
@@ -4036,19 +4066,19 @@ def setup_routes(app, bot, memory_manager):
 
     app.middlewares.append(bot_settings_mw)
 
-# ═══ ULTRA V8 BACKEND: AVATARS SYNC+PROXY, ONLINE, REQUESTS APPROVE, TOPICS ═══
-_ultra_v8_be = True
+# ═══ ULTRA V9 BACKEND: DIRECT TELEGRAM AVATARS + PROXY FALLBACK + ONLINE + REQUESTS ═══
+_ultra_v9_be = True
 MM_REF = None
-_V8_AV_BYTES = {}
-_V8_AV_LOCK = asyncio.Lock()
+_V9_AV_URL_CACHE = {}
+_V9_AV_BYTES = {}
 
-def _v8_mm():
+def _v9_mm():
     return globals().get("MM_REF") or globals().get("memory_manager")
 
-def _v8_bot():
+def _v9_bot():
     return globals().get("BOT_REF") or globals().get("bot")
 
-def _v8_xp(xp):
+def _v9_xp(xp):
     xp = int(xp or 0)
     lvl = 1
     while 5 * lvl * (lvl + 1) <= xp:
@@ -4060,10 +4090,10 @@ def _v8_xp(xp):
     nxt = max(0, end - xp)
     return lvl, prog, step, nxt
 
-async def _v8_fetch_url_bytes(url):
+async def _v9_fetch_bytes(url):
     try:
         import aiohttp
-        timeout = aiohttp.ClientTimeout(total=4)
+        timeout = aiohttp.ClientTimeout(total=5)
         async with aiohttp.ClientSession(timeout=timeout) as sess:
             async with sess.get(url) as r:
                 if r.status == 200:
@@ -4072,55 +4102,74 @@ async def _v8_fetch_url_bytes(url):
         pass
     return None
 
-async def _v8_get_avatar_bytes(uid, force=False):
+async def _v9_direct_avatar_url(uid, force=False):
+    try: uid = int(uid)
+    except Exception: return ""
+    if uid <= 0: return ""
+    now = time.time()
+    c = _V9_AV_URL_CACHE.get(uid)
+    if not force and c and now - c[0] < 2400:
+        return c[1]
+    mm = _v9_mm()
+    b = _v9_bot()
+    # 1. Сохранённый прямой URL из Telegram WebApp
+    if mm is not None:
+        try:
+            d = _user_data(mm, uid)
+            av = str(d.get("avatar") or "")
+            if av.startswith("http"):
+                _V9_AV_URL_CACHE[uid] = (now, av)
+                return av
+        except Exception:
+            pass
+    # 2. Через Bot API get_user_profile_photos -> get_file -> прямая ссылка
+    if b is not None:
+        try:
+            photos = await asyncio.wait_for(b.get_user_profile_photos(uid, limit=1), timeout=4.0)
+            if photos and photos.total_count > 0:
+                f = await asyncio.wait_for(b.get_file(photos.photos[0][0].file_id), timeout=4.0)
+                tok = _get_token(b)
+                if tok and f and f.file_path:
+                    url = f"https://api.telegram.org/file/bot{tok}/{f.file_path}"
+                    _V9_AV_URL_CACHE[uid] = (now, url)
+                    return url
+        except Exception:
+            pass
+    _V9_AV_URL_CACHE[uid] = (now, "")
+    return ""
+
+async def _v9_avatar_proxy_bytes(uid):
     try: uid = int(uid)
     except Exception: return None, None
     if uid <= 0: return None, None
     now = time.time()
-    c = _V8_AV_BYTES.get(uid)
-    if not force and c and now - c[0] < 604800:
+    c = _V9_AV_BYTES.get(uid)
+    if c and now - c[0] < 2400:
         return c[1], c[2]
-    mm = _v8_mm()
-    b = _v8_bot()
-    # 1. Сначала пробуем сохранённый прямой URL (photo_url из Telegram WebApp)
-    saved_url = ""
-    try:
-        if mm is not None:
-            d = _user_data(mm, uid)
-            av = str(d.get("avatar") or "")
-            if av.startswith("http"):
-                saved_url = av
-    except Exception:
-        pass
-    if saved_url:
-        data = await _v8_fetch_url_bytes(saved_url)
+    url = await _v9_direct_avatar_url(uid)
+    if url:
+        data = await _v9_fetch_bytes(url)
         if data:
-            _V8_AV_BYTES[uid] = (now, data, "image/jpeg")
+            _V9_AV_BYTES[uid] = (now, data, "image/jpeg")
             return data, "image/jpeg"
-    # 2. Через Telegram Bot API
+    # Fallback: download_file
+    b = _v9_bot()
     if b is not None:
         try:
-            photos = await asyncio.wait_for(b.get_user_profile_photos(uid, limit=1), timeout=3.0)
+            photos = await asyncio.wait_for(b.get_user_profile_photos(uid, limit=1), timeout=4.0)
             if photos and photos.total_count > 0:
-                f = await asyncio.wait_for(b.get_file(photos.photos[0][0].file_id), timeout=3.0)
-                bio = await asyncio.wait_for(b.download_file(f.file_path), timeout=5.0)
+                f = await asyncio.wait_for(b.get_file(photos.photos[0][0].file_id), timeout=4.0)
+                bio = await asyncio.wait_for(b.download_file(f.file_path), timeout=8.0)
                 data = bio.read() if hasattr(bio, "read") else bio
                 if data:
-                    _V8_AV_BYTES[uid] = (now, data, "image/jpeg")
+                    _V9_AV_BYTES[uid] = (now, data, "image/jpeg")
                     return data, "image/jpeg"
         except Exception:
             pass
-    _V8_AV_BYTES[uid] = (now, None, None)
+    _V9_AV_BYTES[uid] = (now, None, None)
     return None, None
 
-async def _v8_avatar_url(uid):
-    try: uid = int(uid)
-    except Exception: return ""
-    if uid <= 0: return ""
-    data, _ = await _v8_get_avatar_bytes(uid)
-    return f"/api/avatar/{uid}?v=8" if data else ""
-
-async def _v8_enrich_avatars(data):
+async def _v9_enrich_avatars(data):
     uids = set()
     def collect(o):
         if isinstance(o, dict):
@@ -4135,7 +4184,7 @@ async def _v8_enrich_avatars(data):
     uids = {x for x in uids if x > 0}
     if not uids: return False
     ul = list(uids)[:35]
-    results = await asyncio.gather(*(_v8_avatar_url(x) for x in ul), return_exceptions=True)
+    results = await asyncio.gather(*(_v9_direct_avatar_url(x) for x in ul), return_exceptions=True)
     amap = {x: r for x, r in zip(ul, results) if isinstance(r, str) and r}
     changed = False
     def apply(o):
@@ -4146,7 +4195,7 @@ async def _v8_enrich_avatars(data):
                 try:
                     ui = int(u)
                     if ui in amap:
-                        if not o.get("avatar") or str(o.get("avatar")).startswith("/api/avatar"):
+                        if o.get("avatar") != amap[ui]:
                             o["avatar"] = amap[ui]
                             changed = True
                 except Exception: pass
@@ -4157,17 +4206,20 @@ async def _v8_enrich_avatars(data):
     return changed
 
 @web.middleware
-async def ultra8_mw(request, handler):
-    mm = _v8_mm()
-    b = _v8_bot()
+async def ultra9_mw(request, handler):
+    mm = _v9_mm()
+    b = _v9_bot()
     path = request.path or ""
 
     try:
-        # 1. Прокси аватаров
+        # 1. Прокси аватаров (с редиректом на прямую ссылку, чтобы браузер не ждал Render)
         if path.startswith("/api/avatar/"):
             try: uid = int(path.rsplit("/", 1)[-1].split("?")[0])
             except Exception: uid = 0
-            data, ct = await _v8_get_avatar_bytes(uid)
+            direct = await _v9_direct_avatar_url(uid)
+            if direct:
+                return web.Response(status=302, headers={"Location": direct, "Cache-Control": "max-age=86400"})
+            data, ct = await _v9_avatar_proxy_bytes(uid)
             if data:
                 return web.Response(body=data, content_type=ct or "image/jpeg", headers={"Cache-Control": "max-age=86400"})
             return web.Response(status=404, text="no avatar")
@@ -4178,13 +4230,23 @@ async def ultra8_mw(request, handler):
                 try: me = await b.get_me()
                 except Exception: me = None
             if me:
-                data, ct = await _v8_get_avatar_bytes(me.id)
+                direct = await _v9_direct_avatar_url(me.id)
+                if direct:
+                    return web.Response(status=302, headers={"Location": direct})
+                data, ct = await _v9_avatar_proxy_bytes(me.id)
                 if data:
                     return web.Response(body=data, content_type=ct or "image/jpeg", headers={"Cache-Control": "max-age=86400"})
             return web.Response(status=404, text="no bot avatar")
 
         if path in ("/api/bot_avatar_info", "/api/bot/avatar_info"):
-            return web.json_response({"ok": True, "url": "/api/bot_avatar?v=8"})
+            me = None
+            if b is not None:
+                try: me = await b.get_me()
+                except Exception: me = None
+            url = ""
+            if me:
+                url = await _v9_direct_avatar_url(me.id)
+            return web.json_response({"ok": True, "url": url or "/api/bot_avatar?v=9"})
 
         # 2. Синхронизация аватара из Telegram WebApp
         if path == "/api/user/sync_avatar" and request.method == "POST":
@@ -4196,21 +4258,18 @@ async def ultra8_mw(request, handler):
                 av = str(body.get("avatar") or "")
                 if av.startswith("http"):
                     d["avatar"] = av
+                    _V9_AV_URL_CACHE[uid] = (time.time(), av)
                 if body.get("username"):
                     d["username"] = "@" + str(body.get("username")).lstrip("@")
                 if body.get("first_name"):
                     d["name"] = str(body.get("first_name"))
                 _save_mm(mm)
-                if av.startswith("http"):
-                    bytes_av = await _v8_fetch_url_bytes(av)
-                    if bytes_av:
-                        _V8_AV_BYTES[uid] = (time.time(), bytes_av, "image/jpeg")
                 try: _touch_online(mm, uid)
                 except Exception: pass
             return web.json_response({"ok": True})
 
-        # 3. Онлайн список
-        if path in ("/api/v8/online", "/api/admin/online", "/api/online"):
+        # 3. Онлайн
+        if path in ("/api/v9/online", "/api/v8/online", "/api/admin/online", "/api/online"):
             u = _auth(request)
             if u and u.get("id"):
                 try: _touch_online(mm, int(u["id"]))
@@ -4222,7 +4281,7 @@ async def ultra8_mw(request, handler):
             for item in users:
                 uu = int(item.get("uid") or 0)
                 d = _user_data(mm, uu)
-                av = await _v8_avatar_url(uu)
+                av = await _v9_direct_avatar_url(uu)
                 out.append({
                     "uid": uu,
                     "name": item.get("name") or d.get("name") or f"ID {uu}",
@@ -4237,8 +4296,8 @@ async def ultra8_mw(request, handler):
                 })
             return web.json_response({"ok": True, "users": out, "online_users": out})
 
-        # 4. Заявки: одобрение/отклонение (фикс "Заявка не найдена")
-        if path in ("/api/v8/admin/request_action", "/api/shop/approve", "/api/shop/reject", "/api/shop/action") and request.method == "POST":
+        # 4. Заявки: одобрение/отклонение
+        if path in ("/api/v9/admin/request_action", "/api/v8/admin/request_action", "/api/shop/approve", "/api/shop/reject", "/api/shop/action") and request.method == "POST":
             u = _auth(request)
             if not u or int(u.get("id", 0)) != ADMIN_ID:
                 return web.json_response({"ok": False, "error": "admin only"})
@@ -4250,23 +4309,18 @@ async def ultra8_mw(request, handler):
             item_id = str(body.get("item_id") or "")
             arr = _get_requests(mm) or []
             found = None
-            for i, r in enumerate(arr):
-                if r.get("status", "pending") != "pending":
-                    continue
+            for r in arr:
+                if r.get("status", "pending") != "pending": continue
                 ruid = int(r.get("uid") or 0)
-                if target_uid and ruid != target_uid:
-                    continue
-                if item_id and str(r.get("item_id")) != item_id:
-                    continue
+                if target_uid and ruid != target_uid: continue
+                if item_id and str(r.get("item_id")) != item_id: continue
                 found = r
                 break
             if not found and arr:
-                for i, r in enumerate(arr):
+                for r in arr:
                     if r.get("status", "pending") == "pending":
-                        found = r
-                        break
+                        found = r; break
             if not found:
-                # Всё равно пробуем выдать по переданным uid/days/reqs если approve
                 if action == "approve" and target_uid:
                     if days: _grant(mm, target_uid, days, 0)
                     if reqs: _grant(mm, target_uid, 0, reqs)
@@ -4280,21 +4334,16 @@ async def ultra8_mw(request, handler):
                 if uid_r:
                     _grant(mm, uid_r, days_r, reqs_r)
                     if b is not None:
-                        try:
-                            await b.send_message(uid_r, f"✅ <b>Заявка одобрена!</b>\n<blockquote>Товар: <b>{title_r}</b> выдан.</blockquote>", parse_mode="HTML")
+                        try: await b.send_message(uid_r, f"✅ <b>Заявка одобрена!</b>\n<blockquote>Товар: <b>{title_r}</b> выдан.</blockquote>", parse_mode="HTML")
                         except Exception: pass
                 msg = f"✅ Выдано: {title_r}"
             else:
                 if uid_r and b is not None:
-                    try:
-                        await b.send_message(uid_r, f"❌ <b>Заявка отклонена:</b> {title_r}")
+                    try: await b.send_message(uid_r, f"❌ <b>Заявка отклонена:</b> {title_r}")
                     except Exception: pass
                 msg = f"❌ Отклонено: {title_r}"
-            # Удаляем заявку из списка
-            try:
-                arr.remove(found)
-            except Exception:
-                arr = [x for x in arr if x is not found]
+            try: arr.remove(found)
+            except Exception: arr = [x for x in arr if x is not found]
             _save_requests(mm, arr)
             return web.json_response({"ok": True, "message": msg})
 
@@ -4375,7 +4424,7 @@ async def ultra8_mw(request, handler):
                 except Exception: pass
             return web.json_response({"ok": True})
 
-        # 7. Профиль юзера
+        # 7. Полный профиль
         if path == "/api/admin/user/full" and request.method == "GET":
             u = _auth(request)
             if not u or int(u.get("id", 0)) != ADMIN_ID:
@@ -4384,13 +4433,13 @@ async def ultra8_mw(request, handler):
             except Exception: uid = 0
             d = _user_data(mm, uid)
             xp = int(d.get("xp", 0) or 0)
-            lvl, prog, need, nxt = _v8_xp(xp)
+            lvl, prog, need, nxt = _v9_xp(xp)
             left_daily, extra, total_left = _requests_left(mm, uid)
             vip = _is_premium(mm, uid)
             refs = int(d.get("referrals", 0) or 0)
             base_lim = 10 + max(0, lvl - 1) + refs * 5 + int(d.get("bonus_requests", 0) or 0)
             lim_val = base_lim * 2 if vip else base_lim
-            av = await _v8_avatar_url(uid)
+            av = await _v9_direct_avatar_url(uid)
             return web.json_response({
                 "ok": True, "uid": uid,
                 "name": d.get("name") or f"ID {uid}",
@@ -4490,7 +4539,7 @@ async def ultra8_mw(request, handler):
                 _set_setting(mm, "provider_override", prov)
                 return web.json_response({"ok": True, "current": prov})
 
-        # 11. Прокидываем настройки в /api/chat + touch_online
+        # 11. Настройки в /api/chat + touch_online
         if path == "/api/chat":
             try:
                 import llm_router as _lr
@@ -4514,14 +4563,14 @@ async def ultra8_mw(request, handler):
         try:
             if path.startswith("/api/") and isinstance(resp, web.Response) and resp.body and "json" in (resp.content_type or ""):
                 data = json.loads(resp.body.decode("utf-8", errors="ignore"))
-                changed = await _v8_enrich_avatars(data)
+                changed = await _v9_enrich_avatars(data)
                 if path == "/api/global/messages":
                     try:
                         onl = _online_users_info(mm) or []
                         out = []
                         for item in onl:
                             uu = int(item.get("uid") or 0)
-                            av = await _v8_avatar_url(uu)
+                            av = await _v9_direct_avatar_url(uu)
                             out.append({"uid": uu, "name": item.get("name"), "avatar": av, "level": item.get("level") or 1, "vip": item.get("vip"), "is_admin": item.get("is_admin"), "is_mod": item.get("is_mod")})
                         data["online_users"] = out
                         data["online"] = len(out)
@@ -4530,26 +4579,26 @@ async def ultra8_mw(request, handler):
                 if changed:
                     return web.json_response(data)
         except Exception as e:
-            logger.debug(f"ultra8 enrich: {e}")
+            logger.debug(f"ultra9 enrich: {e}")
         return resp
 
     except Exception as e:
-        logger.error(f"ultra8_mw error on {path}: {e}", exc_info=True)
+        logger.error(f"ultra9_mw error on {path}: {e}", exc_info=True)
         return web.json_response({"ok": False, "error": f"Ошибка сервера: {e}"})
 
-_ORIG_SETUP_ROUTES_V8 = setup_routes
+_ORIG_SETUP_ROUTES_V9 = setup_routes
 
 def setup_routes(app, bot, memory_manager):
     global BOT_REF, MM_REF
     BOT_REF = bot
     MM_REF = memory_manager
     try:
-        _ORIG_SETUP_ROUTES_V8(app, bot, memory_manager)
+        _ORIG_SETUP_ROUTES_V9(app, bot, memory_manager)
     except Exception as e:
-        logger.warning(f"_ORIG_SETUP_ROUTES_V8: {e}")
-    bad = ("ultra_avatar_mw", "bot_settings_mw", "ultra4_mw", "ultra5_mw", "ultra6_mw", "ultra7_mw", "ultra8_mw")
+        logger.warning(f"_ORIG_SETUP_ROUTES_V9: {e}")
+    bad = ("ultra_avatar_mw", "bot_settings_mw", "ultra4_mw", "ultra5_mw", "ultra6_mw", "ultra7_mw", "ultra8_mw", "ultra9_mw")
     try:
         app.middlewares[:] = [m for m in app.middlewares if getattr(m, "__name__", "") not in bad]
     except Exception: pass
-    app.middlewares.insert(0, ultra8_mw)
+    app.middlewares.insert(0, ultra9_mw)
 
