@@ -460,7 +460,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
     --err:#ef4444;
     --r:22px;
   }
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
   html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;overflow:hidden}
   body{display:flex;flex-direction:column;height:100vh;position:relative}
 
@@ -989,1441 +989,671 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
 <script>
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
-try { if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor('#04040a'); tg.setBackgroundColor('#04040a'); } } catch (e) {}
-let initData = "";
-try { if (tg) initData = tg.initData || ""; } catch (e) {}
-let currentProfile = null;
-let chatPhotoB64 = null;
-let chatPhotoMime = "image/jpeg";
-let activeTopicId = null;
-let topicsCache = [];
-let globalTimer = null;
-let globalLastCount = -1;
-let adminTimer = null;
-let heartbeatTimer = null;
-let typingTimer = null;
-let typingState = { el: null, target: "", shown: "" };
+if (tg) { try { tg.ready(); tg.expand(); } catch(e){} }
 
-function svgIcon(name, cls) { return `<svg class="ico ${cls || ""}"><use href="#ic-${name}"/></svg>`; }
-function stripEmoji(str) { return String(str || "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, "").trim(); }
-function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
-function toast(msg) {
-  const el = document.getElementById("toast");
-  if (!el) return;
-  el.innerHTML = svgIcon("bolt", "ico-sm") + "<span>" + esc(msg) + "</span>";
-  el.classList.add("show");
-  clearTimeout(window.__toastT);
-  window.__toastT = setTimeout(() => el.classList.remove("show"), 2800);
+const S = {
+  profile: null,
+  tab: 'chat',
+  messages: [],
+  global: [],
+  shop: [],
+  requests: [],
+  editorTab: 'products',
+  sending: false,
+  _chatSig: '',
+  _profileSig: '',
+  _loadingChat: false,
+  _loadingGlobal: false,
+  _loadingProfile: false,
+};
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+let _toastTimer = null;
+function toast(msg){
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => el.classList.remove('show'), 2300);
 }
-function burstSparks() {
-  const colors = ["#fbbf24", "#ec4899", "#8b5cf6", "#06b6d4", "#22c55e", "#fff"];
-  for (let i = 0; i < 28; i++) {
-    const el = document.createElement("div");
-    el.className = "spark";
-    el.style.left = (window.innerWidth / 2) + "px";
-    el.style.top = (window.innerHeight / 2) + "px";
-    el.style.background = colors[i % colors.length];
-    const angle = Math.random() * Math.PI * 2;
-    const dist = 80 + Math.random() * 170;
-    el.style.setProperty("--dx", Math.cos(angle) * dist + "px");
-    el.style.setProperty("--dy", Math.sin(angle) * dist + "px");
-    document.body.appendChild(el);
-    setTimeout(() => el.remove(), 900);
+
+async function api(path, opts){
+  opts = opts || {};
+  const headers = Object.assign(
+    {'Content-Type':'application/json','X-Telegram-Init-Data': tg ? (tg.initData || '') : ''},
+    opts.headers || {}
+  );
+  let ctrl = null, timer = null;
+  try {
+    ctrl = new AbortController();
+    timer = setTimeout(() => { try{ ctrl.abort(); }catch(e){} }, 20000);
+  } catch(e){}
+  try {
+    const r = await fetch(path, Object.assign({}, opts, {headers: headers, signal: ctrl ? ctrl.signal : undefined}));
+    if (timer) clearTimeout(timer);
+    let j = {};
+    try { j = await r.json(); } catch(e){ j = {error:'bad json'}; }
+    if (!r.ok && !j.error) j.error = 'HTTP ' + r.status;
+    return j;
+  } catch(e){
+    if (timer) clearTimeout(timer);
+    if (e && e.name === 'AbortError') return {error: 'Таймаут'};
+    return {error: 'Сеть'};
   }
 }
-function mdLite(s) {
-  let raw = String(s || "").trim();
-  raw = raw.replace(/^\s*#{1,6}\s*/gm, "");
-  const lines = raw.split("\n");
-  let out = [];
-  let inQuote = false;
-  for (let line of lines) {
-    if (/^\s*>\s?/.test(line)) {
-      if (!inQuote) { out.push("<blockquote>"); inQuote = true; }
-      out.push(esc(line.replace(/^\s*>\s?/, "")));
-    } else {
-      if (inQuote) { out.push("</blockquote>"); inQuote = false; }
-      out.push(esc(line));
+
+function renderTop(){
+  const p = S.profile;
+  if (!p) return;
+  const o = $('onlineCount'); if (o) o.textContent = p.online || 1;
+  const l = $('levelPill'); if (l) l.textContent = 'Ур.' + p.level;
+  let b = '';
+  if (p.is_admin) b += '<span class="pill owner">👑 Создатель</span>';
+  else if (p.is_mod) b += '<span class="pill mod">🛡 Мод</span>';
+  if (p.vip) b += '<span class="pill vip">💎 VIP</span>';
+  const be = $('badges');
+  if (be && be.dataset.sig !== b){ be.innerHTML = b; be.dataset.sig = b; }
+  const lbl = $('navAdminLabel');
+  if (lbl) lbl.textContent = p.is_admin ? 'Админка' : (p.is_mod ? 'Модерация' : 'Настройки');
+}
+
+function switchTab(tab){
+  S.tab = tab;
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  const pg = $('page-' + tab);
+  if (pg) pg.classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  const cb = $('chatBar'), gb = $('globalBar');
+  if (cb) cb.classList.toggle('show', tab === 'chat');
+  if (gb) gb.classList.toggle('show', tab === 'global');
+  if (tab === 'chat') loadChat();
+  else if (tab === 'global') loadGlobal();
+  else if (tab === 'profile') renderProfile();
+  else if (tab === 'admin') renderAdminTab();
+}
+
+async function loadProfile(force){
+  if (S._loadingProfile && !force) return;
+  S._loadingProfile = true;
+  try {
+    const res = await api('/api/profile');
+    if (res.error){ toast(res.error); return; }
+    const sig = JSON.stringify(res);
+    const changed = sig !== S._profileSig;
+    S.profile = res;
+    renderTop();
+    if (changed){
+      S._profileSig = sig;
+      if (S.tab === 'profile') renderProfile();
+      if (S.tab === 'admin') renderAdminTab();
     }
+  } finally { S._loadingProfile = false; }
+}
+
+async function loadChat(force){
+  if (S._loadingChat && !force) return;
+  S._loadingChat = true;
+  try {
+    const res = await api('/api/chat/history');
+    if (res.error) return;
+    const msgs = res.messages || [];
+    const last = msgs[msgs.length-1] || null;
+    const sig = msgs.length + '|' + (last ? last.role + ':' + (last.content||'').slice(0,40) : '');
+    const changed = sig !== S._chatSig;
+    S.messages = msgs;
+    if (!changed && $('chatList').children.length) return;
+    S._chatSig = sig;
+    renderChat();
+  } finally { S._loadingChat = false; }
+}
+
+function makeChatRow(m){
+  const row = document.createElement('div');
+  if (m.role === 'user'){
+    row.className = 'msg-row user';
+    const msg = document.createElement('div');
+    msg.className = 'msg user';
+    msg.textContent = m.content || '';
+    row.appendChild(msg);
+  } else {
+    row.className = 'msg-row';
+    const av = document.createElement('div');
+    av.className = 'avatar';
+    av.textContent = '⚡';
+    const msg = document.createElement('div');
+    msg.className = 'msg bot';
+    msg.textContent = m.content || '';
+    row.appendChild(av);
+    row.appendChild(msg);
   }
-  if (inQuote) out.push("</blockquote>");
-  let t = out.join("\n");
-  t = t.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
-  t = t.replace(/\*(.+?)\*/g, "<i>$1</i>");
-  t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
-  t = t.replace(/\|\|(.+?)\|\|/g, '<tg-spoiler>$1</tg-spoiler>');
-  t = t.replace(/\n/g, "<br>");
-  t = t.replace(/<br><blockquote>/g, "<blockquote>").replace(/<\/blockquote><br>/g, "</blockquote>");
-  return t;
-}
-function startTyping(el, initial) {
-  stopTyping();
-  typingState = { el, target: initial || "", shown: "" };
-  typingTimer = setInterval(() => {
-    const st = typingState;
-    if (!st.el) return;
-    if (st.shown.length < st.target.length) {
-      const remain = st.target.length - st.shown.length;
-      const step = remain > 140 ? 5 : (remain > 50 ? 2 : 1);
-      st.shown = st.target.slice(0, st.shown.length + step);
-      st.el.innerHTML = mdLite(st.shown) + '<span style="color:#a78bfa;font-weight:900">▍</span>';
-      const c = document.getElementById("content");
-      if (c) c.scrollTop = c.scrollHeight;
-    } else {
-      st.el.innerHTML = mdLite(st.shown);
-    }
-  }, 28);
-}
-function stopTyping() { if (typingTimer) { clearInterval(typingTimer); typingTimer = null; } }
-
-async function api(path, body) {
-  const res = await fetch(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": initData },
-    body: JSON.stringify(body || {})
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.ok === false) throw new Error(data.error || ("HTTP " + res.status));
-  return data;
+  return row;
 }
 
-function switchTab(name) {
-  document.querySelectorAll(".tab-page").forEach(p => p.classList.remove("active"));
-  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
-  const page = document.getElementById("page-" + name);
-  if (page) page.classList.add("active");
-  const btn = document.querySelector('.nav-btn[data-tab="' + name + '"]');
-  if (btn) btn.classList.add("active");
-  const chatBar = document.getElementById("chat-bar");
-  const globalBar = document.getElementById("global-bar");
-  if (chatBar) chatBar.style.display = (name === "chat") ? "flex" : "none";
-  if (globalBar) globalBar.style.display = (name === "global") ? "flex" : "none";
-  if (globalTimer) { clearInterval(globalTimer); globalTimer = null; }
-  if (adminTimer) { clearInterval(adminTimer); adminTimer = null; }
-  if (name === "chat") loadChatHistory();
-  if (name === "global") { loadGlobalChat(true); globalTimer = setInterval(() => loadGlobalChat(false), 5000); }
-  if (name === "profile") { loadProfile(); loadTopics(); }
-  if (name === "settings") renderSettings();
-  if (name === "admin") { loadAdmin(); adminTimer = setInterval(loadAdmin, 10000); }
-  if (name === "mod") loadMod();
-}
-
-function appendMsg(role, text, meta, imageB64) {
-  const list = document.getElementById("chat-list");
-  const wrap = document.createElement("div");
-  wrap.className = "msg-wrap " + role;
-  if (role === "bot") {
-    const av = document.createElement("div");
-    av.className = "bot-avatar";
-    av.innerHTML = '<img src="/api/miniapp/bot_avatar" alt="bot" onerror="this.style.display=\'none\';this.parentNode.textContent=\'⚡\'">';
-    wrap.appendChild(av);
+function renderChat(){
+  const box = $('chatList');
+  if (!S.messages.length){
+    box.innerHTML = '<div class="card"><div class="muted" style="text-align:center">Напиши первое сообщение — я отвечу.</div></div>';
+    return;
   }
-  const div = document.createElement("div");
-  div.className = "msg " + role;
-  let h = mdLite(text || "");
-  if (imageB64) h += '<img src="data:image/jpeg;base64,' + imageB64 + '">';
-  if (meta) h += '<div class="msg-meta"><span>' + esc(meta) + '</span> <button class="msg-copy" onclick="copyMsg(this)">копировать</button></div>';
-  div.innerHTML = h;
-  wrap.appendChild(div);
-  list.appendChild(wrap);
-  const c = document.getElementById("content");
-  c.scrollTop = c.scrollHeight;
-  return div;
-}
-function clearChatUi() {
-  document.getElementById("chat-list").innerHTML =
-    '<div class="card" style="text-align:center;padding:28px 16px"><div style="font-size:36px;margin-bottom:8px">⚡</div><div style="font-weight:900;font-size:16px;margin-bottom:4px">Добрый Дон на связи</div><div class="muted">Напиши первое сообщение — история сохранится</div></div>';
-}
-function quickAsk(t) {
-  document.getElementById("chat-input").value = t;
-  sendChat();
-}
-function onChatPhoto(e) {
-  const f = e.target.files && e.target.files[0];
-  if (!f) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    const res = String(reader.result || "");
-    chatPhotoB64 = res.split(",")[1] || "";
-    chatPhotoMime = f.type || "image/jpeg";
-    toast("Фото прикреплено 📸");
-  };
-  reader.readAsDataURL(f);
+  const frag = document.createDocumentFragment();
+  S.messages.forEach(m => frag.appendChild(makeChatRow(m)));
+  box.innerHTML = '';
+  box.appendChild(frag);
+  const c = $('content'); if (c) c.scrollTop = c.scrollHeight;
 }
 
-async function sendChat() {
-  const input = document.getElementById("chat-input");
-  const text = (input.value || "").trim();
-  if (!text && !chatPhotoB64) return;
-  input.value = "";
-  const b64 = chatPhotoB64;
-  chatPhotoB64 = null;
-  stopTyping();
-  appendMsg("user", text || "[фото]", "", b64);
-  const botDiv = appendMsg("bot", "");
-  botDiv.innerHTML = '<div class="typing-dots"><span></span><span></span><span></span></div>';
-  const payload = { message: text, image_b64: b64, image_mime: chatPhotoMime };
-  try {
-    const res = await fetch("/api/miniapp/chat_stream", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": initData },
-      body: JSON.stringify(payload)
-    });
-    if (!res.ok || !res.body) {
-      const err = await res.text().catch(() => "");
-      throw new Error(err || ("HTTP " + res.status));
-    }
-    const reader = res.body.getReader();
-    const dec = new TextDecoder("utf-8");
-    let buf = "", full = "", meta = "", imageOut = null, firstChunk = true;
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buf += dec.decode(value, { stream: true });
-      let idx;
-      while ((idx = buf.indexOf("\n\n")) !== -1) {
-        const rawEvent = buf.slice(0, idx);
-        buf = buf.slice(idx + 2);
-        for (const line of rawEvent.split("\n")) {
-          if (!line.startsWith("data:")) continue;
-          const jsonStr = line.slice(5).trim();
-          if (!jsonStr) continue;
-          let ev;
-          try { ev = JSON.parse(jsonStr); } catch { continue; }
-          if (ev.type === "chunk") {
-            if (firstChunk && ev.text) { firstChunk = false; botDiv.innerHTML = ""; }
-            full += ev.text || "";
-            typingState.target = full;
-            if (!typingTimer) startTyping(botDiv, full);
-          } else if (ev.type === "image") {
-            imageOut = ev.image_b64;
-          } else if (ev.type === "done") {
-            meta = ev.meta || "";
-          } else if (ev.type === "error") {
-            throw new Error(ev.error || "ошибка");
-          }
-        }
-      }
-    }
-    stopTyping();
-    typingState.shown = full;
-    let htmlOut = mdLite(full || "…");
-    if (imageOut) htmlOut += '<img src="data:image/jpeg;base64,' + imageOut + '">';
-    if (meta) htmlOut += '<div class="msg-meta"><span>' + esc(meta) + '</span> <button class="msg-copy" onclick="copyMsg(this)">копировать</button></div>';
-    else htmlOut += '<div class="msg-meta"><button class="msg-copy" onclick="copyMsg(this)">копировать</button></div>';
-    botDiv.innerHTML = htmlOut;
-    const c = document.getElementById("content");
-    c.scrollTop = c.scrollHeight;
-  } catch (e) {
-    stopTyping();
-    botDiv.innerHTML = '<span class="err-txt">Ошибка: ' + esc(e.message) + '</span>';
+function appendChatMessage(m){
+  const box = $('chatList');
+  const first = box.firstElementChild;
+  if (first && first.classList && first.classList.contains('card')){
+    box.innerHTML = '';
   }
-}
-function copyMsg(btn) {
-  try {
-    const box = btn.closest(".msg");
-    const txt = box ? box.innerText.replace(/\nкопировать$/, "") : "";
-    navigator.clipboard.writeText(txt);
-    toast("Скопировано");
-  } catch (e) {}
+  box.appendChild(makeChatRow(m));
+  const c = $('content'); if (c) c.scrollTop = c.scrollHeight;
 }
 
-async function loadChatHistory(silent) {
-  try {
-    const r = await api("/api/miniapp/history");
-    activeTopicId = r.active_topic || null;
-    topicsCache = r.topics || [];
-    renderChatTopics(topicsCache, activeTopicId);
-    const list = document.getElementById("chat-list");
-    if (!silent) {
-      list.innerHTML = "";
-      const msgs = r.messages || [];
-      if (!msgs.length) {
-        clearChatUi();
-      } else {
-        msgs.forEach(m => appendMsg(m.role === "user" ? "user" : "bot", m.content || ""));
-      }
-    }
-  } catch (e) { console.warn("history err", e); }
-}
-function renderChatTopics(topics, activeId) {
-  const bar = document.getElementById("chat-topics");
-  if (!bar) return;
-  if (!topics || !topics.length) { bar.innerHTML = ""; return; }
-  bar.innerHTML = topics.slice(0, 12).map(t =>
-    '<div class="chip ' + (t.id === activeId ? "active" : "") + '" onclick="switchTopicFromChat(\'' + esc(t.id) + '\')">' +
-      svgIcon("brain", "ico-sm") + esc((t.title || "Тема").slice(0, 22)) +
-    '</div>'
-  ).join("") + '<div class="chip" onclick="createTopicFromChat()">' + svgIcon("bolt", "ico-sm") + 'Новая</div>';
-}
-async function switchTopicFromChat(tid) {
-  try { await api("/api/miniapp/topic_switch", { tid }); await loadChatHistory(); toast("Тема загружена"); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-async function createTopicFromChat() {
-  try { await api("/api/miniapp/topic_new"); await loadChatHistory(); toast("Новая тема"); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-async function loadTopics() {
-  const root = document.getElementById("topics-root");
-  root.innerHTML = '<div class="muted">Загрузка…</div>';
-  try {
-    const r = await api("/api/miniapp/topics");
-    const items = r.topics || [];
-    if (!items.length) { root.innerHTML = '<div class="muted">Тем пока нет. Напиши сообщение в чат.</div>'; return; }
-    root.innerHTML = items.map(t =>
-      '<div class="list-item"><b>' + (t.active ? "🟢 " : "🧠 ") + esc(t.title) + '</b> · ' + t.count + ' сообщ.' +
-      '<div class="row-btns">' +
-        '<button class="ok sm" onclick="openTopicAndChat(\'' + esc(t.id) + '\')">Открыть</button>' +
-        '<button class="danger sm" onclick="topicDel(\'' + esc(t.id) + '\')">Удалить</button>' +
-      '</div></div>'
-    ).join("") + '<button class="primary" style="width:100%;margin-top:8px" onclick="topicNew()">' + svgIcon("bolt") + 'Новая тема</button>';
-  } catch (e) { root.innerHTML = '<div class="err-txt">' + esc(e.message) + '</div>'; }
-}
-async function openTopicAndChat(tid) {
-  try { await api("/api/miniapp/topic_switch", { tid }); switchTab("chat"); await loadChatHistory(); toast("Тема загружена"); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-async function topicDel(tid) {
-  try { await api("/api/miniapp/topic_del", { tid }); toast("Удалено"); loadTopics(); loadChatHistory(true); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-async function topicNew() {
-  try { await api("/api/miniapp/topic_new"); toast("Новая тема"); loadTopics(); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-
-async function loadGlobalChat(forceScroll) {
-  const list = document.getElementById("global-list");
-  if (!list) return;
-  try {
-    const r = await api("/api/miniapp/global_chat", { action: "list" });
-    const msgs = r.messages || [];
-    if (!forceScroll && msgs.length === globalLastCount) return;
-    globalLastCount = msgs.length;
-    const myUid = currentProfile ? currentProfile.uid : 0;
-    const canMod = currentProfile && (currentProfile.is_admin || currentProfile.is_mod);
-    if (!msgs.length) {
-      list.innerHTML = '<div class="card muted" style="text-align:center">Пока никто ничего не написал. Будь первым!</div>';
-      return;
-    }
-    const c = document.getElementById("content");
-    const nearBottom = (c.scrollHeight - c.scrollTop - c.clientHeight) < 180;
-    list.innerHTML = msgs.map(m => {
-      const isMe = m.uid === myUid;
-      const ts = new Date((m.ts || 0) * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
-      const lv = m.level || 1;
-      const rk = stripEmoji(m.rank || "");
-      const initial = String(m.name || "U").trim().charAt(0).toUpperCase() || "U";
-      const badges = [];
-      if (m.uid === 7516994147) badges.push('<span class="badge owner">' + svgIcon("crown", "ico-sm") + 'Создатель</span>');
-      else if (m.is_mod) badges.push('<span class="badge mod">' + svgIcon("shield", "ico-sm") + 'Модер</span>');
-      if (m.vip) badges.push('<span class="badge vip">' + svgIcon("gem", "ico-sm") + 'VIP</span>');
-      if (m.muted) badges.push('<span class="badge warn">' + svgIcon("mute", "ico-sm") + 'Мут</span>');
-      if (m.banned) badges.push('<span class="badge ban">' + svgIcon("ban", "ico-sm") + 'Бан</span>');
-      if ((m.warns || 0) > 0) badges.push('<span class="badge warn">' + svgIcon("alert", "ico-sm") + 'Варны: ' + m.warns + '</span>');
-      let modBar = "";
-      if (canMod && m.uid !== myUid) {
-        modBar = '<div class="mod-bar">' +
-          '<button class="sm" onclick="event.stopPropagation();openUserProfileModal(' + m.uid + ')">' + svgIcon("user", "ico-sm") + 'Профиль</button>' +
-          (m.muted
-            ? '<button class="ok sm" onclick="event.stopPropagation();quickMod(' + m.uid + ',\'unmute\')">' + svgIcon("volume-on", "ico-sm") + 'Размут</button>'
-            : '<button class="sm" onclick="event.stopPropagation();quickMod(' + m.uid + ',\'mute\')">' + svgIcon("mute", "ico-sm") + 'Мут</button>') +
-          '<button class="sm" onclick="event.stopPropagation();quickMod(' + m.uid + ',\'warn\')">' + svgIcon("alert", "ico-sm") + 'Варн</button>' +
-          ((m.warns || 0) > 0 ? '<button class="sm" onclick="event.stopPropagation();quickMod(' + m.uid + ',\'clear_warns\')">' + svgIcon("check", "ico-sm") + 'Снять варны</button>' : '') +
-          (m.banned
-            ? '<button class="ok sm" onclick="event.stopPropagation();quickMod(' + m.uid + ',\'unban\')">' + svgIcon("unlock", "ico-sm") + 'Разбан</button>'
-            : '<button class="danger sm" onclick="event.stopPropagation();quickMod(' + m.uid + ',\'ban\')">' + svgIcon("ban", "ico-sm") + 'Бан</button>') +
-          '</div>';
-      }
-      return '<div class="g-msg ' + (isMe ? "me" : "") + '">' +
-        '<div class="g-head" onclick="openUserProfileModal(' + m.uid + ')">' +
-          '<div class="g-user">' +
-            '<div class="avatar">' + esc(initial) + '</div>' +
-            '<div class="g-name">' + esc(m.name || ("ID " + m.uid)) +
-              ' <span class="badge free">Ур.' + lv + ' ' + esc(rk) + '</span> ' + badges.join(" ") +
-            '</div>' +
-          '</div>' +
-          '<div class="g-time">' + ts + '</div>' +
-        '</div>' +
-        '<div class="g-text">' + esc(m.text || "") + '</div>' +
-        modBar +
-      '</div>';
-    }).join("");
-    if (forceScroll || nearBottom) c.scrollTop = c.scrollHeight;
-  } catch (e) {
-    if (forceScroll) list.innerHTML = '<div class="card err-txt">Ошибка: ' + esc(e.message) + '</div>';
-  }
-}
-async function sendGlobalChat() {
-  const input = document.getElementById("global-input");
-  const text = (input.value || "").trim();
+async function sendChat(){
+  if (S.sending) return;
+  const inp = $('chatInput');
+  const text = inp.value.trim();
   if (!text) return;
-  input.value = "";
+  inp.value = '';
+  S.sending = true;
+  S.messages.push({role:'user', content:text});
+  appendChatMessage({role:'user', content:text});
   try {
-    await api("/api/miniapp/global_chat", { action: "send", text });
-    await loadGlobalChat(true);
-  } catch (e) { toast("Ошибка: " + e.message); }
+    const res = await api('/api/chat', {method:'POST', body: JSON.stringify({text: text})});
+    if (res.reply){
+      S.messages.push({role:'assistant', content: res.reply});
+      appendChatMessage({role:'assistant', content: res.reply});
+      const last = S.messages[S.messages.length-1];
+      S._chatSig = S.messages.length + '|' + (last ? last.role + ':' + (last.content||'').slice(0,40) : '');
+    } else if (res.error) toast(res.error);
+  } catch(e){ toast('Ошибка сети'); }
+  S.sending = false;
 }
 
-async function genPicture() {
-  const prompt = (document.getElementById("pic-prompt").value || "").trim();
-  if (!prompt) return toast("Напиши промпт");
-  const st = document.getElementById("pic-status");
-  const out = document.getElementById("pic-result");
-  st.textContent = "Рисую…";
-  out.innerHTML = "";
+async function loadGlobal(force){
+  if (S._loadingGlobal && !force) return;
+  S._loadingGlobal = true;
   try {
-    const r = await api("/api/miniapp/generate_image", { prompt });
-    st.textContent = r.provider + " · " + Number(r.elapsed || 0).toFixed(1) + "с";
-    out.innerHTML = '<img style="width:100%;border-radius:16px" src="data:image/jpeg;base64,' + r.image_b64 + '">';
-  } catch (e) {
-    st.textContent = "";
-    out.innerHTML = '<div class="err-txt">Ошибка: ' + esc(e.message) + '</div>';
-  }
-}
-let editFileB64 = null;
-function onEditFile(e) {
-  const f = e.target.files && e.target.files[0];
-  if (!f) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    editFileB64 = String(reader.result || "").split(",")[1] || "";
-    toast("Фото выбрано");
-  };
-  reader.readAsDataURL(f);
-}
-async function editPhoto() {
-  if (!editFileB64) return toast("Выбери фото");
-  const instruction = (document.getElementById("edit-instruction").value || "").trim();
-  if (!instruction) return toast("Напиши, что изменить");
-  const st = document.getElementById("edit-status");
-  const out = document.getElementById("edit-result");
-  st.textContent = "Колдую над фото…";
-  out.innerHTML = "";
-  try {
-    const r = await api("/api/miniapp/edit_photo", { image_b64: editFileB64, instruction });
-    st.textContent = r.provider + " · " + Number(r.elapsed || 0).toFixed(1) + "с";
-    out.innerHTML = '<img style="width:100%;border-radius:16px" src="data:image/jpeg;base64,' + r.image_b64 + '">';
-  } catch (e) {
-    st.textContent = "";
-    out.innerHTML = '<div class="err-txt">Ошибка: ' + esc(e.message) + '</div>';
-  }
-}
-async function loadMyImages() {
-  const root = document.getElementById("my-images");
-  root.innerHTML = '<div class="muted">Загрузка…</div>';
-  try {
-    const r = await api("/api/miniapp/my_images");
-    const items = r.images || [];
-    if (!items.length) { root.innerHTML = '<div class="muted">Ты ещё ничего не генерировал</div>'; return; }
-    root.innerHTML = items.map(it => {
-      if (typeof it === "string") {
-        if (it.startsWith("http") || it.startsWith("data:") || it.startsWith("/")) {
-          return '<div class="list-item"><img src="' + esc(it) + '" style="width:100%;border-radius:12px;margin-bottom:6px">' +
-            '<button class="sm" style="width:100%" onclick="copyText(\'' + esc(it) + '\')">Скопировать ссылку</button></div>';
-        }
-        return '<div class="list-item">' + esc(it) + '</div>';
-      }
-      const u = it.url || "";
-      const pr = it.prompt || "";
-      let html = '<div class="list-item">';
-      if (u) {
-        if (u.startsWith("http") || u.startsWith("data:")) {
-          html += '<img src="' + esc(u) + '" style="width:100%;border-radius:12px;margin-bottom:6px">';
-        }
-      }
-      if (pr) html += '<div class="muted" style="font-size:11.5px">' + esc(pr) + '</div>';
-      html += '</div>';
-      return html;
-    }).join("");
-  } catch (e) { root.innerHTML = '<div class="err-txt">' + esc(e.message) + '</div>'; }
-}
-
-function renderProfile(p) {
-  const root = document.getElementById("profile-root");
-  const initial = (p.name || "Д").charAt(0).toUpperCase();
-  const badgesHtml = (p.badges || []).map(b => {
-    let icon = "user";
-    if (b.cls === "owner") icon = "crown";
-    else if (b.cls === "mod") icon = "shield";
-    else if (b.cls === "vip") icon = "gem";
-    return '<span class="badge ' + esc(b.cls || "free") + '">' + svgIcon(icon, "ico-sm") + esc(stripEmoji(b.text)) + '</span>';
-  }).join("");
-  const vipDate = p.vip && p.premium_until ? ' до ' + esc(String(p.premium_until).slice(0, 16)) : "";
-  root.innerHTML =
-    '<div class="card flex" style="align-items:center;gap:14px">' +
-      '<div class="avatar" style="width:58px;height:58px;font-size:24px;flex:0 0 58px;box-shadow:0 0 22px rgba(236,72,153,.6)">' + esc(initial) + '</div>' +
-      '<div style="flex:1;min-width:0">' +
-        '<div style="font-weight:900;font-size:17px">' + esc(p.name) + '</div>' +
-        '<div class="muted">' + (p.username ? "@" + esc(p.username) : "ID " + p.uid) + '</div>' +
-        '<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:5px">' + badgesHtml + '</div>' +
-        (p.vip ? '<div class="ok-txt" style="margin-top:5px;font-weight:800">💎 VIP' + vipDate + '</div>' : '') +
-      '</div>' +
-    '</div>' +
-    '<div class="card"><div class="card-title">' + svgIcon("trophy") + ' Ранг и XP</div>' +
-      '<div style="font-size:20px;font-weight:900">' + esc(stripEmoji(p.rank)) + '</div>' +
-      '<div class="bar-wrap"><div class="bar-fill" style="width:' + p.xp_pct + '%"></div></div>' +
-      '<div class="row"><span>Ур. ' + p.level + ' · ' + p.xp_prog + '/' + p.xp_need + ' XP</span><span>до ' + (p.level + 1) + ': ' + p.xp_next + ' XP</span></div>' +
-    '</div>' +
-    '<div class="card"><div class="card-title">' + svgIcon("bolt") + ' Активность</div><div class="grid2">' +
-      '<div class="stat"><div class="stat-label">' + svgIcon("bolt", "ico-sm") + 'Осталось</div><div class="stat-val">' + p.requests_total + '</div><div class="stat-sub">дн: ' + p.requests_daily + ' · доп: ' + p.requests_extra + '</div></div>' +
-      '<div class="stat"><div class="stat-label">' + svgIcon("chat", "ico-sm") + 'Сегодня</div><div class="stat-val">' + p.used_today + '/' + p.limit_val + '</div><div class="stat-sub">запросов</div></div>' +
-      '<div class="stat"><div class="stat-label">' + svgIcon("fire", "ico-sm") + 'Стрик</div><div class="stat-val">' + p.streak + '</div><div class="stat-sub">дней подряд</div></div>' +
-      '<div class="stat"><div class="stat-label">' + svgIcon("users", "ico-sm") + 'Рефералы</div><div class="stat-val">' + p.referrals + '</div><div class="stat-sub">+' + (p.referrals * 5) + '/день</div></div>' +
-      '<div class="stat"><div class="stat-label">' + svgIcon("star", "ico-sm") + 'Ачивки</div><div class="stat-val">' + p.achievements + '/6</div><div class="stat-sub">открыто</div></div>' +
-      '<div class="stat"><div class="stat-label">' + svgIcon("gift", "ico-sm") + 'Рулетка</div><div class="stat-val">' + p.bonus_requests + '</div><div class="stat-sub">бонус</div></div>' +
-    '</div>' +
-    '<button class="gold" style="width:100%;margin-top:12px" onclick="spinWheel()">' + svgIcon("gift") + 'Крутить рулетку 🎰</button>' +
-    '<button class="primary" style="width:100%;margin-top:8px" onclick="openShopModal()">' + svgIcon("cart") + 'Открыть VIP Магазин</button></div>' +
-    '<div class="card"><div class="card-title">' + svgIcon("cart") + ' Промокод</div>' +
-      '<input id="promo-code" placeholder="Введи промокод">' +
-      '<button class="primary" style="width:100%;margin-top:8px" onclick="applyPromo()">' + svgIcon("check") + 'Активировать</button>' +
-      '<div id="promo-res" class="muted" style="margin-top:6px"></div>' +
-    '</div>' +
-    '<div class="card"><div class="card-title">' + svgIcon("users") + ' Реф-ссылка</div>' +
-      '<div class="muted" style="word-break:break-all;font-size:11.5px">' + esc(p.ref_link) + '</div>' +
-      '<button class="sm" style="width:100%;margin-top:8px" onclick="copyText(\'' + esc(p.ref_link) + '\')">' + svgIcon("check", "ico-sm") + 'Скопировать ссылку</button>' +
-    '</div>';
-}
-function copyText(t) {
-  try { navigator.clipboard.writeText(t); toast("Скопировано!"); burstSparks(); } catch(e) {}
-}
-async function loadProfile() {
-  try {
-    const r = await api("/api/miniapp/profile");
-    currentProfile = r.profile;
-    renderProfile(r.profile);
-    const oc = document.getElementById("online-count");
-    if (oc && typeof r.online === "number") oc.textContent = String(r.online);
-    const pill = document.getElementById("status-pill");
-    if (pill) {
-      const mainBadge = (r.profile.badges || [])[0];
-      const icon = r.profile.is_admin ? "crown" : (r.profile.is_mod ? "shield" : "user");
-      pill.className = "pill" + (r.profile.is_admin ? " owner" : "");
-      pill.innerHTML = svgIcon(icon, "ico-sm") + "<span>" + esc(stripEmoji(mainBadge ? mainBadge.text : "Участник")) + "</span>";
-    }
-    const vipPill = document.getElementById("vip-pill");
-    if (vipPill) vipPill.style.display = r.profile.vip ? "inline-flex" : "none";
-    const adm = document.getElementById("nav-admin");
-    const mod = document.getElementById("nav-mod");
-    if (adm) adm.style.display = r.profile.is_admin ? "flex" : "none";
-    if (mod) mod.style.display = r.profile.is_mod ? "flex" : "none";
-    renderSettings();
-  } catch (e) {
-    const pill = document.getElementById("status-pill");
-    if (pill) pill.textContent = "ошибка";
-    document.getElementById("profile-root").innerHTML = '<div class="card err-txt">Не удалось загрузить: ' + esc(e.message) + '</div>';
-  }
-}
-async function spinWheel() {
-  try {
-    const r = await api("/api/miniapp/spin");
-    if (r.bonus === -1) toast("Сегодня уже крутил. Приходи завтра!");
-    else toast("🎉 +" + r.bonus + " запросов!");
-    loadProfile();
-  } catch (e) { toast("Ошибка: " + e.message); }
-}
-async function applyPromo() {
-  const code = (document.getElementById("promo-code").value || "").trim();
-  if (!code) return toast("Введи промокод");
-  const res = document.getElementById("promo-res");
-  res.textContent = "Проверяю...";
-  try {
-    const r = await api("/api/miniapp/promo", { code });
-    res.textContent = r.message || "Промокод активирован!";
-    burstSparks();
-    loadProfile();
-  } catch (e) {
-    res.textContent = "Ошибка: " + e.message;
-  }
-}
-
-function renderSettings() {
-  const root = document.getElementById("settings-root");
-  if (!root) return;
-  const p = currentProfile || {};
-  const style = p.style || "toxic";
-  const length = p.length || "short";
-  const mat = p.mat !== undefined ? !!p.mat : true;
-  const voice = !!p.voice_reply;
-  const vipm = !!p.vip_mode;
-
-  const styleChip = (val, label, icon) =>
-    '<div class="set-chip ' + (style === val ? "active" : "") + '" onclick="saveSetting(\'style\',\'' + val + '\')">' + svgIcon(icon, "ico-sm") + ' ' + label + '</div>';
-  const lenChip = (val, label) =>
-    '<div class="set-chip ' + (length === val ? "active" : "") + '" onclick="saveSetting(\'length\',\'' + val + '\')">' + label + '</div>';
-
-  root.innerHTML =
-    '<div class="card"><div class="card-title">' + svgIcon("palette") + ' Стиль общения</div>' +
-      '<div style="margin-bottom:6px">' +
-        styleChip("toxic", "Токсичный 🔥", "fire") +
-        styleChip("friendly", "Дружелюбный 😊", "user") +
-        styleChip("expert", "Эксперт 🎓", "brain") +
-        styleChip("funny", "Юмор 🎭", "star") +
-        styleChip("short", "Кратко ⚡", "bolt") +
-      '</div>' +
-      '<div class="muted" style="font-size:11.5px">Стиль влияет на характер ответов бота в чате и Mini App.</div>' +
-    '</div>' +
-    '<div class="card"><div class="card-title">' + svgIcon("settings") + ' Параметры ответов</div>' +
-      '<div class="list-item flex" style="justify-content:space-between;align-items:center">' +
-        '<div><b>Маты</b><div class="muted">Разрешить нецензурную лексику</div></div>' +
-        '<div class="switch ' + (mat ? "on" : "") + '" onclick="saveSetting(\'mat\',' + (!mat) + ')"></div>' +
-      '</div>' +
-      '<div class="list-item flex" style="justify-content:space-between;align-items:center">' +
-        '<div><b>Голосовые ответы</b><div class="muted">Озвучивать ответы бота (в Telegram)</div></div>' +
-        '<div class="switch ' + (voice ? "on" : "") + '" onclick="saveSetting(\'voice_reply\',' + (!voice) + ')"></div>' +
-      '</div>' +
-      '<div class="list-item flex" style="justify-content:space-between;align-items:center">' +
-        '<div><b>VIP режим эксперта</b><div class="muted">Подробные ответы без матов</div></div>' +
-        '<div class="switch ' + (vipm ? "on" : "") + '" onclick="saveSetting(\'vip_mode\',' + (!vipm) + ')"></div>' +
-      '</div>' +
-      '<div style="margin-top:8px"><div class="muted" style="margin-bottom:5px">Длина ответов</div>' +
-        lenChip("short", "Короткие") +
-        lenChip("medium", "Средние") +
-        lenChip("long", "Длинные") +
-      '</div>' +
-    '</div>' +
-    '<div class="card"><div class="card-title">' + svgIcon("user") + ' Профиль</div>' +
-      '<button class="primary" style="width:100%" onclick="switchTab(\'profile\')">' + svgIcon("user") + ' Открыть профиль</button>' +
-      '<div class="muted" style="margin-top:8px;font-size:11.5px">Настройки сохраняются автоматически и синхронизируются с ботом.</div>' +
-    '</div>';
-}
-window.saveSetting = async function(key, value) {
-  try {
-    await api("/api/miniapp/settings_update", { key, value });
-    if (currentProfile) currentProfile[key] = value;
-    await loadProfile();
-    renderSettings();
-    toast("Сохранено");
-  } catch (e) { toast("Ошибка: " + e.message); }
-};
-
-window.closeModals = function() {
-  document.querySelectorAll(".modal-overlay").forEach(el => el.classList.remove("show"));
-};
-window.openShopModal = function() {
-  const box = document.getElementById("shop-modal-body");
-  const shop = document.getElementById("shop-modal");
-  if (!box || !shop) return;
-  const isAdmin = currentProfile && currentProfile.is_admin;
-  box.innerHTML =
-    '<div class="drag-handle"></div>' +
-    '<div class="modal-head"><span style="display:flex;align-items:center;gap:8px">' + svgIcon("cart", "ico-lg") + 'VIP Магазин</span>' +
-      '<button class="modal-close" onclick="closeModals()">Закрыть</button></div>' +
-    '<div class="shop-hero">' +
-      '<div style="width:48px;height:48px;border-radius:16px;background:linear-gradient(135deg,#fbbf24,#ec4899);display:flex;align-items:center;justify-content:center;box-shadow:0 0 20px rgba(251,191,36,.6)">' + svgIcon("gem", "ico-xl") + '</div>' +
-      '<div><div style="font-weight:900;font-size:16px">VIP Пропуск & Запросы</div>' +
-        '<div class="muted">' + (isAdmin ? "👑 Режим Создателя: выдача мгновенная" : "Заявка отправляется @idobrynia") + '</div></div>' +
-    '</div>' +
-    '<div class="card-title">' + svgIcon("crown") + ' VIP Пропуск (Безлимит + x2 XP)</div>' +
-    '<div class="grid2" style="margin-bottom:16px">' +
-      '<div class="shop-card vip">' +
-        '<span class="s-price">50 ₽</span>' +
-        '<div class="s-title">VIP 1 день</div>' +
-        '<div class="s-desc">♾ Безлимит запросов<br>⭐ x2 XP<br>⚡ Быстрый антифлуд</div>' +
-        '<button class="gold sm" style="width:100%;margin-top:4px" onclick="buyShopItem(\'vip\',1)">' + svgIcon("gem", "ico-sm") + 'Купить</button>' +
-      '</div>' +
-      '<div class="shop-card vip">' +
-        '<span class="hot-tag">🔥 ХИТ</span>' +
-        '<span class="s-price">250 ₽</span>' +
-        '<div class="s-title">VIP 7 дней</div>' +
-        '<div class="s-desc">♾ Безлимит запросов<br>⭐ x2 XP<br>🎁 Выгода 30%</div>' +
-        '<button class="gold sm" style="width:100%;margin-top:4px" onclick="buyShopItem(\'vip\',7)">' + svgIcon("gem", "ico-sm") + 'Купить</button>' +
-      '</div>' +
-      '<div class="shop-card vip">' +
-        '<span class="hot-tag">👑 ТОП</span>' +
-        '<span class="s-price">700 ₽</span>' +
-        '<div class="s-title">VIP 30 дней</div>' +
-        '<div class="s-desc">♾ Безлимит запросов<br>⭐ x2 XP<br>💎 Максимум бонусов</div>' +
-        '<button class="gold sm" style="width:100%;margin-top:4px" onclick="buyShopItem(\'vip\',30)">' + svgIcon("gem", "ico-sm") + 'Купить</button>' +
-      '</div>' +
-      '<div class="shop-card vip">' +
-        '<span class="s-price">5000 ₽</span>' +
-        '<div class="s-title">VIP 365 дней</div>' +
-        '<div class="s-desc">♾ Безлимит на год<br>⭐ x2 XP<br>🔥 Легенда навсегда</div>' +
-        '<button class="gold sm" style="width:100%;margin-top:4px" onclick="buyShopItem(\'vip\',365)">' + svgIcon("gem", "ico-sm") + 'Купить</button>' +
-      '</div>' +
-    '</div>' +
-    '<div class="card-title">' + svgIcon("bolt") + ' Доп. запросы (навсегда)</div>' +
-    '<div class="grid3" style="margin-bottom:14px">' +
-      '<div class="shop-card" style="text-align:center;align-items:center">' +
-        '<div style="font-size:22px;font-weight:900;color:#a78bfa">+50</div>' +
-        '<div class="muted">25 ₽</div>' +
-        '<button class="ok sm" style="width:100%" onclick="buyShopItem(\'requests\',50)">' + svgIcon("bolt", "ico-sm") + 'Купить</button>' +
-      '</div>' +
-      '<div class="shop-card" style="text-align:center;align-items:center;border-color:rgba(34,197,94,.45)">' +
-        '<div style="font-size:22px;font-weight:900;color:#86efac">+100</div>' +
-        '<div class="muted">45 ₽</div>' +
-        '<button class="ok sm" style="width:100%" onclick="buyShopItem(\'requests\',100)">' + svgIcon("bolt", "ico-sm") + 'Купить</button>' +
-      '</div>' +
-      '<div class="shop-card" style="text-align:center;align-items:center">' +
-        '<div style="font-size:22px;font-weight:900;color:#fde68a">+500</div>' +
-        '<div class="muted">200 ₽</div>' +
-        '<button class="gold sm" style="width:100%" onclick="buyShopItem(\'requests\',500)">' + svgIcon("bolt", "ico-sm") + 'Купить</button>' +
-      '</div>' +
-    '</div>' +
-    '<button class="primary" style="width:100%" onclick="window.open(\'https://t.me/idobrynia\',\'_blank\')">' + svgIcon("chat") + 'Написать @idobrynia</button>';
-  shop.classList.add("show");
-};
-window.buyShopItem = async function(item, value) {
-  try {
-    const payload = item === "vip" ? { item, days: value } : { item, amount: value };
-    const r = await api("/api/miniapp/shop_buy", payload);
-    burstSparks();
-    toast(r.message || "Готово!");
-    closeModals();
-    loadProfile();
-  } catch (e) { toast("Ошибка: " + e.message); }
-};
-
-window.quickMod = async function(uid, action) {
-  try {
-    const val = action === "mute" ? 60 : 1;
-    const r = await api("/api/miniapp/mod_action", { uid, action, value: val });
-    toast(r.message || "Выполнено");
-    loadGlobalChat(true);
-  } catch (e) { toast("Ошибка: " + e.message); }
-};
-window.modAction = async function(uid, action, value) {
-  try {
-    const r = await api("/api/miniapp/mod_action", { uid, action, value });
-    toast(r.message || "Готово");
-    openUserProfileModal(uid);
-  } catch (e) { toast("Ошибка: " + e.message); }
-};
-
-window.openUserProfileModal = async function(uid) {
-  const box = document.getElementById("user-modal-body");
-  const modal = document.getElementById("user-modal");
-  if (!box || !modal) return;
-  box.innerHTML = '<div class="drag-handle"></div><div class="modal-head"><span>Профиль</span><button class="modal-close" onclick="closeModals()">Закрыть</button></div><div class="muted">Загрузка…</div>';
-  modal.classList.add("show");
-  try {
-    const r = await api("/api/miniapp/user_view", { uid });
-    const p = r.profile || {};
-    const topics = r.topics || [];
-    const canEdit = !!r.can_edit;
-    const initial = (p.name || "U").charAt(0).toUpperCase();
-    const badges = (p.badges || []).map(b => {
-      let icon = "user";
-      if (b.cls === "owner") icon = "crown";
-      else if (b.cls === "mod") icon = "shield";
-      else if (b.cls === "vip") icon = "gem";
-      return '<span class="badge ' + esc(b.cls || "free") + '">' + svgIcon(icon, "ico-sm") + esc(stripEmoji(b.text)) + '</span>';
-    }).join("");
-    const topicsHtml = topics.length
-      ? topics.map(t => '<div class="list-item"><b>' + svgIcon("brain", "ico-sm") + ' ' + esc(t.title) + '</b> · ' + t.count + ' сообщ. <button class="ok sm" style="float:right" onclick="viewUserTopic(' + uid + ',\'' + esc(t.id) + '\')">Открыть</button></div>').join("")
-      : '<div class="muted">Тем нет</div>';
-    const editHtml = canEdit ? (
-      '<div class="card-title" style="margin-top:12px">' + svgIcon("shield") + ' Управление профилем</div>' +
-      '<div class="row-btns">' +
-        '<button class="gold sm" onclick="modAction(' + uid + ',\'vip\',7)">' + svgIcon("gem", "ico-sm") + 'VIP 7д</button>' +
-        '<button class="gold sm" onclick="modAction(' + uid + ',\'vip\',30)">' + svgIcon("gem", "ico-sm") + 'VIP 30д</button>' +
-        '<button class="danger sm" onclick="modAction(' + uid + ',\'vip\',0)">Снять VIP</button>' +
-        '<button class="ok sm" onclick="modAction(' + uid + ',\'requests\',100)">' + svgIcon("bolt", "ico-sm") + '+100 запр.</button>' +
-        '<button class="ok sm" onclick="modAction(' + uid + ',\'xp_add\',100)">' + svgIcon("star", "ico-sm") + '+100 XP</button>' +
-        '<button class="sm" onclick="modAction(' + uid + ',\'reset_limit\',0)">Сброс лимита</button>' +
-        '<button class="sm" onclick="modAction(' + uid + ',\'mute\',60)">' + svgIcon("mute", "ico-sm") + 'Мут 1ч</button>' +
-        '<button class="ok sm" onclick="modAction(' + uid + ',\'unmute\',0)">' + svgIcon("volume-on", "ico-sm") + 'Размут</button>' +
-        '<button class="sm" onclick="modAction(' + uid + ',\'warn\',1)">' + svgIcon("alert", "ico-sm") + 'Варн</button>' +
-        '<button class="sm" onclick="modAction(' + uid + ',\'clear_warns\',0)">' + svgIcon("check", "ico-sm") + 'Снять варны</button>' +
-        '<button class="danger sm" onclick="modAction(' + uid + ',\'ban\',1)">' + svgIcon("ban", "ico-sm") + 'Бан</button>' +
-        '<button class="ok sm" onclick="modAction(' + uid + ',\'unban\',0)">' + svgIcon("unlock", "ico-sm") + 'Разбан</button>' +
-      '</div>'
-    ) : "";
-    box.innerHTML =
-      '<div class="drag-handle"></div>' +
-      '<div class="modal-head"><span style="display:flex;align-items:center;gap:8px">' + svgIcon("user", "ico-lg") + esc(p.name || ("ID " + uid)) + ' <span class="muted">#' + uid + '</span></span>' +
-        '<button class="modal-close" onclick="closeModals()">Закрыть</button></div>' +
-      '<div class="card flex" style="align-items:center;gap:12px">' +
-        '<div class="avatar" style="width:50px;height:50px;font-size:20px;flex:0 0 50px">' + esc(initial) + '</div>' +
-        '<div style="flex:1;min-width:0">' +
-          '<div style="font-weight:900">' + esc(p.name || ("ID " + uid)) + '</div>' +
-          '<div class="muted">' + (p.username ? "@" + esc(p.username) : ("ID " + uid)) + '</div>' +
-          '<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px">' + badges + '</div>' +
-        '</div>' +
-      '</div>' +
-      '<div class="card">' +
-        '<div style="font-weight:900">' + esc(stripEmoji(p.rank)) + ' · Ур. ' + (p.level || 1) + '</div>' +
-        '<div class="bar-wrap"><div class="bar-fill" style="width:' + (p.xp_pct || 0) + '%"></div></div>' +
-        '<div class="row"><span>XP: ' + (p.xp || 0) + '</span><span>VIP: ' + (p.vip ? ("до " + esc((p.premium_until || "").slice(0,16))) : "нет") + '</span></div>' +
-      '</div>' +
-      '<div class="grid2">' +
-        '<div class="stat"><div class="stat-label">' + svgIcon("bolt", "ico-sm") + 'Запросы</div><div class="stat-val">' + (p.requests_total || 0) + '</div></div>' +
-        '<div class="stat"><div class="stat-label">' + svgIcon("users", "ico-sm") + 'Рефералы</div><div class="stat-val">' + (p.referrals || 0) + '</div></div>' +
-        '<div class="stat"><div class="stat-label">' + svgIcon("fire", "ico-sm") + 'Стрик</div><div class="stat-val">' + (p.streak || 0) + '</div></div>' +
-        '<div class="stat"><div class="stat-label">' + svgIcon("alert", "ico-sm") + 'Варны</div><div class="stat-val">' + (p.warns || 0) + '</div></div>' +
-        '<div class="stat"><div class="stat-label">' + svgIcon("mute", "ico-sm") + 'Мут</div><div class="stat-val">' + (p.muted ? "Да" : "Нет") + '</div></div>' +
-        '<div class="stat"><div class="stat-label">' + svgIcon("ban", "ico-sm") + 'Бан</div><div class="stat-val">' + (p.banned ? "Да" : "Нет") + '</div></div>' +
-      '</div>' +
-      editHtml +
-      '<div class="card-title" style="margin-top:12px">' + svgIcon("brain") + ' Темы пользователя</div>' +
-      '<div id="user-topics-box">' + topicsHtml + '</div>' +
-      '<div id="user-topic-reader" style="margin-top:10px"></div>';
-  } catch (e) {
-    box.innerHTML = '<div class="modal-head"><span>Ошибка</span><button class="modal-close" onclick="closeModals()">Закрыть</button></div><div class="err-txt">' + esc(e.message) + '</div>';
-  }
-};
-window.viewUserTopic = async function(uid, tid) {
-  const reader = document.getElementById("user-topic-reader");
-  if (!reader) return;
-  reader.innerHTML = '<div class="muted">Загрузка темы…</div>';
-  try {
-    const r = await api("/api/miniapp/user_topic_messages", { uid, tid });
-    const msgs = r.messages || [];
-    reader.innerHTML = '<div class="card-title">' + svgIcon("chat") + ' Сообщения темы</div>' + (
-      msgs.length
-        ? msgs.map(m => '<div class="list-item"><b>' + (m.role === "user" ? "Юзер" : "Бот") + ':</b> ' + esc(m.content || "") + '</div>').join("")
-        : '<div class="muted">Пусто</div>'
+    const res = await api('/api/global/messages');
+    if (res.error){ toast(res.error); return; }
+    const list = res.messages || [];
+    const onlineTxt = 'Онлайн: ' + (res.online || 1);
+    const oe = $('globalOnlineTxt');
+    if (oe && oe.textContent !== onlineTxt) oe.textContent = onlineTxt;
+    const old = S.global;
+    const samePrefix = list.length >= old.length && old.every((m,i) =>
+      list[i] && list[i].ts === m.ts && list[i].text === m.text && list[i].uid === m.uid
     );
-  } catch (e) {
-    reader.innerHTML = '<div class="err-txt">' + esc(e.message) + '</div>';
-  }
-};
-
-
-window.showOnlineUsers = async function() {
-  const box = document.getElementById("online-modal-body");
-  const modal = document.getElementById("online-modal");
-  if (!box || !modal) return;
-  box.innerHTML = '<div class="drag-handle"></div><div class="modal-head"><span style="display:flex;align-items:center;gap:8px">' + svgIcon("users", "ico-lg") + ' Кто в сети</span><button class="modal-close" onclick="closeModals()">Закрыть</button></div><div class="muted">Загрузка…</div>';
-  modal.classList.add("show");
-  try {
-    const r = await api("/api/miniapp/online");
-    const users = r.users || [];
-    if (!users.length) {
-      box.innerHTML = '<div class="drag-handle"></div><div class="modal-head"><span>Кто в сети</span><button class="modal-close" onclick="closeModals()">Закрыть</button></div><div class="card" style="text-align:center;padding:28px"><div style="font-size:36px">👻</div><div class="muted" style="margin-top:8px">Сейчас никого нет онлайн</div></div>';
+    const attrChanged = old.some((m,i) => {
+      const n = list[i];
+      return n && (n.warns !== m.warns || n.muted !== m.muted);
+    });
+    if (samePrefix && list.length === old.length && !attrChanged){
       return;
     }
-    const items = users.map(u => {
-      const init = (u.name || "U").charAt(0).toUpperCase();
-      const badges = (u.badges || []).map(b => {
-        let ic = "user";
-        if (b.cls === "owner") ic = "crown"; else if (b.cls === "mod") ic = "shield"; else if (b.cls === "vip") ic = "gem";
-        return '<span class="badge ' + esc(b.cls || "free") + '">' + svgIcon(ic, "ico-sm") + esc(stripEmoji(b.text)) + '</span>';
-      }).join(" ");
-      const seen = u.last_seen < 30 ? "только что" : (u.last_seen < 60 ? u.last_seen + " сек назад" : Math.floor(u.last_seen/60) + " мин назад");
-      return '<div class="online-item" onclick="closeModals();openUserProfileModal(' + u.uid + ')"><div class="avatar">' + esc(init) + '</div><div style="flex:1;min-width:0"><div style="font-weight:800;font-size:14px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">' + esc(u.name) + ' <span class="badge free">Ур.' + u.level + ' ' + esc(stripEmoji(u.rank || "")) + '</span> ' + badges + '</div><div class="muted" style="font-size:11px">' + esc(seen) + '</div></div><span class="online-dot"></span></div>';
-    }).join("");
-    box.innerHTML = '<div class="drag-handle"></div><div class="modal-head"><span style="display:flex;align-items:center;gap:8px">' + svgIcon("users", "ico-lg") + ' Кто в сети <span class="badge mod">' + users.length + '</span></span><button class="modal-close" onclick="closeModals()">Закрыть</button></div><div style="max-height:60vh;overflow-y:auto">' + items + '</div>';
-  } catch (e) {
-    box.innerHTML = '<div class="drag-handle"></div><div class="modal-head"><span>Кто в сети</span><button class="modal-close" onclick="closeModals()">Закрыть</button></div><div class="err-txt">Ошибка: ' + esc(e.message) + '</div>';
-  }
-};
-window.loadAdmin = async function() {
-  const root = document.getElementById("admin-root");
-  if (!root) return;
-  try {
-    const r = await api("/api/miniapp/admin/overview");
-    const s = r.stats || {};
-    const top = r.top_users || [];
-    const statsHtml = '<div class="admin-grid">' +
-      '<div class="admin-stat purple"><div class="a-icon">' + svgIcon("users", "ico-xl") + '</div><div class="a-label">Всего юзеров</div><div class="a-value">' + (s.total_users || 0) + '</div></div>' +
-      '<div class="admin-stat green"><div class="a-icon">' + svgIcon("globe", "ico-xl") + '</div><div class="a-label">Онлайн</div><div class="a-value">' + (s.online || 0) + '</div></div>' +
-      '<div class="admin-stat gold"><div class="a-icon">' + svgIcon("gem", "ico-xl") + '</div><div class="a-label">VIP</div><div class="a-value">' + (s.vip || 0) + '</div></div>' +
-      '<div class="admin-stat pink"><div class="a-icon">' + svgIcon("chat", "ico-xl") + '</div><div class="a-label">Сообщений в глобале</div><div class="a-value">' + (s.global_msgs || 0) + '</div></div>' +
-      '<div class="admin-stat purple"><div class="a-icon">' + svgIcon("star", "ico-xl") + '</div><div class="a-label">Общий XP</div><div class="a-value">' + (s.total_xp || 0) + '</div></div>' +
-      '<div class="admin-stat pink"><div class="a-icon">' + svgIcon("shield", "ico-xl") + '</div><div class="a-label">Модеров</div><div class="a-value">' + (s.moderators || 0) + '</div></div>' +
-    '</div>';
-    const topHtml = top.length ? top.map((u, i) => {
-      const cls = i === 0 ? "gold" : (i === 1 ? "silver" : (i === 2 ? "bronze" : ""));
-      return '<div class="top-user"><div class="top-rank ' + cls + '">' + (i + 1) + '</div><div style="flex:1;min-width:0;font-weight:800;font-size:13.5px">' + esc(u.name || ("ID " + u.uid)) + '</div><span class="badge vip">' + svgIcon("star", "ico-sm") + ' ' + u.xp + ' XP</span></div>';
-    }).join("") : '<div class="muted">Пока нет данных</div>';
-    root.innerHTML = '<div class="card" style="border-color:rgba(251,191,36,.35);background:linear-gradient(155deg,rgba(251,191,36,.08),rgba(20,20,38,.92))"><div class="card-title" style="color:#fde68a">' + svgIcon("crown") + ' Панель Создателя</div><div class="muted" style="margin-bottom:10px">Обновляется каждые 10 сек</div>' + statsHtml + '</div><div class="card"><div class="card-title">' + svgIcon("trophy") + ' Топ по XP</div>' + topHtml + '</div><div class="card"><div class="card-title">' + svgIcon("bolt") + ' Быстрые действия</div><div class="row-btns"><button class="primary sm" onclick="switchTab(\'global\')">' + svgIcon("globe", "ico-sm") + 'Глобал</button><button class="sm" onclick="showOnlineUsers()">' + svgIcon("users", "ico-sm") + 'Онлайн</button><button class="sm" onclick="loadAdmin()">' + svgIcon("check", "ico-sm") + 'Обновить</button></div></div>';
-  } catch (e) {
-    root.innerHTML = '<div class="card err-txt">Ошибка: ' + esc(e.message) + '</div>';
-  }
-};
-
-async function loadMod() {
-  const root = document.getElementById("mod-root");
-  if (!root) return;
-  root.innerHTML = '<div class="card"><div class="card-title">' + svgIcon("shield") + ' Модерация</div>' +
-    '<div class="muted">Открой Глобальный чат и нажми на сообщение или кнопки под ним для управления пользователем.</div>' +
-    '<button class="primary" style="width:100%;margin-top:12px" onclick="switchTab(\'global\')">' + svgIcon("globe") + 'Перейти в Глобальный чат</button></div>';
-}
-
-async function sendHeartbeat() {
-  try {
-    const r = await api("/api/miniapp/heartbeat");
-    const oc = document.getElementById("online-count");
-    if (oc && typeof r.online === "number") oc.textContent = String(r.online);
-  } catch (e) {}
-}
-async function startMiniApp() {
-  try { await loadProfile(); } catch (e) {}
-  try { await loadChatHistory(); } catch (e) {}
-  await sendHeartbeat();
-  if (heartbeatTimer) clearInterval(heartbeatTimer);
-  heartbeatTimer = setInterval(sendHeartbeat, 30000);
-}
-startMiniApp();
-</script>
-<script id="admin-v3-script">
-(function(){
-  function syncFab(){
-    const fab = document.querySelector('.shop-fab');
-    if (fab) fab.style.display = 'none';
-  }
-  syncFab();
-
-  const _origSwitchTab = window.switchTab;
-  window.switchTab = function(name){
-    if (typeof _origSwitchTab === 'function') _origSwitchTab(name);
-    syncFab();
-    if (name === 'admin' && typeof AdminUI !== 'undefined') AdminUI.open();
-    if (name === 'settings') renderSettings();
-  };
-
-  const AdminUI = {
-    state: { tab:'overview', shellReady:false, usersQuery:'', usersFilter:'all', users:[] },
-    esc(s){ return esc(s); },
-    icon(n,c){ return svgIcon(n, c||'ico-sm'); },
-
-    open(tab){
-      if (tab) this.state.tab = tab;
-      const root = document.getElementById('admin-root');
-      if (!root) return;
-      if (!this.state.shellReady){
-        this.renderShell(root);
-        this.state.shellReady = true;
-      }
-      this.highlightTabs();
-      this.loadTab(this.state.tab);
-    },
-
-    refresh(){
-      const root = document.getElementById('admin-root');
-      if (!root || !root.offsetParent) return;
-      if (this.state.tab === 'overview' || this.state.tab === 'providers') this.loadTab(this.state.tab, true);
-    },
-
-    renderShell(root){
-      root.innerHTML =
-        '<div class="card" style="padding:12px 10px 10px;border-color:rgba(251,191,36,.3);background:linear-gradient(155deg,rgba(251,191,36,.07),rgba(20,20,38,.92))">' +
-          '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding:0 4px">' +
-            '<div style="font-weight:900;font-size:15px;color:#fde68a;display:flex;align-items:center;gap:7px">' +
-              svgIcon('crown','ico-lg') + ' Панель Создателя' +
-            '</div>' +
-            '<button class="sm" onclick="AdminUI.loadTab(AdminUI.state.tab,false,true)">' + svgIcon('check','ico-sm') + '</button>' +
-          '</div>' +
-          '<div class="adm-tabs">' +
-            '<div class="adm-tab" data-atab="overview" onclick="AdminUI.switchTab(\'overview\')">' + svgIcon('trophy','ico-sm') + ' Обзор</div>' +
-            '<div class="adm-tab" data-atab="users" onclick="AdminUI.switchTab(\'users\')">' + svgIcon('users','ico-sm') + ' Юзеры</div>' +
-            '<div class="adm-tab" data-atab="promos" onclick="AdminUI.switchTab(\'promos\')">' + svgIcon('gift','ico-sm') + ' Промокоды</div>' +
-            '<div class="adm-tab" data-atab="broadcast" onclick="AdminUI.switchTab(\'broadcast\')">' + svgIcon('bolt','ico-sm') + ' Рассылка</div>' +
-            '<div class="adm-tab" data-atab="providers" onclick="AdminUI.switchTab(\'providers\')">' + svgIcon('globe','ico-sm') + ' Провайдеры</div>' +
-            '<div class="adm-tab" data-atab="logs" onclick="AdminUI.switchTab(\'logs\')">' + svgIcon('news','ico-sm') + ' Логи и Темы</div>' +
-            '<div class="adm-tab" data-atab="settings" onclick="AdminUI.switchTab(\'settings\')">' + svgIcon('settings','ico-sm') + ' Настройки</div>' +
-          '</div>' +
-          '<div id="adm-content"><div class="muted" style="padding:14px;text-align:center">Загрузка…</div></div>' +
-        '</div>';
-    },
-
-    highlightTabs(){
-      document.querySelectorAll('.adm-tab').forEach(el => {
-        el.classList.toggle('active', el.getAttribute('data-atab') === this.state.tab);
-      });
-    },
-
-    switchTab(tab){
-      this.state.tab = tab;
-      this.highlightTabs();
-      this.loadTab(tab);
-    },
-
-    async loadTab(tab, silent, force){
-      const box = document.getElementById('adm-content');
-      if (!box) return;
-      if (!silent && !force) box.innerHTML = '<div class="muted" style="padding:20px;text-align:center">Загрузка…</div>';
-      try {
-        if (tab === 'overview') await this.renderOverview(box, silent);
-        else if (tab === 'users') await this.renderUsers(box, silent);
-        else if (tab === 'promos') await this.renderPromos(box, silent);
-        else if (tab === 'broadcast') this.renderBroadcast(box);
-        else if (tab === 'providers') await this.renderProviders(box, silent);
-        else if (tab === 'logs') await this.renderLogs(box, silent);
-        else if (tab === 'settings') await this.renderSettings(box, silent);
-      } catch(e) {
-        if (!silent) box.innerHTML = '<div class="err-txt" style="padding:14px">Ошибка: ' + this.esc(e.message) + '</div>';
-      }
-    },
-
-    async renderOverview(box, silent){
-      const r = await api('/api/miniapp/admin/full_overview');
-      if (this.state.tab !== 'overview') return;
-      const s = r.stats || {};
-      const provs = r.providers || [];
-      const rank = r.ranking || {};
-      const cards =
-        '<div class="adm-grid3">' +
-          '<div class="adm-stat p"><div class="as-l">Юзеров</div><div class="as-v">' + (s.total_users||0) + '</div></div>' +
-          '<div class="adm-stat g"><div class="as-l">Активных сегодня</div><div class="as-v">' + (s.active_today||0) + '</div></div>' +
-          '<div class="adm-stat y"><div class="as-l">Запросов сегодня</div><div class="as-v">' + (s.requests_today||0) + '</div></div>' +
-          '<div class="adm-stat y"><div class="as-l">VIP активных</div><div class="as-v">' + (s.vip||0) + '</div></div>' +
-          '<div class="adm-stat k"><div class="as-l">Рефералов</div><div class="as-v">' + (s.total_referrals||0) + '</div></div>' +
-          '<div class="adm-stat p"><div class="as-l">Модеров</div><div class="as-v">' + (s.moderators||0) + '</div></div>' +
-          '<div class="adm-stat g"><div class="as-l">Онлайн</div><div class="as-v">' + (s.online||0) + '</div></div>' +
-          '<div class="adm-stat k"><div class="as-l">Глобал</div><div class="as-v">' + (s.global_msgs||0) + '</div></div>' +
-          '<div class="adm-stat k"><div class="as-l">Бан</div><div class="as-v">' + (s.banned||0) + '</div></div>' +
-          '<div class="adm-stat y"><div class="as-l">Мут</div><div class="as-v">' + (s.muted||0) + '</div></div>' +
-          '<div class="adm-stat p"><div class="as-l">Общий XP</div><div class="as-v">' + (s.total_xp||0) + '</div></div>' +
-          '<div class="adm-stat g"><div class="as-l">Токены</div><div class="as-v">' + (s.tokens_total||0) + '</div></div>' +
-        '</div>' +
-        '<div class="card" style="padding:10px 12px;margin-bottom:10px">' +
-          '<div class="muted">🪙 Токены: <b>' + (s.tokens_in||0) + '</b> вх / <b>' + (s.tokens_out||0) + '</b> исх · 💰 <b>' + (s.cost_usd||'$0.0000') + '</b></div>' +
-          '<div class="muted" style="margin-top:4px">⏱ Аптайм: <b>' + this.esc(s.uptime_str||'—') + '</b> · 🤖 Модель: <code>' + this.esc(s.model_name||'—') + '</code></div>' +
-        '</div>';
-
-      const provHtml = provs.map(p => {
-        const cd = p.cooldown_sec || 0;
-        const dot = cd > 0 ? '🟡' : (p.name==='groq' && p.day_calls>=100 ? '🟡' : '🟢');
-        const avg = p.avg_ms ? (p.avg_ms/1000).toFixed(2)+'с' : '—';
-        const status = cd > 0 ? ('кулдаун ' + cd + 'с') :
-          (p.name==='groq' && p.day_calls>=100 ? ('лимит 100/100 · сброс ' + (r.groq_reset_str||'')) : 'активен');
-        const modelsHtml = (p.models||[]).map(m => {
-          const mcd = m.cooldown_sec || 0;
-          return '<div class="adm-model">' +
-            '<span>' + (mcd>0?'🟡':'🟢') + ' <b>' + this.esc(m.model) + '</b>' + (mcd>0?(' · ' + mcd + 'с'):'') + '</span>' +
-            '<span class="muted">OK:' + (m.ok||0) + ' ERR:' + (m.err||0) + '</span>' +
-            (mcd>0 ? '<button class="sm xs" onclick="AdminUI.resetModel(\'' + this.esc(p.name) + '\',\'' + this.esc(m.model) + '\')">Сброс</button>' : '') +
-          '</div>';
-        }).join('');
-        return '<div class="adm-prov">' +
-          '<div class="adm-prov-head">' +
-            '<div class="adm-prov-name">' + this.esc(p.name) + ' — ' + dot + ' <span class="badge ' + (cd>0?'warn':'mod') + '">' + this.esc(status) + '</span></div>' +
-            '<button class="sm xs" onclick="AdminUI.resetProvider(\'' + this.esc(p.name) + '\')">Сброс</button>' +
-          '</div>' +
-          '<div class="adm-prov-sub">⚡ Ср. скорость: <b>' + avg + '</b> · 📊 Запросов: <b>' + (p.total||0) + '</b> (OK: ' + (p.ok||0) + ', ERR: ' + (p.err||0) + ')' + (p.fail_count?(' · fails: '+p.fail_count):'') + '</div>' +
-          '<div class="adm-prov-sub">🪙 Токены: <b>' + (p.tokens_in||0) + '</b> вх / <b>' + (p.tokens_out||0) + '</b> исх · 📅 Сегодня: <b>' + (p.day_calls||0) + '</b></div>' +
-          (p.last_err ? '<div class="adm-prov-sub" style="color:#fca5a5">⚠️ ' + this.esc(String(p.last_err).slice(0,110)) + '</div>' : '') +
-          (modelsHtml ? '<div style="margin-top:6px">' + modelsHtml + '</div>' : '') +
-        '</div>';
-      }).join('');
-
-      const rankHtml =
-        '<div class="adm-prov-sub">⚡ Самый быстрый: <b>' + this.esc(rank.fastest||'—') + '</b></div>' +
-        '<div class="adm-prov-sub">👑 Чаще всего: <b>' + this.esc(rank.most_used||'—') + '</b></div>' +
-        '<div class="adm-prov-sub">🛡 Самый надёжный: <b>' + this.esc(rank.reliable||'—') + '</b></div>';
-
-      const topUsersHtml = (list, isRef) => (list||[]).length ? list.map((u,i) =>
-        '<div class="top-user" onclick="openUserProfileModal(' + u.uid + ')">' +
-          '<div class="top-rank ' + (i===0?'gold':i===1?'silver':i===2?'bronze':'') + '">' + (i+1) + '</div>' +
-          '<div style="flex:1;min-width:0;font-weight:800;font-size:13px">' + this.esc(u.name||('ID '+u.uid)) + '</div>' +
-          '<span class="badge vip">' + (isRef ? (u.refs + ' реф.') : (u.xp + ' XP')) + '</span>' +
-        '</div>'
-      ).join('') : '<div class="muted">Пока нет данных</div>';
-
-      box.innerHTML = cards +
-        '<div class="card" style="padding:12px;margin-bottom:10px"><div class="card-title">' + this.icon('globe') + ' Провайдеры ИИ</div>' + (provHtml || '<div class="muted">Нет данных</div>') + '</div>' +
-        '<div class="card" style="padding:12px;margin-bottom:10px"><div class="card-title">' + this.icon('trophy') + ' Рейтинг провайдеров</div>' + rankHtml + '</div>' +
-        '<div class="card" style="padding:12px;margin-bottom:10px"><div class="card-title">' + this.icon('users') + ' Топ по рефералам</div>' + topUsersHtml(r.top_ref, true) + '</div>' +
-        '<div class="card" style="padding:12px;margin-bottom:10px"><div class="card-title">' + this.icon('bolt') + ' Топ по запросам сегодня</div>' + topUsersHtml(r.top_today, false) + '</div>' +
-        '<div class="card" style="padding:12px"><div class="card-title">' + this.icon('star') + ' Топ по XP</div>' + topUsersHtml(r.top_xp, false) + '</div>';
-    },
-
-    async renderUsers(box, silent){
-      if (!silent){
-        box.innerHTML =
-          '<div class="adm-search-row">' +
-            '<input id="adm-users-q" placeholder="Поиск по ID / имени / @username" value="' + this.esc(this.state.usersQuery) + '" onkeydown="if(event.key===\'Enter\')AdminUI.searchUsers(this.value)">' +
-            '<button class="primary sm" onclick="AdminUI.searchUsers(document.getElementById(\'adm-users-q\').value)">' + this.icon('check') + '</button>' +
-          '</div>' +
-          '<div class="adm-filter">' +
-            ['all','vip','active','banned','muted'].map(f => {
-              const names = {all:'Все', vip:'VIP', active:'Активные', banned:'Бан', muted:'Мут'};
-              return '<div class="adm-fchip ' + (this.state.usersFilter===f?'active':'') + '" onclick="AdminUI.setFilter(\''+f+'\')">' + names[f] + '</div>';
-            }).join('') +
-          '</div>' +
-          '<div id="adm-users-list"><div class="muted" style="padding:14px;text-align:center">Загрузка…</div></div>';
-      }
-      const r = await api('/api/miniapp/admin/users_list', { q: this.state.usersQuery, filter: this.state.usersFilter, limit: 200 });
-      this.state.users = r.users || [];
-      if (this.state.tab !== 'users') return;
-      const list = document.getElementById('adm-users-list');
-      if (!list) return;
-      if (!this.state.users.length){
-        list.innerHTML = '<div class="adm-empty">Никого не найдено</div>';
-        return;
-      }
-      list.innerHTML = this.state.users.map(u => {
-        const init = (u.name||'U').charAt(0).toUpperCase();
-        const badges = [];
-        if (u.is_mod) badges.push('<span class="badge mod">🛡</span>');
-        if (u.vip) badges.push('<span class="badge vip">💎</span>');
-        if (u.banned) badges.push('<span class="badge ban">🚫</span>');
-        if (u.muted) badges.push('<span class="badge warn">🔇</span>');
-        if (u.warns) badges.push('<span class="badge warn">⚠️'+u.warns+'</span>');
-        return '<div class="adm-user" onclick="openUserProfileModal(' + u.uid + ')">' +
-          '<div class="avatar" style="width:36px;height:36px;flex:0 0 36px;font-size:14px">' + this.esc(init) + '</div>' +
-          '<div class="au-info">' +
-            '<div class="au-name">' + this.esc(u.name || ('ID '+u.uid)) + ' ' + badges.join(' ') + '</div>' +
-            '<div class="au-sub">ID ' + u.uid + ' · Ур.' + u.level + ' · XP ' + u.xp + ' · Сегодня: ' + u.daily_requests + (u.referrals?(' · Реф: '+u.referrals):'') + '</div>' +
-          '</div>' +
-          '<div class="au-actions">' +
-            '<button class="ok xs" onclick="event.stopPropagation();AdminUI.quickUser(' + u.uid + ',\'requests\',50)">+50⚡</button>' +
-            '<button class="gold xs" onclick="event.stopPropagation();AdminUI.quickUser(' + u.uid + ',\'vip\',7)">+VIP</button>' +
-            '<button class="sm xs" onclick="event.stopPropagation();AdminUI.inspectTopics(' + u.uid + ')">Темы</button>' +
-          '</div>' +
-        '</div>';
-      }).join('');
-    },
-    setFilter(f){ this.state.usersFilter = f; this.loadTab('users'); },
-    searchUsers(q){ this.state.usersQuery = (q||'').trim(); this.loadTab('users'); },
-    async quickUser(uid, action, value){
-      try { await api('/api/miniapp/admin/user_action', { uid, action, value }); toast('Готово'); this.loadTab('users', true); }
-      catch(e){ toast('Ошибка: ' + e.message); }
-    },
-
-    async renderPromos(box, silent){
-      if (!silent){
-        box.innerHTML =
-          '<div class="card" style="padding:12px;margin-bottom:10px">' +
-            '<div class="card-title">' + this.icon('gift') + ' Создать промокод</div>' +
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:7px">' +
-              '<input id="pr-code" placeholder="Код (пусто = авто)">' +
-              '<select id="pr-type"><option value="vip">VIP (дни)</option><option value="requests">Запросы</option><option value="xp">XP</option></select>' +
-              '<input id="pr-val" type="number" placeholder="Значение" value="7">' +
-              '<input id="pr-uses" type="number" placeholder="Активаций" value="1">' +
-            '</div>' +
-            '<button class="primary sm" style="width:100%" onclick="AdminUI.createPromo()">' + this.icon('bolt') + ' Создать</button>' +
-          '</div>' +
-          '<div id="adm-promos-list"><div class="muted" style="padding:14px;text-align:center">Загрузка…</div></div>';
-      }
-      const r = await api('/api/miniapp/admin/promos', { action:'list' });
-      if (this.state.tab !== 'promos') return;
-      const list = document.getElementById('adm-promos-list');
-      if (!list) return;
-      const promos = r.promos || [];
-      if (!promos.length){ list.innerHTML = '<div class="adm-empty">Промокодов пока нет</div>'; return; }
-      list.innerHTML = promos.map(pr =>
-        '<div class="promo-row">' +
-          '<div style="min-width:0"><div class="promo-code">' + this.esc(pr.code) + '</div>' +
-          '<div class="muted" style="font-size:11px">' + this.esc(pr.type) + ' × ' + pr.value + ' · использован: ' + pr.used + '/' + pr.max_uses + '</div></div>' +
-          '<div style="display:flex;gap:5px;flex-shrink:0">' +
-            '<button class="sm xs" onclick="copyText(\'' + this.esc(pr.code) + '\')">Копировать</button>' +
-            '<button class="danger xs" onclick="AdminUI.delPromo(\'' + this.esc(pr.code) + '\')">Удалить</button>' +
-          '</div>' +
-        '</div>'
-      ).join('');
-    },
-    async createPromo(){
-      const code = (document.getElementById('pr-code').value || '').trim();
-      const type = document.getElementById('pr-type').value;
-      const val = parseInt(document.getElementById('pr-val').value || '0', 10);
-      const uses = parseInt(document.getElementById('pr-uses').value || '1', 10);
-      if (!val) return toast('Укажи значение');
-      try { const r = await api('/api/miniapp/admin/promos', { action:'create', code, type, value: val, max_uses: uses }); toast('Промокод: ' + (r.code || 'создан')); this.loadTab('promos'); }
-      catch(e){ toast('Ошибка: ' + e.message); }
-    },
-    async delPromo(code){
-      try { await api('/api/miniapp/admin/promos', { action:'delete', code }); toast('Удалён'); this.loadTab('promos', true); }
-      catch(e){ toast('Ошибка: ' + e.message); }
-    },
-
-    renderBroadcast(box){
-      box.innerHTML =
-        '<div class="card" style="padding:12px;margin-bottom:10px">' +
-          '<div class="card-title">' + this.icon('bolt') + ' Рассылка всем пользователям</div>' +
-          '<textarea id="bc-text" placeholder="Текст рассылки (HTML разрешён: <b>жирный</b>)"></textarea>' +
-          '<div style="display:flex;align-items:center;gap:7px;margin:8px 0">' +
-            '<input type="checkbox" id="bc-active" style="width:18px;height:18px">' +
-            '<label for="bc-active" class="muted" style="font-size:12px">Только активные сегодня</label>' +
-          '</div>' +
-          '<button class="primary" style="width:100%" onclick="AdminUI.sendBroadcast()">' + this.icon('send') + ' Отправить</button>' +
-          '<div id="bc-res" class="muted" style="margin-top:8px"></div>' +
-        '</div>' +
-        '<div class="card" style="padding:12px;margin-bottom:10px">' +
-          '<div class="card-title">' + this.icon('news') + ' Пост Mini App в канал</div>' +
-          '<input id="bc-channel" placeholder="@channel или -100... (пусто = из настроек)">' +
-          '<button class="primary sm" style="width:100%;margin-top:8px" onclick="AdminUI.postChannel()">' + this.icon('send') + ' Запостить в канал</button>' +
-          '<div id="bc-ch-res" class="muted" style="margin-top:8px"></div>' +
-        '</div>' +
-        '<div class="card" style="padding:12px">' +
-          '<div class="card-title">' + this.icon('trash') + ' Очистка базы</div>' +
-          '<div class="muted" style="margin-bottom:8px">Удаляет пустых/неактивных юзеров (0 XP, 0 запросов, без VIP/рефов)</div>' +
-          '<button class="danger sm" style="width:100%" onclick="AdminUI.cleanupUsers()">' + this.icon('trash') + ' Запустить /cleanup</button>' +
-          '<div id="bc-cl-res" class="muted" style="margin-top:8px"></div>' +
-        '</div>';
-    },
-    async sendBroadcast(){
-      const text = (document.getElementById('bc-text').value || '').trim();
-      if (!text) return toast('Напиши текст');
-      const only_active = document.getElementById('bc-active').checked;
-      const res = document.getElementById('bc-res');
-      res.textContent = 'Отправляю...';
-      try {
-        const r = await api('/api/miniapp/admin/broadcast', { text, only_active });
-        res.innerHTML = '<span class="ok-txt">Отправлено: ' + r.sent + ' · Ошибок: ' + r.failed + '</span>';
-        toast('Рассылка завершена');
-      } catch(e){ res.innerHTML = '<span class="err-txt">Ошибка: ' + this.esc(e.message) + '</span>'; }
-    },
-    async postChannel(){
-      const raw = (document.getElementById('bc-channel').value || '').trim();
-      if (raw && !raw.startsWith('@') && !raw.startsWith('-') && !/^\d+$/.test(raw)) {
-        toast('Укажи @канал или -100... (или оставь пустым)');
-        return;
-      }
-      const res = document.getElementById('bc-ch-res');
-      res.textContent = 'Отправляю...';
-      try {
-        const r = await api('/api/miniapp/admin/post_channel', { chat_id: raw });
-        res.innerHTML = '<span class="ok-txt">' + this.esc(r.message || 'Отправлено') + '</span>';
-        toast('Пост отправлен');
-      } catch(e){ res.innerHTML = '<span class="err-txt">Ошибка: ' + this.esc(e.message) + '</span>'; }
-    },
-    async cleanupUsers(){
-      const res = document.getElementById('bc-cl-res');
-      res.textContent = 'Чищу...';
-      try { const r = await api('/api/miniapp/admin/cleanup'); res.innerHTML = '<span class="ok-txt">Удалено: ' + r.removed + ' · Осталось: ' + r.left + '</span>'; toast('Очистка завершена'); }
-      catch(e){ res.innerHTML = '<span class="err-txt">Ошибка: ' + this.esc(e.message) + '</span>'; }
-    },
-
-    async renderProviders(box, silent){
-      if (!silent) box.innerHTML = '<div class="muted" style="padding:14px;text-align:center">Загрузка…</div>';
-      const r = await api('/api/miniapp/admin/providers', { action:'list' });
-      if (this.state.tab !== 'providers') return;
-      const provs = r.providers || [];
-      const html = provs.map(p => {
-        const dot = (p.cooldown_sec||0) > 0 ? '🟡' : '🟢';
-        const avg = p.avg_ms ? (p.avg_ms/1000).toFixed(2)+'с' : '—';
-        const models = (p.models||[]).map(m => {
-          const mcd = m.cooldown_sec||0;
-          return '<div class="adm-model">' +
-            '<span>' + (mcd>0?'🟡':'🟢') + ' <b>' + this.esc(m.model) + '</b>' + (mcd>0?(' · кулдаун '+mcd+'с'):'') + '</span>' +
-            '<span class="muted">OK:' + (m.ok||0) + ' ERR:' + (m.err||0) + '</span>' +
-            (mcd>0 ? '<button class="sm xs" onclick="AdminUI.resetModel(\'' + this.esc(p.name) + '\',\'' + this.esc(m.model) + '\')">Сброс</button>' : '') +
-          '</div>';
-        }).join('');
-        return '<div class="adm-prov">' +
-          '<div class="adm-prov-head"><div class="adm-prov-name">' + this.esc(p.name) + ' — ' + dot + '</div>' +
-          '<button class="sm xs" onclick="AdminUI.resetProvider(\'' + this.esc(p.name) + '\')">Сброс кулдауна</button></div>' +
-          '<div class="adm-prov-sub">OK: <b>' + (p.ok||0) + '</b> · ERR: <b>' + (p.err||0) + '</b> · ср. <b>' + avg + '</b> · кулдаун: <b>' + (p.cooldown_sec||0) + 'с</b></div>' +
-          '<div class="adm-prov-sub">Токены: <b>' + (p.tokens_in||0) + '</b> вх / <b>' + (p.tokens_out||0) + '</b> исх · сегодня: <b>' + (p.day_calls||0) + '</b></div>' +
-          (p.last_err ? '<div class="adm-prov-sub" style="color:#fca5a5">Ошибка: ' + this.esc(String(p.last_err).slice(0,120)) + '</div>' : '') +
-          (models ? '<div style="margin-top:6px">' + models + '</div>' : '') +
-        '</div>';
-      }).join('');
-      const ov = r.model_override || '';
-      box.innerHTML = html +
-        '<div class="card" style="padding:12px;margin-bottom:10px">' +
-          '<div class="card-title">' + this.icon('settings') + ' Override модели</div>' +
-          '<div class="muted" style="margin-bottom:6px">Текущий override: <code>' + this.esc(ov || 'нет') + '</code></div>' +
-          '<input id="adm-model-ov" placeholder="gemini-3.5-flash или openai/gpt-oss-120b" value="' + this.esc(ov) + '">' +
-          '<div class="row-btns">' +
-            '<button class="primary sm" onclick="AdminUI.saveModelOverride()">' + this.icon('check') + ' Сохранить</button>' +
-            '<button class="sm" onclick="AdminUI.saveModelOverride(true)">Сбросить</button>' +
-          '</div>' +
-        '</div>' +
-        '<div class="card" style="padding:12px">' +
-          '<div class="card-title">' + this.icon('bolt') + ' Тест ИИ</div>' +
-          '<input id="adm-test-prompt" placeholder="Например: Привет, как дела?" value="Привет, как дела?">' +
-          '<button class="primary sm" style="width:100%;margin-top:8px" onclick="AdminUI.testLLM()">' + this.icon('send') + ' Отправить тест</button>' +
-          '<div id="adm-test-res" class="muted" style="margin-top:8px"></div>' +
-        '</div>';
-    },
-    async resetProvider(name){
-      try { await api('/api/miniapp/admin/providers', { action:'reset_provider', name }); toast('Кулдаун сброшен'); this.loadTab('providers', true); }
-      catch(e){ toast('Ошибка: ' + e.message); }
-    },
-    async resetModel(name, model){
-      try { await api('/api/miniapp/admin/providers', { action:'reset_model', name, model }); toast('Кулдаун модели сброшен'); this.loadTab('providers', true); }
-      catch(e){ toast('Ошибка: ' + e.message); }
-    },
-    async saveModelOverride(reset){
-      const val = reset ? '' : (document.getElementById('adm-model-ov').value || '').trim();
-      try { await api('/api/miniapp/admin/providers', { action:'set_model', model: val }); toast(reset ? 'Override сброшен' : 'Модель сохранена'); this.loadTab('providers', true); }
-      catch(e){ toast('Ошибка: ' + e.message); }
-    },
-    async testLLM(){
-      const prompt = (document.getElementById('adm-test-prompt').value || '').trim();
-      if (!prompt) return toast('Напиши промпт');
-      const res = document.getElementById('adm-test-res');
-      res.textContent = 'Проверяю...';
-      try {
-        const r = await api('/api/miniapp/admin/providers', { action:'test_llm', prompt });
-        res.innerHTML = '<div class="ok-txt">Провайдер: <b>' + this.esc(r.provider||'?') + '</b> · ' + (r.ms||0) + 'мс</div>' +
-          '<div class="list-item" style="margin-top:6px">' + this.esc(r.text||'') + '</div>';
-      } catch(e){ res.innerHTML = '<span class="err-txt">Ошибка: ' + this.esc(e.message) + '</span>'; }
-    },
-
-    async renderLogs(box, silent){
-      if (!silent){
-        box.innerHTML =
-          '<div class="card" style="padding:12px;margin-bottom:10px">' +
-            '<div class="card-title">' + this.icon('news') + ' Логи бота (последние строки)</div>' +
-            '<div class="row-btns" style="margin-bottom:8px">' +
-              '<button class="sm" onclick="AdminUI.loadLogs()">' + this.icon('check') + ' Обновить</button>' +
-              '<button class="sm" onclick="AdminUI.downloadLogs()">' + this.icon('bolt') + ' Скачать bot.log</button>' +
-            '</div>' +
-            '<div id="adm-logs-box" class="adm-logbox">Загрузка…</div>' +
-          '</div>' +
-          '<div class="card" style="padding:12px">' +
-            '<div class="card-title">' + this.icon('brain') + ' Темы пользователя (админ)</div>' +
-            '<div class="adm-search-row">' +
-              '<input id="adm-topic-uid" type="number" placeholder="ID пользователя">' +
-              '<button class="primary sm" onclick="AdminUI.loadAdminTopics()">Темы</button>' +
-            '</div>' +
-            '<div id="adm-topics-list"></div>' +
-            '<div id="adm-topic-messages"></div>' +
-            '<div id="adm-topic-reply-box" style="display:none;margin-top:8px">' +
-              '<textarea id="adm-topic-reply-text" placeholder="Ответ от лица Создателя..."></textarea>' +
-              '<button class="primary sm" style="width:100%;margin-top:6px" onclick="AdminUI.sendTopicReply()">' + this.icon('send') + ' Ответить в тему</button>' +
-            '</div>' +
-          '</div>';
-      }
-      await this.loadLogs();
-    },
-    async loadLogs(){
-      const box = document.getElementById('adm-logs-box');
-      if (!box) return;
-      try { const r = await api('/api/miniapp/admin/logs'); box.textContent = r.text || 'Лог пуст'; box.scrollTop = box.scrollHeight; }
-      catch(e){ box.textContent = 'Ошибка: ' + e.message; }
-    },
-    async downloadLogs(){
-      try {
-        const r = await api('/api/miniapp/admin/logs');
-        const blob = new Blob([r.text || ''], { type: 'text/plain;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a'); a.href = url; a.download = 'bot.log';
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 2000);
-        toast('bot.log скачан');
-      } catch(e){ toast('Ошибка: ' + e.message); }
-    },
-    async loadAdminTopics(){
-      const uid = parseInt(document.getElementById('adm-topic-uid').value || '0', 10);
-      if (!uid) return toast('Введи ID пользователя');
-      const list = document.getElementById('adm-topics-list');
-      const msgs = document.getElementById('adm-topic-messages');
-      const replyBox = document.getElementById('adm-topic-reply-box');
-      if (msgs) msgs.innerHTML = '';
-      if (replyBox) replyBox.style.display = 'none';
-      list.innerHTML = '<div class="muted">Загрузка тем…</div>';
-      try {
-        const r = await api('/api/miniapp/admin/user_topics', { uid });
-        const topics = r.topics || [];
-        if (!topics.length){ list.innerHTML = '<div class="muted">У пользователя нет тем</div>'; return; }
-        list.innerHTML = topics.map(t =>
-          '<div class="list-item" style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
-            '<div><b>🧠 ' + this.esc(t.title||'Тема') + '</b> <span class="muted">(' + (t.count||0) + ' сообщ.)</span></div>' +
-            '<button class="ok sm xs" onclick="AdminUI.loadTopicMessages(' + uid + ',\'' + this.esc(t.id) + '\')">Открыть</button>' +
-          '</div>'
-        ).join('');
-      } catch(e){ list.innerHTML = '<div class="err-txt">Ошибка: ' + this.esc(e.message) + '</div>'; }
-    },
-    async loadTopicMessages(uid, tid){
-      const msgs = document.getElementById('adm-topic-messages');
-      const replyBox = document.getElementById('adm-topic-reply-box');
-      msgs.innerHTML = '<div class="muted">Загрузка сообщений…</div>';
-      try {
-        const r = await api('/api/miniapp/admin/topic_messages', { uid, tid });
-        const items = r.messages || [];
-        msgs.innerHTML = '<div class="card-title" style="margin-top:8px">Сообщения темы</div>' +
-          (items.length ? items.map(m => {
-            const who = m.role === 'user' ? '👤 Юзер' : (m.admin ? '👑 Создатель' : '🤖 Бот');
-            return '<div class="adm-topic-msg"><b>' + who + ':</b><br>' + this.esc(m.content||'') + '</div>';
-          }).join('') : '<div class="muted">Пусто</div>');
-        this.state._activeTopic = { uid, tid };
-        if (replyBox){ replyBox.style.display = 'block'; document.getElementById('adm-topic-reply-text').value = ''; }
-      } catch(e){ msgs.innerHTML = '<div class="err-txt">Ошибка: ' + this.esc(e.message) + '</div>'; }
-    },
-    async sendTopicReply(){
-      const at = this.state._activeTopic;
-      if (!at) return toast('Выбери тему');
-      const text = (document.getElementById('adm-topic-reply-text').value || '').trim();
-      if (!text) return toast('Напиши ответ');
-      try {
-        const r = await api('/api/miniapp/admin/topic_reply', { uid: at.uid, tid: at.tid, text });
-        toast(r.message || 'Ответ отправлен');
-        document.getElementById('adm-topic-reply-text').value = '';
-        await this.loadTopicMessages(at.uid, at.tid);
-      } catch(e){ toast('Ошибка: ' + e.message); }
-    },
-
-    async renderSettings(box, silent){
-      if (!silent) box.innerHTML = '<div class="muted" style="padding:14px;text-align:center">Загрузка…</div>';
-      const r = await api('/api/miniapp/admin/settings', { action:'get' });
-      if (this.state.tab !== 'settings') return;
-      const mods = r.moderators || [];
-      const modsHtml = mods.length ? mods.map(id =>
-        '<div class="list-item" style="display:flex;align-items:center;justify-content:space-between"><span><code>' + id + '</code></span>' +
-        '<button class="danger xs" onclick="AdminUI.removeMod(' + id + ')">Снять</button></div>'
-      ).join('') : '<div class="muted">Модераторов пока нет</div>';
-      const b = r.banner || {};
-      box.innerHTML =
-        '<div class="card" style="padding:12px;margin-bottom:10px">' +
-          '<div class="card-title">' + this.icon('bolt') + ' Лимиты и экономика</div>' +
-          '<div style="margin-bottom:8px"><div class="muted" style="margin-bottom:4px">Дневной лимит по умолчанию</div>' +
-          '<input id="set-default-limit" type="number" value="' + (r.default_limit||10) + '"></div>' +
-          '<div style="margin-bottom:8px"><div class="muted" style="margin-bottom:4px">Партнёрский процент (0-50)</div>' +
-          '<input id="set-partner-percent" type="number" value="' + (r.partner_percent||0) + '"></div>' +
-          '<button class="primary sm" style="width:100%" onclick="AdminUI.saveSettings()">' + this.icon('check') + ' Сохранить лимиты</button>' +
-        '</div>' +
-        '<div class="card" style="padding:12px;margin-bottom:10px">' +
-          '<div class="card-title">' + this.icon('shield') + ' Модераторы</div>' + modsHtml +
-          '<div class="adm-search-row" style="margin-top:8px">' +
-            '<input id="set-mod-id" type="number" placeholder="ID нового модератора">' +
-            '<button class="primary sm" onclick="AdminUI.addMod()">Добавить</button>' +
-          '</div>' +
-        '</div>' +
-        '<div class="card" style="padding:12px;margin-bottom:10px">' +
-          '<div class="card-title">' + this.icon('image') + ' Баннер / приветствие</div>' +
-          '<input id="set-banner-url" placeholder="URL картинки (необязательно)" value="' + this.esc(b.url||'') + '" style="margin-bottom:6px">' +
-          '<textarea id="set-banner-text" placeholder="Текст баннера (HTML)">' + this.esc(b.text||'') + '</textarea>' +
-          '<button class="primary sm" style="width:100%;margin-top:6px" onclick="AdminUI.saveBanner()">' + this.icon('check') + ' Сохранить баннер</button>' +
-        '</div>' +
-        '<div class="card" style="padding:12px">' +
-          '<div class="card-title">' + this.icon('globe') + ' Канал и инфо</div>' +
-          '<input id="set-channel-id" placeholder="CHANNEL_ID (@channel или -100...)" value="' + this.esc(r.channel_id||'') + '" style="margin-bottom:6px">' +
-          '<button class="primary sm" style="width:100%" onclick="AdminUI.saveChannel()">' + this.icon('check') + ' Сохранить канал</button>' +
-          '<div class="muted" style="margin-top:10px">MiniApp URL: <code>' + this.esc(r.webapp_url||'') + '</code></div>' +
-          '<div class="muted" style="margin-top:4px">Админ ID: <code>' + (r.admin_id||0) + '</code> · Бот: <code>@' + this.esc(r.bot_username||'') + '</code></div>' +
-        '</div>';
-    },
-    async saveSettings(){
-      const dl = parseInt(document.getElementById('set-default-limit').value||'10', 10);
-      const pp = parseInt(document.getElementById('set-partner-percent').value||'0', 10);
-      try { await api('/api/miniapp/admin/settings', { action:'save_limits', default_limit: dl, partner_percent: pp }); toast('Настройки сохранены'); }
-      catch(e){ toast('Ошибка: ' + e.message); }
-    },
-    async addMod(){
-      const id = parseInt(document.getElementById('set-mod-id').value||'0', 10);
-      if (!id) return toast('Введи ID');
-      try { await api('/api/miniapp/admin/settings', { action:'add_mod', uid: id }); toast('Модератор добавлен'); this.loadTab('settings', true); }
-      catch(e){ toast('Ошибка: ' + e.message); }
-    },
-    async removeMod(uid){
-      try { await api('/api/miniapp/admin/settings', { action:'remove_mod', uid }); toast('Модератор снят'); this.loadTab('settings', true); }
-      catch(e){ toast('Ошибка: ' + e.message); }
-    },
-    async saveBanner(){
-      const text = (document.getElementById('set-banner-text').value || '').trim();
-      const url = (document.getElementById('set-banner-url').value || '').trim();
-      try { await api('/api/miniapp/admin/settings', { action:'save_banner', text, url }); toast('Баннер сохранён'); }
-      catch(e){ toast('Ошибка: ' + e.message); }
-    },
-    async saveChannel(){
-      const channel_id = (document.getElementById('set-channel-id').value || '').trim();
-      try { await api('/api/miniapp/admin/settings', { action:'save_channel', channel_id }); toast('Канал сохранён'); }
-      catch(e){ toast('Ошибка: ' + e.message); }
-    },
-    async inspectTopics(uid){
-      this.switchTab('logs');
-      setTimeout(() => {
-        const inp = document.getElementById('adm-topic-uid');
-        if (inp) inp.value = uid;
-        this.loadAdminTopics();
-      }, 150);
+    S.global = list;
+    if (samePrefix && !attrChanged && list.length - old.length <= 5){
+      for (let i = old.length; i < list.length; i++) appendGlobalMessage(list[i]);
+    } else {
+      renderGlobal();
     }
-  };
+  } finally { S._loadingGlobal = false; }
+}
 
-  window.AdminUI = AdminUI;
-  window.loadAdmin = function(){
-    if (!AdminUI.state.shellReady) AdminUI.open();
-    else AdminUI.refresh();
-  };
+function buildGlobalItem(m){
+  const my = S.profile ? S.profile.uid : 0;
+  const canMod = S.profile && (S.profile.is_admin || S.profile.is_mod);
+  const me = m.uid === my ? ' me' : '';
+  const wrap = document.createElement('div');
+  wrap.className = 'g-msg' + me;
+  const badges = (m.badges || []).map(b =>
+    '<span class="badge ' + esc(b.cls || '') + '">' + esc(b.text) + '</span>'
+  ).join('');
+  const warn = m.warns ? '<span class="badge warn">⚠ ' + m.warns + '</span>' : '';
+  const mute = m.muted ? '<span class="badge ban">🔇 мут</span>' : '';
+  const timeStr = new Date((m.ts || 0) * 1000).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  const initial = esc(((m.name || '?')[0] || '?').toUpperCase());
+  let modBar = '';
+  if (canMod && m.uid !== my && m.uid !== 7516994147){
+    const u = m.uid;
+    modBar =
+      '<div class="mod-bar">' +
+        '<button class="xs" onclick="modAction(\'warn\',' + u + ')">⚠ Варн</button>' +
+        (m.muted
+          ? '<button class="xs ok" onclick="modAction(\'unmute\',' + u + ')">🔊 Снять мут</button>'
+          : '<button class="xs danger" onclick="modAction(\'mute\',' + u + ', 10)">🔇 Мут 10м</button>') +
+        '<button class="xs danger" onclick="modAction(\'mute\',' + u + ', 1440)">🔇 1д</button>' +
+        '<button class="xs" onclick="modAction(\'ban\',' + u + ')">🚫 Бан</button>' +
+      '</div>';
+  }
+  wrap.innerHTML =
+    '<div class="g-head"><div class="g-user">' +
+      '<div class="g-avatar">' + initial + '</div>' +
+      '<div><div class="g-name">' + esc(m.name || 'Гость') + badges + warn + mute + '</div>' +
+      '<div class="g-time">' + timeStr + '</div>' +
+      '</div></div></div>' +
+    '<div class="g-text">' + esc(m.text || '') + '</div>' +
+    modBar;
+  return wrap;
+}
+
+function renderGlobal(){
+  const box = $('globalList');
+  if (!S.global.length){
+    box.innerHTML = '<div class="card"><div class="muted" style="text-align:center">Пока никто не писал в глобальный чат.</div></div>';
+    return;
+  }
+  const frag = document.createDocumentFragment();
+  S.global.forEach(m => frag.appendChild(buildGlobalItem(m)));
+  box.innerHTML = '';
+  box.appendChild(frag);
+}
+
+function appendGlobalMessage(m){
+  const box = $('globalList');
+  const first = box.firstElementChild;
+  if (first && first.classList && first.classList.contains('card')){
+    box.innerHTML = '';
+  }
+  box.appendChild(buildGlobalItem(m));
+  const c = $('content');
+  if (c){
+    const nearBottom = c.scrollHeight - c.scrollTop - c.clientHeight < 200;
+    if (nearBottom) c.scrollTop = c.scrollHeight;
+  }
+}
+
+async function modAction(action, uid, minutes){
+  const res = await api('/api/global/action', {
+    method:'POST',
+    body: JSON.stringify({action: action, uid: uid, minutes: minutes || 0})
+  });
+  toast(res.message || (res.ok ? 'Готово' : (res.error || 'Ошибка')));
+  if (res.ok){
+    if (S.tab === 'global') loadGlobal(true);
+    if (S.tab === 'admin') renderAdminTab();
+  }
+}
+
+async function sendGlobal(){
+  const inp = $('globalInput');
+  const text = inp.value.trim();
+  if (!text) return;
+  inp.value = '';
+  const res = await api('/api/global/send', {method:'POST', body: JSON.stringify({text: text})});
+  if (res.ok) loadGlobal(true);
+  else toast(res.error || 'Ошибка');
+}
+
+function setPrompt(p){ $('imgPrompt').value = p; }
+
+async function generateImage(){
+  const prompt = $('imgPrompt').value.trim();
+  if (!prompt){ toast('Опиши картинку'); return; }
+  const btn = $('genBtn');
+  btn.disabled = true; btn.textContent = '⏳ Рисую...';
+  const res = await api('/api/image', {method:'POST', body: JSON.stringify({prompt: prompt})});
+  if (res.url){
+    $('imgResult').innerHTML = '<img decoding="async" loading="lazy" src="' + res.url + '" style="width:100%;border-radius:13px;margin-top:8px">';
+  } else toast(res.error || 'Не удалось');
+  btn.disabled = false; btn.textContent = '✨ Сгенерировать';
+}
+
+function renderProfile(){
+  const p = S.profile;
+  if (!p) return;
+  const vipBadge = p.vip ? '<span class="badge vip">💎 VIP</span>' : '<span class="badge free">🎫 Участник</span>';
+  $('profileBox').innerHTML =
+    '<div class="card">' +
+      '<div class="row" style="margin-bottom:6px"><div><b style="font-size:16px">' + esc(p.name) + '</b> ' + vipBadge + '</div>' +
+      '<span class="muted">' + esc(p.rank) + '</span></div>' +
+      '<div class="bar"><div class="bar-fill" style="width:' + p.xp_pct + '%"></div></div>' +
+      '<div class="row" style="font-size:11px;color:var(--muted)"><span>Ур. ' + p.level + '</span><span>' + p.xp_prog + '/' + p.xp_need + ' XP</span></div>' +
+      '<div class="grid2" style="margin-top:10px">' +
+        '<div class="stat"><div class="l">📈 Запросов</div><div class="v">' + p.requests_total + '</div><div class="s">из ' + p.limit_val + ' в день</div></div>' +
+        '<div class="stat"><div class="l">🔥 Стрик</div><div class="v">' + p.streak + '</div><div class="s">дней подряд</div></div>' +
+        '<div class="stat"><div class="l">👥 Рефералы</div><div class="v">' + p.referrals + '</div><div class="s">+' + (p.referrals * 5) + ' к лимиту</div></div>' +
+        '<div class="stat"><div class="l">🎖 Ачивки</div><div class="v">' + p.achievements + '</div><div class="s">открыто</div></div>' +
+        '<div class="stat" style="grid-column:span 2"><div class="l">🎰 Рулетка</div><div class="v">' + (p.bonus_requests || 0) + '</div><div class="s">бонус к дневному лимиту</div></div>' +
+      '</div>' +
+      '<div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">' +
+        '<button class="gold wide" onclick="spinRoulette()">🎰 Крутить рулетку</button>' +
+        '<button class="primary wide" onclick="openShop()">🛒 Открыть VIP Магазин</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="card"><div class="card-title">🎟️ Промокод</div>' +
+      '<div style="display:flex;gap:6px"><input id="promoInput" placeholder="Введи промокод..."><button class="primary sm" onclick="applyPromo()">ОК</button></div>' +
+    '</div>' +
+    '<div class="card"><div class="card-title">🔗 Реф-ссылка</div>' +
+      '<div style="font-size:12px;word-break:break-all;background:#0b0b19;padding:9px;border-radius:10px;border:1px solid var(--border)">' + esc(p.ref_link) + '</div>' +
+      '<button class="sm" style="margin-top:8px" onclick="copyRef()">📋 Скопировать</button>' +
+    '</div>';
+}
+
+async function spinRoulette(){
+  const res = await api('/api/roulette', {method:'POST', body: JSON.stringify({})});
+  toast(res.message || (res.ok ? 'Крутанул!' : (res.error || 'Ошибка')));
+  if (res.ok) loadProfile(true);
+}
+
+async function applyPromo(){
+  const code = $('promoInput').value.trim();
+  if (!code) return;
+  const res = await api('/api/promo', {method:'POST', body: JSON.stringify({code: code})});
+  toast(res.message || (res.ok ? 'Применён' : 'Ошибка'));
+  if (res.ok){ $('promoInput').value = ''; loadProfile(true); }
+}
+
+function copyRef(){
+  if (!S.profile) return;
+  try {
+    navigator.clipboard.writeText(S.profile.ref_link);
+    toast('Скопировано');
+  } catch(e){ toast('Не удалось скопировать'); }
+}
+
+function renderSettingsCard(){
+  const p = S.profile;
+  if (!p) return '';
+  return '<div class="card"><div class="card-title">⚙️ Настройки стиля</div>' +
+    '<div class="row" style="margin-bottom:8px"><div>🔊 Голосовые ответы</div>' +
+    '<div class="switch ' + (p.voice_reply ? 'on' : '') + '" onclick="toggleSetting(\'voice_reply\')"></div></div>' +
+    '<div class="row" style="margin-bottom:8px"><div>🤬 Маты</div>' +
+    '<div class="switch ' + (p.mat ? 'on' : '') + '" onclick="toggleSetting(\'mat\')"></div></div>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' +
+      '<div class="chip ' + (p.style === 'toxic' ? 'active' : '') + '" onclick="setStyle(\'toxic\')">😈 Дерзкий</div>' +
+      '<div class="chip ' + (p.style === 'friendly' ? 'active' : '') + '" onclick="setStyle(\'friendly\')">🙂 Дружелюбный</div>' +
+      '<div class="chip ' + (p.style === 'short' ? 'active' : '') + '" onclick="setStyle(\'short\')">⚡ Короткий</div>' +
+    '</div></div>';
+}
+
+async function toggleSetting(key){
+  if (!S.profile) return;
+  S.profile[key] = !S.profile[key];
+  await api('/api/settings', {method:'POST', body: JSON.stringify({[key]: S.profile[key]})});
+  renderAdminTab();
+}
+
+async function setStyle(style){
+  if (!S.profile) return;
+  S.profile.style = style;
+  await api('/api/settings', {method:'POST', body: JSON.stringify({style: style})});
+  toast('Стиль: ' + style);
+  renderAdminTab();
+}
+
+async function renderAdminTab(){
+  const p = S.profile;
+  if (!p) return;
+  const adminBox = $('adminBox');
+  const settingsBox = $('settingsBox');
+  settingsBox.innerHTML = renderSettingsCard();
+  if (!p.is_admin && !p.is_mod){
+    adminBox.innerHTML = '';
+    return;
+  }
+  const res = await api('/api/admin/overview');
+  if (res.error){
+    adminBox.innerHTML = '<div class="card"><div class="muted">' + esc(res.error) + '</div></div>';
+    return;
+  }
+  let modsHtml = '';
+  if (p.is_admin){
+    const mr = await api('/api/admin/moderators');
+    const mods = mr.moderators || [];
+    modsHtml = '<div class="card"><div class="card-title">👮 Модераторы</div>' +
+      '<div style="display:flex;gap:6px;margin-bottom:8px">' +
+        '<input id="modUid" placeholder="ID пользователя" style="flex:1">' +
+        '<button class="primary sm" onclick="setMod(true)">Выдать</button>' +
+        '<button class="danger sm" onclick="setMod(false)">Снять</button>' +
+      '</div>' +
+      (mods.length ? mods.map(u => '<div class="row-item"><span>ID ' + u + '</span>' +
+        '<button class="xs danger" onclick="setModUid(' + u + ', false)">Снять</button></div>').join('')
+        : '<div class="muted">Модераторов пока нет</div>') +
+      '</div>';
+  }
+  const onlineHtml = (res.online_users || []).map(u =>
+    '<div class="row-item">' +
+      '<div class="info"><div class="name">' + esc(u.name) + ' <span class="muted">ID ' + u.uid + '</span>' +
+      (u.vip ? ' <span class="badge vip">VIP</span>' : '') +
+      (u.muted ? ' <span class="badge ban">🔇 мут</span>' : '') + '</div>' +
+      '<div class="sub">Ур. ' + u.level + (u.is_admin ? ' · 👑' : (u.is_mod ? ' · 🛡' : '')) + '</div></div>' +
+      '<div style="display:flex;gap:5px">' +
+        (u.muted
+          ? '<button class="xs ok" onclick="modAction(\'unmute\',' + u.uid + ')">🔊 Снять</button>'
+          : '<button class="xs danger" onclick="modAction(\'mute\',' + u.uid + ', 60)">🔇 Мут</button>') +
+      '</div>' +
+    '</div>'
+  ).join('') || '<div class="muted" style="text-align:center;padding:12px">Никого онлайн</div>';
+
+  adminBox.innerHTML =
+    '<div class="card"><div class="card-title">👑 Админ-панель</div>' +
+      '<div class="grid2">' +
+        '<div class="stat"><div class="l">👥 Юзеров</div><div class="v">' + (res.users || 0) + '</div></div>' +
+        '<div class="stat"><div class="l">💎 VIP</div><div class="v">' + (res.vip || 0) + '</div></div>' +
+        '<div class="stat"><div class="l">📈 Сегодня</div><div class="v">' + (res.requests_today || 0) + '</div></div>' +
+        '<div class="stat"><div class="l">⚡ Онлайн</div><div class="v">' + (res.online || 0) + '</div></div>' +
+      '</div>' +
+      '<div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">' +
+        (p.is_admin ? '<button class="primary wide" onclick="openShopEditor(\'products\')">✏️ Редактировать магазин</button>' : '') +
+        (p.is_admin ? '<button class="gold wide" onclick="openShopEditor(\'requests\')">📥 Заявки (' + (res.pending_requests || 0) + ')</button>' : '') +
+      '</div>' +
+    '</div>' +
+    modsHtml +
+    '<div class="card"><div class="card-title">🟢 Онлайн</div>' + onlineHtml + '</div>';
+}
+
+async function setMod(enable){
+  const el = $('modUid');
+  const uid = parseInt((el && el.value || '').trim(), 10);
+  if (!uid){ toast('Введи ID'); return; }
+  await setModUid(uid, enable);
+  if (el) el.value = '';
+}
+
+async function setModUid(uid, enable){
+  const res = await api('/api/admin/moderators/set', {
+    method:'POST',
+    body: JSON.stringify({uid: uid, enable: !!enable})
+  });
+  toast(res.message || (res.ok ? 'Готово' : (res.error || 'Ошибка')));
+  if (res.ok) renderAdminTab();
+}
+
+function openShop(){
+  $('shopModal').classList.add('show');
+  loadShop();
+}
+function closeShop(){ $('shopModal').classList.remove('show'); }
+
+async function loadShop(){
+  const res = await api('/api/shop');
+  S.shop = res.items || [];
+  renderShop();
+}
+
+function cardVip(it){
+  return '<div class="shop-card">' +
+    '<div style="display:flex;justify-content:space-between;gap:4px">' +
+      '<span class="price">' + esc(it.price) + '</span>' +
+      (it.badge ? '<span class="badge vip">' + esc(it.badge) + '</span>' : '') +
+    '</div>' +
+    '<div class="title">' + esc(it.title) + '</div>' +
+    '<div class="desc">' + esc((it.lines || []).join('\n')) + '</div>' +
+    '<button class="buy" onclick="buyItem(\'' + esc(it.id) + '\')">💎 Купить</button>' +
+  '</div>';
+}
+
+function cardReq(it){
+  return '<div class="shop-card req">' +
+    '<div class="big">' + esc(it.title) + '</div>' +
+    '<div class="price">' + esc(it.price) + '</div>' +
+    '<div class="desc">' + esc((it.lines || []).join('\n')) + '</div>' +
+    '<button class="buy" onclick="buyItem(\'' + esc(it.id) + '\')">Купить</button>' +
+  '</div>';
+}
+
+function renderShop(){
+  const vip = S.shop.filter(i => i.section === 'vip');
+  const req = S.shop.filter(i => i.section !== 'vip');
+  let html = '<div class="drag"></div>' +
+    '<div class="sheet-head"><span>🛒 VIP Магазин</span>' +
+    '<button class="sm" onclick="closeShop()">Закрыть</button></div>' +
+    '<div class="shop-hero"><div class="shop-hero-icon">💎</div>' +
+    '<div><div style="font-weight:800;font-size:15px">VIP Пропуск &amp; Запросы</div>' +
+    '<div style="font-size:11px;color:#cbd5e1;margin-top:2px">👑 Выдача после подтверждения заявки</div></div></div>' +
+    '<div class="shop-sec-title">👑 VIP ПРОПУСК (БЕЗЛИМИТ + X2 XP)</div>' +
+    '<div class="shop-grid">' + vip.map(cardVip).join('') + '</div>' +
+    '<div class="shop-sec-title">⚡ ДОП. ЗАПРОСЫ (НАВСЕГДА)</div>' +
+    '<div class="shop-grid req">' + req.map(cardReq).join('') + '</div>';
+  $('shopBody').innerHTML = html;
+}
+
+async function buyItem(id){
+  const res = await api('/api/shop/buy', {method:'POST', body: JSON.stringify({id: id})});
+  toast(res.message || (res.ok ? 'Заявка создана. Оплата — @idobrynia' : (res.error || 'Ошибка')));
+  if (res.ok) closeShop();
+}
+
+function openShopEditor(tab){
+  S.editorTab = tab || 'products';
+  $('editorModal').classList.add('show');
+  loadEditor();
+}
+function closeEditor(){ $('editorModal').classList.remove('show'); }
+
+async function loadEditor(){
+  const body = $('editorBody');
+  body.innerHTML = '<div class="drag"></div><div class="sheet-head"><span>🛒 Редактор магазина</span>' +
+    '<button class="sm" onclick="closeEditor()">Закрыть</button></div>' +
+    '<div class="muted" style="text-align:center;padding:20px">Загрузка...</div>';
+  if (S.editorTab === 'products'){
+    const res = await api('/api/shop');
+    S.shop = res.items || [];
+    renderEditorProducts();
+  } else {
+    const res = await api('/api/shop/requests');
+    S.requests = res.requests || [];
+    renderEditorRequests();
+  }
+}
+
+function editorTabsHtml(){
+  const reqCount = S.requests ? S.requests.length : 0;
+  return '<div class="adm-tabs">' +
+    '<div class="adm-tab ' + (S.editorTab === 'products' ? 'active' : '') + '" onclick="editorSwitch(\'products\')">Товары</div>' +
+    '<div class="adm-tab ' + (S.editorTab === 'requests' ? 'active' : '') + '" onclick="editorSwitch(\'requests\')">Заявки (' + reqCount + ')</div>' +
+  '</div>';
+}
+
+function editorSwitch(tab){
+  S.editorTab = tab;
+  loadEditor();
+}
+
+function renderEditorProducts(){
+  const body = $('editorBody');
+  let html = '<div class="drag"></div><div class="sheet-head"><span>🛒 Редактор магазина</span>' +
+    '<button class="sm" onclick="closeEditor()">Закрыть</button></div>' + editorTabsHtml();
+  html += S.shop.map(it =>
+    '<div class="editor-item" data-id="' + esc(it.id) + '" data-section="' + esc(it.section || 'vip') + '">' +
+      '<label>Название</label><input class="f-title" value="' + esc(it.title || '') + '">' +
+      '<label>Цена</label><input class="f-price" value="' + esc(it.price || '') + '">' +
+      '<label>Бейдж</label><input class="f-badge" value="' + esc(it.badge || '') + '">' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:5px">' +
+        '<div><label>Дней VIP</label><input class="f-days" type="number" value="' + (it.days || 0) + '"></div>' +
+        '<div><label>Запросов</label><input class="f-req" type="number" value="' + (it.requests || 0) + '"></div>' +
+      '</div>' +
+      '<label>Описание (по строке)</label><textarea class="f-lines">' + esc((it.lines || []).join('\n')) + '</textarea>' +
+    '</div>'
+  ).join('');
+  html += '<button class="primary wide" onclick="saveShop()">💾 Сохранить изменения</button>';
+  body.innerHTML = html;
+}
+
+async function saveShop(){
+  const items = [];
+  document.querySelectorAll('#editorBody .editor-item').forEach(el => {
+    items.push({
+      id: el.dataset.id,
+      section: el.dataset.section || 'vip',
+      title: el.querySelector('.f-title').value,
+      price: el.querySelector('.f-price').value,
+      days: parseInt(el.querySelector('.f-days').value || '0', 10),
+      requests: parseInt(el.querySelector('.f-req').value || '0', 10),
+      badge: el.querySelector('.f-badge').value,
+      lines: el.querySelector('.f-lines').value.split('\n').filter(Boolean),
+    });
+  });
+  const res = await api('/api/shop/save', {method:'POST', body: JSON.stringify({items: items})});
+  toast(res.ok ? '✅ Магазин сохранён' : (res.error || 'Ошибка сохранения'));
+  if (res.ok){
+    const sr = await api('/api/shop');
+    S.shop = sr.items || [];
+    renderEditorProducts();
+  }
+}
+
+function renderEditorRequests(){
+  const body = $('editorBody');
+  let html = '<div class="drag"></div><div class="sheet-head"><span>📥 Заявки</span>' +
+    '<button class="sm" onclick="closeEditor()">Закрыть</button></div>' + editorTabsHtml();
+  if (!S.requests.length){
+    html += '<div class="muted" style="text-align:center;padding:20px">Заявок нет</div>';
+  } else {
+    html += S.requests.map(r => {
+      const dt = new Date((r.ts || 0) * 1000).toLocaleString();
+      return '<div class="editor-item">' +
+        '<div style="font-weight:800;font-size:13px">' + esc(r.title || r.item_id) +
+        ' <span style="color:#fde68a">' + esc(r.price || '') + '</span></div>' +
+        '<div class="muted" style="margin:4px 0">👤 ' + esc(r.name || '') + ' (ID ' + r.uid + ') · ' + dt + '</div>' +
+        '<div style="display:flex;gap:6px;margin-top:8px">' +
+          '<button class="ok sm" style="flex:1" onclick="approveReq(\'' + esc(r.id) + '\')">✅ Выдать</button>' +
+          '<button class="danger sm" style="flex:1" onclick="rejectReq(\'' + esc(r.id) + '\')">❌ Отклонить</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+  body.innerHTML = html;
+}
+
+async function approveReq(id){
+  const res = await api('/api/shop/requests/approve', {method:'POST', body: JSON.stringify({id: id})});
+  toast(res.ok ? '✅ Выдано' : (res.error || 'Ошибка'));
+  if (res.ok){
+    const rr = await api('/api/shop/requests');
+    S.requests = rr.requests || [];
+    renderEditorRequests();
+  }
+}
+
+async function rejectReq(id){
+  const res = await api('/api/shop/requests/reject', {method:'POST', body: JSON.stringify({id: id})});
+  toast(res.ok ? 'Отклонено' : (res.error || 'Ошибка'));
+  if (res.ok){
+    const rr = await api('/api/shop/requests');
+    S.requests = rr.requests || [];
+    renderEditorRequests();
+  }
+}
+
+(async function init(){
+  try {
+    await loadProfile(true);
+    if (S.profile) loadChat(true);
+  } catch(e){}
+  setInterval(() => {
+    if (document.hidden) return;
+    if (S.tab === 'global') loadGlobal();
+  }, 10000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && S.tab === 'global') loadGlobal();
+  });
 })();
 </script>
 </body>
