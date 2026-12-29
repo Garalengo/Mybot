@@ -434,7 +434,7 @@ async def start_http_server():
     from aiohttp import web
 
     async def health(request):
-        return web.Response(text="OK")
+        return web.Response(text=miniapp.HTML_PAGE, content_type="text/html")
 
     async def metrics(request):
         lines = []
