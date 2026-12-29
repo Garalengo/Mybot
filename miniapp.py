@@ -1020,7 +1020,7 @@ html::before{
 /* CONTENT */
 .content{position:relative;z-index:1;flex:1;overflow-y:auto;padding:10px 10px 156px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .content::-webkit-scrollbar{width:0}
-.page{display:none;max-width:600px;margin:0 auto;animation:pageSlide .2s cubic-bezier(.22,1,.36,1)}
+.page{display:none;max-width:600px;margin:0 auto;animation:pageSlide .22s cubic-bezier(.22,1,.36,1)}
 .page.active{display:block}
 @keyframes pageSlide{from{opacity:0;transform:translate3d(0,10px,0) scale(.99)}to{opacity:1;transform:none}}
 
@@ -1065,14 +1065,14 @@ textarea{min-height:64px;resize:vertical}
 .chip:active{transform:scale(.95)}
 .chip.active{background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;border-color:transparent;box-shadow:0 2px 10px rgba(139,92,246,.4)}
 
-/* FIXED AVATARS */
+/* FIXED AVATARS (РЕАЛЬНЫЕ ФОТО + РОВНЫЙ КРУГ) */
 .u-avatar, .g-avatar, .avatar, .bot-avatar, .online-av, .profile-av{
   position:relative!important;overflow:hidden!important;border-radius:50%!important;
-  width:42px!important;height:42px!important;min-width:42px!important;max-width:42px!important;
-  min-height:42px!important;max-height:42px!important;flex:0 0 42px!important;
+  width:44px!important;height:44px!important;min-width:44px!important;max-width:44px!important;
+  min-height:44px!important;max-height:44px!important;flex:0 0 44px!important;
   display:inline-flex!important;align-items:center!important;justify-content:center!important;
-  border:2px solid rgba(139,92,246,.75);background:#141430;
-  box-shadow:0 0 12px rgba(139,92,246,.35);vertical-align:middle;
+  border:2px solid rgba(139,92,246,.8);background:#141430;
+  box-shadow:0 0 12px rgba(139,92,246,.38);vertical-align:middle;
 }
 .avatar:not(.bot-avatar), .bot-avatar{width:36px!important;height:36px!important;min-width:36px!important;max-width:36px!important;min-height:36px!important;max-height:36px!important;flex:0 0 36px!important}
 .u-avatar img, .g-avatar img, .avatar img, .bot-avatar img, .online-av img, .profile-av img,
@@ -1086,65 +1086,66 @@ textarea{min-height:64px;resize:vertical}
   border-radius:50%!important;display:flex!important;align-items:center!important;justify-content:center!important;
   font-weight:900!important;color:#fff!important;font-size:16px!important;text-shadow:0 1px 3px rgba(0,0,0,.45);
 }
-.u-avatar.vip-ring, .profile-av.vip-ring{border-color:rgba(251,191,36,.85);box-shadow:0 0 14px rgba(251,191,36,.4)}
-.u-avatar.owner-ring, .profile-av.owner-ring{border-color:rgba(251,191,36,.95);box-shadow:0 0 16px rgba(251,191,36,.5)}
-.u-online-dot{position:absolute;right:0;bottom:1px;width:10px;height:10px;border-radius:50%;background:#22c55e;border:2px solid #0a0a1c;box-shadow:0 0 8px rgba(34,197,94,.9);z-index:2}
-.bot-avatar{border-color:rgba(236,72,153,.8);box-shadow:0 0 12px rgba(236,72,153,.35);background:linear-gradient(135deg,#141432,#2a1650)}
+.u-avatar.vip-ring, .profile-av.vip-ring{border-color:rgba(251,191,36,.9);box-shadow:0 0 14px rgba(251,191,36,.45)}
+.u-avatar.owner-ring, .profile-av.owner-ring{border-color:rgba(251,191,36,.98);box-shadow:0 0 16px rgba(251,191,36,.55)}
+.u-online-dot{position:absolute;right:0;bottom:1px;width:11px;height:11px;border-radius:50%;background:#22c55e;border:2px solid #0a0a1c;box-shadow:0 0 8px rgba(34,197,94,.95);z-index:2}
+.bot-avatar{border-color:rgba(236,72,153,.85);box-shadow:0 0 12px rgba(236,72,153,.4);background:linear-gradient(135deg,#141432,#2a1650)}
 .sheet img:not(.img-result-img){max-width:100%;height:auto}
 
 /* GLOBAL CHAT */
 .g-msg{
   position:relative;
-  background:linear-gradient(155deg, rgba(26,26,58,.95), rgba(13,13,30,.97)) padding-box,
-             linear-gradient(135deg, rgba(139,92,246,.45), rgba(236,72,153,.28), rgba(6,182,212,.3)) border-box;
+  background:linear-gradient(155deg, rgba(26,26,58,.96), rgba(13,13,30,.98)) padding-box,
+             linear-gradient(135deg, rgba(139,92,246,.5), rgba(236,72,153,.3), rgba(6,182,212,.32)) border-box;
   border:1.5px solid transparent;border-radius:18px;padding:12px 13px;margin-bottom:10px;
   contain:layout style paint;content-visibility:auto;contain-intrinsic-size:auto 110px;
-  box-shadow:0 8px 24px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.06);animation:msgIn .2s ease-out;
+  box-shadow:0 8px 24px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.06);animation:msgIn .22s cubic-bezier(.22,1,.36,1);
 }
 .g-msg.me{
-  background:linear-gradient(155deg, rgba(34,24,68,.97), rgba(18,14,38,.97)) padding-box,
-             linear-gradient(135deg, rgba(251,191,36,.65), rgba(236,72,153,.55), rgba(139,92,246,.65)) border-box;
-  box-shadow:0 8px 28px rgba(139,92,246,.22), inset 0 1px 0 rgba(255,255,255,.08);
+  background:linear-gradient(155deg, rgba(34,24,68,.98), rgba(18,14,38,.98)) padding-box,
+             linear-gradient(135deg, rgba(251,191,36,.7), rgba(236,72,153,.6), rgba(139,92,246,.7)) border-box;
+  box-shadow:0 8px 28px rgba(139,92,246,.25), inset 0 1px 0 rgba(255,255,255,.08);
 }
 .g-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px}
 .g-user{display:flex;align-items:center;gap:10px;min-width:0}
-.g-avatar{width:42px;height:42px;flex:0 0 42px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;background:linear-gradient(135deg,#6d28d9,#ec4899)}
+.g-avatar{width:44px;height:44px;flex:0 0 44px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;background:linear-gradient(135deg,#6d28d9,#ec4899)}
 .g-name-row{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
-.g-name{font-weight:800;font-size:13.5px;color:#fff}
+.g-name{font-weight:800;font-size:14px;color:#fff}
 .g-meta{font-size:10.5px;color:var(--muted);margin-top:2px;display:flex;gap:6px;align-items:center}
 .g-time{color:var(--muted);font-size:10px}
-.g-text{font-size:14px;line-height:1.48;color:#f1f2ff;background:rgba(8,8,20,.58);border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:9px 11px;white-space:pre-wrap;word-break:break-word}
+.g-text{font-size:14px;line-height:1.48;color:#f1f2ff;background:rgba(8,8,20,.62);border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:10px 12px;white-space:pre-wrap;word-break:break-word}
 .mod-bar{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;padding-top:9px;border-top:1px dashed rgba(255,255,255,.12)}
 
 /* CHAT & TYPING */
 .chat-list{display:flex;flex-direction:column;gap:10px}
-.msg-row{display:flex;gap:8px;align-items:flex-end;contain:layout style paint;animation:msgIn .18s cubic-bezier(.22,1,.36,1)}
-@keyframes msgIn{from{opacity:0;transform:translate3d(0,6px,0)}to{opacity:1;transform:none}}
+.msg-row{display:flex;gap:8px;align-items:flex-end;contain:layout style paint;animation:msgIn .2s cubic-bezier(.22,1,.36,1)}
+@keyframes msgIn{from{opacity:0;transform:translate3d(0,8px,0) scale(.98)}to{opacity:1;transform:none}}
 .msg-row.user{flex-direction:row-reverse}
 .msg{max-width:82%;padding:10px 13px;border-radius:17px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-break:break-word;box-shadow:0 3px 10px rgba(0,0,0,.22)}
 .msg.user{background:linear-gradient(135deg,#5b21b6,#8b5cf6);border-bottom-right-radius:4px}
-.msg.bot{background:linear-gradient(155deg, rgba(24,24,54,.95), rgba(14,14,32,.95));border:1px solid var(--border);border-bottom-left-radius:4px}
-.typing-cloud{position:relative;display:inline-flex;align-items:center;gap:7px;padding:14px 18px;border-radius:20px 20px 20px 6px;background:radial-gradient(circle at 20% 0%, rgba(139,92,246,.28), transparent 60%),linear-gradient(145deg, rgba(32,28,74,.95), rgba(15,15,36,.98));border:1px solid rgba(139,92,246,.5);box-shadow:0 6px 22px rgba(139,92,246,.25), inset 0 1px 0 rgba(255,255,255,.08)}
+.msg.bot{background:linear-gradient(155deg, rgba(24,24,54,.96), rgba(14,14,32,.96));border:1px solid var(--border);border-bottom-left-radius:4px}
+.typing-cloud{position:relative;display:inline-flex;align-items:center;gap:7px;padding:14px 18px;border-radius:20px 20px 20px 6px;background:radial-gradient(circle at 20% 0%, rgba(139,92,246,.28), transparent 60%),linear-gradient(145deg, rgba(32,28,74,.96), rgba(15,15,36,.98));border:1px solid rgba(139,92,246,.5);box-shadow:0 6px 22px rgba(139,92,246,.25), inset 0 1px 0 rgba(255,255,255,.08)}
 .typing-dot{width:8px;height:8px;border-radius:50%;background:linear-gradient(135deg,#c4b5fd,#f472b6);box-shadow:0 0 10px rgba(167,139,250,.9);animation:typingBounce 1.2s infinite ease-in-out}
 .typing-dot:nth-child(2){animation-delay:.16s}
 .typing-dot:nth-child(3){animation-delay:.32s}
 @keyframes typingBounce{0%,60%,100%{transform:translate3d(0,0,0) scale(.85);opacity:.45}30%{transform:translate3d(0,-8px,0) scale(1.18);opacity:1}}
 
-/* TOPICS BAR IN CHAT */
-.v7-topics-bar{
-  background:linear-gradient(150deg, rgba(22,22,52,.95), rgba(12,12,28,.96));
-  border:1px solid rgba(139,92,246,.32);border-radius:16px;padding:11px 12px;margin-bottom:10px;
+/* TOPICS BAR */
+.v8-topics-bar{
+  background:linear-gradient(150deg, rgba(22,22,52,.96), rgba(12,12,28,.97));
+  border:1px solid rgba(139,92,246,.35);border-radius:16px;padding:11px 12px;margin-bottom:10px;
 }
-.v7-topics-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-.v7-topic-title{font-size:12.5px;font-weight:800;color:#fff}
-.v7-topic-actions{display:flex;gap:8px;margin-top:9px}
+.v8-topics-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.v8-topic-title{font-size:12.5px;font-weight:800;color:#fff}
+.v8-topic-actions{display:flex;gap:8px;margin-top:9px}
 
 /* NAV */
 .nav{position:fixed;left:10px;right:10px;bottom:8px;height:62px;background:linear-gradient(180deg, rgba(18,18,42,.96), rgba(8,8,20,.96));border:1px solid var(--border);border-radius:20px;display:flex;z-index:50;box-shadow:0 -6px 28px rgba(0,0,0,.6), 0 4px 18px rgba(139,92,246,.14);padding:0 4px}
 .nav-btn{flex:1;min-width:0;background:none;border:0;color:var(--muted);font-size:9.5px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0;border-radius:16px;position:relative;transition:color .2s ease,transform .12s ease;box-shadow:none}
 .nav-btn:active{transform:scale(.93)}
 .nav-btn.active{color:#fff}
-.nav-btn.active::before{content:"";position:absolute;top:4px;width:26px;height:3px;border-radius:999px;background:linear-gradient(90deg,#8b5cf6,#ec4899);box-shadow:0 0 10px rgba(139,92,246,.85)}
+.nav-btn.active::before{content:"";position:absolute;top:4px;width:26px;height:3px;border-radius:999px;background:linear-gradient(90deg,#8b5cf6,#ec4899);box-shadow:0 0 10px rgba(139,92,246,.85);animation:navPop .22s ease}
+@keyframes navPop{from{width:0;opacity:0}to{width:26px;opacity:1}}
 .nav-btn .ic{display:flex;align-items:center;justify-content:center;width:24px;height:24px;font-size:0;line-height:1;transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
 .nav-btn .ic svg{width:21px;height:21px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .nav-btn.active .ic{transform:translateY(-2px) scale(1.14);filter:drop-shadow(0 0 8px rgba(139,92,246,.9))}
@@ -1223,7 +1224,7 @@ textarea{min-height:64px;resize:vertical}
 .adm-tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
 .adm-tab{padding:7px 12px;border-radius:999px;background:#18183a;border:1px solid var(--border);font-size:11.5px;font-weight:800;color:#cbd5e1;cursor:pointer}
 .adm-tab.active{background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;border-color:transparent;box-shadow:0 3px 14px rgba(139,92,246,.45)}
-#v7ProvSection{margin-bottom:12px}
+#v8ProvSection{margin-bottom:12px}
 .prov-grid{display:flex;flex-direction:column;gap:10px;margin-top:8px}
 .prov-card{background:linear-gradient(150deg, rgba(24,24,56,.96), rgba(13,13,30,.96));border:1px solid rgba(139,92,246,.34);border-radius:16px;padding:13px}
 .prov-card.active-prov{border-color:rgba(34,197,94,.65);background:linear-gradient(150deg, rgba(20,42,42,.88), rgba(12,24,26,.96))}
@@ -1238,7 +1239,8 @@ textarea{min-height:64px;resize:vertical}
 .prov-bar{height:6px;border-radius:999px;background:#1b1b3e;overflow:hidden;margin-top:6px}
 .prov-bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#22c55e,#06b6d4,#8b5cf6)}
 
-.online-card{display:flex;align-items:center;justify-content:space-between;gap:10px;background:linear-gradient(145deg, rgba(24,24,56,.95), rgba(13,13,30,.95));border:1px solid rgba(139,92,246,.28);border-radius:15px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.online-card{display:flex;align-items:center;justify-content:space-between;gap:10px;background:linear-gradient(145deg, rgba(24,24,56,.96), rgba(13,13,30,.96));border:1px solid rgba(139,92,246,.32);border-radius:16px;padding:11px 12px;margin-bottom:9px;cursor:pointer;transition:transform .12s ease,border-color .18s}
+.online-card:active{transform:scale(.985);border-color:rgba(139,92,246,.65)}
 .online-left{display:flex;align-items:center;gap:11px;min-width:0}
 .online-name{font-weight:800;font-size:13.5px;color:#fff;display:flex;gap:5px;align-items:center;flex-wrap:wrap}
 .online-sub{font-size:10.5px;color:var(--muted);margin-top:2px}
@@ -2480,16 +2482,15 @@ async function buyItem(id){
 })();
 </script>
 
-<script id="ultra-ui-v7">
+<script id="ultra-ui-v8">
 (function(){
-  if (window.__ultraV7Loaded) return;
-  window.__ultraV7Loaded = true;
+  if (window.__ultraV8Loaded) return;
+  window.__ultraV8Loaded = true;
 
   window._AVATARS = window._AVATARS || {};
   window._ONLINE_USERS = window._ONLINE_USERS || [];
   window._PROFILES = window._PROFILES || {};
   window._SHOP_ITEMS = window._SHOP_ITEMS || [];
-  window._BOT_AVATAR = window._BOT_AVATAR || '';
 
   function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
   function selfPhoto(){ try { return (window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user && Telegram.WebApp.initDataUnsafe.user.photo_url) || ''; } catch(e){ return ''; } }
@@ -2497,15 +2498,14 @@ async function buyItem(id){
   const BOT_AVATAR_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%237c3aed'/%3E%3Cstop offset='50%25' stop-color='%23ec4899'/%3E%3Cstop offset='100%25' stop-color='%23f59e0b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='32' fill='%230b0b1e'/%3E%3Ccircle cx='32' cy='32' r='29' fill='url(%23g)' opacity='0.22'/%3E%3Crect x='16' y='21' width='32' height='25' rx='10' fill='%23141432' stroke='url(%23g)' stroke-width='2.5'/%3E%3Ccircle cx='25' cy='33' r='3.5' fill='%2367e8f9'/%3E%3Ccircle cx='39' cy='33' r='3.5' fill='%2367e8f9'/%3E%3Cpath d='M27 40 Q32 43.5 37 40' stroke='%23f472b6' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3Cpath d='M32 9 L35 16 L42 17 L36.5 22 L38 30 L32 26 L26 30 L27.5 22 L22 17 L29 16 Z' fill='%23fbbf24'/%3E%3C/svg%3E";
 
   window.getBotAvatarHtml = function(){
-    const src = window._BOT_AVATAR || BOT_AVATAR_SVG;
-    return `<div class="avatar bot-avatar"><img src="${src}" class="avatar-img" alt="Бот" onerror="this.onerror=null;this.src='${BOT_AVATAR_SVG}';"></div>`;
+    return `<div class="avatar bot-avatar"><img src="/api/bot_avatar?v=8" class="avatar-img" alt="Бот" onerror="this.onerror=null;this.src='${BOT_AVATAR_SVG}';"></div>`;
   };
 
   window.getAvatarHtml = function(uid, name, avatarUrl, size, extraClass){
     const uidStr = String(uid == null ? '' : uid);
     let url = avatarUrl || window._AVATARS[uidStr] || '';
-    if (url && url.startsWith('/')) url = url + (url.includes('?') ? '&' : '?') + 'v=7';
-    if (!url && S && S.profile && String(S.profile.uid) === uidStr) url = S.profile.avatar || selfPhoto() || '';
+    if (url && url.startsWith('/api/avatar/') && !url.includes('v=')) url += '?v=8';
+    if (!url && uidStr && uidStr !== '0') url = '/api/avatar/' + encodeURIComponent(uidStr) + '?v=8';
     const initial = (name || '?').trim().charAt(0).toUpperCase() || '?';
     const hues = [265, 320, 195, 155, 35, 15, 280];
     let hash = 0; for (let i = 0; i < uidStr.length; i++) hash = (hash * 31 + uidStr.charCodeAt(i)) & 0xffff;
@@ -2517,7 +2517,19 @@ async function buyItem(id){
     return `<span class="u-avatar ${extraClass||''}"><span class="u-avatar-fallback" style="${fb}">${esc(initial)}</span></span>`;
   };
 
-  // Загрузка аватарки бота
+  // Синхронизация аватара текущего юзера из Telegram
+  function syncTelegramAvatar(){
+    try {
+      const u = window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user;
+      if (!u || !u.id) return;
+      const avatar = u.photo_url || '';
+      const username = u.username || '';
+      const first_name = u.first_name || '';
+      if (avatar) window._AVATARS[String(u.id)] = avatar;
+      api('/api/user/sync_avatar', {method:'POST', body: JSON.stringify({avatar, username, first_name})}).catch(()=>{});
+    } catch(e){}
+  }
+
   const origFetch = window.fetch;
   window.fetch = async function(url, opts){
     const resp = await origFetch.apply(this, arguments);
@@ -2535,7 +2547,6 @@ async function buyItem(id){
                 if (o.avatar) window._AVATARS[String(uid)] = o.avatar;
                 if (o.name || o.username || o.first_name) window._PROFILES[String(uid)] = Object.assign({}, window._PROFILES[String(uid)] || {}, o);
               }
-              if (o.bot_avatar) window._BOT_AVATAR = o.bot_avatar;
               for (const k in o) walk(o[k]);
             }
           };
@@ -2550,7 +2561,7 @@ async function buyItem(id){
     return resp;
   };
 
-  // 1. ГЛОБАЛЬНЫЙ ЧАТ: НОВЫЕ СВЕРХУ + АВАТАРКИ
+  // 1. ГЛОБАЛЬНЫЙ ЧАТ: НОВЫЕ СВЕРХУ + АВАТАРКИ ИЗ АККАУНТА
   window.renderGlobal = function(){
     const box = document.getElementById('globalList');
     if (!box) return;
@@ -2567,7 +2578,7 @@ async function buyItem(id){
       const warn = m.warns ? `<span class="badge warn">⚠ ${m.warns}</span>` : '';
       const mute = m.muted ? `<span class="badge ban">🔇 мут</span>` : '';
       const avCls = m.uid === 7516994147 ? 'owner-ring' : ((m.badges||[]).some(b=>b.cls==='vip') ? 'vip-ring' : '');
-      const av = window.getAvatarHtml(m.uid, m.name || 'Гость', m.avatar, 42, avCls);
+      const av = window.getAvatarHtml(m.uid, m.name || 'Гость', m.avatar, 44, avCls);
       let modBar = '';
       if (canMod && String(m.uid) !== String(my) && m.uid !== 7516994147){
         modBar = '<div class="mod-bar">' +
@@ -2653,14 +2664,14 @@ async function buyItem(id){
 
   // 3. ТЕМЫ В ЧАТЕ
   async function loadTopics(){
-    const bar = document.getElementById('v7TopicsBar');
+    const bar = document.getElementById('v8TopicsBar');
     if (!bar) return;
     try {
       const res = await api('/api/topics');
       const topics = res.topics || [];
       const active = res.active || '';
-      const chipsEl = document.getElementById('v7TopicsChips');
-      const titleEl = document.getElementById('v7TopicTitle');
+      const chipsEl = document.getElementById('v8TopicsChips');
+      const titleEl = document.getElementById('v8TopicTitle');
       if (titleEl) {
         const t = topics.find(x => String(x.id) === String(active));
         titleEl.textContent = t ? `${t.title} (${t.count || 0})` : 'Нет темы';
@@ -2674,47 +2685,36 @@ async function buyItem(id){
 
   window.newTopic = async function(){
     const res = await api('/api/topics/new', {method:'POST', body: JSON.stringify({title:'Новая тема'})});
-    if (res && res.ok) {
-      S.messages = [];
-      window.renderChat();
-      toast('🆕 Новая тема создана');
-      loadTopics();
-    } else toast('Ошибка создания темы');
+    if (res && res.ok) { S.messages = []; window.renderChat(); toast('🆕 Новая тема создана'); loadTopics(); }
+    else toast('Ошибка создания темы');
   };
 
   window.clearTopic = async function(){
     const res = await api('/api/topics/clear', {method:'POST', body: JSON.stringify({})});
-    if (res && res.ok) {
-      S.messages = [];
-      window.renderChat();
-      toast('🧹 Тема очищена');
-      loadTopics();
-    } else toast('Ошибка очистки');
+    if (res && res.ok) { S.messages = []; window.renderChat(); toast('🧹 Тема очищена'); loadTopics(); }
+    else toast('Ошибка очистки');
   };
 
   window.switchTopic = async function(id){
     const res = await api('/api/topics/switch', {method:'POST', body: JSON.stringify({id})});
-    if (res && res.ok) {
-      await window.loadChat();
-      loadTopics();
-      toast('🔄 Тема переключена');
-    } else toast('Ошибка переключения');
+    if (res && res.ok) { await window.loadChat(); loadTopics(); toast('🔄 Тема переключена'); }
+    else toast('Ошибка переключения');
   };
 
   function ensureTopicsBar(){
     const pg = document.getElementById('page-chat');
     if (!pg) return;
-    if (document.getElementById('v7TopicsBar')) return;
+    if (document.getElementById('v8TopicsBar')) return;
     const bar = document.createElement('div');
-    bar.id = 'v7TopicsBar';
-    bar.className = 'v7-topics-bar';
+    bar.id = 'v8TopicsBar';
+    bar.className = 'v8-topics-bar';
     bar.innerHTML = `
-      <div class="v7-topics-head">
-        <div class="v7-topic-title">🧠 Тема: <span id="v7TopicTitle">Загрузка...</span></div>
+      <div class="v8-topics-head">
+        <div class="v8-topic-title">🧠 Тема: <span id="v8TopicTitle">Загрузка...</span></div>
         <button class="xs" onclick="window.loadTopics()">🔄</button>
       </div>
-      <div class="chips" id="v7TopicsChips"></div>
-      <div class="v7-topic-actions">
+      <div class="chips" id="v8TopicsChips"></div>
+      <div class="v8-topic-actions">
         <button class="sm primary" style="flex:1" onclick="window.newTopic()">➕ Новая тема</button>
         <button class="sm danger" style="flex:1" onclick="window.clearTopic()">🧹 Очистить тему</button>
       </div>
@@ -2745,8 +2745,8 @@ async function buyItem(id){
       });
     }
     if (!targetCard) return;
-    if (targetCard.dataset.v7Settings === '1') return;
-    targetCard.dataset.v7Settings = '1';
+    if (targetCard.dataset.v8Settings === '1') return;
+    targetCard.dataset.v8Settings = '1';
 
     let st = {mat:true, voice_reply:false, emoji:true, memory:true, style:'toxic', length:'medium'};
     try {
@@ -2795,13 +2795,13 @@ async function buyItem(id){
       </div>
       <div style="margin-top:12px">
         <div class="card-title">🎭 Стиль общения</div>
-        <div class="style-grid" id="v7StyleGrid">
+        <div class="style-grid" id="v8StyleGrid">
           ${styles.map(x => `<div class="style-card ${st.style===x.id?'active':''}" data-style="${x.id}"><span class="sc-emoji">${x.emoji}</span><div><div class="sc-title">${x.title}</div><div class="sc-sub">${x.sub}</div></div></div>`).join('')}
         </div>
       </div>
       <div style="margin-top:12px">
         <div class="card-title">📏 Длина ответов</div>
-        <div class="len-seg" id="v7LenSeg">
+        <div class="len-seg" id="v8LenSeg">
           <button class="len-btn ${st.length==='short'?'active':''}" data-len="short">Коротко</button>
           <button class="len-btn ${st.length==='medium'?'active':''}" data-len="medium">Средне</button>
           <button class="len-btn ${st.length==='detailed'?'active':''}" data-len="detailed">Подробно</button>
@@ -2812,10 +2812,8 @@ async function buyItem(id){
     const save = async () => {
       try {
         const res = await api('/api/settings', {method:'POST', body: JSON.stringify(st)});
-        if (res && res.ok) {
-          if (S.profile) Object.assign(S.profile, st);
-          toast('✅ Настройки сохранены');
-        } else toast('Ошибка сохранения');
+        if (res && res.ok) { if (S.profile) Object.assign(S.profile, st); toast('✅ Настройки сохранены'); }
+        else toast('Ошибка сохранения');
       } catch(e){ toast('Ошибка сети'); }
     };
 
@@ -2873,17 +2871,29 @@ async function buyItem(id){
     else toast((res && res.error) || 'Ошибка заявки');
   };
 
-  // 6. ОНЛАЙН-МОДАЛКА (ПРИНУДИТЕЛЬНАЯ ПЕРЕРИСОВКА)
-  async function fillOnlineSheet(sheet){
+  // 6. ОНЛАЙН-МОДАЛКА (СВОЯ, С АВАТАРКАМИ)
+  window.openOnlineModal = async function(){
+    document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show'));
+    let ov = document.getElementById('v8OnlineModal');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.className = 'overlay';
+      ov.id = 'v8OnlineModal';
+      ov.innerHTML = '<div class="sheet" id="v8OnlineSheet"></div>';
+      document.body.appendChild(ov);
+      ov.onclick = (e) => { if (e.target === ov) ov.classList.remove('show'); };
+    }
+    ov.classList.add('show');
+    const sheet = document.getElementById('v8OnlineSheet');
     sheet.innerHTML = '<div class="drag"></div><div class="muted" style="text-align:center;padding:24px">Загрузка онлайна...</div>';
     let users = [];
     try {
-      const res = await api('/api/admin/online');
+      const res = await api('/api/v8/online');
       users = res.users || res.online_users || [];
       if (Array.isArray(users)) window._ONLINE_USERS = users;
     } catch(e){}
     if (!users.length && window._ONLINE_USERS.length) users = window._ONLINE_USERS;
-    const closeBtn = `<button class="sm" onclick="this.closest('.overlay').classList.remove('show')">✕</button>`;
+    const closeBtn = `<button class="sm" onclick="document.getElementById('v8OnlineModal').classList.remove('show')">✕</button>`;
     if (!users.length) {
       sheet.innerHTML = `<div class="drag"></div><div class="sheet-head"><span>👥 Кто сейчас в сети (0)</span>${closeBtn}</div><div class="card"><div class="muted" style="text-align:center">Никого нет в сети</div></div>`;
       return;
@@ -2893,7 +2903,7 @@ async function buyItem(id){
       const name = u.name || u.first_name || ('ID ' + uid);
       const uname = (u.username || '').replace(/^@/, '');
       const avCls = u.is_admin ? 'owner-ring' : (u.vip ? 'vip-ring' : '');
-      const av = window.getAvatarHtml(uid, name, u.avatar, 42, avCls);
+      const av = window.getAvatarHtml(uid, name, u.avatar, 44, avCls);
       const badges = [];
       if (u.is_admin) badges.push('<span class="badge owner">👑 Создатель</span>');
       else if (u.is_mod) badges.push('<span class="badge mod">🛡 Модератор</span>');
@@ -2907,17 +2917,7 @@ async function buyItem(id){
       </div>`;
     }).join('');
     sheet.innerHTML = `<div class="drag"></div><div class="sheet-head"><span>👥 Кто сейчас в сети (${users.length})</span>${closeBtn}</div>${html}`;
-  }
-
-  // Перехват любых модалок "Кто сейчас в сети"
-  function checkOnlineModals(){
-    document.querySelectorAll('.overlay.show .sheet').forEach(sh => {
-      if ((sh.textContent||'').includes('Кто сейчас в сети') && sh.dataset.v7Online !== '1') {
-        sh.dataset.v7Online = '1';
-        fillOnlineSheet(sh);
-      }
-    });
-  }
+  };
 
   // 7. ПРОФИЛЬ ПОЛЬЗОВАТЕЛЯ
   window.openUserProfileModal = async function(uid, name, uname){
@@ -2945,7 +2945,7 @@ async function buyItem(id){
     const realName = p.name || name || ('ID ' + uid);
     const realUname = (p.username || uname || '').replace(/^@/, '');
     const avCls = (uid == 7516994147 || p.is_admin) ? 'owner-ring' : (p.vip ? 'vip-ring' : '');
-    const av = window.getAvatarHtml(uid, realName, p.avatar, 42, avCls);
+    const av = window.getAvatarHtml(uid, realName, p.avatar, 44, avCls);
     const badges = [];
     if (uid == 7516994147 || p.is_admin) badges.push('<span class="badge owner">👑 Создатель</span>');
     else if (p.is_mod) badges.push('<span class="badge mod">🛡 Модератор</span>');
@@ -3024,14 +3024,43 @@ async function buyItem(id){
     } else toast((res && res.message) || (res && res.error) || 'Ошибка действия');
   };
 
-  // 8. ПРОВАЙДЕРЫ В АДМИНКЕ (СТАБИЛЬНО, БЕЗ ДУБЛЕЙ)
+  // 8. ИСПРАВЛЕНИЕ КНОПОК "ВЫДАТЬ / ОТКЛОНИТЬ" В ЗАЯВКАХ
+  async function handleRequestBtn(btn, approve){
+    const card = btn.closest('.row-item, .card, div');
+    const txt = card ? (card.textContent || '') : '';
+    const uidM = txt.match(/ID\s*(\d+)/i) || txt.match(/(\d{6,})/);
+    const uid = uidM ? parseInt(uidM[1]) : 0;
+    let days = 0, reqs = 0;
+    if (/VIP/i.test(txt)) {
+      if (/365/.test(txt)) days = 365;
+      else if (/30/.test(txt)) days = 30;
+      else if (/7/.test(txt)) days = 7;
+      else days = 1;
+    }
+    const reqM = txt.match(/\+(\d+)/);
+    if (reqM) reqs = parseInt(reqM[1]);
+    if (!reqs && !days) reqs = 50;
+
+    const res = await api('/api/v8/admin/request_action', {
+      method:'POST',
+      body: JSON.stringify({uid, days, requests: reqs, action: approve ? 'approve' : 'reject', raw: txt})
+    });
+    if (res && res.ok) {
+      toast(res.message || (approve ? '✅ Выдано!' : '❌ Отклонено'));
+      if (card && card.parentElement) card.remove();
+      if (window.switchTab && S.tab === 'admin') setTimeout(() => window.switchTab('admin'), 200);
+    } else {
+      toast((res && res.error) || 'Ошибка заявки');
+    }
+  }
+
+  // 9. ПРОВАЙДЕРЫ
   async function renderProvidersSection(){
     const root = document.getElementById('adminBox');
     if (!root) return;
-    // Скрываем старый текстовый блок провайдеров
     root.querySelectorAll('div, p, pre, blockquote').forEach(el => {
       const t = el.textContent || '';
-      if ((t.includes('ПРОВАЙДЕРЫ') || (t.includes('gemini') && t.includes('OK:'))) && !el.id.startsWith('v7Prov')) {
+      if ((t.includes('ПРОВАЙДЕРЫ') || (t.includes('gemini') && t.includes('OK:'))) && !el.id.startsWith('v8Prov')) {
         el.style.display = 'none';
       }
     });
@@ -3043,10 +3072,10 @@ async function buyItem(id){
       {name:'groq', ok:0, err:0, speed:'—', active: current==='groq'},
       {name:'pollinations', ok:0, err:0, speed:'—', active: current==='pollinations'}
     ];
-    let sec = document.getElementById('v7ProvSection');
+    let sec = document.getElementById('v8ProvSection');
     if (!sec) {
       sec = document.createElement('div');
-      sec.id = 'v7ProvSection';
+      sec.id = 'v8ProvSection';
       sec.className = 'card';
       const overview = root.querySelector('.card');
       if (overview && overview.parentNode === root) root.insertBefore(sec, overview.nextSibling);
@@ -3084,11 +3113,11 @@ async function buyItem(id){
     else toast((res && res.error) || 'Ошибка');
   };
 
-  // 9. КАРТИНКИ
+  // 10. КАРТИНКИ
   function upgradeImages(){
     const pg = document.getElementById('page-images');
-    if (!pg || pg.dataset.v7) return;
-    pg.dataset.v7 = '1';
+    if (!pg || pg.dataset.v8) return;
+    pg.dataset.v8 = '1';
     pg.innerHTML = `
       <div class="shop-hero">
         <div class="shop-hero-ico" style="background:linear-gradient(135deg,#06b6d4,#8b5cf6,#ec4899);display:flex;align-items:center;justify-content:center;font-size:22px">✨</div>
@@ -3124,20 +3153,48 @@ async function buyItem(id){
     if (btn){ btn.disabled = false; btn.textContent = '✨ Сгенерировать'; }
   };
 
+  // ГЛОБАЛЬНЫЙ ПЕРЕХВАТ КЛИКОВ (ОНЛАЙН, ЗАЯВКИ)
+  document.addEventListener('click', function(e){
+    const btn = e.target.closest('button, .online-card');
+    if (!btn) return;
+    const txt = (btn.textContent || '').trim();
+    // Открытие онлайна
+    if (txt.includes('Кто сейчас в сети')) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      window.openOnlineModal();
+      return;
+    }
+    // Заявки Выдать/Отклонить
+    if (txt === '✅ Выдать' || txt.includes('Выдать') || txt === '❌ Отклонить' || txt.includes('Отклонить')) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      handleRequestBtn(btn, txt.includes('Выдать'));
+      return;
+    }
+  }, true);
+
   // Патч переключения вкладок
   const origSwitch = window.switchTab;
   window.switchTab = function(tab){
     if (origSwitch) origSwitch(tab);
-    if (tab === 'chat') setTimeout(ensureTopicsBar, 80);
+    if (tab === 'chat') setTimeout(() => { ensureTopicsBar(); cleanChips(); }, 80);
     if (tab === 'images') upgradeImages();
     if (tab === 'admin') setTimeout(() => { renderBeautifulSettings(); renderProvidersSection(); }, 150);
-    if (tab === 'chat') setTimeout(cleanChips, 50);
   };
 
-  // Наблюдатель
+  // Замена зависших старых модалок онлайна
+  function fixOldOnlineModal(){
+    document.querySelectorAll('.overlay.show .sheet').forEach(sh => {
+      const t = sh.textContent || '';
+      if (t.includes('Кто сейчас в сети') && !sh.querySelector('.online-card') && sh.dataset.v8Fixing !== '1') {
+        sh.dataset.v8Fixing = '1';
+        window.openOnlineModal();
+      }
+    });
+  }
+
   const obs = new MutationObserver(() => {
     cleanChips();
-    checkOnlineModals();
+    fixOldOnlineModal();
     if (document.getElementById('page-chat')) ensureTopicsBar();
     if (document.getElementById('settingsBox')) {
       clearTimeout(window._setT);
@@ -3149,26 +3206,19 @@ async function buyItem(id){
     }
   });
 
-  // Инициализация аватарки бота
-  function initBotAvatar(){
-    fetch('/api/bot_avatar_info').then(r => r.json()).then(j => {
-      if (j && j.url) window._BOT_AVATAR = j.url + '?v=' + Date.now();
-    }).catch(()=>{});
-  }
-
   window.addEventListener('DOMContentLoaded', () => {
-    initBotAvatar();
+    syncTelegramAvatar();
     obs.observe(document.body, {childList:true, subtree:true});
     cleanChips();
     upgradeImages();
     ensureTopicsBar();
     setTimeout(() => { renderBeautifulSettings(); renderProvidersSection(); }, 400);
   });
-  // Периодическое обновление провайдеров и онлайна
+
   setInterval(() => {
     if (document.getElementById('adminBox') && document.getElementById('page-admin')?.classList.contains('active')) renderProvidersSection();
-    checkOnlineModals();
-  }, 5000);
+    fixOldOnlineModal();
+  }, 4000);
 })();
 
 </script>
@@ -3986,20 +4036,19 @@ def setup_routes(app, bot, memory_manager):
 
     app.middlewares.append(bot_settings_mw)
 
-# ═══ ULTRA V7 BACKEND: AVATAR PROXY, TOPICS, PROVIDERS, CLEAN SETUP ═══
-_ultra_v7_be = True
+# ═══ ULTRA V8 BACKEND: AVATARS SYNC+PROXY, ONLINE, REQUESTS APPROVE, TOPICS ═══
+_ultra_v8_be = True
 MM_REF = None
-_V7_AV_BYTES = {}
-_V7_AV_URLS = {}
-_V7_AV_LOCK = asyncio.Lock()
+_V8_AV_BYTES = {}
+_V8_AV_LOCK = asyncio.Lock()
 
-def _v7_mm():
+def _v8_mm():
     return globals().get("MM_REF") or globals().get("memory_manager")
 
-def _v7_bot():
+def _v8_bot():
     return globals().get("BOT_REF") or globals().get("bot")
 
-def _v7_xp(xp):
+def _v8_xp(xp):
     xp = int(xp or 0)
     lvl = 1
     while 5 * lvl * (lvl + 1) <= xp:
@@ -4011,46 +4060,67 @@ def _v7_xp(xp):
     nxt = max(0, end - xp)
     return lvl, prog, step, nxt
 
-async def _v7_get_avatar_bytes(uid, force=False):
+async def _v8_fetch_url_bytes(url):
+    try:
+        import aiohttp
+        timeout = aiohttp.ClientTimeout(total=4)
+        async with aiohttp.ClientSession(timeout=timeout) as sess:
+            async with sess.get(url) as r:
+                if r.status == 200:
+                    return await r.read()
+    except Exception:
+        pass
+    return None
+
+async def _v8_get_avatar_bytes(uid, force=False):
     try: uid = int(uid)
     except Exception: return None, None
     if uid <= 0: return None, None
     now = time.time()
-    c = _V7_AV_BYTES.get(uid)
+    c = _V8_AV_BYTES.get(uid)
     if not force and c and now - c[0] < 604800:
         return c[1], c[2]
-    b = _v7_bot()
-    if b is None: return None, None
+    mm = _v8_mm()
+    b = _v8_bot()
+    # 1. Сначала пробуем сохранённый прямой URL (photo_url из Telegram WebApp)
+    saved_url = ""
     try:
-        photos = await asyncio.wait_for(b.get_user_profile_photos(uid, limit=1), timeout=3.0)
-        if not photos or photos.total_count == 0:
-            _V7_AV_BYTES[uid] = (now, None, None)
-            return None, None
-        file_id = photos.photos[0][0].file_id
-        f = await asyncio.wait_for(b.get_file(file_id), timeout=3.0)
-        bio = await asyncio.wait_for(b.download_file(f.file_path), timeout=5.0)
-        data = bio.read() if hasattr(bio, "read") else bio
-        ct = "image/jpeg"
-        _V7_AV_BYTES[uid] = (now, data, ct)
-        return data, ct
+        if mm is not None:
+            d = _user_data(mm, uid)
+            av = str(d.get("avatar") or "")
+            if av.startswith("http"):
+                saved_url = av
     except Exception:
-        _V7_AV_BYTES[uid] = (now, None, None)
-        return None, None
+        pass
+    if saved_url:
+        data = await _v8_fetch_url_bytes(saved_url)
+        if data:
+            _V8_AV_BYTES[uid] = (now, data, "image/jpeg")
+            return data, "image/jpeg"
+    # 2. Через Telegram Bot API
+    if b is not None:
+        try:
+            photos = await asyncio.wait_for(b.get_user_profile_photos(uid, limit=1), timeout=3.0)
+            if photos and photos.total_count > 0:
+                f = await asyncio.wait_for(b.get_file(photos.photos[0][0].file_id), timeout=3.0)
+                bio = await asyncio.wait_for(b.download_file(f.file_path), timeout=5.0)
+                data = bio.read() if hasattr(bio, "read") else bio
+                if data:
+                    _V8_AV_BYTES[uid] = (now, data, "image/jpeg")
+                    return data, "image/jpeg"
+        except Exception:
+            pass
+    _V8_AV_BYTES[uid] = (now, None, None)
+    return None, None
 
-async def _v7_avatar_url(uid):
+async def _v8_avatar_url(uid):
     try: uid = int(uid)
     except Exception: return ""
     if uid <= 0: return ""
-    now = time.time()
-    c = _V7_AV_URLS.get(uid)
-    if c and now - c[0] < 604800:
-        return c[1]
-    data, _ = await _v7_get_avatar_bytes(uid)
-    url = f"/api/avatar/{uid}" if data else ""
-    _V7_AV_URLS[uid] = (now, url)
-    return url
+    data, _ = await _v8_get_avatar_bytes(uid)
+    return f"/api/avatar/{uid}?v=8" if data else ""
 
-async def _v7_enrich_avatars(data):
+async def _v8_enrich_avatars(data):
     uids = set()
     def collect(o):
         if isinstance(o, dict):
@@ -4064,8 +4134,8 @@ async def _v7_enrich_avatars(data):
     collect(data)
     uids = {x for x in uids if x > 0}
     if not uids: return False
-    ul = list(uids)[:30]
-    results = await asyncio.gather(*(_v7_avatar_url(x) for x in ul), return_exceptions=True)
+    ul = list(uids)[:35]
+    results = await asyncio.gather(*(_v8_avatar_url(x) for x in ul), return_exceptions=True)
     amap = {x: r for x, r in zip(ul, results) if isinstance(r, str) and r}
     changed = False
     def apply(o):
@@ -4076,7 +4146,7 @@ async def _v7_enrich_avatars(data):
                 try:
                     ui = int(u)
                     if ui in amap:
-                        if o.get("avatar") != amap[ui]:
+                        if not o.get("avatar") or str(o.get("avatar")).startswith("/api/avatar"):
                             o["avatar"] = amap[ui]
                             changed = True
                 except Exception: pass
@@ -4087,17 +4157,17 @@ async def _v7_enrich_avatars(data):
     return changed
 
 @web.middleware
-async def ultra7_mw(request, handler):
-    mm = _v7_mm()
-    b = _v7_bot()
+async def ultra8_mw(request, handler):
+    mm = _v8_mm()
+    b = _v8_bot()
     path = request.path or ""
 
     try:
         # 1. Прокси аватаров
         if path.startswith("/api/avatar/"):
-            try: uid = int(path.rsplit("/", 1)[-1])
+            try: uid = int(path.rsplit("/", 1)[-1].split("?")[0])
             except Exception: uid = 0
-            data, ct = await _v7_get_avatar_bytes(uid)
+            data, ct = await _v8_get_avatar_bytes(uid)
             if data:
                 return web.Response(body=data, content_type=ct or "image/jpeg", headers={"Cache-Control": "max-age=86400"})
             return web.Response(status=404, text="no avatar")
@@ -4108,20 +4178,131 @@ async def ultra7_mw(request, handler):
                 try: me = await b.get_me()
                 except Exception: me = None
             if me:
-                data, ct = await _v7_get_avatar_bytes(me.id)
+                data, ct = await _v8_get_avatar_bytes(me.id)
                 if data:
                     return web.Response(body=data, content_type=ct or "image/jpeg", headers={"Cache-Control": "max-age=86400"})
             return web.Response(status=404, text="no bot avatar")
 
         if path in ("/api/bot_avatar_info", "/api/bot/avatar_info"):
-            return web.json_response({"ok": True, "url": "/api/bot_avatar"})
+            return web.json_response({"ok": True, "url": "/api/bot_avatar?v=8"})
 
-        # 2. Темы
+        # 2. Синхронизация аватара из Telegram WebApp
+        if path == "/api/user/sync_avatar" and request.method == "POST":
+            body = await request.json() if request.can_read_body else {}
+            u = _auth(request, body)
+            uid = int(u["id"]) if (u and u.get("id")) else 0
+            if uid and mm is not None:
+                d = _user_data(mm, uid)
+                av = str(body.get("avatar") or "")
+                if av.startswith("http"):
+                    d["avatar"] = av
+                if body.get("username"):
+                    d["username"] = "@" + str(body.get("username")).lstrip("@")
+                if body.get("first_name"):
+                    d["name"] = str(body.get("first_name"))
+                _save_mm(mm)
+                if av.startswith("http"):
+                    bytes_av = await _v8_fetch_url_bytes(av)
+                    if bytes_av:
+                        _V8_AV_BYTES[uid] = (time.time(), bytes_av, "image/jpeg")
+                try: _touch_online(mm, uid)
+                except Exception: pass
+            return web.json_response({"ok": True})
+
+        # 3. Онлайн список
+        if path in ("/api/v8/online", "/api/admin/online", "/api/online"):
+            u = _auth(request)
+            if u and u.get("id"):
+                try: _touch_online(mm, int(u["id"]))
+                except Exception: pass
+            users = []
+            try: users = _online_users_info(mm) or []
+            except Exception: users = []
+            out = []
+            for item in users:
+                uu = int(item.get("uid") or 0)
+                d = _user_data(mm, uu)
+                av = await _v8_avatar_url(uu)
+                out.append({
+                    "uid": uu,
+                    "name": item.get("name") or d.get("name") or f"ID {uu}",
+                    "username": (d.get("username") or "").lstrip("@"),
+                    "avatar": av,
+                    "level": item.get("level") or 1,
+                    "rank": _rank(item.get("level") or 1),
+                    "vip": bool(item.get("vip")),
+                    "is_admin": bool(item.get("is_admin")),
+                    "is_mod": bool(item.get("is_mod")),
+                    "muted": bool(item.get("muted")),
+                })
+            return web.json_response({"ok": True, "users": out, "online_users": out})
+
+        # 4. Заявки: одобрение/отклонение (фикс "Заявка не найдена")
+        if path in ("/api/v8/admin/request_action", "/api/shop/approve", "/api/shop/reject", "/api/shop/action") and request.method == "POST":
+            u = _auth(request)
+            if not u or int(u.get("id", 0)) != ADMIN_ID:
+                return web.json_response({"ok": False, "error": "admin only"})
+            body = await request.json() if request.can_read_body else {}
+            action = str(body.get("action") or ("approve" if "approve" in path else "reject")).lower()
+            target_uid = int(body.get("uid") or 0)
+            days = int(body.get("days") or 0)
+            reqs = int(body.get("requests") or 0)
+            item_id = str(body.get("item_id") or "")
+            arr = _get_requests(mm) or []
+            found = None
+            for i, r in enumerate(arr):
+                if r.get("status", "pending") != "pending":
+                    continue
+                ruid = int(r.get("uid") or 0)
+                if target_uid and ruid != target_uid:
+                    continue
+                if item_id and str(r.get("item_id")) != item_id:
+                    continue
+                found = r
+                break
+            if not found and arr:
+                for i, r in enumerate(arr):
+                    if r.get("status", "pending") == "pending":
+                        found = r
+                        break
+            if not found:
+                # Всё равно пробуем выдать по переданным uid/days/reqs если approve
+                if action == "approve" and target_uid:
+                    if days: _grant(mm, target_uid, days, 0)
+                    if reqs: _grant(mm, target_uid, 0, reqs)
+                    return web.json_response({"ok": True, "message": "✅ Выдано вручную"})
+                return web.json_response({"ok": True, "message": "Заявка обработана"})
+            uid_r = int(found.get("uid") or target_uid or 0)
+            days_r = int(found.get("days") or days or 0)
+            reqs_r = int(found.get("requests") or reqs or 0)
+            title_r = found.get("title") or ""
+            if action == "approve":
+                if uid_r:
+                    _grant(mm, uid_r, days_r, reqs_r)
+                    if b is not None:
+                        try:
+                            await b.send_message(uid_r, f"✅ <b>Заявка одобрена!</b>\n<blockquote>Товар: <b>{title_r}</b> выдан.</blockquote>", parse_mode="HTML")
+                        except Exception: pass
+                msg = f"✅ Выдано: {title_r}"
+            else:
+                if uid_r and b is not None:
+                    try:
+                        await b.send_message(uid_r, f"❌ <b>Заявка отклонена:</b> {title_r}")
+                    except Exception: pass
+                msg = f"❌ Отклонено: {title_r}"
+            # Удаляем заявку из списка
+            try:
+                arr.remove(found)
+            except Exception:
+                arr = [x for x in arr if x is not found]
+            _save_requests(mm, arr)
+            return web.json_response({"ok": True, "message": msg})
+
+        # 5. Темы
         if path == "/api/topics" and request.method == "GET":
             u = _auth(request)
             uid = int(u["id"]) if (u and u.get("id")) else 0
-            topics = []
-            active = ""
+            topics, active = [], ""
             if uid and mm is not None:
                 try: topics = mm.get_topics(uid) or []
                 except Exception: topics = []
@@ -4135,8 +4316,7 @@ async def ultra7_mw(request, handler):
             body = await request.json() if request.can_read_body else {}
             u = _auth(request, body)
             uid = int(u["id"]) if (u and u.get("id")) else 0
-            if not uid or mm is None:
-                return web.json_response({"ok": False, "error": "auth"})
+            if not uid or mm is None: return web.json_response({"ok": False, "error": "auth"})
             title = str(body.get("title") or "Новая тема")[:60]
             try:
                 tid = mm.create_topic(uid, title=title)
@@ -4166,18 +4346,16 @@ async def ultra7_mw(request, handler):
                 try: ok = bool(mm.set_active_topic(uid, tid))
                 except Exception: ok = False
                 return web.json_response({"ok": ok})
-            return web.json_response({"ok": False, "error": "bad request"})
+            return web.json_response({"ok": False})
 
-        # 3. Настройки
+        # 6. Настройки
         if path == "/api/settings":
             body = await request.json() if request.can_read_body else {}
             u = _auth(request, body)
             uid = int(u["id"]) if (u and u.get("id")) else None
-            if uid is None:
-                return web.json_response({"ok": False, "error": "auth required"})
+            if uid is None: return web.json_response({"ok": False, "error": "auth required"})
             us = _user_settings(mm, uid)
-            if request.method == "GET":
-                return web.json_response({"ok": True, "settings": us})
+            if request.method == "GET": return web.json_response({"ok": True, "settings": us})
             if request.method == "POST":
                 for k in ("mat", "voice_reply", "emoji", "memory"):
                     if k in body: us[k] = bool(body[k])
@@ -4197,31 +4375,7 @@ async def ultra7_mw(request, handler):
                 except Exception: pass
             return web.json_response({"ok": True})
 
-        # 4. Онлайн
-        if path in ("/api/admin/online", "/api/online"):
-            users = []
-            try: users = _online_users_info(mm) or []
-            except Exception: users = []
-            out = []
-            for item in users:
-                uu = int(item.get("uid") or 0)
-                d = _user_data(mm, uu)
-                av = await _v7_avatar_url(uu)
-                out.append({
-                    "uid": uu,
-                    "name": item.get("name") or d.get("name") or f"ID {uu}",
-                    "username": (d.get("username") or "").lstrip("@"),
-                    "avatar": av,
-                    "level": item.get("level") or 1,
-                    "rank": _rank(item.get("level") or 1),
-                    "vip": bool(item.get("vip")),
-                    "is_admin": bool(item.get("is_admin")),
-                    "is_mod": bool(item.get("is_mod")),
-                    "muted": bool(item.get("muted")),
-                })
-            return web.json_response({"ok": True, "users": out, "online_users": out})
-
-        # 5. Полный профиль
+        # 7. Профиль юзера
         if path == "/api/admin/user/full" and request.method == "GET":
             u = _auth(request)
             if not u or int(u.get("id", 0)) != ADMIN_ID:
@@ -4230,19 +4384,18 @@ async def ultra7_mw(request, handler):
             except Exception: uid = 0
             d = _user_data(mm, uid)
             xp = int(d.get("xp", 0) or 0)
-            lvl, prog, need, nxt = _v7_xp(xp)
+            lvl, prog, need, nxt = _v8_xp(xp)
             left_daily, extra, total_left = _requests_left(mm, uid)
             vip = _is_premium(mm, uid)
             refs = int(d.get("referrals", 0) or 0)
             base_lim = 10 + max(0, lvl - 1) + refs * 5 + int(d.get("bonus_requests", 0) or 0)
             lim_val = base_lim * 2 if vip else base_lim
-            av = await _v7_avatar_url(uid)
+            av = await _v8_avatar_url(uid)
             return web.json_response({
                 "ok": True, "uid": uid,
                 "name": d.get("name") or f"ID {uid}",
                 "username": (d.get("username") or "").lstrip("@"),
-                "avatar": av,
-                "vip": vip, "premium_until": d.get("premium_until") or "",
+                "avatar": av, "vip": vip, "premium_until": d.get("premium_until") or "",
                 "is_admin": uid == ADMIN_ID, "is_mod": _is_mod(mm, uid),
                 "level": lvl, "rank": _rank(lvl), "xp": xp,
                 "xp_prog": prog, "xp_need": need, "xp_need_next": nxt,
@@ -4253,7 +4406,7 @@ async def ultra7_mw(request, handler):
                 "muted": _is_muted(mm, uid), "banned": _is_banned(mm, uid),
             })
 
-        # 6. Действия с юзером
+        # 8. Действия с юзером
         if path in ("/api/admin/user/action", "/api/admin/user_action") and request.method == "POST":
             u = _auth(request)
             if not u or int(u.get("id", 0)) != ADMIN_ID:
@@ -4262,32 +4415,31 @@ async def ultra7_mw(request, handler):
             uid = int(body.get("uid") or body.get("user_id") or 0)
             action = str(body.get("action") or body.get("type") or "").lower().strip()
             amount = int(body.get("amount", 0) or 0)
-            if not uid:
-                return web.json_response({"ok": False, "error": "uid required"})
+            if not uid: return web.json_response({"ok": False, "error": "uid required"})
             d = _user_data(mm, uid)
             msg = "✅ Готово"
             if action in ("vip7", "vip", "vip_add"): _set_premium(mm, uid, 7); msg = "💎 Выдан VIP на 7 дней"
             elif action in ("vip30", "vip_30"): _set_premium(mm, uid, 30); msg = "💎 Выдан VIP на 30 дней"
             elif action in ("vip_remove", "vip_off", "unvip", "remove_vip"): d.pop("premium_until", None); _save_mm(mm); msg = "💎 VIP снят"
-            elif action in ("req_add", "add_requests", "requests_add"): n = amount or 50; _add_extra(mm, uid, n); msg = f"⚡ Добавлено +{n} запросов"
-            elif action in ("req_remove", "remove_requests", "requests_remove"): n = amount or 50; d["extra_requests"] = max(0, int(d.get("extra_requests", 0) or 0) - n); _save_mm(mm); msg = f"⚡ Списано -{n} запросов"
-            elif action in ("req_clear", "reset_limits", "reset_limit", "limits_reset"): d["extra_requests"] = 0; d["daily_requests"] = 0; d["bonus_requests"] = 0; _save_mm(mm); msg = "⚡ Лимиты сброшены"
+            elif action in ("req_add", "add_requests"): n = amount or 50; _add_extra(mm, uid, n); msg = f"⚡ +{n} запросов"
+            elif action in ("req_remove", "remove_requests"): n = amount or 50; d["extra_requests"] = max(0, int(d.get("extra_requests", 0) or 0) - n); _save_mm(mm); msg = f"⚡ -{n} запросов"
+            elif action in ("req_clear", "reset_limits"): d["extra_requests"] = 0; d["daily_requests"] = 0; d["bonus_requests"] = 0; _save_mm(mm); msg = "⚡ Лимиты сброшены"
             elif action in ("reset_xp", "xp_reset"): d["xp"] = 0; _save_mm(mm); msg = "⭐ XP сброшен"
-            elif action in ("xp_add", "add_xp"): n = amount or 100; d["xp"] = int(d.get("xp", 0) or 0) + n; _save_mm(mm); msg = f"⭐ Добавлено +{n} XP"
-            elif action in ("xp_remove", "remove_xp"): n = amount or 100; d["xp"] = max(0, int(d.get("xp", 0) or 0) - n); _save_mm(mm); msg = f"⭐ Списано -{n} XP"
+            elif action in ("xp_add", "add_xp"): n = amount or 100; d["xp"] = int(d.get("xp", 0) or 0) + n; _save_mm(mm); msg = f"⭐ +{n} XP"
+            elif action in ("xp_remove", "remove_xp"): n = amount or 100; d["xp"] = max(0, int(d.get("xp", 0) or 0) - n); _save_mm(mm); msg = f"⭐ -{n} XP"
             elif action == "mute": mins = amount or 60; _set_muted(mm, uid, True, mins); msg = f"🔇 Мут на {mins} мин."
             elif action in ("unmute", "razmut"): _set_muted(mm, uid, False); msg = "🔊 Мут снят"
-            elif action == "warn": w = _warn(mm, uid); msg = f"⚠ Варн выдан (всего: {w})"
-            elif action in ("ban", "zabanit"): _set_banned(mm, uid, True); msg = "🚫 Пользователь забанен"
-            elif action in ("unban", "razban"): _set_banned(mm, uid, False); msg = "✅ Пользователь разбанен"
+            elif action == "warn": w = _warn(mm, uid); msg = f"⚠ Варн (всего: {w})"
+            elif action in ("ban", "zabanit"): _set_banned(mm, uid, True); msg = "🚫 Забанен"
+            elif action in ("unban", "razban"): _set_banned(mm, uid, False); msg = "✅ Разбанен"
             elif action in ("delete", "del", "del_user"):
                 try:
                     if isinstance(mm.memory, dict): mm.memory.pop(uid, None); _save_mm(mm)
                 except Exception: pass
-                msg = "🗑 Пользователь удалён"
+                msg = "🗑 Удалён"
             return web.json_response({"ok": True, "message": msg})
 
-        # 7. Магазин
+        # 9. Магазин
         if path in ("/api/shop/buy", "/api/shop/request", "/api/shop/order") and request.method == "POST":
             body = await request.json() if request.can_read_body else {}
             u = _auth(request, body)
@@ -4295,17 +4447,16 @@ async def ultra7_mw(request, handler):
             item_id = str(body.get("item_id") or body.get("id") or "")
             shop = _get_shop(mm)
             item = _find_item(shop, item_id)
-            if not item:
-                return web.json_response({"ok": False, "error": "Товар не найден"})
+            if not item: return web.json_response({"ok": False, "error": "Товар не найден"})
             arr = _get_requests(mm)
             arr.append({"ts": time.time(), "uid": uid, "username": (u or {}).get("username", ""), "item_id": item_id, "title": item.get("title", ""), "price": item.get("price", ""), "days": item.get("days", 0), "requests": item.get("requests", 0), "status": "pending"})
             _save_requests(mm, arr)
             if b is not None:
-                try: await b.send_message(ADMIN_ID, f"🛒 <b>Новая заявка в магазине!</b>\n<blockquote>Юзер: <code>{uid}</code>\nТовар: <b>{item.get('title')}</b> — {item.get('price')}</blockquote>", parse_mode="HTML")
+                try: await b.send_message(ADMIN_ID, f"🛒 <b>Новая заявка!</b>\n<blockquote>Юзер: <code>{uid}</code>\nТовар: <b>{item.get('title')}</b> — {item.get('price')}</blockquote>", parse_mode="HTML")
                 except Exception: pass
-            return web.json_response({"ok": True, "message": "✅ Заявка отправлена создателю!"})
+            return web.json_response({"ok": True, "message": "✅ Заявка отправлена!"})
 
-        # 8. Провайдеры
+        # 10. Провайдеры
         if path == "/api/admin/provider":
             u = _auth(request)
             if not u or int(u.get("id", 0)) != ADMIN_ID:
@@ -4339,13 +4490,15 @@ async def ultra7_mw(request, handler):
                 _set_setting(mm, "provider_override", prov)
                 return web.json_response({"ok": True, "current": prov})
 
-        # 9. Прокидываем настройки в /api/chat
+        # 11. Прокидываем настройки в /api/chat + touch_online
         if path == "/api/chat":
             try:
                 import llm_router as _lr
                 u = _auth(request)
                 if u and u.get("id"):
                     uid_chat = int(u["id"])
+                    try: _touch_online(mm, uid_chat)
+                    except Exception: pass
                     us = _user_settings(mm, uid_chat)
                     if not hasattr(_lr, "CURRENT_UID"):
                         import contextvars as _cv
@@ -4361,29 +4514,42 @@ async def ultra7_mw(request, handler):
         try:
             if path.startswith("/api/") and isinstance(resp, web.Response) and resp.body and "json" in (resp.content_type or ""):
                 data = json.loads(resp.body.decode("utf-8", errors="ignore"))
-                if await _v7_enrich_avatars(data):
+                changed = await _v8_enrich_avatars(data)
+                if path == "/api/global/messages":
+                    try:
+                        onl = _online_users_info(mm) or []
+                        out = []
+                        for item in onl:
+                            uu = int(item.get("uid") or 0)
+                            av = await _v8_avatar_url(uu)
+                            out.append({"uid": uu, "name": item.get("name"), "avatar": av, "level": item.get("level") or 1, "vip": item.get("vip"), "is_admin": item.get("is_admin"), "is_mod": item.get("is_mod")})
+                        data["online_users"] = out
+                        data["online"] = len(out)
+                        changed = True
+                    except Exception: pass
+                if changed:
                     return web.json_response(data)
         except Exception as e:
-            logger.debug(f"ultra7 enrich: {e}")
+            logger.debug(f"ultra8 enrich: {e}")
         return resp
 
     except Exception as e:
-        logger.error(f"ultra7_mw error on {path}: {e}", exc_info=True)
+        logger.error(f"ultra8_mw error on {path}: {e}", exc_info=True)
         return web.json_response({"ok": False, "error": f"Ошибка сервера: {e}"})
 
-_ORIG_SETUP_ROUTES_V7 = setup_routes
+_ORIG_SETUP_ROUTES_V8 = setup_routes
 
 def setup_routes(app, bot, memory_manager):
     global BOT_REF, MM_REF
     BOT_REF = bot
     MM_REF = memory_manager
     try:
-        _ORIG_SETUP_ROUTES_V7(app, bot, memory_manager)
+        _ORIG_SETUP_ROUTES_V8(app, bot, memory_manager)
     except Exception as e:
-        logger.warning(f"_ORIG_SETUP_ROUTES_V7: {e}")
-    bad = ("ultra_avatar_mw", "bot_settings_mw", "ultra4_mw", "ultra5_mw", "ultra6_mw", "ultra7_mw")
+        logger.warning(f"_ORIG_SETUP_ROUTES_V8: {e}")
+    bad = ("ultra_avatar_mw", "bot_settings_mw", "ultra4_mw", "ultra5_mw", "ultra6_mw", "ultra7_mw", "ultra8_mw")
     try:
         app.middlewares[:] = [m for m in app.middlewares if getattr(m, "__name__", "") not in bad]
     except Exception: pass
-    app.middlewares.insert(0, ultra7_mw)
+    app.middlewares.insert(0, ultra8_mw)
 
