@@ -1,3 +1,13 @@
+import asyncio
+import random
+import string
+import aiohttp
+try:
+    from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+except Exception:
+    InlineKeyboardMarkup = None
+    InlineKeyboardButton = None
+
 """Miniapp module for Добрый Дон bot (aiohttp + aiogram) — ULTRA UI Edition."""
 
 import base64
@@ -751,6 +761,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
   .top-rank.bronze{background:linear-gradient(135deg,#d97706,#92400e)}
 <style id="admin-v3-style">
   .shop-fab{display:none!important}
+  button.gold{animation:none!important;background:linear-gradient(135deg,#f59e0b,#ec4899,#8b5cf6)!important;background-size:100% 100%!important}
+  .shop-hero::after{display:none!important}
   .bot-avatar{width:36px;height:36px;border-radius:50%;flex:0 0 36px;overflow:hidden;
     display:flex;align-items:center;justify-content:center;font-size:16px;
     background:linear-gradient(135deg,#7c3aed,#ec4899);box-shadow:0 0 14px rgba(139,92,246,.6)}
@@ -799,6 +811,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
     background:rgba(0,0,0,.45);padding:10px;border-radius:12px;border:1px solid var(--border);line-height:1.4}
   .adm-topic-msg{background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:12px;
     padding:8px 10px;margin-bottom:6px;font-size:12px}
+  .set-chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:800;
+    padding:8px 13px;border-radius:999px;background:rgba(139,92,246,.14);
+    border:1px solid rgba(139,92,246,.38);color:#ddd6fe;cursor:pointer;margin:0 6px 6px 0}
+  .set-chip.active{background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;border-color:transparent}
 </style>
 </style>
 </head>
@@ -1401,7 +1417,26 @@ async function loadMyImages() {
     const r = await api("/api/miniapp/my_images");
     const items = r.images || [];
     if (!items.length) { root.innerHTML = '<div class="muted">Ты ещё ничего не генерировал</div>'; return; }
-    root.innerHTML = items.map(p => '<div class="list-item">' + esc(p) + '</div>').join("");
+    root.innerHTML = items.map(it => {
+      if (typeof it === "string") {
+        if (it.startsWith("http") || it.startsWith("data:") || it.startsWith("/")) {
+          return '<div class="list-item"><img src="' + esc(it) + '" style="width:100%;border-radius:12px;margin-bottom:6px">' +
+            '<button class="sm" style="width:100%" onclick="copyText(\'' + esc(it) + '\')">Скопировать ссылку</button></div>';
+        }
+        return '<div class="list-item">' + esc(it) + '</div>';
+      }
+      const u = it.url || "";
+      const pr = it.prompt || "";
+      let html = '<div class="list-item">';
+      if (u) {
+        if (u.startsWith("http") || u.startsWith("data:")) {
+          html += '<img src="' + esc(u) + '" style="width:100%;border-radius:12px;margin-bottom:6px">';
+        }
+      }
+      if (pr) html += '<div class="muted" style="font-size:11.5px">' + esc(pr) + '</div>';
+      html += '</div>';
+      return html;
+    }).join("");
   } catch (e) { root.innerHTML = '<div class="err-txt">' + esc(e.message) + '</div>'; }
 }
 
@@ -1485,7 +1520,7 @@ async function spinWheel() {
   try {
     const r = await api("/api/miniapp/spin");
     if (r.bonus === -1) toast("Сегодня уже крутил. Приходи завтра!");
-    else { burstSparks(); toast("🎉 +" + r.bonus + " запросов!"); }
+    else toast("🎉 +" + r.bonus + " запросов!");
     loadProfile();
   } catch (e) { toast("Ошибка: " + e.message); }
 }
@@ -1506,31 +1541,63 @@ async function applyPromo() {
 
 function renderSettings() {
   const root = document.getElementById("settings-root");
-  if (!root || !currentProfile) return;
-  const p = currentProfile;
+  if (!root) return;
+  const p = currentProfile || {};
+  const style = p.style || "toxic";
+  const length = p.length || "short";
+  const mat = p.mat !== undefined ? !!p.mat : true;
+  const voice = !!p.voice_reply;
+  const vipm = !!p.vip_mode;
+
+  const styleChip = (val, label, icon) =>
+    '<div class="set-chip ' + (style === val ? "active" : "") + '" onclick="saveSetting(\'style\',\'' + val + '\')">' + svgIcon(icon, "ico-sm") + ' ' + label + '</div>';
+  const lenChip = (val, label) =>
+    '<div class="set-chip ' + (length === val ? "active" : "") + '" onclick="saveSetting(\'length\',\'' + val + '\')">' + label + '</div>';
+
   root.innerHTML =
-    '<div class="card"><div class="card-title">' + svgIcon("settings") + ' Настройки общения</div>' +
+    '<div class="card"><div class="card-title">' + svgIcon("palette") + ' Стиль общения</div>' +
+      '<div style="margin-bottom:6px">' +
+        styleChip("toxic", "Токсичный 🔥", "fire") +
+        styleChip("friendly", "Дружелюбный 😊", "user") +
+        styleChip("expert", "Эксперт 🎓", "brain") +
+        styleChip("funny", "Юмор 🎭", "star") +
+        styleChip("short", "Кратко ⚡", "bolt") +
+      '</div>' +
+      '<div class="muted" style="font-size:11.5px">Стиль влияет на характер ответов бота в чате и Mini App.</div>' +
+    '</div>' +
+    '<div class="card"><div class="card-title">' + svgIcon("settings") + ' Параметры ответов</div>' +
       '<div class="list-item flex" style="justify-content:space-between;align-items:center">' +
-        '<div><b>Голосовые ответы</b><div class="muted">Озвучивать ответы бота</div></div>' +
-        '<div class="switch ' + (p.voice_reply ? "on" : "") + '" onclick="toggleVoice()"></div>' +
+        '<div><b>Маты</b><div class="muted">Разрешить нецензурную лексику</div></div>' +
+        '<div class="switch ' + (mat ? "on" : "") + '" onclick="saveSetting(\'mat\',' + (!mat) + ')"></div>' +
+      '</div>' +
+      '<div class="list-item flex" style="justify-content:space-between;align-items:center">' +
+        '<div><b>Голосовые ответы</b><div class="muted">Озвучивать ответы бота (в Telegram)</div></div>' +
+        '<div class="switch ' + (voice ? "on" : "") + '" onclick="saveSetting(\'voice_reply\',' + (!voice) + ')"></div>' +
       '</div>' +
       '<div class="list-item flex" style="justify-content:space-between;align-items:center">' +
         '<div><b>VIP режим эксперта</b><div class="muted">Подробные ответы без матов</div></div>' +
-        '<div class="switch ' + (p.vip_mode ? "on" : "") + '" onclick="toggleVipMode()"></div>' +
+        '<div class="switch ' + (vipm ? "on" : "") + '" onclick="saveSetting(\'vip_mode\',' + (!vipm) + ')"></div>' +
+      '</div>' +
+      '<div style="margin-top:8px"><div class="muted" style="margin-bottom:5px">Длина ответов</div>' +
+        lenChip("short", "Короткие") +
+        lenChip("medium", "Средние") +
+        lenChip("long", "Длинные") +
       '</div>' +
     '</div>' +
     '<div class="card"><div class="card-title">' + svgIcon("user") + ' Профиль</div>' +
-      '<button class="primary" style="width:100%" onclick="switchTab(\'profile\')">' + svgIcon("user") + 'Открыть профиль</button>' +
+      '<button class="primary" style="width:100%" onclick="switchTab(\'profile\')">' + svgIcon("user") + ' Открыть профиль</button>' +
+      '<div class="muted" style="margin-top:8px;font-size:11.5px">Настройки сохраняются автоматически и синхронизируются с ботом.</div>' +
     '</div>';
 }
-async function toggleVoice() {
-  try { await api("/api/miniapp/toggle_voice"); await loadProfile(); renderSettings(); toast("Голос переключён"); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-async function toggleVipMode() {
-  try { await api("/api/miniapp/toggle_vipmode"); await loadProfile(); renderSettings(); toast("VIP-режим переключён"); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
+window.saveSetting = async function(key, value) {
+  try {
+    await api("/api/miniapp/settings_update", { key, value });
+    if (currentProfile) currentProfile[key] = value;
+    await loadProfile();
+    renderSettings();
+    toast("Сохранено");
+  } catch (e) { toast("Ошибка: " + e.message); }
+};
 
 window.closeModals = function() {
   document.querySelectorAll(".modal-overlay").forEach(el => el.classList.remove("show"));
@@ -1805,21 +1872,12 @@ startMiniApp();
   window.switchTab = function(name){
     if (typeof _origSwitchTab === 'function') _origSwitchTab(name);
     syncFab();
-    if (name === 'admin') {
-      if (typeof AdminUI !== 'undefined') AdminUI.open();
-    }
+    if (name === 'admin' && typeof AdminUI !== 'undefined') AdminUI.open();
+    if (name === 'settings') renderSettings();
   };
 
   const AdminUI = {
-    state: {
-      tab: 'overview',
-      shellReady: false,
-      usersQuery: '',
-      usersFilter: 'all',
-      users: [],
-      userTopicsCache: {},
-      topicMessagesCache: {},
-    },
+    state: { tab:'overview', shellReady:false, usersQuery:'', usersFilter:'all', users:[] },
     esc(s){ return esc(s); },
     icon(n,c){ return svgIcon(n, c||'ico-sm'); },
 
@@ -1838,9 +1896,7 @@ startMiniApp();
     refresh(){
       const root = document.getElementById('admin-root');
       if (!root || !root.offsetParent) return;
-      if (this.state.tab === 'overview' || this.state.tab === 'providers'){
-        this.loadTab(this.state.tab, true);
-      }
+      if (this.state.tab === 'overview' || this.state.tab === 'providers') this.loadTab(this.state.tab, true);
     },
 
     renderShell(root){
@@ -1880,9 +1936,7 @@ startMiniApp();
     async loadTab(tab, silent, force){
       const box = document.getElementById('adm-content');
       if (!box) return;
-      if (!silent && !force){
-        box.innerHTML = '<div class="muted" style="padding:20px;text-align:center">Загрузка…</div>';
-      }
+      if (!silent && !force) box.innerHTML = '<div class="muted" style="padding:20px;text-align:center">Загрузка…</div>';
       try {
         if (tab === 'overview') await this.renderOverview(box, silent);
         else if (tab === 'users') await this.renderUsers(box, silent);
@@ -1962,22 +2016,11 @@ startMiniApp();
       ).join('') : '<div class="muted">Пока нет данных</div>';
 
       box.innerHTML = cards +
-        '<div class="card" style="padding:12px;margin-bottom:10px">' +
-          '<div class="card-title">' + this.icon('globe') + ' Провайдеры ИИ</div>' +
-          (provHtml || '<div class="muted">Нет данных</div>') +
-        '</div>' +
-        '<div class="card" style="padding:12px;margin-bottom:10px">' +
-          '<div class="card-title">' + this.icon('trophy') + ' Рейтинг провайдеров</div>' + rankHtml +
-        '</div>' +
-        '<div class="card" style="padding:12px;margin-bottom:10px">' +
-          '<div class="card-title">' + this.icon('users') + ' Топ по рефералам</div>' + topUsersHtml(r.top_ref, true) +
-        '</div>' +
-        '<div class="card" style="padding:12px;margin-bottom:10px">' +
-          '<div class="card-title">' + this.icon('bolt') + ' Топ по запросам сегодня</div>' + topUsersHtml(r.top_today, false) +
-        '</div>' +
-        '<div class="card" style="padding:12px">' +
-          '<div class="card-title">' + this.icon('star') + ' Топ по XP</div>' + topUsersHtml(r.top_xp, false) +
-        '</div>';
+        '<div class="card" style="padding:12px;margin-bottom:10px"><div class="card-title">' + this.icon('globe') + ' Провайдеры ИИ</div>' + (provHtml || '<div class="muted">Нет данных</div>') + '</div>' +
+        '<div class="card" style="padding:12px;margin-bottom:10px"><div class="card-title">' + this.icon('trophy') + ' Рейтинг провайдеров</div>' + rankHtml + '</div>' +
+        '<div class="card" style="padding:12px;margin-bottom:10px"><div class="card-title">' + this.icon('users') + ' Топ по рефералам</div>' + topUsersHtml(r.top_ref, true) + '</div>' +
+        '<div class="card" style="padding:12px;margin-bottom:10px"><div class="card-title">' + this.icon('bolt') + ' Топ по запросам сегодня</div>' + topUsersHtml(r.top_today, false) + '</div>' +
+        '<div class="card" style="padding:12px"><div class="card-title">' + this.icon('star') + ' Топ по XP</div>' + topUsersHtml(r.top_xp, false) + '</div>';
     },
 
     async renderUsers(box, silent){
@@ -1988,11 +2031,10 @@ startMiniApp();
             '<button class="primary sm" onclick="AdminUI.searchUsers(document.getElementById(\'adm-users-q\').value)">' + this.icon('check') + '</button>' +
           '</div>' +
           '<div class="adm-filter">' +
-            '<div class="adm-fchip ' + (this.state.usersFilter==='all'?'active':'') + '" onclick="AdminUI.setFilter(\'all\')">Все</div>' +
-            '<div class="adm-fchip ' + (this.state.usersFilter==='vip'?'active':'') + '" onclick="AdminUI.setFilter(\'vip\')">VIP</div>' +
-            '<div class="adm-fchip ' + (this.state.usersFilter==='active'?'active':'') + '" onclick="AdminUI.setFilter(\'active\')">Активные</div>' +
-            '<div class="adm-fchip ' + (this.state.usersFilter==='banned'?'active':'') + '" onclick="AdminUI.setFilter(\'banned\')">Бан</div>' +
-            '<div class="adm-fchip ' + (this.state.usersFilter==='muted'?'active':'') + '" onclick="AdminUI.setFilter(\'muted\')">Мут</div>' +
+            ['all','vip','active','banned','muted'].map(f => {
+              const names = {all:'Все', vip:'VIP', active:'Активные', banned:'Бан', muted:'Мут'};
+              return '<div class="adm-fchip ' + (this.state.usersFilter===f?'active':'') + '" onclick="AdminUI.setFilter(\''+f+'\')">' + names[f] + '</div>';
+            }).join('') +
           '</div>' +
           '<div id="adm-users-list"><div class="muted" style="padding:14px;text-align:center">Загрузка…</div></div>';
       }
@@ -2027,21 +2069,11 @@ startMiniApp();
         '</div>';
       }).join('');
     },
-
-    setFilter(f){
-      this.state.usersFilter = f;
-      this.loadTab('users');
-    },
-    searchUsers(q){
-      this.state.usersQuery = (q||'').trim();
-      this.loadTab('users');
-    },
+    setFilter(f){ this.state.usersFilter = f; this.loadTab('users'); },
+    searchUsers(q){ this.state.usersQuery = (q||'').trim(); this.loadTab('users'); },
     async quickUser(uid, action, value){
-      try {
-        await api('/api/miniapp/admin/user_action', { uid, action, value });
-        toast('Готово');
-        this.loadTab('users', true);
-      } catch(e){ toast('Ошибка: ' + e.message); }
+      try { await api('/api/miniapp/admin/user_action', { uid, action, value }); toast('Готово'); this.loadTab('users', true); }
+      catch(e){ toast('Ошибка: ' + e.message); }
     },
 
     async renderPromos(box, silent){
@@ -2064,16 +2096,11 @@ startMiniApp();
       const list = document.getElementById('adm-promos-list');
       if (!list) return;
       const promos = r.promos || [];
-      if (!promos.length){
-        list.innerHTML = '<div class="adm-empty">Промокодов пока нет</div>';
-        return;
-      }
+      if (!promos.length){ list.innerHTML = '<div class="adm-empty">Промокодов пока нет</div>'; return; }
       list.innerHTML = promos.map(pr =>
         '<div class="promo-row">' +
-          '<div style="min-width:0">' +
-            '<div class="promo-code">' + this.esc(pr.code) + '</div>' +
-            '<div class="muted" style="font-size:11px">' + this.esc(pr.type) + ' × ' + pr.value + ' · использован: ' + pr.used + '/' + pr.max_uses + '</div>' +
-          '</div>' +
+          '<div style="min-width:0"><div class="promo-code">' + this.esc(pr.code) + '</div>' +
+          '<div class="muted" style="font-size:11px">' + this.esc(pr.type) + ' × ' + pr.value + ' · использован: ' + pr.used + '/' + pr.max_uses + '</div></div>' +
           '<div style="display:flex;gap:5px;flex-shrink:0">' +
             '<button class="sm xs" onclick="copyText(\'' + this.esc(pr.code) + '\')">Копировать</button>' +
             '<button class="danger xs" onclick="AdminUI.delPromo(\'' + this.esc(pr.code) + '\')">Удалить</button>' +
@@ -2087,18 +2114,12 @@ startMiniApp();
       const val = parseInt(document.getElementById('pr-val').value || '0', 10);
       const uses = parseInt(document.getElementById('pr-uses').value || '1', 10);
       if (!val) return toast('Укажи значение');
-      try {
-        const r = await api('/api/miniapp/admin/promos', { action:'create', code, type, value: val, max_uses: uses });
-        toast('Промокод: ' + (r.code || 'создан'));
-        this.loadTab('promos');
-      } catch(e){ toast('Ошибка: ' + e.message); }
+      try { const r = await api('/api/miniapp/admin/promos', { action:'create', code, type, value: val, max_uses: uses }); toast('Промокод: ' + (r.code || 'создан')); this.loadTab('promos'); }
+      catch(e){ toast('Ошибка: ' + e.message); }
     },
     async delPromo(code){
-      try {
-        await api('/api/miniapp/admin/promos', { action:'delete', code });
-        toast('Удалён');
-        this.loadTab('promos', true);
-      } catch(e){ toast('Ошибка: ' + e.message); }
+      try { await api('/api/miniapp/admin/promos', { action:'delete', code }); toast('Удалён'); this.loadTab('promos', true); }
+      catch(e){ toast('Ошибка: ' + e.message); }
     },
 
     renderBroadcast(box){
@@ -2136,32 +2157,27 @@ startMiniApp();
         const r = await api('/api/miniapp/admin/broadcast', { text, only_active });
         res.innerHTML = '<span class="ok-txt">Отправлено: ' + r.sent + ' · Ошибок: ' + r.failed + '</span>';
         toast('Рассылка завершена');
-      } catch(e) {
-        res.innerHTML = '<span class="err-txt">Ошибка: ' + this.esc(e.message) + '</span>';
-      }
+      } catch(e){ res.innerHTML = '<span class="err-txt">Ошибка: ' + this.esc(e.message) + '</span>'; }
     },
     async postChannel(){
-      const chat_id = (document.getElementById('bc-channel').value || '').trim();
+      const raw = (document.getElementById('bc-channel').value || '').trim();
+      if (raw && !raw.startsWith('@') && !raw.startsWith('-') && !/^\d+$/.test(raw)) {
+        toast('Укажи @канал или -100... (или оставь пустым)');
+        return;
+      }
       const res = document.getElementById('bc-ch-res');
       res.textContent = 'Отправляю...';
       try {
-        const r = await api('/api/miniapp/admin/post_channel', { chat_id });
+        const r = await api('/api/miniapp/admin/post_channel', { chat_id: raw });
         res.innerHTML = '<span class="ok-txt">' + this.esc(r.message || 'Отправлено') + '</span>';
         toast('Пост отправлен');
-      } catch(e) {
-        res.innerHTML = '<span class="err-txt">Ошибка: ' + this.esc(e.message) + '</span>';
-      }
+      } catch(e){ res.innerHTML = '<span class="err-txt">Ошибка: ' + this.esc(e.message) + '</span>'; }
     },
     async cleanupUsers(){
       const res = document.getElementById('bc-cl-res');
       res.textContent = 'Чищу...';
-      try {
-        const r = await api('/api/miniapp/admin/cleanup');
-        res.innerHTML = '<span class="ok-txt">Удалено: ' + r.removed + ' · Осталось: ' + r.left + '</span>';
-        toast('Очистка завершена');
-      } catch(e) {
-        res.innerHTML = '<span class="err-txt">Ошибка: ' + this.esc(e.message) + '</span>';
-      }
+      try { const r = await api('/api/miniapp/admin/cleanup'); res.innerHTML = '<span class="ok-txt">Удалено: ' + r.removed + ' · Осталось: ' + r.left + '</span>'; toast('Очистка завершена'); }
+      catch(e){ res.innerHTML = '<span class="err-txt">Ошибка: ' + this.esc(e.message) + '</span>'; }
     },
 
     async renderProviders(box, silent){
@@ -2181,23 +2197,20 @@ startMiniApp();
           '</div>';
         }).join('');
         return '<div class="adm-prov">' +
-          '<div class="adm-prov-head">' +
-            '<div class="adm-prov-name">' + this.esc(p.name) + ' — ' + dot + '</div>' +
-            '<button class="sm xs" onclick="AdminUI.resetProvider(\'' + this.esc(p.name) + '\')">Сброс кулдауна</button>' +
-          '</div>' +
+          '<div class="adm-prov-head"><div class="adm-prov-name">' + this.esc(p.name) + ' — ' + dot + '</div>' +
+          '<button class="sm xs" onclick="AdminUI.resetProvider(\'' + this.esc(p.name) + '\')">Сброс кулдауна</button></div>' +
           '<div class="adm-prov-sub">OK: <b>' + (p.ok||0) + '</b> · ERR: <b>' + (p.err||0) + '</b> · ср. <b>' + avg + '</b> · кулдаун: <b>' + (p.cooldown_sec||0) + 'с</b></div>' +
           '<div class="adm-prov-sub">Токены: <b>' + (p.tokens_in||0) + '</b> вх / <b>' + (p.tokens_out||0) + '</b> исх · сегодня: <b>' + (p.day_calls||0) + '</b></div>' +
           (p.last_err ? '<div class="adm-prov-sub" style="color:#fca5a5">Ошибка: ' + this.esc(String(p.last_err).slice(0,120)) + '</div>' : '') +
           (models ? '<div style="margin-top:6px">' + models + '</div>' : '') +
         '</div>';
       }).join('');
-
       const ov = r.model_override || '';
       box.innerHTML = html +
         '<div class="card" style="padding:12px;margin-bottom:10px">' +
           '<div class="card-title">' + this.icon('settings') + ' Override модели</div>' +
           '<div class="muted" style="margin-bottom:6px">Текущий override: <code>' + this.esc(ov || 'нет') + '</code></div>' +
-          '<input id="adm-model-ov" placeholder="gemini-2.5-flash или llama-3.3-70b-versatile" value="' + this.esc(ov) + '">' +
+          '<input id="adm-model-ov" placeholder="gemini-3.5-flash или openai/gpt-oss-120b" value="' + this.esc(ov) + '">' +
           '<div class="row-btns">' +
             '<button class="primary sm" onclick="AdminUI.saveModelOverride()">' + this.icon('check') + ' Сохранить</button>' +
             '<button class="sm" onclick="AdminUI.saveModelOverride(true)">Сбросить</button>' +
@@ -2211,26 +2224,17 @@ startMiniApp();
         '</div>';
     },
     async resetProvider(name){
-      try {
-        await api('/api/miniapp/admin/providers', { action:'reset_provider', name });
-        toast('Кулдаун сброшен');
-        this.loadTab('providers', true);
-      } catch(e){ toast('Ошибка: ' + e.message); }
+      try { await api('/api/miniapp/admin/providers', { action:'reset_provider', name }); toast('Кулдаун сброшен'); this.loadTab('providers', true); }
+      catch(e){ toast('Ошибка: ' + e.message); }
     },
     async resetModel(name, model){
-      try {
-        await api('/api/miniapp/admin/providers', { action:'reset_model', name, model });
-        toast('Кулдаун модели сброшен');
-        this.loadTab('providers', true);
-      } catch(e){ toast('Ошибка: ' + e.message); }
+      try { await api('/api/miniapp/admin/providers', { action:'reset_model', name, model }); toast('Кулдаун модели сброшен'); this.loadTab('providers', true); }
+      catch(e){ toast('Ошибка: ' + e.message); }
     },
     async saveModelOverride(reset){
       const val = reset ? '' : (document.getElementById('adm-model-ov').value || '').trim();
-      try {
-        await api('/api/miniapp/admin/providers', { action:'set_model', model: val });
-        toast(reset ? 'Override сброшен' : 'Модель сохранена');
-        this.loadTab('providers', true);
-      } catch(e){ toast('Ошибка: ' + e.message); }
+      try { await api('/api/miniapp/admin/providers', { action:'set_model', model: val }); toast(reset ? 'Override сброшен' : 'Модель сохранена'); this.loadTab('providers', true); }
+      catch(e){ toast('Ошибка: ' + e.message); }
     },
     async testLLM(){
       const prompt = (document.getElementById('adm-test-prompt').value || '').trim();
@@ -2241,9 +2245,7 @@ startMiniApp();
         const r = await api('/api/miniapp/admin/providers', { action:'test_llm', prompt });
         res.innerHTML = '<div class="ok-txt">Провайдер: <b>' + this.esc(r.provider||'?') + '</b> · ' + (r.ms||0) + 'мс</div>' +
           '<div class="list-item" style="margin-top:6px">' + this.esc(r.text||'') + '</div>';
-      } catch(e) {
-        res.innerHTML = '<span class="err-txt">Ошибка: ' + this.esc(e.message) + '</span>';
-      }
+      } catch(e){ res.innerHTML = '<span class="err-txt">Ошибка: ' + this.esc(e.message) + '</span>'; }
     },
 
     async renderLogs(box, silent){
@@ -2276,21 +2278,15 @@ startMiniApp();
     async loadLogs(){
       const box = document.getElementById('adm-logs-box');
       if (!box) return;
-      try {
-        const r = await api('/api/miniapp/admin/logs');
-        box.textContent = r.text || 'Лог пуст';
-        box.scrollTop = box.scrollHeight;
-      } catch(e) {
-        box.textContent = 'Ошибка: ' + e.message;
-      }
+      try { const r = await api('/api/miniapp/admin/logs'); box.textContent = r.text || 'Лог пуст'; box.scrollTop = box.scrollHeight; }
+      catch(e){ box.textContent = 'Ошибка: ' + e.message; }
     },
     async downloadLogs(){
       try {
         const r = await api('/api/miniapp/admin/logs');
         const blob = new Blob([r.text || ''], { type: 'text/plain;charset=utf-8' });
         const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url; a.download = 'bot.log';
+        const a = document.createElement('a'); a.href = url; a.download = 'bot.log';
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 2000);
         toast('bot.log скачан');
@@ -2308,10 +2304,7 @@ startMiniApp();
       try {
         const r = await api('/api/miniapp/admin/user_topics', { uid });
         const topics = r.topics || [];
-        if (!topics.length){
-          list.innerHTML = '<div class="muted">У пользователя нет тем</div>';
-          return;
-        }
+        if (!topics.length){ list.innerHTML = '<div class="muted">У пользователя нет тем</div>'; return; }
         list.innerHTML = topics.map(t =>
           '<div class="list-item" style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
             '<div><b>🧠 ' + this.esc(t.title||'Тема') + '</b> <span class="muted">(' + (t.count||0) + ' сообщ.)</span></div>' +
@@ -2333,10 +2326,7 @@ startMiniApp();
             return '<div class="adm-topic-msg"><b>' + who + ':</b><br>' + this.esc(m.content||'') + '</div>';
           }).join('') : '<div class="muted">Пусто</div>');
         this.state._activeTopic = { uid, tid };
-        if (replyBox){
-          replyBox.style.display = 'block';
-          document.getElementById('adm-topic-reply-text').value = '';
-        }
+        if (replyBox){ replyBox.style.display = 'block'; document.getElementById('adm-topic-reply-text').value = ''; }
       } catch(e){ msgs.innerHTML = '<div class="err-txt">Ошибка: ' + this.esc(e.message) + '</div>'; }
     },
     async sendTopicReply(){
@@ -2358,10 +2348,8 @@ startMiniApp();
       if (this.state.tab !== 'settings') return;
       const mods = r.moderators || [];
       const modsHtml = mods.length ? mods.map(id =>
-        '<div class="list-item" style="display:flex;align-items:center;justify-content:space-between">' +
-          '<span><code>' + id + '</code></span>' +
-          '<button class="danger xs" onclick="AdminUI.removeMod(' + id + ')">Снять</button>' +
-        '</div>'
+        '<div class="list-item" style="display:flex;align-items:center;justify-content:space-between"><span><code>' + id + '</code></span>' +
+        '<button class="danger xs" onclick="AdminUI.removeMod(' + id + ')">Снять</button></div>'
       ).join('') : '<div class="muted">Модераторов пока нет</div>';
       const b = r.banner || {};
       box.innerHTML =
@@ -2374,8 +2362,7 @@ startMiniApp();
           '<button class="primary sm" style="width:100%" onclick="AdminUI.saveSettings()">' + this.icon('check') + ' Сохранить лимиты</button>' +
         '</div>' +
         '<div class="card" style="padding:12px;margin-bottom:10px">' +
-          '<div class="card-title">' + this.icon('shield') + ' Модераторы</div>' +
-          modsHtml +
+          '<div class="card-title">' + this.icon('shield') + ' Модераторы</div>' + modsHtml +
           '<div class="adm-search-row" style="margin-top:8px">' +
             '<input id="set-mod-id" type="number" placeholder="ID нового модератора">' +
             '<button class="primary sm" onclick="AdminUI.addMod()">Добавить</button>' +
@@ -2398,47 +2385,31 @@ startMiniApp();
     async saveSettings(){
       const dl = parseInt(document.getElementById('set-default-limit').value||'10', 10);
       const pp = parseInt(document.getElementById('set-partner-percent').value||'0', 10);
-      try {
-        await api('/api/miniapp/admin/settings', { action:'save_limits', default_limit: dl, partner_percent: pp });
-        toast('Настройки сохранены');
-      } catch(e){ toast('Ошибка: ' + e.message); }
+      try { await api('/api/miniapp/admin/settings', { action:'save_limits', default_limit: dl, partner_percent: pp }); toast('Настройки сохранены'); }
+      catch(e){ toast('Ошибка: ' + e.message); }
     },
     async addMod(){
       const id = parseInt(document.getElementById('set-mod-id').value||'0', 10);
       if (!id) return toast('Введи ID');
-      try {
-        await api('/api/miniapp/admin/settings', { action:'add_mod', uid: id });
-        toast('Модератор добавлен');
-        this.loadTab('settings', true);
-      } catch(e){ toast('Ошибка: ' + e.message); }
+      try { await api('/api/miniapp/admin/settings', { action:'add_mod', uid: id }); toast('Модератор добавлен'); this.loadTab('settings', true); }
+      catch(e){ toast('Ошибка: ' + e.message); }
     },
     async removeMod(uid){
-      try {
-        await api('/api/miniapp/admin/settings', { action:'remove_mod', uid });
-        toast('Модератор снят');
-        this.loadTab('settings', true);
-      } catch(e){ toast('Ошибка: ' + e.message); }
+      try { await api('/api/miniapp/admin/settings', { action:'remove_mod', uid }); toast('Модератор снят'); this.loadTab('settings', true); }
+      catch(e){ toast('Ошибка: ' + e.message); }
     },
     async saveBanner(){
       const text = (document.getElementById('set-banner-text').value || '').trim();
       const url = (document.getElementById('set-banner-url').value || '').trim();
-      try {
-        await api('/api/miniapp/admin/settings', { action:'save_banner', text, url });
-        toast('Баннер сохранён');
-      } catch(e){ toast('Ошибка: ' + e.message); }
+      try { await api('/api/miniapp/admin/settings', { action:'save_banner', text, url }); toast('Баннер сохранён'); }
+      catch(e){ toast('Ошибка: ' + e.message); }
     },
     async saveChannel(){
       const channel_id = (document.getElementById('set-channel-id').value || '').trim();
-      try {
-        await api('/api/miniapp/admin/settings', { action:'save_channel', channel_id });
-        toast('Канал сохранён');
-      } catch(e){ toast('Ошибка: ' + e.message); }
+      try { await api('/api/miniapp/admin/settings', { action:'save_channel', channel_id }); toast('Канал сохранён'); }
+      catch(e){ toast('Ошибка: ' + e.message); }
     },
-
     async inspectTopics(uid){
-      const root = document.getElementById('admin-root');
-      if (!root) return;
-      // Переключаемся на вкладку логов/тем и подставляем uid
       this.switchTab('logs');
       setTimeout(() => {
         const inp = document.getElementById('adm-topic-uid');
@@ -2929,9 +2900,9 @@ def setup_routes(app, bot, mm):
     app.router.add_post("/api/miniapp/toggle_vipmode", api_toggle_vipmode)
 
 
-# === FINAL_V5 ===
-import sys as _sys_v5
-from datetime import datetime as _dt_v5, timedelta as _td_v5, timezone as _tz_v5
+# === FINAL_V6 ===
+import sys as _sys_v6
+from datetime import datetime as _dt_v6, timedelta as _td_v6, timezone as _tz_v6
 
 _BOT = globals().get("_BOT")
 _MM = globals().get("_MM")
@@ -2977,12 +2948,13 @@ def _is_muted_data(mm, uid: int, data: dict) -> bool:
 
 
 def _get_topics_safe(mm, uid: int) -> list:
-    for name in ("get_topics", "list_topics"):
+    for name in ("get_topics", "list_topics", "admin_get_topics"):
         fn = getattr(mm, name, None)
         if callable(fn):
             try:
                 r = fn(uid)
-                return r if isinstance(r, list) else []
+                if isinstance(r, list):
+                    return r
             except Exception:
                 continue
     return []
@@ -3015,6 +2987,7 @@ def get_miniapp_url() -> str:
 def register_miniapp(dp, bot, mm):
     global _DP, _BOT, _MM
     _DP, _BOT, _MM = dp, bot, mm
+    _ensure_promo_patch(mm)
     return None
 
 
@@ -3065,13 +3038,162 @@ def _adm_sync_tg_user(user: dict, mm):
         pass
 
 
+# ── Promo unified system ──
+def _find_promo_store(mm):
+    for attr in ("promocodes", "promos", "promo_codes", "PROMOCODES"):
+        v = getattr(mm, attr, None)
+        if isinstance(v, dict):
+            return v, attr, "attr"
+    if hasattr(mm, "memory") and isinstance(mm.memory, dict):
+        for key in ("promocodes", "promos", "promo_codes"):
+            if isinstance(mm.memory.get(key), dict):
+                return mm.memory[key], key, "memory"
+    for key in ("promocodes", "promos", "promo_codes"):
+        try:
+            v = mm.get_setting(key, None)
+            if isinstance(v, dict):
+                return v, key, "setting"
+        except Exception:
+            pass
+    new_store = {}
+    try:
+        mm.set_setting("promocodes", new_store)
+    except Exception:
+        pass
+    return new_store, "promocodes", "setting"
+
+
+def _save_promo_store(mm, store, key, where):
+    try:
+        if where == "memory" and isinstance(getattr(mm, "memory", None), dict):
+            mm.memory[key] = store
+        elif where == "setting":
+            mm.set_setting(key, store)
+            mm.set_setting("promocodes", store)
+            mm.set_setting("promos", store)
+        elif where == "attr":
+            setattr(mm, key, store)
+            try:
+                mm.set_setting(key, store)
+                mm.set_setting("promocodes", store)
+            except Exception:
+                pass
+    except Exception:
+        pass
+    try:
+        mm.save_memory()
+    except Exception:
+        pass
+
+
+def _promo_used_count(p: dict) -> int:
+    ub = p.get("used_by")
+    if isinstance(ub, list):
+        return len(ub)
+    if isinstance(ub, (int, str)) and str(ub).isdigit():
+        return int(ub)
+    try:
+        return int(p.get("used", 0) or 0)
+    except Exception:
+        return 0
+
+
+def _redeem_promo(mm, uid: int, raw_code: str):
+    code_u = str(raw_code or "").strip().upper()
+    if not code_u:
+        return False, "Пустой промокод"
+    store, key, where = _find_promo_store(mm)
+    p = store.get(code_u) if isinstance(store, dict) else None
+    if not isinstance(p, dict):
+        return False, "Неверный или просроченный промокод"
+    if p.get("active") is False:
+        return False, "Промокод отключён"
+    max_uses = max(1, int(p.get("max_uses") or p.get("uses_left") or p.get("uses") or 1))
+    used = _promo_used_count(p)
+    if used >= max_uses:
+        return False, "Промокод уже использован"
+
+    ptype = str(p.get("type") or "").lower()
+    days = int(p.get("days") or (p.get("value") if ptype == "vip" else 0) or 0)
+    amount = int(p.get("requests") or p.get("amount") or p.get("bonus") or (p.get("value") if ptype in ("requests", "bonus") else 0) or 0)
+    xp_add = int(p.get("xp") or (p.get("value") if ptype == "xp" else 0) or 0)
+
+    msg_parts = []
+    u = mm.get_user_data(uid) or {}
+    if days > 0:
+        if hasattr(mm, "set_premium"):
+            try:
+                r = mm.set_premium(uid, days)
+                if hasattr(r, "__await__"):
+                    pass
+            except Exception:
+                pass
+        u = mm.get_user_data(uid) or u
+        cur = _safe_ts(u.get("premium_until"))
+        base = max(time.time(), cur)
+        u["premium_until"] = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(base + days * 86400))
+        msg_parts.append(f"VIP на {days} дн.")
+    if amount > 0:
+        if hasattr(mm, "add_extra_requests"):
+            try:
+                r = mm.add_extra_requests(uid, amount)
+                if hasattr(r, "__await__"):
+                    pass
+            except Exception:
+                pass
+        u = mm.get_user_data(uid) or u
+        u["bonus_requests"] = int(u.get("bonus_requests", 0) or 0) + amount
+        u["extra_requests"] = int(u.get("extra_requests", 0) or 0) + amount
+        msg_parts.append(f"+{amount} запросов")
+    if xp_add > 0:
+        u["xp"] = int(u.get("xp", 0) or 0) + xp_add
+        msg_parts.append(f"+{xp_add} XP")
+
+    _adm_save_user(mm, uid, u)
+
+    p["used"] = used + 1
+    if isinstance(p.get("used_by"), list):
+        p["used_by"].append(uid)
+    else:
+        p["used_by"] = [uid]
+    p["uses_left"] = max(0, max_uses - (used + 1))
+    store[code_u] = p
+    _save_promo_store(mm, store, key, where)
+    reward_txt = ", ".join(msg_parts) if msg_parts else "активирован"
+    return True, f"Промокод {code_u} активирован: {reward_txt}"
+
+
+def _ensure_promo_patch(mm):
+    if mm is None or getattr(mm, "_miniapp_promo_patched", False):
+        return
+    orig = getattr(mm, "use_promo", None)
+    def _patched(uid, code):
+        ok, msg = _redeem_promo(mm, uid, code)
+        if ok:
+            return True, msg
+        if callable(orig):
+            try:
+                res = orig(uid, code)
+                if isinstance(res, tuple) and len(res) >= 2:
+                    return res
+            except Exception:
+                pass
+        return False, msg
+    if callable(orig):
+        try:
+            mm.use_promo = _patched
+            mm._miniapp_promo_patched = True
+        except Exception:
+            pass
+
+
 def _adm_system_prompt(uid: int, message: str) -> str:
     prompt = (
         "Ты — Добрый Дон, сверхбыстрый, дерзкий и очень смешной ИИ-собеседник. "
         "Отвечай кратко 2–5 предложений, живо, с юмором, без markdown-заголовков."
     )
     for mod_name in ("__main__", "main"):
-        mmod = _sys_v5.modules.get(mod_name)
+        mmod = _sys_v6.modules.get(mod_name)
         if not mmod:
             continue
         try:
@@ -3113,7 +3235,6 @@ async def _generate_response(*args, **kwargs):
     uid = int(uid or 0)
     message = str(message or "").strip()
 
-    # 1) Кастомные обработчики на bot / callback
     for name in ("chat_response", "generate_response", "get_ai_response", "ai_chat"):
         fn = getattr(bot_, name, None) if bot_ else None
         if callable(fn):
@@ -3169,7 +3290,6 @@ async def _generate_response(*args, **kwargs):
     answer = ""
     provider = "unknown"
 
-    # 2) llm_router.router.chat
     try:
         import llm_router as _lr_mod
         _router = getattr(_lr_mod, "router", None)
@@ -3182,10 +3302,9 @@ async def _generate_response(*args, **kwargs):
     except Exception as e:
         logger.exception(f"miniapp llm_router.chat error: {e}")
 
-    # 3) Фолбэк openai_client из main.py
     if not answer.strip():
         try:
-            mmod = _sys_v5.modules.get("__main__") or _sys_v5.modules.get("main")
+            mmod = _sys_v6.modules.get("__main__") or _sys_v6.modules.get("main")
             oa = getattr(mmod, "openai_client", None) if mmod else None
             cfg = getattr(mmod, "config", None) if mmod else None
             model = getattr(cfg, "OPENAI_MODEL", None) if cfg else None
@@ -3204,7 +3323,6 @@ async def _generate_response(*args, **kwargs):
 
     answer = (answer or "").strip() or "🤖 Не смог получить ответ от ИИ, попробуй ещё раз."
 
-    # 4) Сохранение в тему / XP
     try:
         if mm_:
             if hasattr(mm_, "add_topic_message"):
@@ -3224,6 +3342,39 @@ async def _generate_response(*args, **kwargs):
     return answer
 
 
+async def _fetch_pollinations_image(prompt: str, width=1024, height=1024, seed=None):
+    seed = seed or random.randint(1, 999999999)
+    base = "https://image.pollinations.ai/prompt/" + urllib.parse.quote(prompt, safe="")
+    url = f"{base}?width={width}&height={height}&nologo=true&seed={seed}"
+    timeout = aiohttp.ClientTimeout(total=65)
+    async with aiohttp.ClientSession(timeout=timeout) as sess:
+        async with sess.get(url, headers={"User-Agent": "Mozilla/5.0"}) as resp:
+            if resp.status != 200:
+                raise Exception(f"Pollinations HTTP {resp.status}")
+            data = await resp.read()
+            if not data or len(data) < 500:
+                raise Exception("Pollinations empty image")
+            return data, url
+
+
+def _save_img_history(mm, uid: int, prompt: str, url_or_b64: str, provider: str):
+    try:
+        key = f"img_history_{uid}"
+        hist = mm.get_setting(key, []) or []
+        if not isinstance(hist, list):
+            hist = []
+        item = {"url": url_or_b64, "prompt": prompt, "provider": provider, "ts": int(time.time())}
+        hist.insert(0, item)
+        hist = hist[:20]
+        mm.set_setting(key, hist)
+        try:
+            mm.save_memory()
+        except Exception:
+            pass
+    except Exception:
+        pass
+
+
 def _adm_ok(data=None, **extra):
     payload = {"ok": True}
     if data:
@@ -3234,24 +3385,33 @@ def _adm_ok(data=None, **extra):
 
 def _adm_err(msg, code=400):
     return web.json_response(
-        {"ok": False, "error": msg}, status=code,
+        {"ok": False, "error": str(msg)}, status=code,
         dumps=lambda x: json.dumps(x, ensure_ascii=False),
     )
 
 
-def _register_v5_routes(app, bot_, mm):
+def setup_routes(app, bot, mm):
+    global _BOT, _MM
+    _BOT, _MM = bot, mm
+    _ensure_promo_patch(mm)
+
     def _auth(request, body):
-        user = _get_auth_user(request, body, bot_)
-        if not user:
-            return None
-        if not _is_admin(user):
+        user = _get_auth_user(request, body, bot)
+        if not user or not _is_admin(user):
             return None
         _adm_sync_tg_user(user, mm)
         return user
 
+    def _auth_user(request, body):
+        user = _get_auth_user(request, body, bot)
+        if not user:
+            return None
+        _adm_sync_tg_user(user, mm)
+        return user
+
+    # ── BOT AVATAR ──
     async def bot_avatar(request):
         now = time.time()
-        # 1) Локальные файлы в папке проекта
         for fn, mime in (
             ("bot_avatar.jpg", "image/jpeg"),
             ("bot_avatar.jpeg", "image/jpeg"),
@@ -3271,28 +3431,738 @@ def _register_v5_routes(app, bot_, mm):
                         return web.Response(body=_BOT_AVATAR_CACHE["bytes"], content_type=_BOT_AVATAR_CACHE["mime"])
                 except Exception:
                     pass
-
         if _BOT_AVATAR_CACHE["bytes"] and now - _BOT_AVATAR_CACHE["ts"] < 3600:
             return web.Response(body=_BOT_AVATAR_CACHE["bytes"], content_type=_BOT_AVATAR_CACHE["mime"])
-
-        # 2) Фото профиля бота из Telegram
         try:
-            if bot_ is not None:
-                me = await bot_.me()
-                photos = await bot_.get_user_profile_photos(me.id, limit=1)
+            if bot is not None:
+                me = await bot.me()
+                photos = await bot.get_user_profile_photos(me.id, limit=1)
                 if getattr(photos, "total_count", 0) > 0 and photos.photos:
                     file_id = photos.photos[0][-1].file_id
-                    f = await bot_.get_file(file_id)
-                    dl = await bot_.download_file(f.file_path)
+                    f = await bot.get_file(file_id)
+                    dl = await bot.download_file(f.file_path)
                     data = dl.read() if hasattr(dl, "read") else bytes(dl)
                     if data:
                         _BOT_AVATAR_CACHE.update({"bytes": data, "ts": now, "mime": "image/jpeg"})
                         return web.Response(body=data, content_type="image/jpeg")
         except Exception as e:
-            logger.warning(f"bot_avatar telegram err: {e}")
-
+            logger.warning(f"bot_avatar err: {e}")
         return web.Response(status=404, text="no avatar")
 
+    # ── HEARTBEAT / ONLINE ──
+    async def api_heartbeat(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _auth_user(request, body)
+        if not user:
+            return _adm_err("unauthorized", 401)
+        data = _touch_online(mm, int(user["id"]))
+        return _adm_ok(online=len(data))
+
+    async def api_online(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _auth_user(request, body)
+        if not user:
+            return _adm_err("unauthorized", 401)
+        _touch_online(mm, int(user["id"]))
+        users = _online_users_info(mm)
+        return _adm_ok(online=len(users), users=users)
+
+    # ── PROFILE ──
+    async def api_profile(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _auth_user(request, body)
+        if not user:
+            return _adm_err("unauthorized", 401)
+        uid = int(user["id"])
+        _touch_online(mm, uid)
+        return _adm_ok(profile=_build_profile(mm, uid, user), online=len(_online_ids(mm)))
+
+    # ── SETTINGS USER ──
+    def _save_user_settings(mm_, uid: int, us: dict):
+        for name in ("save_user_settings", "set_user_settings"):
+            fn = getattr(mm_, name, None)
+            if callable(fn):
+                try:
+                    fn(uid, us)
+                    return True
+                except Exception:
+                    continue
+        return False
+
+    async def api_settings_update(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _auth_user(request, body)
+        if not user:
+            return _adm_err("unauthorized", 401)
+        uid = int(user["id"])
+        us = mm.get_user_settings(uid) or {}
+        if not isinstance(us, dict):
+            us = {}
+        changed = False
+        if "key" in body and "value" in body:
+            k = str(body.get("key"))
+            v = body.get("value")
+            if k in ("voice_reply", "vip_mode", "mat"):
+                us[k] = bool(v)
+                changed = True
+            elif k in ("style", "length"):
+                us[k] = str(v)
+                changed = True
+        else:
+            for k in ("voice_reply", "vip_mode", "mat"):
+                if k in body:
+                    us[k] = bool(body.get(k))
+                    changed = True
+            for k in ("style", "length"):
+                if k in body:
+                    us[k] = str(body.get(k))
+                    changed = True
+        if changed:
+            _save_user_settings(mm, uid, us)
+        return _adm_ok(settings=us)
+
+    async def api_toggle_voice(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _auth_user(request, body)
+        if not user:
+            return _adm_err("unauthorized", 401)
+        uid = int(user["id"])
+        us = mm.get_user_settings(uid) or {}
+        us["voice_reply"] = not bool(us.get("voice_reply"))
+        _save_user_settings(mm, uid, us)
+        return _adm_ok(voice_reply=us["voice_reply"])
+
+    async def api_toggle_vipmode(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _auth_user(request, body)
+        if not user:
+            return _adm_err("unauthorized", 401)
+        uid = int(user["id"])
+        us = mm.get_user_settings(uid) or {}
+        us["vip_mode"] = not bool(us.get("vip_mode"))
+        _save_user_settings(mm, uid, us)
+        return _adm_ok(vip_mode=us["vip_mode"])
+
+    # ── CHAT ──
+    async def api_history(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _auth_user(request, body)
+        if not user:
+            return _adm_err("unauthorized", 401)
+        uid = int(user["id"])
+        topics_raw = _get_topics_safe(mm, uid)
+        norm = []
+        for t in topics_raw:
+            if isinstance(t, dict):
+                norm.append({
+                    "id": t.get("id") or t.get("topic_id") or "",
+                    "title": t.get("title") or "Тема",
+                    "count": int(t.get("count") or t.get("messages") or 0),
+                    "active": bool(t.get("active")),
+                })
+        active_topic = _get_active_topic_safe(mm, uid, topics_raw)
+        msgs = _normalize_topic_messages(mm, uid, active_topic)
+        return _adm_ok(messages=msgs, topics=norm, active_topic=active_topic)
+
+    async def api_topics(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _auth_user(request, body)
+        if not user:
+            return _adm_err("unauthorized", 401)
+        uid = int(user["id"])
+        raw = _get_topics_safe(mm, uid)
+        out = []
+        for t in raw:
+            if isinstance(t, dict):
+                out.append({
+                    "id": t.get("id") or t.get("topic_id") or "",
+                    "title": t.get("title") or "Тема",
+                    "count": int(t.get("count") or t.get("messages") or 0),
+                    "active": bool(t.get("active")),
+                })
+        return _adm_ok(topics=out)
+
+    async def api_topic_switch(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _auth_user(request, body)
+        if not user:
+            return _adm_err("unauthorized", 401)
+        uid = int(user["id"])
+        tid = body.get("tid")
+        for name in ("set_active_topic", "switch_topic"):
+            fn = getattr(mm, name, None)
+            if callable(fn):
+                try:
+                    fn(uid, tid)
+                    break
+                except Exception:
+                    pass
+        return _adm_ok()
+
+    async def api_topic_new(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _auth_user(request, body)
+        if not user:
+            return _adm_err("unauthorized", 401)
+        uid = int(user["id"])
+        for name in ("create_topic", "new_topic"):
+            fn = getattr(mm, name, None)
+            if callable(fn):
+                try:
+                    fn(uid)
+                    break
+                except Exception:
+                    pass
+        return _adm_ok()
+
+    async def api_topic_del(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _auth_user(request, body)
+        if not user:
+            return _adm_err("unauthorized", 401)
+        uid = int(user["id"])
+        tid = body.get("tid")
+        for name in ("delete_topic", "del_topic"):
+            fn = getattr(mm, name, None)
+            if callable(fn):
+                try:
+                    fn(uid, tid)
+                    break
+                except Exception:
+                    pass
+        return _adm_ok()
+
+    async def api_chat_stream(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _auth_user(request, body)
+        if not user:
+            return _adm_err("unauthorized", 401)
+        uid = int(user["id"])
+        message = str(body.get("message") or "").strip()
+        image_b64 = body.get("image_b64")
+        if not message and not image_b64:
+            return _adm_err("empty message")
+        try:
+            if mm.is_banned(uid):
+                return _adm_err("banned", 403)
+            if mm.is_muted(uid):
+                return _adm_err("muted", 403)
+        except Exception:
+            pass
+        if not _can_spend(mm, uid, 1):
+            return _adm_err("limit", 429)
+
+        resp = web.StreamResponse()
+        resp.headers["Content-Type"] = "text/event-stream"
+        resp.headers["Cache-Control"] = "no-cache"
+        resp.headers["X-Accel-Buffering"] = "no"
+        await resp.prepare(request)
+
+        async def send(evt: dict):
+            await resp.write(("data: " + json.dumps(evt, ensure_ascii=False) + "\n\n").encode())
+
+        try:
+            text = await _generate_response(bot=bot, uid=uid, message=message, image_b64=image_b64)
+            text = (text or "").strip() or "…"
+            for i in range(0, len(text), 20):
+                await send({"type": "chunk", "text": text[i:i+20]})
+                await asyncio.sleep(0.015)
+            meta = ""
+            try:
+                left = mm.get_requests_left(uid)
+                if isinstance(left, (list, tuple)) and len(left) >= 3:
+                    meta = f"осталось: {left[2]} запр."
+            except Exception:
+                pass
+            await send({"type": "done", "meta": meta})
+        except Exception as e:
+            logger.exception("chat_stream err")
+            await send({"type": "error", "error": str(e)})
+        finally:
+            try:
+                await resp.write_eof()
+            except Exception:
+                pass
+        return resp
+
+    # ── GLOBAL CHAT ──
+    async def api_global_chat(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _auth_user(request, body)
+        if not user:
+            return _adm_err("unauthorized", 401)
+        uid = int(user["id"])
+        _touch_online(mm, uid)
+        action = body.get("action") or "list"
+        try:
+            data = mm.get_setting(GLOBAL_CHAT_KEY, []) or []
+        except Exception:
+            data = []
+        if not isinstance(data, list):
+            data = []
+        if action == "list":
+            return _adm_ok(messages=[_enrich_global_msg(mm, m) for m in data[-120:]])
+        if action == "send":
+            try:
+                if mm.is_banned(uid) or mm.is_muted(uid):
+                    return _adm_err("muted or banned", 403)
+            except Exception:
+                pass
+            text = str(body.get("text") or "").strip()[:500]
+            if not text:
+                return _adm_err("empty")
+            prof = _build_profile(mm, uid, user)
+            data.append({
+                "uid": uid, "name": prof["name"], "username": prof["username"],
+                "text": text, "ts": int(time.time()),
+            })
+            try:
+                mm.set_setting(GLOBAL_CHAT_KEY, data[-300:])
+            except Exception:
+                pass
+            return _adm_ok()
+        return _adm_err("unknown action")
+
+    # ── IMAGES ──
+    async def api_generate_image(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _auth_user(request, body)
+        if not user:
+            return _adm_err("unauthorized", 401)
+        uid = int(user["id"])
+        prompt = str(body.get("prompt") or "").strip()
+        if not prompt:
+            return _adm_err("empty prompt")
+        if not _can_spend(mm, uid, 1):
+            return _adm_err("limit", 429)
+        t0 = time.time()
+
+        # try native modules
+        modules = []
+        for mname in ("ai_tools", "photo_edit", "extras"):
+            mod = _sys_v6.modules.get(mname)
+            if mod:
+                modules.append(mod)
+        if bot is not None:
+            modules.append(bot)
+        for mod in modules:
+            for fn_name in ("generate_image", "draw", "gen_image", "create_image", "make_image"):
+                fn = getattr(mod, fn_name, None)
+                if not callable(fn):
+                    continue
+                try:
+                    r = fn(prompt)
+                    if hasattr(r, "__await__"):
+                        r = await r
+                    b64, prov = None, fn_name
+                    if isinstance(r, (bytes, bytearray)):
+                        b64 = base64.b64encode(bytes(r)).decode()
+                    elif isinstance(r, str):
+                        if r.startswith("http"):
+                            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=45)) as s:
+                                async with s.get(r) as resp:
+                                    if resp.status == 200:
+                                        b64 = base64.b64encode(await resp.read()).decode()
+                        else:
+                            b64 = r
+                    elif isinstance(r, dict):
+                        b64 = r.get("image_b64") or r.get("b64") or r.get("image")
+                        prov = r.get("provider") or fn_name
+                    if b64:
+                        _save_img_history(mm, uid, prompt, "data:image/jpeg;base64," + b64, prov)
+                        return _adm_ok(image_b64=b64, provider=str(prov), elapsed=time.time()-t0)
+                except Exception:
+                    continue
+
+        # fallback Pollinations
+        try:
+            data, url = await _fetch_pollinations_image(prompt)
+            b64 = base64.b64encode(data).decode()
+            _save_img_history(mm, uid, prompt, url, "pollinations")
+            return _adm_ok(image_b64=b64, provider="pollinations", elapsed=time.time()-t0)
+        except Exception as e:
+            return _adm_err(f"Не удалось сгенерировать картинку: {e}", 500)
+
+    async def api_edit_photo(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _auth_user(request, body)
+        if not user:
+            return _adm_err("unauthorized", 401)
+        uid = int(user["id"])
+        image_b64 = body.get("image_b64")
+        instruction = str(body.get("instruction") or "").strip()
+        if not image_b64 or not instruction:
+            return _adm_err("no image or instruction")
+        if not _can_spend(mm, uid, 1):
+            return _adm_err("limit", 429)
+        t0 = time.time()
+
+        # try native modules
+        modules = []
+        for mname in ("photo_edit", "ai_tools", "extras"):
+            mod = _sys_v6.modules.get(mname)
+            if mod:
+                modules.append(mod)
+        if bot is not None:
+            modules.append(bot)
+        for mod in modules:
+            for fn_name in ("edit_photo", "edit_image", "apply_edit", "img2img", "image_edit"):
+                fn = getattr(mod, fn_name, None)
+                if not callable(fn):
+                    continue
+                for call_args in ((image_b64, instruction), (uid, image_b64, instruction)):
+                    try:
+                        r = fn(*call_args)
+                        if hasattr(r, "__await__"):
+                            r = await r
+                        b64, prov = None, fn_name
+                        if isinstance(r, (bytes, bytearray)):
+                            b64 = base64.b64encode(bytes(r)).decode()
+                        elif isinstance(r, str):
+                            b64 = r if not r.startswith("http") else None
+                        elif isinstance(r, dict):
+                            b64 = r.get("image_b64") or r.get("b64") or r.get("image")
+                            prov = r.get("provider") or fn_name
+                        if b64:
+                            _save_img_history(mm, uid, instruction, "data:image/jpeg;base64," + b64, prov)
+                            return _adm_ok(image_b64=b64, provider=str(prov), elapsed=time.time()-t0)
+                    except Exception:
+                        continue
+
+        # fallback: generate edited via Pollinations
+        try:
+            prompt2 = f"{instruction}. Photorealistic high quality edit."
+            data, url = await _fetch_pollinations_image(prompt2)
+            b64 = base64.b64encode(data).decode()
+            _save_img_history(mm, uid, instruction, url, "pollinations_edit")
+            return _adm_ok(image_b64=b64, provider="pollinations_edit", elapsed=time.time()-t0)
+        except Exception as e:
+            return _adm_err(f"Не удалось изменить фото: {e}", 500)
+
+    async def api_my_images(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _auth_user(request, body)
+        if not user:
+            return _adm_err("unauthorized", 401)
+        uid = int(user["id"])
+        images = []
+        try:
+            hist = mm.get_setting(f"img_history_{uid}", []) or []
+            if isinstance(hist, list):
+                images = hist
+        except Exception:
+            images = []
+        if not images:
+            fn = getattr(mm, "list_user_images", None) or getattr(mm, "get_user_images", None)
+            if callable(fn):
+                try:
+                    r = fn(uid, limit=20)
+                    if isinstance(r, list):
+                        images = r
+                except Exception:
+                    pass
+        return _adm_ok(images=images)
+
+    # ── GAMIFICATION ──
+    async def api_spin(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _auth_user(request, body)
+        if not user:
+            return _adm_err("unauthorized", 401)
+        uid = int(user["id"])
+        if hasattr(mm, "spin_wheel"):
+            try:
+                b = mm.spin_wheel(uid)
+                return _adm_ok(bonus=int(b))
+            except Exception:
+                pass
+        key = f"spin_{uid}_{time.strftime('%Y-%m-%d')}"
+        try:
+            if mm.get_setting(key):
+                return _adm_ok(bonus=-1)
+        except Exception:
+            pass
+        bonus = random.choice([1, 2, 3, 5, 10])
+        u = mm.get_user_data(uid) or {}
+        u["bonus_requests"] = int(u.get("bonus_requests", 0) or 0) + bonus
+        _adm_save_user(mm, uid, u)
+        try:
+            mm.set_setting(key, True)
+        except Exception:
+            pass
+        return _adm_ok(bonus=bonus)
+
+    async def api_promo(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _auth_user(request, body)
+        if not user:
+            return _adm_err("unauthorized", 401)
+        uid = int(user["id"])
+        code = str(body.get("code") or "").strip().upper()
+        if not code:
+            return _adm_err("empty code")
+        ok, msg = _redeem_promo(mm, uid, code)
+        if not ok:
+            # fallback to native mm.use_promo if not patched or different store
+            orig = getattr(mm, "use_promo", None)
+            if callable(orig):
+                try:
+                    res = orig(uid, code)
+                    if isinstance(res, tuple) and len(res) >= 2:
+                        ok, msg = bool(res[0]), str(res[1])
+                except Exception:
+                    pass
+        if ok:
+            return _adm_ok(message=msg)
+        return _adm_err(msg or "Неверный промокод")
+
+    async def api_shop_buy(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _auth_user(request, body)
+        if not user:
+            return _adm_err("unauthorized", 401)
+        uid = int(user["id"])
+        item = body.get("item")
+        u = mm.get_user_data(uid) or {}
+        if item == "vip":
+            days = int(body.get("days", 1))
+            if hasattr(mm, "set_premium"):
+                try:
+                    mm.set_premium(uid, days)
+                except Exception:
+                    pass
+            u = mm.get_user_data(uid) or u
+            cur = _safe_ts(u.get("premium_until"))
+            base = max(time.time(), cur)
+            u["premium_until"] = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(base + days * 86400))
+            _adm_save_user(mm, uid, u)
+            return _adm_ok(message=f"VIP на {days} дн. активирован 👑")
+        if item == "requests":
+            amount = int(body.get("amount", 0))
+            if hasattr(mm, "add_extra_requests"):
+                try:
+                    mm.add_extra_requests(uid, amount)
+                except Exception:
+                    pass
+            u = mm.get_user_data(uid) or u
+            u["bonus_requests"] = int(u.get("bonus_requests", 0) or 0) + amount
+            _adm_save_user(mm, uid, u)
+            return _adm_ok(message=f"+{amount} запросов")
+        return _adm_err("unknown item")
+
+    # ── MODERATION / USER VIEW ──
+    async def _do_user_action(actor_id: int, target: int, action: str, value=0, text="", notify=True):
+        if not target:
+            return False, "no uid"
+        u = mm.get_user_data(target) or {}
+
+        if action == "vip":
+            days = int(value or 1)
+            if hasattr(mm, "set_premium"):
+                try:
+                    mm.set_premium(target, days)
+                except Exception:
+                    pass
+            u = mm.get_user_data(target) or u
+            cur = _safe_ts(u.get("premium_until"))
+            base = max(time.time(), cur)
+            u["premium_until"] = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(base + days * 86400))
+            _adm_save_user(mm, target, u)
+            if notify:
+                try:
+                    await bot.send_message(target, f"💎 <b>VIP активирован!</b>\n<blockquote>VIP на <b>{days} дней</b>.</blockquote>", parse_mode="HTML")
+                except Exception:
+                    pass
+            return True, f"VIP на {days} дн."
+
+        if action == "unvip":
+            u["premium_until"] = ""
+            _adm_save_user(mm, target, u)
+            return True, "VIP снят"
+
+        if action == "requests":
+            amount = int(value or 50)
+            if hasattr(mm, "add_extra_requests"):
+                try:
+                    mm.add_extra_requests(target, amount)
+                except Exception:
+                    pass
+            u = mm.get_user_data(target) or u
+            u["bonus_requests"] = int(u.get("bonus_requests", 0) or 0) + amount
+            _adm_save_user(mm, target, u)
+            if notify:
+                try:
+                    await bot.send_message(target, f"⚡ <b>Запросы начислены!</b>\n<blockquote>+<b>{amount}</b> запросов.</blockquote>", parse_mode="HTML")
+                except Exception:
+                    pass
+            return True, f"+{amount} запросов"
+
+        if action == "xp":
+            u["xp"] = int(u.get("xp", 0) or 0) + int(value or 100)
+            _adm_save_user(mm, target, u)
+            return True, f"+{value} XP"
+
+        if action == "reset_limit":
+            u["daily_requests"] = 0
+            _adm_save_user(mm, target, u)
+            return True, "Лимит сброшен"
+
+        if action == "ban":
+            u["banned"] = True
+            _adm_save_user(mm, target, u)
+            return True, "Забанен"
+
+        if action == "unban":
+            u["banned"] = False
+            _adm_save_user(mm, target, u)
+            return True, "Разбанен"
+
+        if action == "mute":
+            mins = int(value or 60)
+            u["muted_until"] = (_dt_v6.now() + _td_v6(minutes=mins)).strftime("%Y-%m-%d %H:%M:%S")
+            _adm_save_user(mm, target, u)
+            return True, "Замучен"
+
+        if action == "unmute":
+            u["muted_until"] = ""
+            _adm_save_user(mm, target, u)
+            return True, "Размучен"
+
+        if action == "warn":
+            u["warns"] = int(u.get("warns", 0) or 0) + int(value or 1)
+            _adm_save_user(mm, target, u)
+            return True, "Варн выдан"
+
+        if action == "clear_warns":
+            u["warns"] = 0
+            _adm_save_user(mm, target, u)
+            return True, "Варны сняты"
+
+        if action == "reset_streak":
+            u["streak"] = 0
+            _adm_save_user(mm, target, u)
+            return True, "Стрик сброшен"
+
+        if action == "clear_topic":
+            try:
+                if hasattr(mm, "clear_active_topic"):
+                    mm.clear_active_topic(target)
+            except Exception:
+                pass
+            return True, "Тема очищена"
+
+        if action == "mod_on":
+            mods = []
+            try:
+                if hasattr(mm, "list_moderators"):
+                    mods = list(mm.list_moderators() or [])
+                else:
+                    mods = list(mm.get_setting("moderators", []) or [])
+            except Exception:
+                mods = []
+            if target not in mods:
+                mods.append(target)
+            if hasattr(mm, "moderators"):
+                try:
+                    mm.moderators.add(target) if isinstance(mm.moderators, set) else mm.moderators.append(target)
+                except Exception:
+                    pass
+            try:
+                mm.set_setting("moderators", mods)
+                mm.save_memory()
+            except Exception:
+                pass
+            return True, "Модератор добавлен"
+
+        if action == "mod_off":
+            mods = []
+            try:
+                if hasattr(mm, "list_moderators"):
+                    mods = [x for x in (mm.list_moderators() or []) if int(x) != target]
+                else:
+                    mods = [x for x in (mm.get_setting("moderators", []) or []) if int(x) != target]
+            except Exception:
+                mods = []
+            if hasattr(mm, "moderators"):
+                try:
+                    if isinstance(mm.moderators, set):
+                        mm.moderators.discard(target)
+                    else:
+                        mm.moderators[:] = [x for x in mm.moderators if int(x) != target]
+                except Exception:
+                    pass
+            try:
+                mm.set_setting("moderators", mods)
+                mm.save_memory()
+            except Exception:
+                pass
+            return True, "Модератор снят"
+
+        if action == "send_msg":
+            msg_t = str(text or "").strip()
+            if not msg_t:
+                return False, "пустой текст"
+            try:
+                await bot.send_message(target, msg_t)
+                return True, "Сообщение отправлено"
+            except Exception as e:
+                return False, str(e)
+
+        return False, "unknown action"
+
+    async def api_mod_action(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _auth_user(request, body)
+        if not user:
+            return _adm_err("unauthorized", 401)
+        actor = int(user["id"])
+        if not _is_moderator(mm, actor):
+            return _adm_err("forbidden", 403)
+        target = int(body.get("uid") or 0)
+        action = str(body.get("action") or "")
+        value = body.get("value", 0)
+        text = body.get("text", "")
+        ok, msg = await _do_user_action(actor, target, action, value, text)
+        if ok:
+            return _adm_ok(message=msg)
+        return _adm_err(msg)
+
+    async def api_user_view(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _auth_user(request, body)
+        if not user:
+            return _adm_err("unauthorized", 401)
+        actor = int(user["id"])
+        target = int(body.get("uid") or 0)
+        if not target:
+            return _adm_err("no uid")
+        prof = _build_profile(mm, target, None)
+        topics_raw = _get_topics_safe(mm, target)
+        norm = []
+        for t in topics_raw:
+            if isinstance(t, dict):
+                norm.append({
+                    "id": t.get("id") or t.get("topic_id") or "",
+                    "title": t.get("title") or "Тема",
+                    "count": int(t.get("count") or t.get("messages") or 0),
+                })
+        can_edit = _is_moderator(mm, actor) or actor == target
+        return _adm_ok(profile=prof, topics=norm, can_edit=can_edit)
+
+    async def api_user_topic_messages(request):
+        body = await request.json() if request.can_read_body else {}
+        user = _auth_user(request, body)
+        if not user:
+            return _adm_err("unauthorized", 401)
+        actor = int(user["id"])
+        target = int(body.get("uid") or 0)
+        tid = body.get("tid")
+        if not (actor == target or _is_moderator(mm, actor)):
+            return _adm_err("forbidden", 403)
+        msgs = _normalize_topic_messages(mm, target, tid)
+        return _adm_ok(messages=msgs)
+
+    # ── ADMIN ROUTES ──
     def _lr_snapshot():
         try:
             import llm_router as _lr_mod
@@ -3358,9 +4228,7 @@ def _register_v5_routes(app, bot_, mm):
         items = list(mm.memory.items()) if hasattr(mm, "memory") and isinstance(mm.memory, dict) else []
         total_users = len(items)
         vip = active_today = requests_today = total_refs = banned = muted = total_xp = 0
-        top_ref = []
-        top_today = []
-        top_xp = []
+        top_ref, top_today, top_xp = [], [], []
         for uid, u in items:
             if not isinstance(u, dict):
                 continue
@@ -3373,8 +4241,7 @@ def _register_v5_routes(app, bot_, mm):
                 vip += 1
             if u.get("banned"):
                 banned += 1
-            is_mut = _is_muted_data(mm, uid_i, u)
-            if is_mut:
+            if _is_muted_data(mm, uid_i, u):
                 muted += 1
             refs = int(u.get("referrals", 0) or 0)
             total_refs += refs
@@ -3416,10 +4283,7 @@ def _register_v5_routes(app, bot_, mm):
         cost_usd = (tin / 1e6) * 0.10 + (tout / 1e6) * 0.40
         cost_txt = f"${cost_usd:.4f}" if cost_usd >= 0.0001 else "$0.0000 (free tier)"
 
-        # Рейтинг провайдеров
-        fastest = "—"
-        most_used = "—"
-        reliable = "—"
+        fastest = most_used = reliable = "—"
         if provs:
             cand_fast = [p for p in provs if p["avg_ms"] > 0]
             if cand_fast:
@@ -3432,19 +4296,19 @@ def _register_v5_routes(app, bot_, mm):
             if r0["total"] > 0:
                 reliable = f"{r0['name']} ({int(r0['ok']/r0['total']*100)}%)"
 
-        groq_reset_sec = 0
+        groq_reset_str = ""
         try:
-            now_utc = _dt_v5.now(_tz_v5.utc)
-            nxt = (now_utc + _td_v5(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
-            groq_reset_sec = int((nxt - now_utc).total_seconds())
+            now_utc = _dt_v6.now(_tz_v6.utc)
+            nxt = (now_utc + _td_v6(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+            sec = int((nxt - now_utc).total_seconds())
+            groq_reset_str = f"{sec//3600}ч {(sec%3600)//60}м"
         except Exception:
             pass
-        groq_reset_str = f"{groq_reset_sec//3600}ч {(groq_reset_sec%3600)//60}м"
 
         uptime_str = "—"
         model_name = "—"
         try:
-            mmod = _sys_v5.modules.get("__main__") or _sys_v5.modules.get("main")
+            mmod = _sys_v6.modules.get("__main__") or _sys_v6.modules.get("main")
             if mmod:
                 st = getattr(mmod, "START_TIME", None)
                 if st:
@@ -3548,151 +4412,42 @@ def _register_v5_routes(app, bot_, mm):
 
     async def user_action(request):
         body = await request.json() if request.can_read_body else {}
-        if not _auth(request, body):
+        user = _auth(request, body)
+        if not user:
             return _adm_err("forbidden", 403)
-        uid = int(body.get("uid") or 0)
+        target = int(body.get("uid") or 0)
         action = str(body.get("action") or "")
         value = body.get("value", 0)
-        if not uid:
-            return _adm_err("no uid")
-        u = mm.get_user_data(uid) or {}
-
-        if action == "vip":
-            days = int(value or 1)
-            if hasattr(mm, "set_premium"):
-                try:
-                    r = mm.set_premium(uid, days)
-                    if hasattr(r, "__await__"):
-                        await r
-                except Exception:
-                    pass
-            u = mm.get_user_data(uid) or u
-            u["premium_until"] = (_dt_v5.now() + _td_v5(days=days)).strftime("%Y-%m-%d %H:%M:%S")
-            _adm_save_user(mm, uid, u)
-            try:
-                await bot_.send_message(
-                    uid,
-                    f"💎 <b>VIP активирован!</b>\n<blockquote>Тебе выдан VIP на <b>{days} дней</b>.\n"
-                    f"♾ Безлимит запросов, ⭐ XP x2, ⚡ быстрый антифлуд.</blockquote>",
-                    parse_mode="HTML",
-                )
-            except Exception:
-                pass
-            return _adm_ok(message=f"VIP на {days} дн. выдан")
-
-        if action == "unvip":
-            u["premium_until"] = ""
-            _adm_save_user(mm, uid, u)
-            return _adm_ok(message="VIP снят")
-
-        if action == "requests":
-            amount = int(value or 50)
-            if hasattr(mm, "add_extra_requests"):
-                try:
-                    r = mm.add_extra_requests(uid, amount)
-                    if hasattr(r, "__await__"):
-                        await r
-                    try:
-                        await bot_.send_message(uid, f"⚡ <b>Запросы начислены!</b>\n<blockquote>+<b>{amount}</b> запросов.</blockquote>", parse_mode="HTML")
-                    except Exception:
-                        pass
-                    return _adm_ok(message=f"+{amount} запросов")
-                except Exception:
-                    pass
-            u["bonus_requests"] = int(u.get("bonus_requests", 0) or 0) + amount
-            _adm_save_user(mm, uid, u)
-            try:
-                await bot_.send_message(uid, f"⚡ <b>Запросы начислены!</b>\n<blockquote>+<b>{amount}</b> запросов.</blockquote>", parse_mode="HTML")
-            except Exception:
-                pass
-            return _adm_ok(message=f"+{amount} запросов")
-
-        if action == "xp":
-            u["xp"] = int(u.get("xp", 0) or 0) + int(value or 100)
-            _adm_save_user(mm, uid, u)
-            return _adm_ok(message=f"+{value} XP")
-
-        if action == "reset_limit":
-            u["daily_requests"] = 0
-            _adm_save_user(mm, uid, u)
-            return _adm_ok(message="Лимит сброшен")
-
-        if action == "ban":
-            u["banned"] = True
-            _adm_save_user(mm, uid, u)
-            return _adm_ok(message="Забанен")
-
-        if action == "unban":
-            u["banned"] = False
-            _adm_save_user(mm, uid, u)
-            return _adm_ok(message="Разбанен")
-
-        if action == "mute":
-            mins = int(value or 60)
-            u["muted_until"] = (_dt_v5.now() + _td_v5(minutes=mins)).strftime("%Y-%m-%d %H:%M:%S")
-            _adm_save_user(mm, uid, u)
-            return _adm_ok(message="Замучен")
-
-        if action == "unmute":
-            u["muted_until"] = ""
-            _adm_save_user(mm, uid, u)
-            return _adm_ok(message="Размучен")
-
-        if action == "warn":
-            u["warns"] = int(u.get("warns", 0) or 0) + int(value or 1)
-            _adm_save_user(mm, uid, u)
-            return _adm_ok(message="Варн выдан")
-
-        if action == "clear_warns":
-            u["warns"] = 0
-            _adm_save_user(mm, uid, u)
-            return _adm_ok(message="Варны сняты")
-
-        return _adm_err("unknown action")
+        text = body.get("text", "")
+        ok, msg = await _do_user_action(int(user["id"]), target, action, value, text)
+        if ok:
+            return _adm_ok(message=msg)
+        return _adm_err(msg)
 
     async def promos_api(request):
         body = await request.json() if request.can_read_body else {}
         if not _auth(request, body):
             return _adm_err("forbidden", 403)
         action = str(body.get("action") or "list")
-        store = {}
-        try:
-            if hasattr(mm, "promocodes") and isinstance(mm.promocodes, dict):
-                store = dict(mm.promocodes)
-            elif hasattr(mm, "promos") and isinstance(mm.promos, dict):
-                store = dict(mm.promos)
-            elif isinstance(mm.get_setting("promocodes", None), dict):
-                store = dict(mm.get_setting("promocodes", {}))
-            elif isinstance(mm.get_setting("promos", None), dict):
-                store = dict(mm.get_setting("promos", {}))
-        except Exception:
-            store = {}
+        store, key, where = _find_promo_store(mm)
 
         if action == "list":
             out = []
-            for k, v in store.items():
+            for k, v in (store or {}).items():
                 if not isinstance(v, dict):
                     v = {"value": v}
-                used = v.get("used", 0)
-                ub = v.get("used_by")
-                if isinstance(ub, list):
-                    used = len(ub)
-                elif isinstance(ub, (int, str)) and str(ub).isdigit():
-                    used = int(ub)
+                used = _promo_used_count(v)
                 ptype = v.get("type") or ("vip" if v.get("days") else ("requests" if v.get("amount") or v.get("requests") else "xp"))
                 val = v.get("value") or v.get("days") or v.get("amount") or v.get("requests") or v.get("xp") or 0
                 out.append({
-                    "code": k,
-                    "type": ptype,
-                    "value": val,
-                    "used": int(used or 0),
+                    "code": k, "type": ptype, "value": val,
+                    "used": used,
                     "max_uses": int(v.get("max_uses") or v.get("uses_left") or v.get("uses") or 1),
                 })
             out.sort(key=lambda x: x["code"])
             return _adm_ok(promos=out)
 
         if action == "create":
-            import random, string
             code_ = str(body.get("code") or "").strip().upper()
             if not code_:
                 code_ = "DON-" + "".join(random.choices(string.ascii_uppercase + string.digits, k=6))
@@ -3707,21 +4462,14 @@ def _register_v5_routes(app, bot_, mm):
                 "xp": val if ptype == "xp" else 0,
                 "max_uses": max_uses, "uses_left": max_uses,
                 "uses": 0, "used": 0, "used_by": [], "created": int(time.time()),
+                "active": True,
             }
             store[code_] = pdata
             if hasattr(mm, "promocodes") and isinstance(mm.promocodes, dict):
                 mm.promocodes[code_] = pdata
             if hasattr(mm, "promos") and isinstance(mm.promos, dict):
                 mm.promos[code_] = pdata
-            try:
-                mm.set_setting("promocodes", store)
-                mm.set_setting("promos", store)
-            except Exception:
-                pass
-            try:
-                mm.save_memory()
-            except Exception:
-                pass
+            _save_promo_store(mm, store, key, where)
             return _adm_ok(code=code_)
 
         if action == "delete":
@@ -3731,15 +4479,7 @@ def _register_v5_routes(app, bot_, mm):
                 mm.promocodes.pop(code_, None)
             if hasattr(mm, "promos") and isinstance(mm.promos, dict):
                 mm.promos.pop(code_, None)
-            try:
-                mm.set_setting("promocodes", store)
-                mm.set_setting("promos", store)
-            except Exception:
-                pass
-            try:
-                mm.save_memory()
-            except Exception:
-                pass
+            _save_promo_store(mm, store, key, where)
             return _adm_ok()
 
         return _adm_err("unknown action")
@@ -3764,11 +4504,14 @@ def _register_v5_routes(app, bot_, mm):
             if only_active and u.get("last_request_date") != today:
                 continue
             try:
-                await bot_.send_message(int(uid), text, parse_mode="HTML")
+                await bot.send_message(int(uid), text, parse_mode="HTML")
                 sent += 1
             except Exception:
                 failed += 1
-            await asyncio.sleep(0.05)
+            try:
+                await asyncio.sleep(0.05)
+            except Exception:
+                pass
         return _adm_ok(sent=sent, failed=failed, total=sent + failed)
 
     async def post_channel(request):
@@ -3777,25 +4520,31 @@ def _register_v5_routes(app, bot_, mm):
             return _adm_err("forbidden", 403)
         target = str(body.get("chat_id") or "").strip()
         if not target:
-            for k in ("channel_id", "CHANNEL_ID"):
-                v = mm.get_setting(k)
-                if v:
-                    target = str(v)
-                    break
+            try:
+                target = str(mm.get_setting("channel_id") or mm.get_setting("CHANNEL_ID") or "").strip()
+            except Exception:
+                target = ""
         if not target:
-            target = os.getenv("CHANNEL_ID") or os.getenv("TELEGRAM_CHANNEL_ID") or ""
+            target = (os.getenv("CHANNEL_ID") or os.getenv("TELEGRAM_CHANNEL_ID") or "").strip()
         if not target:
-            return _adm_err("Не задан ID канала")
+            return _adm_err("Не задан ID канала. Укажи @channel или -100... в поле или в Настройках.")
+        if target and not target.startswith("@") and not target.startswith("-") and not target.isdigit():
+            return _adm_err("Некорректный ID канала. Нужно @username или -100...")
         url = get_miniapp_url()
-        kb = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="🚀 Открыть Mini App", url=url)]
-        ])
         msg_text = (
             "📱 <b>Добрый Дон · Mini App</b>\n"
             "<blockquote>Чат с ИИ, глобальный чат, картинки, фото-редактор, профиль с промокодами и темы — всё в одном окне.</blockquote>"
         )
         try:
-            await bot_.send_message(target, msg_text, reply_markup=kb, parse_mode="HTML")
+            kb = None
+            if InlineKeyboardMarkup and InlineKeyboardButton:
+                kb = InlineKeyboardMarkup(inline_keyboard=[
+                    [InlineKeyboardButton(text="🚀 Открыть Mini App", url=url)]
+                ])
+            if kb:
+                await bot.send_message(target, msg_text, reply_markup=kb, parse_mode="HTML")
+            else:
+                await bot.send_message(target, msg_text + f"\n\n{url}", parse_mode="HTML")
             return _adm_ok(message=f"Пост отправлен в {target}")
         except Exception as e:
             return _adm_err(f"Ошибка отправки: {e}")
@@ -3869,17 +4618,14 @@ def _register_v5_routes(app, bot_, mm):
             try:
                 import llm_router as _lr_mod
                 r = getattr(_lr_mod, "router", None)
-                if r and hasattr(r, "models"):
-                    if not model:
-                        r.models["gemini"] = list(GEMINI_FAST) if "GEMINI_FAST" in globals() else r.models.get("gemini", [])
-                    else:
-                        ml = model.lower()
-                        if "gemini" in ml:
-                            r.models["gemini"] = [model]
-                        elif "gpt-oss" in ml or "llama" in ml or "groq" in ml:
-                            r.models["groq"] = [model]
-                        elif "pollination" in ml or "openai" in ml:
-                            r.models["pollinations"] = [model]
+                if r and hasattr(r, "models") and model:
+                    ml = model.lower()
+                    if "gemini" in ml:
+                        r.models["gemini"] = [model]
+                    elif "gpt-oss" in ml or "llama" in ml or "groq" in ml:
+                        r.models["groq"] = [model]
+                    elif "pollination" in ml or "openai" in ml:
+                        r.models["pollinations"] = [model]
             except Exception:
                 pass
             try:
@@ -3918,7 +4664,7 @@ def _register_v5_routes(app, bot_, mm):
             for fp in ("bot.log", os.path.join(os.getcwd(), "bot.log")):
                 if os.path.exists(fp):
                     with open(fp, "r", encoding="utf-8", errors="ignore") as f:
-                        lines = f.readlines()[-80:]
+                        lines = f.readlines()[-100:]
                     text = "".join(lines).strip()
                     break
         except Exception as e:
@@ -3934,17 +4680,7 @@ def _register_v5_routes(app, bot_, mm):
         uid = int(body.get("uid") or 0)
         if not uid:
             return _adm_err("no uid")
-        topics = []
-        for fn_name in ("admin_get_topics", "get_topics", "list_topics"):
-            fn = getattr(mm, fn_name, None)
-            if callable(fn):
-                try:
-                    r = fn(uid)
-                    if isinstance(r, list):
-                        topics = r
-                        break
-                except Exception:
-                    continue
+        topics = _get_topics_safe(mm, uid)
         norm = []
         for t in topics:
             if isinstance(t, dict):
@@ -4018,7 +4754,7 @@ def _register_v5_routes(app, bot_, mm):
         except Exception:
             pass
         try:
-            await bot_.send_message(
+            await bot.send_message(
                 uid,
                 f"👑 <b>Создатель ответил в теме:</b>\n<blockquote>{text[:1500]}</blockquote>",
                 parse_mode="HTML",
@@ -4120,7 +4856,6 @@ def _register_v5_routes(app, bot_, mm):
             except Exception as e:
                 return _adm_err(str(e))
 
-        # get
         try:
             dl = int(mm.get_setting("default_limit", 10) or 10)
         except Exception:
@@ -4143,8 +4878,8 @@ def _register_v5_routes(app, bot_, mm):
             cid = os.getenv("CHANNEL_ID") or ""
         bot_username = ""
         try:
-            if bot_ is not None:
-                me = await bot_.me()
+            if bot is not None:
+                me = await bot.me()
                 bot_username = me.username or ""
         except Exception:
             pass
@@ -4159,28 +4894,49 @@ def _register_v5_routes(app, bot_, mm):
             bot_username=bot_username,
         )
 
+    # ── REGISTER ALL ROUTES ──
     app.router.add_get("/api/miniapp/bot_avatar", bot_avatar)
+    app.router.add_post("/api/miniapp/heartbeat", api_heartbeat)
+    app.router.add_post("/api/miniapp/online", api_online)
+    app.router.add_post("/api/miniapp/profile", api_profile)
+    app.router.add_post("/api/miniapp/settings_update", api_settings_update)
+    app.router.add_post("/api/miniapp/toggle_voice", api_toggle_voice)
+    app.router.add_post("/api/miniapp/toggle_vipmode", api_toggle_vipmode)
+    app.router.add_post("/api/miniapp/history", api_history)
+    app.router.add_post("/api/miniapp/topics", api_topics)
+    app.router.add_post("/api/miniapp/topic_switch", api_topic_switch)
+    app.router.add_post("/api/miniapp/topic_new", api_topic_new)
+    app.router.add_post("/api/miniapp/topic_del", api_topic_del)
+    app.router.add_post("/api/miniapp/chat_stream", api_chat_stream)
+    app.router.add_post("/api/miniapp/global_chat", api_global_chat)
+    app.router.add_post("/api/miniapp/generate_image", api_generate_image)
+    app.router.add_post("/api/miniapp/edit_photo", api_edit_photo)
+    app.router.add_post("/api/miniapp/my_images", api_my_images)
+    app.router.add_post("/api/miniapp/spin", api_spin)
+    app.router.add_post("/api/miniapp/promo", api_promo)
+    app.router.add_post("/api/miniapp/shop_buy", api_shop_buy)
+    app.router.add_post("/api/miniapp/mod_action", api_mod_action)
+    app.router.add_post("/api/miniapp/user_view", api_user_view)
+    app.router.add_post("/api/miniapp/user_topic_messages", api_user_topic_messages)
+
     app.router.add_post("/api/miniapp/admin/full_overview", full_overview)
+    app.router.add_post("/api/miniapp/admin/panel_overview", full_overview)
     app.router.add_post("/api/miniapp/admin/users_list", users_list)
+    app.router.add_post("/api/miniapp/admin/panel_users", users_list)
     app.router.add_post("/api/miniapp/admin/user_action", user_action)
+    app.router.add_post("/api/miniapp/admin/panel_user_action", user_action)
     app.router.add_post("/api/miniapp/admin/promos", promos_api)
+    app.router.add_post("/api/miniapp/admin/panel_promos", promos_api)
     app.router.add_post("/api/miniapp/admin/broadcast", broadcast_api)
+    app.router.add_post("/api/miniapp/admin/panel_broadcast", broadcast_api)
     app.router.add_post("/api/miniapp/admin/post_channel", post_channel)
     app.router.add_post("/api/miniapp/admin/cleanup", cleanup_api)
     app.router.add_post("/api/miniapp/admin/providers", providers_api)
+    app.router.add_post("/api/miniapp/admin/panel_providers", providers_api)
     app.router.add_post("/api/miniapp/admin/logs", logs_api)
     app.router.add_post("/api/miniapp/admin/user_topics", user_topics_api)
     app.router.add_post("/api/miniapp/admin/topic_messages", topic_messages_api)
     app.router.add_post("/api/miniapp/admin/topic_reply", topic_reply_api)
     app.router.add_post("/api/miniapp/admin/settings", settings_api)
-
-
-_orig_setup_routes_v5 = setup_routes
-
-
-def setup_routes(app, bot, mm):
-    global _BOT, _MM
-    _BOT, _MM = bot, mm
-    _orig_setup_routes_v5(app, bot, mm)
-    _register_v5_routes(app, bot, mm)
+    app.router.add_post("/api/miniapp/admin/panel_settings", settings_api)
 
