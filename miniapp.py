@@ -751,43 +751,44 @@ HTML_PAGE = r"""<!DOCTYPE html>
   .top-rank.bronze{background:linear-gradient(135deg,#d97706,#92400e)}
 <style id="admin-v3-style">
   .shop-fab{display:none}
-  .adm-tabs{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px;padding-bottom:2px;scrollbar-width:none}
-  .adm-tabs::-webkit-scrollbar{display:none}
-  .adm-tab{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;
-    padding:9px 15px;border-radius:999px;background:rgba(139,92,246,.14);
-    border:1px solid rgba(139,92,246,.38);color:#ddd6fe;cursor:pointer;white-space:nowrap;flex-shrink:0;
+  .bot-avatar{width:34px;height:34px;border-radius:50%;flex:0 0 34px;overflow:hidden;
+    display:flex;align-items:center;justify-content:center;font-size:16px;
+    background:linear-gradient(135deg,#7c3aed,#ec4899);box-shadow:0 0 14px rgba(139,92,246,.6)}
+  .bot-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+  .adm-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+  .adm-tab{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:800;
+    padding:7px 11px;border-radius:999px;background:rgba(139,92,246,.14);
+    border:1px solid rgba(139,92,246,.38);color:#ddd6fe;cursor:pointer;white-space:nowrap;
     transition:transform .14s,background .2s,box-shadow .2s}
   .adm-tab:active{transform:scale(.95)}
   .adm-tab.active{background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;border-color:transparent;
-    box-shadow:0 4px 18px rgba(236,72,153,.45)}
-  .adm-grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-bottom:12px}
-  .adm-stat{background:rgba(26,26,48,.85);border:1px solid var(--border);border-radius:16px;padding:12px 10px;
-    position:relative;overflow:hidden;transition:transform .15s}
-  .adm-stat:active{transform:scale(.97)}
-  .adm-stat .as-l{font-size:10.5px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.04em}
-  .adm-stat .as-v{font-size:22px;font-weight:900;margin-top:4px;line-height:1.1;
+    box-shadow:0 4px 16px rgba(236,72,153,.45)}
+  .adm-grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+  .adm-stat{background:rgba(26,26,48,.85);border:1px solid var(--border);border-radius:15px;padding:10px 9px;
+    position:relative;overflow:hidden}
+  .adm-stat .as-l{font-size:10px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.04em}
+  .adm-stat .as-v{font-size:20px;font-weight:900;margin-top:3px;line-height:1.1;
     background:linear-gradient(135deg,#fff,#c4b5fd);-webkit-background-clip:text;background-clip:text;color:transparent}
   .adm-stat.p{border-color:rgba(139,92,246,.45);background:linear-gradient(155deg,rgba(139,92,246,.16),rgba(20,20,38,.92))}
   .adm-stat.g{border-color:rgba(34,197,94,.45);background:linear-gradient(155deg,rgba(34,197,94,.14),rgba(20,20,38,.92))}
   .adm-stat.y{border-color:rgba(251,191,36,.5);background:linear-gradient(155deg,rgba(251,191,36,.14),rgba(20,20,38,.92))}
   .adm-stat.k{border-color:rgba(236,72,153,.45);background:linear-gradient(155deg,rgba(236,72,153,.14),rgba(20,20,38,.92))}
-  .adm-prov{background:var(--card2);border:1px solid var(--border);border-radius:16px;padding:12px 13px;margin-bottom:9px}
-  .adm-prov-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
-  .adm-prov-name{font-weight:900;font-size:14.5px;display:flex;align-items:center;gap:7px}
-  .adm-prov-sub{font-size:11.5px;color:var(--muted);line-height:1.45}
-  .adm-user{display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--border);
-    border-radius:15px;padding:10px 12px;margin-bottom:8px;cursor:pointer;transition:transform .14s,border-color .2s}
-  .adm-user:active{transform:scale(.98)}
+  .adm-prov{background:var(--card2);border:1px solid var(--border);border-radius:15px;padding:11px 12px;margin-bottom:8px}
+  .adm-prov-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
+  .adm-prov-name{font-weight:900;font-size:14px;display:flex;align-items:center;gap:6px}
+  .adm-prov-sub{font-size:11px;color:var(--muted);line-height:1.45}
+  .adm-user{display:flex;align-items:center;gap:9px;background:var(--card2);border:1px solid var(--border);
+    border-radius:14px;padding:9px 11px;margin-bottom:7px;cursor:pointer}
   .adm-user .au-info{flex:1;min-width:0}
-  .adm-user .au-name{font-weight:800;font-size:13.5px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-  .adm-user .au-sub{font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .adm-user .au-actions{display:flex;gap:5px;flex-shrink:0}
-  .promo-row{background:var(--card2);border:1px solid var(--border);border-radius:14px;padding:10px 12px;
-    margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
-  .promo-code{font-weight:900;font-size:14px;color:#fde68a;letter-spacing:.03em}
-  .adm-search-row{display:flex;gap:7px;margin-bottom:10px}
+  .adm-user .au-name{font-weight:800;font-size:13px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+  .adm-user .au-sub{font-size:10.5px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .adm-user .au-actions{display:flex;gap:4px;flex-shrink:0}
+  .promo-row{background:var(--card2);border:1px solid var(--border);border-radius:13px;padding:9px 11px;
+    margin-bottom:7px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .promo-code{font-weight:900;font-size:13.5px;color:#fde68a;letter-spacing:.03em}
+  .adm-search-row{display:flex;gap:6px;margin-bottom:9px}
   .adm-search-row input{flex:1;min-width:0}
-  .adm-empty{text-align:center;padding:24px 14px;color:var(--muted);font-size:13px}
+  .adm-empty{text-align:center;padding:20px 12px;color:var(--muted);font-size:12.5px}
 </style>
 </style>
 </head>
@@ -1088,7 +1089,7 @@ function appendMsg(role, text, meta, imageB64) {
   if (role === "bot") {
     const av = document.createElement("div");
     av.className = "bot-avatar";
-    av.innerHTML = "⚡";
+    av.innerHTML = '<img src="/api/miniapp/bot_avatar" alt="bot" onerror="this.remove();this.parentNode.textContent=\'⚡\'">';
     wrap.appendChild(av);
   }
   const div = document.createElement("div");
@@ -1784,7 +1785,6 @@ startMiniApp();
 </script>
 <script id="admin-v3-script">
 (function(){
-  // FAB только в профиле
   function syncFab(){
     const fab = document.querySelector('.shop-fab');
     if (!fab) return;
@@ -1792,7 +1792,6 @@ startMiniApp();
     const onProfile = prof && prof.classList.contains('active');
     fab.style.display = onProfile ? 'inline-flex' : 'none';
   }
-
   const _origSwitchTab = window.switchTab;
   window.switchTab = function(name){
     if (typeof _origSwitchTab === 'function') _origSwitchTab(name);
@@ -1802,20 +1801,9 @@ startMiniApp();
   syncFab();
 
   const AdminUI = {
-    state: {
-      tab: 'overview',
-      shellReady: false,
-      usersQuery: '',
-      users: [],
-      overview: null,
-      providers: null,
-      promos: [],
-      settings: null,
-      loading: false
-    },
-
+    state: { tab:'overview', shellReady:false, usersQuery:'', users:[], loading:false },
     esc(s){ return esc(s); },
-    icon(n, c){ return svgIcon(n, c || 'ico-sm'); },
+    icon(n,c){ return svgIcon(n, c||'ico-sm'); },
 
     open(tab){
       if (tab) this.state.tab = tab;
@@ -1830,13 +1818,10 @@ startMiniApp();
     },
 
     refresh(){
-      // Автообновление каждые 10 сек только безопасных вкладок (без сброса полей)
       const root = document.getElementById('admin-root');
       if (!root || !root.offsetParent) return;
       if (this.state.tab === 'overview' || this.state.tab === 'providers'){
         this.loadTab(this.state.tab, true);
-      } else if (this.state.tab === 'users' && !this.state.usersQuery){
-        this.loadTab('users', true);
       }
     },
 
@@ -1893,7 +1878,6 @@ startMiniApp();
 
     async renderOverview(box, silent){
       const r = await api('/api/miniapp/admin/panel_overview');
-      this.state.overview = r;
       if (this.state.tab !== 'overview') return;
       const s = r.stats || {};
       const provs = r.providers || [];
@@ -1909,7 +1893,6 @@ startMiniApp();
           '<div class="adm-stat y"><div class="as-l">Мут</div><div class="as-v">' + (s.muted||0) + '</div></div>' +
           '<div class="adm-stat g"><div class="as-l">Токены</div><div class="as-v">' + (s.tokens_total||0) + '</div></div>' +
         '</div>';
-
       const provHtml = provs.map(p => {
         const dot = p.cooldown > 0 ? '🟡' : (p.day_calls >= 100 && p.name==='groq' ? '🟡' : '🟢');
         const avg = p.avg_ms ? (p.avg_ms/1000).toFixed(2) + 'с' : '—';
@@ -1920,7 +1903,6 @@ startMiniApp();
           '<div class="adm-prov-sub">Токены: <b>' + p.tokens_in + '</b> вх / <b>' + p.tokens_out + '</b> исх · сегодня: <b>' + p.day_calls + '</b></div>' +
         '</div>';
       }).join('');
-
       box.innerHTML = cards +
         '<div class="card" style="padding:12px;margin-bottom:10px">' +
           '<div class="card-title">' + this.icon('star') + ' Топ по XP</div>' +
@@ -1938,7 +1920,7 @@ startMiniApp();
         '</div>' +
         '<div class="card" style="padding:12px">' +
           '<div class="card-title">' + this.icon('settings') + ' Лимит по умолчанию</div>' +
-          '<div class="muted">Дневной лимит: <b>' + (r.default_limit||10) + '</b> · Онлайн: <b>' + (s.online||0) + '</b> · Сообщений в глобале: <b>' + (s.global_msgs||0) + '</b></div>' +
+          '<div class="muted">Дневной лимит: <b>' + (r.default_limit||10) + '</b> · Онлайн: <b>' + (s.online||0) + '</b> · Глобал: <b>' + (s.global_msgs||0) + '</b></div>' +
         '</div>';
     },
 
@@ -1968,7 +1950,7 @@ startMiniApp();
         if (u.banned) badges.push('<span class="badge ban">🚫</span>');
         if (u.muted) badges.push('<span class="badge warn">🔇</span>');
         return '<div class="adm-user" onclick="openUserProfileModal(' + u.uid + ')">' +
-          '<div class="avatar" style="width:38px;height:38px;flex:0 0 38px;font-size:15px">' + this.esc(init) + '</div>' +
+          '<div class="avatar" style="width:36px;height:36px;flex:0 0 36px;font-size:14px">' + this.esc(init) + '</div>' +
           '<div class="au-info">' +
             '<div class="au-name">' + this.esc(u.name || ('ID '+u.uid)) + ' ' + badges.join(' ') + '</div>' +
             '<div class="au-sub">ID ' + u.uid + ' · Ур.' + u.level + ' · XP ' + u.xp + ' · Запросов: ' + u.daily_requests + (u.referrals?(' · Реф: '+u.referrals):'') + '</div>' +
@@ -2010,21 +1992,19 @@ startMiniApp();
           '<div id="adm-promos-list"><div class="muted" style="padding:14px;text-align:center">Загрузка…</div></div>';
       }
       const r = await api('/api/miniapp/admin/panel_promos');
-      this.state.promos = r.promos || [];
       if (this.state.tab !== 'promos') return;
       const list = document.getElementById('adm-promos-list');
       if (!list) return;
-      if (!this.state.promos.length){
+      const promos = r.promos || [];
+      if (!promos.length){
         list.innerHTML = '<div class="adm-empty">Промокодов пока нет</div>';
         return;
       }
-      list.innerHTML = this.state.promos.map(pr => {
-        const used = pr.used || 0;
-        const maxu = pr.max_uses || 1;
+      list.innerHTML = promos.map(pr => {
         return '<div class="promo-row">' +
           '<div style="min-width:0">' +
             '<div class="promo-code">' + this.esc(pr.code) + '</div>' +
-            '<div class="muted" style="font-size:11px">' + this.esc(pr.type) + ' × ' + pr.value + ' · использован: ' + used + '/' + maxu + '</div>' +
+            '<div class="muted" style="font-size:11px">' + this.esc(pr.type) + ' × ' + pr.value + ' · использован: ' + pr.used + '/' + pr.max_uses + '</div>' +
           '</div>' +
           '<div style="display:flex;gap:5px;flex-shrink:0">' +
             '<button class="sm xs" onclick="copyText(\'' + this.esc(pr.code) + '\')">Копировать</button>' +
@@ -2087,7 +2067,6 @@ startMiniApp();
     async renderProviders(box, silent){
       if (!silent) box.innerHTML = '<div class="muted" style="padding:14px;text-align:center">Загрузка…</div>';
       const r = await api('/api/miniapp/admin/panel_providers');
-      this.state.providers = r;
       if (this.state.tab !== 'providers') return;
       const provs = r.providers || [];
       box.innerHTML = provs.map(p => {
@@ -2105,7 +2084,7 @@ startMiniApp();
       }).join('') +
       '<div class="card" style="padding:12px">' +
         '<div class="card-title">' + this.icon('settings') + ' Модель (override)</div>' +
-        '<input id="adm-model-ov" placeholder="Например: gemini-2.5-flash или llama-3.3-70b-versatile" value="' + this.esc(r.model_override||'') + '">' +
+        '<input id="adm-model-ov" placeholder="Например: gemini-3.5-flash или openai/gpt-oss-120b" value="' + this.esc(r.model_override||'') + '">' +
         '<button class="primary sm" style="width:100%;margin-top:8px" onclick="AdminUI.saveModelOverride()">' + this.icon('check') + ' Сохранить</button>' +
       '</div>';
     },
@@ -2129,7 +2108,6 @@ startMiniApp();
     async renderSettings(box, silent){
       if (!silent) box.innerHTML = '<div class="muted" style="padding:14px;text-align:center">Загрузка…</div>';
       const r = await api('/api/miniapp/admin/panel_settings');
-      this.state.settings = r;
       if (this.state.tab !== 'settings') return;
       const econ = r.economy || {};
       box.innerHTML =
@@ -2642,42 +2620,380 @@ def register_miniapp(dp, bot, mm):
     setup_routes(app, bot, mm)
     return app
 
-# === ADMIN_PANEL_V3_ROUTES ===
-from datetime import datetime as _dt_v3, timedelta as _td_v3
+# === FINAL_FIX_V4 ===
+from datetime import datetime as _dt_v4, timedelta as _td_v4
+
+_BOT_AVATAR_CACHE = {"bytes": None, "ts": 0.0, "mime": "image/jpeg"}
+
+
+def _safe_ts(val) -> float:
+    if not val:
+        return 0.0
+    if isinstance(val, (int, float)):
+        return float(val)
+    s = str(val).strip()
+    try:
+        return float(s)
+    except Exception:
+        pass
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
+        try:
+            return time.mktime(time.strptime(s[:19], fmt))
+        except Exception:
+            pass
+    return 0.0
+
+
+def _is_premium_data(mm, uid: int, data: dict) -> bool:
+    try:
+        if hasattr(mm, "is_premium"):
+            return bool(mm.is_premium(uid))
+    except Exception:
+        pass
+    return _safe_ts((data or {}).get("premium_until")) > time.time()
+
+
+def _is_muted_data(mm, uid: int, data: dict) -> bool:
+    try:
+        if hasattr(mm, "is_muted"):
+            return bool(mm.is_muted(uid))
+    except Exception:
+        pass
+    return _safe_ts((data or {}).get("muted_until")) > time.time()
+
+
+def _get_topics_safe(mm, uid: int) -> list:
+    for name in ("get_topics", "list_topics"):
+        fn = getattr(mm, name, None)
+        if callable(fn):
+            try:
+                r = fn(uid)
+                return r if isinstance(r, list) else []
+            except Exception:
+                continue
+    return []
+
+
+def _get_active_topic_safe(mm, uid: int, topics=None) -> Optional[str]:
+    try:
+        if hasattr(mm, "get_active_topic"):
+            r = mm.get_active_topic(uid)
+            if r:
+                return r
+    except Exception:
+        pass
+    for t in (topics if topics is not None else _get_topics_safe(mm, uid)):
+        if isinstance(t, dict) and t.get("active"):
+            return t.get("id") or t.get("topic_id")
+    return None
+
+
+def get_miniapp_url() -> str:
+    env_url = (os.getenv("MINIAPP_URL") or "").strip()
+    if env_url:
+        return env_url
+    render_url = (os.getenv("RENDER_EXTERNAL_URL") or "").strip().rstrip("/")
+    if render_url:
+        return render_url + "/app"
+    return "https://mybot-hvx4.onrender.com/app"
+
+
+def _sync_user_from_tg(user: dict, mm):
+    if not user or not isinstance(user, dict):
+        return
+    try:
+        uid = int(user.get("id", 0) or 0)
+        if not uid:
+            return
+        u = mm.get_user_data(uid) or {}
+        changed = False
+        full = (str(user.get("first_name") or "") + " " + str(user.get("last_name") or "")).strip()
+        if full and u.get("name") != full:
+            u["name"] = full; changed = True
+        uname = str(user.get("username") or "").lstrip("@")
+        if uname and u.get("username") != uname:
+            u["username"] = uname; changed = True
+        if changed:
+            if hasattr(mm, "save_user_data"):
+                try: mm.save_user_data(uid, u)
+                except Exception: pass
+            elif hasattr(mm, "save_memory"):
+                try: mm.save_memory()
+                except Exception: pass
+    except Exception:
+        pass
+
+
+async def _generate_response(*args, **kwargs):
+    bot_ = kwargs.get("bot") or _BOT
+    uid = kwargs.get("uid")
+    message = kwargs.get("message") or ""
+    image_b64 = kwargs.get("image_b64")
+    if args:
+        if len(args) >= 4:
+            bot_, uid, message, image_b64 = args[0], args[1], args[2], args[3]
+        elif len(args) == 3:
+            if isinstance(args[0], int):
+                uid, message, image_b64 = args[0], args[1], args[2]
+            else:
+                bot_, uid, message = args[0], args[1], args[2]
+        elif len(args) == 2:
+            uid, message = args[0], args[1]
+        elif len(args) == 1:
+            message = args[0]
+    uid = int(uid or 0)
+    message = str(message or "").strip()
+    mm_ = _MM
+
+    # 1) Кастомные обработчики на bot / callback
+    for name in ("chat_response", "generate_response", "get_ai_response", "ai_chat"):
+        fn = getattr(bot_, name, None) if bot_ else None
+        if callable(fn):
+            try:
+                r = fn(uid, message, image_b64) if image_b64 else fn(uid, message)
+                if hasattr(r, "__await__"):
+                    r = await r
+                if r:
+                    return str(r)
+            except Exception as e:
+                logger.warning(f"bot.{name} failed: {e}")
+    if _chat_callback:
+        try:
+            r = _chat_callback(uid, message, image_b64)
+            if hasattr(r, "__await__"):
+                r = await r
+            if r:
+                return str(r)
+        except Exception as e:
+            logger.warning(f"chat_callback failed: {e}")
+
+    # 2) Системный промпт из main.py (get_toxic_prompt / build_system_prompt)
+    sys_prompt = (
+        "Ты — Добрый Дон, дерзкий, саркастичный и очень смешной ИИ-собеседник. "
+        "Отвечай кратко 2–5 предложений, живо, с юмором, без markdown-заголовков."
+    )
+    for mod_name in ("__main__", "main"):
+        mmod = sys.modules.get(mod_name)
+        if not mmod:
+            continue
+        try:
+            if hasattr(mmod, "build_system_prompt"):
+                p = mmod.build_system_prompt(uid, message, None)
+                if p and isinstance(p, str):
+                    sys_prompt = p
+                    break
+            elif hasattr(mmod, "get_toxic_prompt"):
+                p = mmod.get_toxic_prompt(uid)
+                if p and isinstance(p, str):
+                    sys_prompt = p
+                    break
+        except Exception as e:
+            logger.warning(f"miniapp sys_prompt ({mod_name}): {e}")
+
+    # 3) Сообщения
+    if image_b64:
+        messages = [
+            {"role": "system", "content": sys_prompt},
+            {"role": "user", "content": [
+                {"type": "text", "text": message or "Опиши это изображение подробно."},
+                {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_b64}"}},
+            ]},
+        ]
+    else:
+        messages = [
+            {"role": "system", "content": sys_prompt},
+            {"role": "user", "content": message or "Привет"},
+        ]
+
+    # 4) max_tokens
+    mt = 600
+    try:
+        from smart import smart_max_tokens as _smt
+        _v = _smt(message, vision=bool(image_b64))
+        if isinstance(_v, (int, float)) and _v > 0:
+            mt = int(_v)
+    except Exception:
+        try:
+            from smart import smart_max_tokens as _smt
+            _v = _smt(message)
+            if isinstance(_v, (int, float)) and _v > 0:
+                mt = int(_v)
+        except Exception:
+            pass
+
+    answer = ""
+    provider = "unknown"
+
+    # 5) Основной вызов: llm_router.router.chat
+    try:
+        import llm_router as _lr_mod
+        _router = getattr(_lr_mod, "router", None)
+        if _router is not None:
+            res = await _router.chat(messages, max_tokens=mt, vision=bool(image_b64))
+            if isinstance(res, tuple) and len(res) >= 2:
+                answer, provider = str(res[0] or ""), str(res[1] or "llm")
+            elif isinstance(res, str):
+                answer = res
+    except Exception as e:
+        logger.exception(f"miniapp llm_router.chat error: {e}")
+
+    # 6) Резерв: openai_client из main.py
+    if not answer.strip():
+        try:
+            mmod = sys.modules.get("__main__") or sys.modules.get("main")
+            oa = getattr(mmod, "openai_client", None) if mmod else None
+            cfg = getattr(mmod, "config", None) if mmod else None
+            model = getattr(cfg, "OPENAI_MODEL", None) if cfg else None
+            if oa is not None:
+                resp = await oa.chat.completions.create(
+                    model=model or "gemini-2.0-flash",
+                    messages=messages,
+                    max_tokens=mt,
+                )
+                txt = (resp.choices[0].message.content or "").strip()
+                if txt:
+                    answer = txt
+                    provider = "openai_fallback"
+        except Exception as e:
+            logger.exception(f"miniapp openai fallback error: {e}")
+
+    answer = (answer or "").strip() or "🤖 Не смог получить ответ от ИИ, попробуй ещё раз."
+
+    # 7) Сохраняем в тему + last_response + XP
+    try:
+        if mm_:
+            if hasattr(mm_, "add_topic_message"):
+                mm_.add_topic_message(uid, "user", message or "[фото]")
+                mm_.add_topic_message(uid, "assistant", answer)
+            if hasattr(mm_, "set_last_response"):
+                mm_.set_last_response(uid, message, answer)
+            if hasattr(mm_, "maybe_add_xp"):
+                try: mm_.maybe_add_xp(uid)
+                except Exception: pass
+    except Exception as e:
+        logger.warning(f"miniapp save history err: {e}")
+
+    logger.info(f"miniapp answer via {provider}: {len(answer)} chars")
+    return answer
+
 
 def _adm_ok(data=None, **extra):
     payload = {"ok": True}
-    if data: payload.update(data)
+    if data:
+        payload.update(data)
     payload.update(extra)
     return web.json_response(payload, dumps=lambda x: json.dumps(x, ensure_ascii=False))
 
+
 def _adm_err(msg, code=400):
-    return web.json_response({"ok": False, "error": msg}, status=code, dumps=lambda x: json.dumps(x, ensure_ascii=False))
+    return web.json_response(
+        {"ok": False, "error": msg}, status=code,
+        dumps=lambda x: json.dumps(x, ensure_ascii=False),
+    )
+
 
 def _adm_auth(request, body):
-    user = _get_auth_user(request, body, bot)
+    user = _get_auth_user(request, body, _BOT)
     if not user or not _is_admin(user):
         return None
+    _sync_user_from_tg(user, _MM)
     return user
 
-def _adm_mm():
-    return _MM
 
-def _register_admin_panel_v3(app, bot, mm):
+def _lr_snapshot():
+    try:
+        import llm_router as _lr_mod
+        r = getattr(_lr_mod, "router", None)
+        if r and hasattr(r, "get_stats_snapshot"):
+            return r.get_stats_snapshot()
+    except Exception as e:
+        logger.warning(f"_lr_snapshot err: {e}")
+    return {"providers": [], "totals": {"tokens_in": 0, "tokens_out": 0}}
+
+
+def _providers_for_ui():
+    snap = _lr_snapshot()
+    out = []
+    for p in snap.get("providers", []) or []:
+        out.append({
+            "name": p.get("name") or "?",
+            "ok": int(p.get("ok", 0) or 0),
+            "err": int(p.get("err", 0) or 0),
+            "total": int(p.get("total", 0) or 0),
+            "cooldown": int(p.get("cooldown_sec", 0) or 0),
+            "day_calls": int(p.get("day_calls", 0) or 0),
+            "avg_ms": int(p.get("avg_ms", 0) or 0),
+            "tokens_in": int(p.get("tokens_in", 0) or 0),
+            "tokens_out": int(p.get("tokens_out", 0) or 0),
+            "last_err": str(p.get("last_err") or ""),
+        })
+    return out, snap
+
+
+def _register_final_v4(app, bot_, mm):
+    async def bot_avatar(request):
+        now = time.time()
+        # 1) Локальные файлы в папке проекта
+        for fn, mime in (
+            ("bot_avatar.jpg", "image/jpeg"),
+            ("bot_avatar.jpeg", "image/jpeg"),
+            ("bot_avatar.png", "image/png"),
+            ("avatar.jpg", "image/jpeg"),
+            ("avatar.png", "image/png"),
+        ):
+            fp = os.path.join(os.getcwd(), fn)
+            if os.path.exists(fp):
+                try:
+                    mt = os.path.getmtime(fp)
+                    if _BOT_AVATAR_CACHE["bytes"] is None or mt > _BOT_AVATAR_CACHE["ts"]:
+                        data = open(fp, "rb").read()
+                        if data:
+                            _BOT_AVATAR_CACHE.update({"bytes": data, "ts": mt, "mime": mime})
+                    if _BOT_AVATAR_CACHE["bytes"]:
+                        return web.Response(body=_BOT_AVATAR_CACHE["bytes"], content_type=_BOT_AVATAR_CACHE["mime"])
+                except Exception:
+                    pass
+
+        # 2) Кэш Telegram-аватарки
+        if _BOT_AVATAR_CACHE["bytes"] and now - _BOT_AVATAR_CACHE["ts"] < 3600:
+            return web.Response(body=_BOT_AVATAR_CACHE["bytes"], content_type=_BOT_AVATAR_CACHE["mime"])
+
+        # 3) Берём фото профиля бота из Telegram
+        try:
+            if bot_ is not None:
+                me = await bot_.me()
+                photos = await bot_.get_user_profile_photos(me.id, limit=1)
+                if getattr(photos, "total_count", 0) > 0 and photos.photos:
+                    sizes = photos.photos[0]
+                    file_id = sizes[-1].file_id
+                    f = await bot_.get_file(file_id)
+                    dl = await bot_.download_file(f.file_path)
+                    data = dl.read() if hasattr(dl, "read") else bytes(dl)
+                    if data:
+                        _BOT_AVATAR_CACHE.update({"bytes": data, "ts": now, "mime": "image/jpeg"})
+                        return web.Response(body=data, content_type="image/jpeg")
+        except Exception as e:
+            logger.warning(f"bot_avatar telegram err: {e}")
+
+        return web.Response(status=404, text="no avatar")
+
     async def panel_overview(request):
         body = await request.json() if request.can_read_body else {}
-        if not _adm_auth(request, body): return _adm_err("forbidden", 403)
+        if not _adm_auth(request, body):
+            return _adm_err("forbidden", 403)
         today = time.strftime("%Y-%m-%d")
-        total_users = 0; vip = 0; active_today = 0; requests_today = 0
-        total_refs = 0; banned = 0; muted = 0; total_xp = 0
-        top_users = []
+        items = []
         try:
-            items = list(mm.memory.items()) if hasattr(mm, "memory") and isinstance(mm.memory, dict) else []
+            if hasattr(mm, "memory") and isinstance(mm.memory, dict):
+                items = list(mm.memory.items())
         except Exception:
             items = []
         total_users = len(items)
+        vip = active_today = requests_today = total_refs = banned = muted = total_xp = 0
+        top_users = []
         for uid, u in items:
-            if not isinstance(u, dict): continue
+            if not isinstance(u, dict):
+                continue
             try: uid_i = int(uid)
             except Exception: uid_i = 0
             if _is_premium_data(mm, uid_i, u): vip += 1
@@ -2691,64 +3007,53 @@ def _register_admin_panel_v3(app, bot, mm):
                 requests_today += dr
             xp = int(u.get("xp", 0) or 0)
             total_xp += xp
-            top_users.append({"uid": uid_i, "name": u.get("name") or (("@"+str(u.get("username")).lstrip("@")) if u.get("username") else f"ID {uid_i}"), "xp": xp})
+            uname = str(u.get("username") or "").lstrip("@")
+            name = u.get("name") or (("@" + uname) if uname else f"ID {uid_i}")
+            top_users.append({"uid": uid_i, "name": name, "xp": xp})
         top_users.sort(key=lambda x: -x["xp"])
-        try: mods = mm.list_moderators() if hasattr(mm, "list_moderators") else (mm.get_setting("moderators", []) or [])
-        except Exception: mods = []
+        try:
+            mods = mm.list_moderators() if hasattr(mm, "list_moderators") else (mm.get_setting("moderators", []) or [])
+        except Exception:
+            mods = []
         try:
             gc = mm.get_setting(GLOBAL_CHAT_KEY, []) or []
             gc_count = len(gc) if isinstance(gc, list) else 0
-        except Exception: gc_count = 0
-        # providers
-        provs = []; tokens_total = 0
+        except Exception:
+            gc_count = 0
+        provs, snap = _providers_for_ui()
+        tt = snap.get("totals") or {}
+        tokens_total = int(tt.get("tokens_in", 0) or 0) + int(tt.get("tokens_out", 0) or 0)
+        if not tokens_total:
+            tokens_total = sum(p["tokens_in"] + p["tokens_out"] for p in provs)
         try:
-            from llm_router import router as _lr
-            snap = _lr.get_stats_snapshot()
-            pers = {}
-            try:
-                from smart import get_metrics
-                pers = get_metrics(mm) or {}
-            except Exception: pass
-            for p in snap.get("providers", []):
-                tin = int(p.get("tokens_in", 0) or 0)
-                tout = int(p.get("tokens_out", 0) or 0)
-                tokens_total += tin + tout
-                name = p.get("name")
-                avg_ms = int(p.get("avg_ms", 0) or 0)
-                if not avg_ms and isinstance(pers.get(name), (list, tuple)) and len(pers[name]) >= 2:
-                    avg_ms = int(pers[name][1] or 0)
-                provs.append({
-                    "name": name, "ok": int(p.get("ok", 0) or 0), "err": int(p.get("err", 0) or 0),
-                    "total": int(p.get("total", 0) or 0), "cooldown": int(p.get("cooldown_sec", 0) or 0),
-                    "day_calls": int(p.get("day_calls", 0) or 0), "avg_ms": avg_ms,
-                    "tokens_in": tin, "tokens_out": tout, "last_err": p.get("last_err") or "",
-                })
-            tt = snap.get("totals") or {}
-            tokens_total = max(tokens_total, int(tt.get("tokens_in", 0) or 0) + int(tt.get("tokens_out", 0) or 0))
-        except Exception as e:
-            logger.warning(f"panel_overview prov err: {e}")
-        try: default_limit = int(mm.get_setting("default_limit", 10) or 10)
-        except Exception: default_limit = 10
+            default_limit = int(mm.get_setting("default_limit", 10) or 10)
+        except Exception:
+            default_limit = 10
         return _adm_ok(
             stats={
                 "total_users": total_users, "vip": vip, "active_today": active_today,
                 "requests_today": requests_today, "total_referrals": total_refs,
                 "moderators": len(mods) if isinstance(mods, (list, tuple, set)) else 0,
                 "banned": banned, "muted": muted, "total_xp": total_xp,
-                "tokens_total": tokens_total, "online": len(_online_ids(mm)), "global_msgs": gc_count,
+                "tokens_total": tokens_total, "online": len(_online_ids(mm)),
+                "global_msgs": gc_count,
             },
-            top_users=top_users[:10], providers=provs, default_limit=default_limit,
+            top_users=top_users[:10],
+            providers=provs,
+            default_limit=default_limit,
         )
 
     async def panel_users(request):
         body = await request.json() if request.can_read_body else {}
-        if not _adm_auth(request, body): return _adm_err("forbidden", 403)
+        if not _adm_auth(request, body):
+            return _adm_err("forbidden", 403)
         q = str(body.get("q") or "").strip().lower()
         limit = int(body.get("limit") or 120)
         items = list(mm.memory.items()) if hasattr(mm, "memory") and isinstance(mm.memory, dict) else []
         out = []
         for uid, u in items:
-            if not isinstance(u, dict): continue
+            if not isinstance(u, dict):
+                continue
             try: uid_i = int(uid)
             except Exception: continue
             name = u.get("name") or ""
@@ -2758,14 +3063,14 @@ def _register_admin_panel_v3(app, bot, mm):
             xp = int(u.get("xp", 0) or 0)
             level, _p, _s, _n, _pct = get_level_progress(xp)
             out.append({
-                "uid": uid_i, "name": name or (("@" + uname) if uname else f"ID {uid_i}"),
+                "uid": uid_i,
+                "name": name or (("@" + uname) if uname else f"ID {uid_i}"),
                 "username": uname, "xp": xp, "level": level,
                 "vip": _is_premium_data(mm, uid_i, u),
                 "banned": bool(u.get("banned")),
                 "muted": _is_muted_data(mm, uid_i, u),
                 "daily_requests": int(u.get("daily_requests", 0) or 0),
                 "referrals": int(u.get("referrals", 0) or 0),
-                "last_date": u.get("last_request_date") or "—",
                 "is_mod": _is_moderator(mm, uid_i) and uid_i != ADMIN_ID,
             })
         out.sort(key=lambda x: (not x["vip"], not x["is_mod"], -x["xp"]))
@@ -2773,11 +3078,13 @@ def _register_admin_panel_v3(app, bot, mm):
 
     async def panel_user_action(request):
         body = await request.json() if request.can_read_body else {}
-        if not _adm_auth(request, body): return _adm_err("forbidden", 403)
+        if not _adm_auth(request, body):
+            return _adm_err("forbidden", 403)
         uid = int(body.get("uid") or 0)
         action = str(body.get("action") or "")
         value = body.get("value", 0)
-        if not uid: return _adm_err("no uid")
+        if not uid:
+            return _adm_err("no uid")
         u = mm.get_user_data(uid) or {}
         if action == "vip":
             days = int(value or 1)
@@ -2785,13 +3092,20 @@ def _register_admin_panel_v3(app, bot, mm):
                 try:
                     r = mm.set_premium(uid, days)
                     if hasattr(r, "__await__"): await r
-                except Exception: pass
-            u["premium_until"] = (_dt_v3.now() + _td_v3(days=days)).strftime("%Y-%m-%d %H:%M:%S")
-            _update_user(uid, **u)
+                except Exception:
+                    pass
+            u = mm.get_user_data(uid) or u
+            if not u.get("premium_until"):
+                u["premium_until"] = (_dt_v4.now() + _td_v4(days=days)).strftime("%Y-%m-%d %H:%M:%S")
+                try: mm.save_user_data(uid, u)
+                except Exception:
+                    try: mm.save_memory()
+                    except Exception: pass
             return _adm_ok(message=f"VIP +{days}д")
         if action == "unvip":
             u["premium_until"] = ""
-            _update_user(uid, **u)
+            try: mm.save_user_data(uid, u)
+            except Exception: pass
             return _adm_ok(message="VIP снят")
         if action == "requests":
             amount = int(value or 50)
@@ -2800,42 +3114,60 @@ def _register_admin_panel_v3(app, bot, mm):
                     r = mm.add_extra_requests(uid, amount)
                     if hasattr(r, "__await__"): await r
                     return _adm_ok(message=f"+{amount} запросов")
-                except Exception: pass
+                except Exception:
+                    pass
             u["bonus_requests"] = int(u.get("bonus_requests", 0) or 0) + amount
-            _update_user(uid, **u)
+            try: mm.save_user_data(uid, u)
+            except Exception: pass
             return _adm_ok(message=f"+{amount} запросов")
         if action == "xp":
             u["xp"] = int(u.get("xp", 0) or 0) + int(value or 100)
-            _update_user(uid, **u)
+            try: mm.save_user_data(uid, u)
+            except Exception: pass
             return _adm_ok(message=f"+{value} XP")
         if action == "reset_limit":
             u["daily_requests"] = 0
-            _update_user(uid, **u)
+            try: mm.save_user_data(uid, u)
+            except Exception: pass
             return _adm_ok(message="Лимит сброшен")
         if action == "ban":
-            u["banned"] = True; _update_user(uid, **u); return _adm_ok(message="Забанен")
+            u["banned"] = True
+            try: mm.save_user_data(uid, u)
+            except Exception: pass
+            return _adm_ok(message="Забанен")
         if action == "unban":
-            u["banned"] = False; _update_user(uid, **u); return _adm_ok(message="Разбанен")
+            u["banned"] = False
+            try: mm.save_user_data(uid, u)
+            except Exception: pass
+            return _adm_ok(message="Разбанен")
         if action == "mute":
             mins = int(value or 60)
-            u["muted_until"] = (_dt_v3.now() + _td_v3(minutes=mins)).strftime("%Y-%m-%d %H:%M:%S")
-            _update_user(uid, **u); return _adm_ok(message="Замучен")
+            u["muted_until"] = (_dt_v4.now() + _td_v4(minutes=mins)).strftime("%Y-%m-%d %H:%M:%S")
+            try: mm.save_user_data(uid, u)
+            except Exception: pass
+            return _adm_ok(message="Замучен")
         if action == "unmute":
-            u["muted_until"] = ""; _update_user(uid, **u); return _adm_ok(message="Размучен")
+            u["muted_until"] = ""
+            try: mm.save_user_data(uid, u)
+            except Exception: pass
+            return _adm_ok(message="Размучен")
         if action == "warn":
             u["warns"] = int(u.get("warns", 0) or 0) + int(value or 1)
-            _update_user(uid, **u); return _adm_ok(message="Варн выдан")
+            try: mm.save_user_data(uid, u)
+            except Exception: pass
+            return _adm_ok(message="Варн выдан")
         if action == "clear_warns":
-            u["warns"] = 0; _update_user(uid, **u); return _adm_ok(message="Варны сняты")
-        try: mm.save_memory()
-        except Exception: pass
+            u["warns"] = 0
+            try: mm.save_user_data(uid, u)
+            except Exception: pass
+            return _adm_ok(message="Варны сняты")
         return _adm_err("unknown action")
 
     async def panel_promos(request):
         body = await request.json() if request.can_read_body else {}
-        if not _adm_auth(request, body): return _adm_err("forbidden", 403)
+        if not _adm_auth(request, body):
+            return _adm_err("forbidden", 403)
         action = str(body.get("action") or "list")
-        # загружаем хранилище
         store = {}
         try:
             if hasattr(mm, "promocodes") and isinstance(mm.promocodes, dict):
@@ -2844,20 +3176,25 @@ def _register_admin_panel_v3(app, bot, mm):
                 store = dict(mm.get_setting("promocodes", {}))
             elif isinstance(mm.get_setting("promos", None), dict):
                 store = dict(mm.get_setting("promos", {}))
+            elif hasattr(mm, "promos") and isinstance(mm.promos, dict):
+                store = dict(mm.promos)
         except Exception:
             store = {}
         if action == "list":
             out = []
             for k, v in store.items():
-                if not isinstance(v, dict): v = {"value": v}
-                used_by = v.get("used_by")
+                if not isinstance(v, dict):
+                    v = {"value": v}
                 used = v.get("used", 0)
-                if isinstance(used_by, list): used = len(used_by)
-                elif isinstance(used_by, (int, str)) and str(used_by).isdigit(): used = int(used_by)
+                ub = v.get("used_by")
+                if isinstance(ub, list):
+                    used = len(ub)
+                elif isinstance(ub, (int, str)) and str(ub).isdigit():
+                    used = int(ub)
+                ptype = v.get("type") or ("vip" if v.get("days") else ("requests" if v.get("amount") or v.get("requests") else "xp"))
+                val = v.get("value") or v.get("days") or v.get("amount") or v.get("requests") or v.get("xp") or 0
                 out.append({
-                    "code": k,
-                    "type": v.get("type") or ("vip" if v.get("days") else ("requests" if v.get("amount") or v.get("requests") else "xp")),
-                    "value": v.get("value") or v.get("days") or v.get("amount") or v.get("requests") or v.get("xp") or 0,
+                    "code": k, "type": ptype, "value": val,
                     "used": int(used or 0),
                     "max_uses": int(v.get("max_uses") or v.get("uses_left") or v.get("uses") or 1),
                 })
@@ -2888,7 +3225,8 @@ def _register_admin_panel_v3(app, bot, mm):
             try:
                 mm.set_setting("promocodes", store)
                 mm.set_setting("promos", store)
-            except Exception: pass
+            except Exception:
+                pass
             try: mm.save_memory()
             except Exception: pass
             return _adm_ok(code=code_)
@@ -2902,7 +3240,8 @@ def _register_admin_panel_v3(app, bot, mm):
             try:
                 mm.set_setting("promocodes", store)
                 mm.set_setting("promos", store)
-            except Exception: pass
+            except Exception:
+                pass
             try: mm.save_memory()
             except Exception: pass
             return _adm_ok()
@@ -2910,108 +3249,98 @@ def _register_admin_panel_v3(app, bot, mm):
 
     async def panel_broadcast(request):
         body = await request.json() if request.can_read_body else {}
-        if not _adm_auth(request, body): return _adm_err("forbidden", 403)
+        if not _adm_auth(request, body):
+            return _adm_err("forbidden", 403)
         text = str(body.get("text") or "").strip()
-        if not text: return _adm_err("empty text")
+        if not text:
+            return _adm_err("empty text")
         only_active = bool(body.get("only_active"))
         today = time.strftime("%Y-%m-%d")
         items = list(mm.memory.items()) if hasattr(mm, "memory") and isinstance(mm.memory, dict) else []
-        sent = 0; failed = 0
+        sent = 0
+        failed = 0
         for uid, u in items:
-            if not isinstance(u, dict): continue
-            if u.get("banned"): continue
-            if only_active and u.get("last_request_date") != today: continue
+            if not isinstance(u, dict):
+                continue
+            if u.get("banned"):
+                continue
+            if only_active and u.get("last_request_date") != today:
+                continue
             try:
-                await bot.send_message(int(uid), text, parse_mode="HTML")
+                await bot_.send_message(int(uid), text, parse_mode="HTML")
                 sent += 1
             except Exception:
                 failed += 1
             await asyncio.sleep(0.05)
-        return _adm_ok(sent=sent, failed=failed, total=sent+failed)
+        return _adm_ok(sent=sent, failed=failed, total=sent + failed)
 
     async def panel_providers(request):
         body = await request.json() if request.can_read_body else {}
-        if not _adm_auth(request, body): return _adm_err("forbidden", 403)
+        if not _adm_auth(request, body):
+            return _adm_err("forbidden", 403)
         action = str(body.get("action") or "list")
         if action == "reset_cooldown":
             name = str(body.get("name") or "")
-            reset_done = False
             try:
-                from llm_router import router as _lr
-                for fn_name in ("reset_cooldown", "reset_provider", "clear_cooldown"):
-                    fn = getattr(_lr, fn_name, None)
-                    if callable(fn):
-                        try:
-                            r = fn(name)
-                            if hasattr(r, "__await__"): await r
-                            reset_done = True; break
-                        except Exception: pass
-                for attr in ("_cooldowns", "cooldowns", "cooldown_until"):
-                    d = getattr(_lr, attr, None)
-                    if isinstance(d, dict):
-                        for k in list(d.keys()):
-                            if name in str(k) or k == name: d[k] = 0; reset_done = True
-            except Exception: pass
-            try:
-                if hasattr(mm, "redis") and mm.redis:
-                    for k in mm.redis.keys(f"*{name}*cooldown*") or []:
-                        mm.redis.delete(k); reset_done = True
-            except Exception: pass
-            return _adm_ok(reset=reset_done)
+                import llm_router as _lr_mod
+                r = getattr(_lr_mod, "router", None)
+                if r:
+                    if hasattr(r, "cooldown_until") and isinstance(r.cooldown_until, dict):
+                        r.cooldown_until[name] = 0.0
+                    if hasattr(r, "model_cooldown") and isinstance(r.model_cooldown, dict):
+                        for k in list(r.model_cooldown.keys()):
+                            if str(k).startswith(f"{name}:") or k == name:
+                                r.model_cooldown[k] = 0.0
+                    if hasattr(r, "fail_count") and isinstance(r.fail_count, dict):
+                        r.fail_count[name] = 0
+            except Exception as e:
+                logger.warning(f"reset_cooldown err: {e}")
+            return _adm_ok(reset=True)
         if action == "set_model":
             model = str(body.get("model") or "").strip()
-            try: mm.set_setting("model_override", model)
-            except Exception: pass
             try:
-                from llm_router import router as _lr
-                if model:
+                mm.set_setting("model_override", model)
+            except Exception:
+                pass
+            try:
+                import llm_router as _lr_mod
+                r = getattr(_lr_mod, "router", None)
+                if r and hasattr(r, "models") and model:
                     ml = model.lower()
-                    if "gemini" in ml: _lr.models["gemini"] = [model]
-                    elif "gpt-oss" in ml or "llama" in ml or "groq" in ml: _lr.models["groq"] = [model]
-            except Exception: pass
+                    if "gemini" in ml:
+                        r.models["gemini"] = [model]
+                    elif "gpt-oss" in ml or "llama" in ml or "groq" in ml:
+                        r.models["groq"] = [model]
+                    elif "pollination" in ml or "openai" in ml:
+                        r.models["pollinations"] = [model]
+            except Exception:
+                pass
             try: mm.save_memory()
             except Exception: pass
             return _adm_ok(model=model)
-        # list
-        provs = []
+        provs, _snap = _providers_for_ui()
         try:
-            from llm_router import router as _lr
-            snap = _lr.get_stats_snapshot()
-            pers = {}
-            try:
-                from smart import get_metrics
-                pers = get_metrics(mm) or {}
-            except Exception: pass
-            for p in snap.get("providers", []):
-                name = p.get("name")
-                avg_ms = int(p.get("avg_ms", 0) or 0)
-                if not avg_ms and isinstance(pers.get(name), (list, tuple)) and len(pers[name]) >= 2:
-                    avg_ms = int(pers[name][1] or 0)
-                provs.append({
-                    "name": name, "ok": int(p.get("ok", 0) or 0), "err": int(p.get("err", 0) or 0),
-                    "total": int(p.get("total", 0) or 0), "cooldown": int(p.get("cooldown_sec", 0) or 0),
-                    "day_calls": int(p.get("day_calls", 0) or 0), "avg_ms": avg_ms,
-                    "tokens_in": int(p.get("tokens_in", 0) or 0), "tokens_out": int(p.get("tokens_out", 0) or 0),
-                    "last_err": p.get("last_err") or "",
-                })
-        except Exception as e:
-            logger.warning(f"panel_providers err: {e}")
-        try: ov = mm.get_setting("model_override", "") or ""
-        except Exception: ov = ""
+            ov = mm.get_setting("model_override", "") or ""
+        except Exception:
+            ov = ""
         return _adm_ok(providers=provs, model_override=ov)
 
     async def panel_settings(request):
         body = await request.json() if request.can_read_body else {}
-        if not _adm_auth(request, body): return _adm_err("forbidden", 403)
-        if request.method == "POST" and ("default_limit" in body or "partner_percent" in body):
+        if not _adm_auth(request, body):
+            return _adm_err("forbidden", 403)
+        if "default_limit" in body or "partner_percent" in body:
             try:
                 if "default_limit" in body:
                     mm.set_setting("default_limit", int(body.get("default_limit") or 10))
                 if "partner_percent" in body:
                     econ = {}
-                    try: econ = mm.get_economy() or {}
-                    except Exception: econ = {}
-                    if not isinstance(econ, dict): econ = {}
+                    try:
+                        econ = mm.get_economy() or {}
+                    except Exception:
+                        econ = {}
+                    if not isinstance(econ, dict):
+                        econ = {}
                     econ["partner_percent"] = int(body.get("partner_percent") or 0)
                     if hasattr(mm, "save_economy"):
                         try: mm.save_economy(econ)
@@ -3021,13 +3350,24 @@ def _register_admin_panel_v3(app, bot, mm):
                 except Exception: pass
             except Exception as e:
                 return _adm_err(str(e))
-        try: dl = int(mm.get_setting("default_limit", 10) or 10)
-        except Exception: dl = 10
-        try: econ = mm.get_economy() or {}
-        except Exception: econ = {}
-        if not isinstance(econ, dict): econ = {}
-        return _adm_ok(default_limit=dl, economy=econ, webapp_url=os.getenv("MINIAPP_URL") or get_miniapp_url(), admin_id=ADMIN_ID)
+        try:
+            dl = int(mm.get_setting("default_limit", 10) or 10)
+        except Exception:
+            dl = 10
+        try:
+            econ = mm.get_economy() or {}
+        except Exception:
+            econ = {}
+        if not isinstance(econ, dict):
+            econ = {}
+        return _adm_ok(
+            default_limit=dl,
+            economy=econ,
+            webapp_url=os.getenv("MINIAPP_URL") or get_miniapp_url(),
+            admin_id=ADMIN_ID,
+        )
 
+    app.router.add_get("/api/miniapp/bot_avatar", bot_avatar)
     app.router.add_post("/api/miniapp/admin/panel_overview", panel_overview)
     app.router.add_post("/api/miniapp/admin/panel_users", panel_users)
     app.router.add_post("/api/miniapp/admin/panel_user_action", panel_user_action)
@@ -3036,8 +3376,11 @@ def _register_admin_panel_v3(app, bot, mm):
     app.router.add_post("/api/miniapp/admin/panel_providers", panel_providers)
     app.router.add_post("/api/miniapp/admin/panel_settings", panel_settings)
 
-_orig_setup_routes_v3 = setup_routes
+
+_orig_setup_routes_v4 = setup_routes
+
+
 def setup_routes(app, bot, mm):
-    _orig_setup_routes_v3(app, bot, mm)
-    _register_admin_panel_v3(app, bot, mm)
+    _orig_setup_routes_v4(app, bot, mm)
+    _register_final_v4(app, bot, mm)
 
