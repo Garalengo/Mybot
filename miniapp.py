@@ -749,6 +749,46 @@ HTML_PAGE = r"""<!DOCTYPE html>
   .top-rank.gold{background:linear-gradient(135deg,#fbbf24,#f59e0b)}
   .top-rank.silver{background:linear-gradient(135deg,#cbd5e1,#94a3b8)}
   .top-rank.bronze{background:linear-gradient(135deg,#d97706,#92400e)}
+<style id="admin-v3-style">
+  .shop-fab{display:none}
+  .adm-tabs{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px;padding-bottom:2px;scrollbar-width:none}
+  .adm-tabs::-webkit-scrollbar{display:none}
+  .adm-tab{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;
+    padding:9px 15px;border-radius:999px;background:rgba(139,92,246,.14);
+    border:1px solid rgba(139,92,246,.38);color:#ddd6fe;cursor:pointer;white-space:nowrap;flex-shrink:0;
+    transition:transform .14s,background .2s,box-shadow .2s}
+  .adm-tab:active{transform:scale(.95)}
+  .adm-tab.active{background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;border-color:transparent;
+    box-shadow:0 4px 18px rgba(236,72,153,.45)}
+  .adm-grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-bottom:12px}
+  .adm-stat{background:rgba(26,26,48,.85);border:1px solid var(--border);border-radius:16px;padding:12px 10px;
+    position:relative;overflow:hidden;transition:transform .15s}
+  .adm-stat:active{transform:scale(.97)}
+  .adm-stat .as-l{font-size:10.5px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.04em}
+  .adm-stat .as-v{font-size:22px;font-weight:900;margin-top:4px;line-height:1.1;
+    background:linear-gradient(135deg,#fff,#c4b5fd);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .adm-stat.p{border-color:rgba(139,92,246,.45);background:linear-gradient(155deg,rgba(139,92,246,.16),rgba(20,20,38,.92))}
+  .adm-stat.g{border-color:rgba(34,197,94,.45);background:linear-gradient(155deg,rgba(34,197,94,.14),rgba(20,20,38,.92))}
+  .adm-stat.y{border-color:rgba(251,191,36,.5);background:linear-gradient(155deg,rgba(251,191,36,.14),rgba(20,20,38,.92))}
+  .adm-stat.k{border-color:rgba(236,72,153,.45);background:linear-gradient(155deg,rgba(236,72,153,.14),rgba(20,20,38,.92))}
+  .adm-prov{background:var(--card2);border:1px solid var(--border);border-radius:16px;padding:12px 13px;margin-bottom:9px}
+  .adm-prov-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+  .adm-prov-name{font-weight:900;font-size:14.5px;display:flex;align-items:center;gap:7px}
+  .adm-prov-sub{font-size:11.5px;color:var(--muted);line-height:1.45}
+  .adm-user{display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--border);
+    border-radius:15px;padding:10px 12px;margin-bottom:8px;cursor:pointer;transition:transform .14s,border-color .2s}
+  .adm-user:active{transform:scale(.98)}
+  .adm-user .au-info{flex:1;min-width:0}
+  .adm-user .au-name{font-weight:800;font-size:13.5px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+  .adm-user .au-sub{font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .adm-user .au-actions{display:flex;gap:5px;flex-shrink:0}
+  .promo-row{background:var(--card2);border:1px solid var(--border);border-radius:14px;padding:10px 12px;
+    margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .promo-code{font-weight:900;font-size:14px;color:#fde68a;letter-spacing:.03em}
+  .adm-search-row{display:flex;gap:7px;margin-bottom:10px}
+  .adm-search-row input{flex:1;min-width:0}
+  .adm-empty{text-align:center;padding:24px 14px;color:var(--muted);font-size:13px}
+</style>
 </style>
 </head>
 <body>
@@ -1742,6 +1782,386 @@ async function startMiniApp() {
 }
 startMiniApp();
 </script>
+<script id="admin-v3-script">
+(function(){
+  // FAB только в профиле
+  function syncFab(){
+    const fab = document.querySelector('.shop-fab');
+    if (!fab) return;
+    const prof = document.getElementById('page-profile');
+    const onProfile = prof && prof.classList.contains('active');
+    fab.style.display = onProfile ? 'inline-flex' : 'none';
+  }
+
+  const _origSwitchTab = window.switchTab;
+  window.switchTab = function(name){
+    if (typeof _origSwitchTab === 'function') _origSwitchTab(name);
+    syncFab();
+    if (name === 'admin') AdminUI.open();
+  };
+  syncFab();
+
+  const AdminUI = {
+    state: {
+      tab: 'overview',
+      shellReady: false,
+      usersQuery: '',
+      users: [],
+      overview: null,
+      providers: null,
+      promos: [],
+      settings: null,
+      loading: false
+    },
+
+    esc(s){ return esc(s); },
+    icon(n, c){ return svgIcon(n, c || 'ico-sm'); },
+
+    open(tab){
+      if (tab) this.state.tab = tab;
+      const root = document.getElementById('admin-root');
+      if (!root) return;
+      if (!this.state.shellReady){
+        this.renderShell(root);
+        this.state.shellReady = true;
+      }
+      this.highlightTabs();
+      this.loadTab(this.state.tab);
+    },
+
+    refresh(){
+      // Автообновление каждые 10 сек только безопасных вкладок (без сброса полей)
+      const root = document.getElementById('admin-root');
+      if (!root || !root.offsetParent) return;
+      if (this.state.tab === 'overview' || this.state.tab === 'providers'){
+        this.loadTab(this.state.tab, true);
+      } else if (this.state.tab === 'users' && !this.state.usersQuery){
+        this.loadTab('users', true);
+      }
+    },
+
+    renderShell(root){
+      root.innerHTML =
+        '<div class="card" style="padding:12px 10px 10px;border-color:rgba(251,191,36,.3);background:linear-gradient(155deg,rgba(251,191,36,.07),rgba(20,20,38,.92))">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding:0 4px">' +
+            '<div style="font-weight:900;font-size:15px;color:#fde68a;display:flex;align-items:center;gap:7px">' +
+              svgIcon('crown','ico-lg') + ' Панель Создателя' +
+            '</div>' +
+            '<button class="sm" onclick="AdminUI.loadTab(AdminUI.state.tab,false,true)">' + svgIcon('check','ico-sm') + '</button>' +
+          '</div>' +
+          '<div class="adm-tabs">' +
+            '<div class="adm-tab" data-atab="overview" onclick="AdminUI.switchTab(\'overview\')">' + svgIcon('trophy','ico-sm') + ' Обзор</div>' +
+            '<div class="adm-tab" data-atab="users" onclick="AdminUI.switchTab(\'users\')">' + svgIcon('users','ico-sm') + ' Юзеры</div>' +
+            '<div class="adm-tab" data-atab="promos" onclick="AdminUI.switchTab(\'promos\')">' + svgIcon('gift','ico-sm') + ' Промокоды</div>' +
+            '<div class="adm-tab" data-atab="broadcast" onclick="AdminUI.switchTab(\'broadcast\')">' + svgIcon('bolt','ico-sm') + ' Рассылка</div>' +
+            '<div class="adm-tab" data-atab="providers" onclick="AdminUI.switchTab(\'providers\')">' + svgIcon('globe','ico-sm') + ' Провайдеры</div>' +
+            '<div class="adm-tab" data-atab="settings" onclick="AdminUI.switchTab(\'settings\')">' + svgIcon('settings','ico-sm') + ' Настройки</div>' +
+          '</div>' +
+          '<div id="adm-content"><div class="muted" style="padding:14px;text-align:center">Загрузка…</div></div>' +
+        '</div>';
+    },
+
+    highlightTabs(){
+      document.querySelectorAll('.adm-tab').forEach(el => {
+        el.classList.toggle('active', el.getAttribute('data-atab') === this.state.tab);
+      });
+    },
+
+    switchTab(tab){
+      this.state.tab = tab;
+      this.highlightTabs();
+      this.loadTab(tab);
+    },
+
+    async loadTab(tab, silent, force){
+      const box = document.getElementById('adm-content');
+      if (!box) return;
+      if (!silent && !force){
+        box.innerHTML = '<div class="muted" style="padding:20px;text-align:center">Загрузка…</div>';
+      }
+      try {
+        if (tab === 'overview') await this.renderOverview(box, silent);
+        else if (tab === 'users') await this.renderUsers(box, silent);
+        else if (tab === 'promos') await this.renderPromos(box, silent);
+        else if (tab === 'broadcast') this.renderBroadcast(box);
+        else if (tab === 'providers') await this.renderProviders(box, silent);
+        else if (tab === 'settings') await this.renderSettings(box, silent);
+      } catch(e) {
+        if (!silent) box.innerHTML = '<div class="err-txt" style="padding:14px">Ошибка: ' + this.esc(e.message) + '</div>';
+      }
+    },
+
+    async renderOverview(box, silent){
+      const r = await api('/api/miniapp/admin/panel_overview');
+      this.state.overview = r;
+      if (this.state.tab !== 'overview') return;
+      const s = r.stats || {};
+      const provs = r.providers || [];
+      const cards =
+        '<div class="adm-grid3">' +
+          '<div class="adm-stat p"><div class="as-l">Юзеров</div><div class="as-v">' + (s.total_users||0) + '</div></div>' +
+          '<div class="adm-stat y"><div class="as-l">VIP</div><div class="as-v">' + (s.vip||0) + '</div></div>' +
+          '<div class="adm-stat g"><div class="as-l">Сегодня</div><div class="as-v">' + (s.active_today||0) + '</div></div>' +
+          '<div class="adm-stat p"><div class="as-l">Запросов</div><div class="as-v">' + (s.requests_today||0) + '</div></div>' +
+          '<div class="adm-stat k"><div class="as-l">Рефералы</div><div class="as-v">' + (s.total_referrals||0) + '</div></div>' +
+          '<div class="adm-stat p"><div class="as-l">Модеры</div><div class="as-v">' + (s.moderators||0) + '</div></div>' +
+          '<div class="adm-stat k"><div class="as-l">Бан</div><div class="as-v">' + (s.banned||0) + '</div></div>' +
+          '<div class="adm-stat y"><div class="as-l">Мут</div><div class="as-v">' + (s.muted||0) + '</div></div>' +
+          '<div class="adm-stat g"><div class="as-l">Токены</div><div class="as-v">' + (s.tokens_total||0) + '</div></div>' +
+        '</div>';
+
+      const provHtml = provs.map(p => {
+        const dot = p.cooldown > 0 ? '🟡' : (p.day_calls >= 100 && p.name==='groq' ? '🟡' : '🟢');
+        const avg = p.avg_ms ? (p.avg_ms/1000).toFixed(2) + 'с' : '—';
+        return '<div class="adm-prov">' +
+          '<div class="adm-prov-head"><div class="adm-prov-name">' + this.esc(p.name) + ' — ' + dot + '</div>' +
+          '<span class="badge ' + (p.cooldown>0?'warn':'mod') + '">' + (p.cooldown>0 ? ('кулдаун ' + p.cooldown + 'с') : 'OK') + '</span></div>' +
+          '<div class="adm-prov-sub">OK: <b>' + p.ok + '</b> · ERR: <b>' + p.err + '</b> · ср. <b>' + avg + '</b></div>' +
+          '<div class="adm-prov-sub">Токены: <b>' + p.tokens_in + '</b> вх / <b>' + p.tokens_out + '</b> исх · сегодня: <b>' + p.day_calls + '</b></div>' +
+        '</div>';
+      }).join('');
+
+      box.innerHTML = cards +
+        '<div class="card" style="padding:12px;margin-bottom:10px">' +
+          '<div class="card-title">' + this.icon('star') + ' Топ по XP</div>' +
+          ((r.top_users||[]).length ? (r.top_users||[]).map((u,i) => {
+            const cls = i===0?'gold':i===1?'silver':i===2?'bronze':'';
+            return '<div class="top-user" onclick="closeModals();openUserProfileModal(' + u.uid + ')">' +
+              '<div class="top-rank ' + cls + '">' + (i+1) + '</div>' +
+              '<div style="flex:1;min-width:0;font-weight:800;font-size:13.5px">' + this.esc(u.name||('ID '+u.uid)) + '</div>' +
+              '<span class="badge vip">' + u.xp + ' XP</span></div>';
+          }).join('') : '<div class="muted">Пока нет данных</div>') +
+        '</div>' +
+        '<div class="card" style="padding:12px;margin-bottom:10px">' +
+          '<div class="card-title">' + this.icon('globe') + ' Провайдеры</div>' +
+          (provHtml || '<div class="muted">Нет данных</div>') +
+        '</div>' +
+        '<div class="card" style="padding:12px">' +
+          '<div class="card-title">' + this.icon('settings') + ' Лимит по умолчанию</div>' +
+          '<div class="muted">Дневной лимит: <b>' + (r.default_limit||10) + '</b> · Онлайн: <b>' + (s.online||0) + '</b> · Сообщений в глобале: <b>' + (s.global_msgs||0) + '</b></div>' +
+        '</div>';
+    },
+
+    async renderUsers(box, silent){
+      if (!silent){
+        box.innerHTML =
+          '<div class="adm-search-row">' +
+            '<input id="adm-users-q" placeholder="Поиск по ID / имени / @username" value="' + this.esc(this.state.usersQuery) + '" onkeydown="if(event.key===\'Enter\')AdminUI.searchUsers(this.value)">' +
+            '<button class="primary sm" onclick="AdminUI.searchUsers(document.getElementById(\'adm-users-q\').value)">' + this.icon('check') + '</button>' +
+          '</div>' +
+          '<div id="adm-users-list"><div class="muted" style="padding:14px;text-align:center">Загрузка…</div></div>';
+      }
+      const r = await api('/api/miniapp/admin/panel_users', { q: this.state.usersQuery, limit: 120 });
+      this.state.users = r.users || [];
+      if (this.state.tab !== 'users') return;
+      const list = document.getElementById('adm-users-list');
+      if (!list) return;
+      if (!this.state.users.length){
+        list.innerHTML = '<div class="adm-empty">Никого не найдено</div>';
+        return;
+      }
+      list.innerHTML = this.state.users.map(u => {
+        const init = (u.name||'U').charAt(0).toUpperCase();
+        const badges = [];
+        if (u.is_mod) badges.push('<span class="badge mod">🛡</span>');
+        if (u.vip) badges.push('<span class="badge vip">💎</span>');
+        if (u.banned) badges.push('<span class="badge ban">🚫</span>');
+        if (u.muted) badges.push('<span class="badge warn">🔇</span>');
+        return '<div class="adm-user" onclick="openUserProfileModal(' + u.uid + ')">' +
+          '<div class="avatar" style="width:38px;height:38px;flex:0 0 38px;font-size:15px">' + this.esc(init) + '</div>' +
+          '<div class="au-info">' +
+            '<div class="au-name">' + this.esc(u.name || ('ID '+u.uid)) + ' ' + badges.join(' ') + '</div>' +
+            '<div class="au-sub">ID ' + u.uid + ' · Ур.' + u.level + ' · XP ' + u.xp + ' · Запросов: ' + u.daily_requests + (u.referrals?(' · Реф: '+u.referrals):'') + '</div>' +
+          '</div>' +
+          '<div class="au-actions">' +
+            '<button class="ok xs" onclick="event.stopPropagation();AdminUI.quickUser(' + u.uid + ',\'requests\',50)">+50⚡</button>' +
+            '<button class="gold xs" onclick="event.stopPropagation();AdminUI.quickUser(' + u.uid + ',\'vip\',7)">+VIP</button>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    },
+
+    searchUsers(q){
+      this.state.usersQuery = (q||'').trim();
+      this.loadTab('users');
+    },
+
+    async quickUser(uid, action, value){
+      try {
+        await api('/api/miniapp/admin/panel_user_action', { uid, action, value });
+        toast('Готово');
+        this.loadTab('users', true);
+      } catch(e){ toast('Ошибка: ' + e.message); }
+    },
+
+    async renderPromos(box, silent){
+      if (!silent){
+        box.innerHTML =
+          '<div class="card" style="padding:12px;margin-bottom:10px">' +
+            '<div class="card-title">' + this.icon('gift') + ' Создать промокод</div>' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:7px">' +
+              '<input id="pr-code" placeholder="Код (пусто = авто)">' +
+              '<select id="pr-type"><option value="vip">VIP (дни)</option><option value="requests">Запросы</option><option value="xp">XP</option></select>' +
+              '<input id="pr-val" type="number" placeholder="Значение (напр. 7)" value="7">' +
+              '<input id="pr-uses" type="number" placeholder="Активаций" value="1">' +
+            '</div>' +
+            '<button class="primary sm" style="width:100%" onclick="AdminUI.createPromo()">' + this.icon('bolt') + ' Создать</button>' +
+          '</div>' +
+          '<div id="adm-promos-list"><div class="muted" style="padding:14px;text-align:center">Загрузка…</div></div>';
+      }
+      const r = await api('/api/miniapp/admin/panel_promos');
+      this.state.promos = r.promos || [];
+      if (this.state.tab !== 'promos') return;
+      const list = document.getElementById('adm-promos-list');
+      if (!list) return;
+      if (!this.state.promos.length){
+        list.innerHTML = '<div class="adm-empty">Промокодов пока нет</div>';
+        return;
+      }
+      list.innerHTML = this.state.promos.map(pr => {
+        const used = pr.used || 0;
+        const maxu = pr.max_uses || 1;
+        return '<div class="promo-row">' +
+          '<div style="min-width:0">' +
+            '<div class="promo-code">' + this.esc(pr.code) + '</div>' +
+            '<div class="muted" style="font-size:11px">' + this.esc(pr.type) + ' × ' + pr.value + ' · использован: ' + used + '/' + maxu + '</div>' +
+          '</div>' +
+          '<div style="display:flex;gap:5px;flex-shrink:0">' +
+            '<button class="sm xs" onclick="copyText(\'' + this.esc(pr.code) + '\')">Копировать</button>' +
+            '<button class="danger xs" onclick="AdminUI.delPromo(\'' + this.esc(pr.code) + '\')">Удалить</button>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    },
+
+    async createPromo(){
+      const code = (document.getElementById('pr-code').value || '').trim();
+      const type = document.getElementById('pr-type').value;
+      const val = parseInt(document.getElementById('pr-val').value || '0', 10);
+      const uses = parseInt(document.getElementById('pr-uses').value || '1', 10);
+      if (!val) return toast('Укажи значение');
+      try {
+        const r = await api('/api/miniapp/admin/panel_promos', { action:'create', code, type, value: val, max_uses: uses });
+        toast('Промокод: ' + (r.code || 'создан'));
+        this.loadTab('promos');
+      } catch(e){ toast('Ошибка: ' + e.message); }
+    },
+
+    async delPromo(code){
+      try {
+        await api('/api/miniapp/admin/panel_promos', { action:'delete', code });
+        toast('Удалён');
+        this.loadTab('promos', true);
+      } catch(e){ toast('Ошибка: ' + e.message); }
+    },
+
+    renderBroadcast(box){
+      box.innerHTML =
+        '<div class="card" style="padding:12px">' +
+          '<div class="card-title">' + this.icon('bolt') + ' Рассылка всем пользователям</div>' +
+          '<textarea id="bc-text" placeholder="Текст рассылки (HTML разрешён: <b>жирный</b>)"></textarea>' +
+          '<div style="display:flex;align-items:center;gap:7px;margin:8px 0">' +
+            '<input type="checkbox" id="bc-active" style="width:18px;height:18px">' +
+            '<label for="bc-active" class="muted" style="font-size:12px">Только активные сегодня</label>' +
+          '</div>' +
+          '<button class="primary" style="width:100%" onclick="AdminUI.sendBroadcast()">' + this.icon('send') + ' Отправить</button>' +
+          '<div id="bc-res" class="muted" style="margin-top:8px"></div>' +
+        '</div>';
+    },
+
+    async sendBroadcast(){
+      const text = (document.getElementById('bc-text').value || '').trim();
+      if (!text) return toast('Напиши текст');
+      const only_active = document.getElementById('bc-active').checked;
+      const res = document.getElementById('bc-res');
+      res.textContent = 'Отправляю...';
+      try {
+        const r = await api('/api/miniapp/admin/panel_broadcast', { text, only_active });
+        res.innerHTML = '<span class="ok-txt">Отправлено: ' + r.sent + ' · Ошибок: ' + r.failed + '</span>';
+        toast('Рассылка завершена');
+      } catch(e) {
+        res.innerHTML = '<span class="err-txt">Ошибка: ' + this.esc(e.message) + '</span>';
+      }
+    },
+
+    async renderProviders(box, silent){
+      if (!silent) box.innerHTML = '<div class="muted" style="padding:14px;text-align:center">Загрузка…</div>';
+      const r = await api('/api/miniapp/admin/panel_providers');
+      this.state.providers = r;
+      if (this.state.tab !== 'providers') return;
+      const provs = r.providers || [];
+      box.innerHTML = provs.map(p => {
+        const dot = p.cooldown > 0 ? '🟡' : '🟢';
+        const avg = p.avg_ms ? (p.avg_ms/1000).toFixed(2)+'с' : '—';
+        return '<div class="adm-prov">' +
+          '<div class="adm-prov-head">' +
+            '<div class="adm-prov-name">' + this.esc(p.name) + ' — ' + dot + '</div>' +
+            '<button class="sm xs" onclick="AdminUI.resetCooldown(\'' + this.esc(p.name) + '\')">Сброс кулдауна</button>' +
+          '</div>' +
+          '<div class="adm-prov-sub">OK: <b>' + p.ok + '</b> · ERR: <b>' + p.err + '</b> · ср. <b>' + avg + '</b> · кулдаун: <b>' + p.cooldown + 'с</b></div>' +
+          '<div class="adm-prov-sub">Токены: <b>' + p.tokens_in + '</b> вх / <b>' + p.tokens_out + '</b> исх · сегодня: <b>' + p.day_calls + '</b></div>' +
+          (p.last_err ? '<div class="adm-prov-sub" style="color:#fca5a5">Ошибка: ' + this.esc(String(p.last_err).slice(0,90)) + '</div>' : '') +
+        '</div>';
+      }).join('') +
+      '<div class="card" style="padding:12px">' +
+        '<div class="card-title">' + this.icon('settings') + ' Модель (override)</div>' +
+        '<input id="adm-model-ov" placeholder="Например: gemini-2.5-flash или llama-3.3-70b-versatile" value="' + this.esc(r.model_override||'') + '">' +
+        '<button class="primary sm" style="width:100%;margin-top:8px" onclick="AdminUI.saveModelOverride()">' + this.icon('check') + ' Сохранить</button>' +
+      '</div>';
+    },
+
+    async resetCooldown(name){
+      try {
+        await api('/api/miniapp/admin/panel_providers', { action:'reset_cooldown', name });
+        toast('Кулдаун сброшен');
+        this.loadTab('providers', true);
+      } catch(e){ toast('Ошибка: ' + e.message); }
+    },
+
+    async saveModelOverride(){
+      const val = (document.getElementById('adm-model-ov').value || '').trim();
+      try {
+        await api('/api/miniapp/admin/panel_providers', { action:'set_model', model: val });
+        toast('Модель сохранена');
+      } catch(e){ toast('Ошибка: ' + e.message); }
+    },
+
+    async renderSettings(box, silent){
+      if (!silent) box.innerHTML = '<div class="muted" style="padding:14px;text-align:center">Загрузка…</div>';
+      const r = await api('/api/miniapp/admin/panel_settings');
+      this.state.settings = r;
+      if (this.state.tab !== 'settings') return;
+      const econ = r.economy || {};
+      box.innerHTML =
+        '<div class="card" style="padding:12px;margin-bottom:10px">' +
+          '<div class="card-title">' + this.icon('bolt') + ' Лимиты и экономика</div>' +
+          '<div style="margin-bottom:8px"><div class="muted" style="margin-bottom:4px">Дневной лимит по умолчанию</div>' +
+          '<input id="set-default-limit" type="number" value="' + (r.default_limit||10) + '"></div>' +
+          '<div style="margin-bottom:8px"><div class="muted" style="margin-bottom:4px">Партнёрский процент (0-50)</div>' +
+          '<input id="set-partner-percent" type="number" value="' + (econ.partner_percent||0) + '"></div>' +
+          '<button class="primary sm" style="width:100%" onclick="AdminUI.saveSettings()">' + this.icon('check') + ' Сохранить</button>' +
+        '</div>' +
+        '<div class="card" style="padding:12px">' +
+          '<div class="card-title">' + this.icon('user') + ' Информация</div>' +
+          '<div class="muted">MiniApp URL: <code>' + this.esc(r.webapp_url||'') + '</code></div>' +
+          '<div class="muted" style="margin-top:6px">Админ ID: <code>' + (r.admin_id||0) + '</code></div>' +
+        '</div>';
+    },
+
+    async saveSettings(){
+      const dl = parseInt(document.getElementById('set-default-limit').value||'10', 10);
+      const pp = parseInt(document.getElementById('set-partner-percent').value||'0', 10);
+      try {
+        await api('/api/miniapp/admin/panel_settings', { default_limit: dl, partner_percent: pp });
+        toast('Настройки сохранены');
+      } catch(e){ toast('Ошибка: ' + e.message); }
+    }
+  };
+
+  window.AdminUI = AdminUI;
+  window.loadAdmin = function(){ AdminUI.refresh(); };
+})();
+</script>
 </body>
 </html>"""
 
@@ -2221,3 +2641,403 @@ def register_miniapp(dp, bot, mm):
     app = web.Application()
     setup_routes(app, bot, mm)
     return app
+
+# === ADMIN_PANEL_V3_ROUTES ===
+from datetime import datetime as _dt_v3, timedelta as _td_v3
+
+def _adm_ok(data=None, **extra):
+    payload = {"ok": True}
+    if data: payload.update(data)
+    payload.update(extra)
+    return web.json_response(payload, dumps=lambda x: json.dumps(x, ensure_ascii=False))
+
+def _adm_err(msg, code=400):
+    return web.json_response({"ok": False, "error": msg}, status=code, dumps=lambda x: json.dumps(x, ensure_ascii=False))
+
+def _adm_auth(request, body):
+    user = _get_auth_user(request, body, bot)
+    if not user or not _is_admin(user):
+        return None
+    return user
+
+def _adm_mm():
+    return _MM
+
+def _register_admin_panel_v3(app, bot, mm):
+    async def panel_overview(request):
+        body = await request.json() if request.can_read_body else {}
+        if not _adm_auth(request, body): return _adm_err("forbidden", 403)
+        today = time.strftime("%Y-%m-%d")
+        total_users = 0; vip = 0; active_today = 0; requests_today = 0
+        total_refs = 0; banned = 0; muted = 0; total_xp = 0
+        top_users = []
+        try:
+            items = list(mm.memory.items()) if hasattr(mm, "memory") and isinstance(mm.memory, dict) else []
+        except Exception:
+            items = []
+        total_users = len(items)
+        for uid, u in items:
+            if not isinstance(u, dict): continue
+            try: uid_i = int(uid)
+            except Exception: uid_i = 0
+            if _is_premium_data(mm, uid_i, u): vip += 1
+            if u.get("banned"): banned += 1
+            if _is_muted_data(mm, uid_i, u): muted += 1
+            refs = int(u.get("referrals", 0) or 0)
+            total_refs += refs
+            dr = int(u.get("daily_requests", 0) or 0)
+            if u.get("last_request_date") == today:
+                active_today += 1
+                requests_today += dr
+            xp = int(u.get("xp", 0) or 0)
+            total_xp += xp
+            top_users.append({"uid": uid_i, "name": u.get("name") or (("@"+str(u.get("username")).lstrip("@")) if u.get("username") else f"ID {uid_i}"), "xp": xp})
+        top_users.sort(key=lambda x: -x["xp"])
+        try: mods = mm.list_moderators() if hasattr(mm, "list_moderators") else (mm.get_setting("moderators", []) or [])
+        except Exception: mods = []
+        try:
+            gc = mm.get_setting(GLOBAL_CHAT_KEY, []) or []
+            gc_count = len(gc) if isinstance(gc, list) else 0
+        except Exception: gc_count = 0
+        # providers
+        provs = []; tokens_total = 0
+        try:
+            from llm_router import router as _lr
+            snap = _lr.get_stats_snapshot()
+            pers = {}
+            try:
+                from smart import get_metrics
+                pers = get_metrics(mm) or {}
+            except Exception: pass
+            for p in snap.get("providers", []):
+                tin = int(p.get("tokens_in", 0) or 0)
+                tout = int(p.get("tokens_out", 0) or 0)
+                tokens_total += tin + tout
+                name = p.get("name")
+                avg_ms = int(p.get("avg_ms", 0) or 0)
+                if not avg_ms and isinstance(pers.get(name), (list, tuple)) and len(pers[name]) >= 2:
+                    avg_ms = int(pers[name][1] or 0)
+                provs.append({
+                    "name": name, "ok": int(p.get("ok", 0) or 0), "err": int(p.get("err", 0) or 0),
+                    "total": int(p.get("total", 0) or 0), "cooldown": int(p.get("cooldown_sec", 0) or 0),
+                    "day_calls": int(p.get("day_calls", 0) or 0), "avg_ms": avg_ms,
+                    "tokens_in": tin, "tokens_out": tout, "last_err": p.get("last_err") or "",
+                })
+            tt = snap.get("totals") or {}
+            tokens_total = max(tokens_total, int(tt.get("tokens_in", 0) or 0) + int(tt.get("tokens_out", 0) or 0))
+        except Exception as e:
+            logger.warning(f"panel_overview prov err: {e}")
+        try: default_limit = int(mm.get_setting("default_limit", 10) or 10)
+        except Exception: default_limit = 10
+        return _adm_ok(
+            stats={
+                "total_users": total_users, "vip": vip, "active_today": active_today,
+                "requests_today": requests_today, "total_referrals": total_refs,
+                "moderators": len(mods) if isinstance(mods, (list, tuple, set)) else 0,
+                "banned": banned, "muted": muted, "total_xp": total_xp,
+                "tokens_total": tokens_total, "online": len(_online_ids(mm)), "global_msgs": gc_count,
+            },
+            top_users=top_users[:10], providers=provs, default_limit=default_limit,
+        )
+
+    async def panel_users(request):
+        body = await request.json() if request.can_read_body else {}
+        if not _adm_auth(request, body): return _adm_err("forbidden", 403)
+        q = str(body.get("q") or "").strip().lower()
+        limit = int(body.get("limit") or 120)
+        items = list(mm.memory.items()) if hasattr(mm, "memory") and isinstance(mm.memory, dict) else []
+        out = []
+        for uid, u in items:
+            if not isinstance(u, dict): continue
+            try: uid_i = int(uid)
+            except Exception: continue
+            name = u.get("name") or ""
+            uname = str(u.get("username") or "").lstrip("@")
+            if q and (q not in str(uid_i) and q not in name.lower() and q not in uname.lower()):
+                continue
+            xp = int(u.get("xp", 0) or 0)
+            level, _p, _s, _n, _pct = get_level_progress(xp)
+            out.append({
+                "uid": uid_i, "name": name or (("@" + uname) if uname else f"ID {uid_i}"),
+                "username": uname, "xp": xp, "level": level,
+                "vip": _is_premium_data(mm, uid_i, u),
+                "banned": bool(u.get("banned")),
+                "muted": _is_muted_data(mm, uid_i, u),
+                "daily_requests": int(u.get("daily_requests", 0) or 0),
+                "referrals": int(u.get("referrals", 0) or 0),
+                "last_date": u.get("last_request_date") or "—",
+                "is_mod": _is_moderator(mm, uid_i) and uid_i != ADMIN_ID,
+            })
+        out.sort(key=lambda x: (not x["vip"], not x["is_mod"], -x["xp"]))
+        return _adm_ok(users=out[:limit], total=len(out))
+
+    async def panel_user_action(request):
+        body = await request.json() if request.can_read_body else {}
+        if not _adm_auth(request, body): return _adm_err("forbidden", 403)
+        uid = int(body.get("uid") or 0)
+        action = str(body.get("action") or "")
+        value = body.get("value", 0)
+        if not uid: return _adm_err("no uid")
+        u = mm.get_user_data(uid) or {}
+        if action == "vip":
+            days = int(value or 1)
+            if hasattr(mm, "set_premium"):
+                try:
+                    r = mm.set_premium(uid, days)
+                    if hasattr(r, "__await__"): await r
+                except Exception: pass
+            u["premium_until"] = (_dt_v3.now() + _td_v3(days=days)).strftime("%Y-%m-%d %H:%M:%S")
+            _update_user(uid, **u)
+            return _adm_ok(message=f"VIP +{days}д")
+        if action == "unvip":
+            u["premium_until"] = ""
+            _update_user(uid, **u)
+            return _adm_ok(message="VIP снят")
+        if action == "requests":
+            amount = int(value or 50)
+            if hasattr(mm, "add_extra_requests"):
+                try:
+                    r = mm.add_extra_requests(uid, amount)
+                    if hasattr(r, "__await__"): await r
+                    return _adm_ok(message=f"+{amount} запросов")
+                except Exception: pass
+            u["bonus_requests"] = int(u.get("bonus_requests", 0) or 0) + amount
+            _update_user(uid, **u)
+            return _adm_ok(message=f"+{amount} запросов")
+        if action == "xp":
+            u["xp"] = int(u.get("xp", 0) or 0) + int(value or 100)
+            _update_user(uid, **u)
+            return _adm_ok(message=f"+{value} XP")
+        if action == "reset_limit":
+            u["daily_requests"] = 0
+            _update_user(uid, **u)
+            return _adm_ok(message="Лимит сброшен")
+        if action == "ban":
+            u["banned"] = True; _update_user(uid, **u); return _adm_ok(message="Забанен")
+        if action == "unban":
+            u["banned"] = False; _update_user(uid, **u); return _adm_ok(message="Разбанен")
+        if action == "mute":
+            mins = int(value or 60)
+            u["muted_until"] = (_dt_v3.now() + _td_v3(minutes=mins)).strftime("%Y-%m-%d %H:%M:%S")
+            _update_user(uid, **u); return _adm_ok(message="Замучен")
+        if action == "unmute":
+            u["muted_until"] = ""; _update_user(uid, **u); return _adm_ok(message="Размучен")
+        if action == "warn":
+            u["warns"] = int(u.get("warns", 0) or 0) + int(value or 1)
+            _update_user(uid, **u); return _adm_ok(message="Варн выдан")
+        if action == "clear_warns":
+            u["warns"] = 0; _update_user(uid, **u); return _adm_ok(message="Варны сняты")
+        try: mm.save_memory()
+        except Exception: pass
+        return _adm_err("unknown action")
+
+    async def panel_promos(request):
+        body = await request.json() if request.can_read_body else {}
+        if not _adm_auth(request, body): return _adm_err("forbidden", 403)
+        action = str(body.get("action") or "list")
+        # загружаем хранилище
+        store = {}
+        try:
+            if hasattr(mm, "promocodes") and isinstance(mm.promocodes, dict):
+                store = dict(mm.promocodes)
+            elif isinstance(mm.get_setting("promocodes", None), dict):
+                store = dict(mm.get_setting("promocodes", {}))
+            elif isinstance(mm.get_setting("promos", None), dict):
+                store = dict(mm.get_setting("promos", {}))
+        except Exception:
+            store = {}
+        if action == "list":
+            out = []
+            for k, v in store.items():
+                if not isinstance(v, dict): v = {"value": v}
+                used_by = v.get("used_by")
+                used = v.get("used", 0)
+                if isinstance(used_by, list): used = len(used_by)
+                elif isinstance(used_by, (int, str)) and str(used_by).isdigit(): used = int(used_by)
+                out.append({
+                    "code": k,
+                    "type": v.get("type") or ("vip" if v.get("days") else ("requests" if v.get("amount") or v.get("requests") else "xp")),
+                    "value": v.get("value") or v.get("days") or v.get("amount") or v.get("requests") or v.get("xp") or 0,
+                    "used": int(used or 0),
+                    "max_uses": int(v.get("max_uses") or v.get("uses_left") or v.get("uses") or 1),
+                })
+            out.sort(key=lambda x: x["code"])
+            return _adm_ok(promos=out)
+        if action == "create":
+            import random, string
+            code_ = str(body.get("code") or "").strip().upper()
+            if not code_:
+                code_ = "DON-" + "".join(random.choices(string.ascii_uppercase + string.digits, k=6))
+            ptype = str(body.get("type") or "vip").lower()
+            val = int(body.get("value") or 1)
+            max_uses = max(1, int(body.get("max_uses") or 1))
+            pdata = {
+                "code": code_, "type": ptype, "value": val,
+                "days": val if ptype == "vip" else 0,
+                "amount": val if ptype != "vip" else 0,
+                "requests": val if ptype == "requests" else 0,
+                "xp": val if ptype == "xp" else 0,
+                "max_uses": max_uses, "uses_left": max_uses,
+                "uses": 0, "used": 0, "used_by": [], "created": int(time.time()),
+            }
+            store[code_] = pdata
+            if hasattr(mm, "promocodes") and isinstance(mm.promocodes, dict):
+                mm.promocodes[code_] = pdata
+            if hasattr(mm, "promos") and isinstance(mm.promos, dict):
+                mm.promos[code_] = pdata
+            try:
+                mm.set_setting("promocodes", store)
+                mm.set_setting("promos", store)
+            except Exception: pass
+            try: mm.save_memory()
+            except Exception: pass
+            return _adm_ok(code=code_)
+        if action == "delete":
+            code_ = str(body.get("code") or "").strip().upper()
+            store.pop(code_, None)
+            if hasattr(mm, "promocodes") and isinstance(mm.promocodes, dict):
+                mm.promocodes.pop(code_, None)
+            if hasattr(mm, "promos") and isinstance(mm.promos, dict):
+                mm.promos.pop(code_, None)
+            try:
+                mm.set_setting("promocodes", store)
+                mm.set_setting("promos", store)
+            except Exception: pass
+            try: mm.save_memory()
+            except Exception: pass
+            return _adm_ok()
+        return _adm_err("unknown action")
+
+    async def panel_broadcast(request):
+        body = await request.json() if request.can_read_body else {}
+        if not _adm_auth(request, body): return _adm_err("forbidden", 403)
+        text = str(body.get("text") or "").strip()
+        if not text: return _adm_err("empty text")
+        only_active = bool(body.get("only_active"))
+        today = time.strftime("%Y-%m-%d")
+        items = list(mm.memory.items()) if hasattr(mm, "memory") and isinstance(mm.memory, dict) else []
+        sent = 0; failed = 0
+        for uid, u in items:
+            if not isinstance(u, dict): continue
+            if u.get("banned"): continue
+            if only_active and u.get("last_request_date") != today: continue
+            try:
+                await bot.send_message(int(uid), text, parse_mode="HTML")
+                sent += 1
+            except Exception:
+                failed += 1
+            await asyncio.sleep(0.05)
+        return _adm_ok(sent=sent, failed=failed, total=sent+failed)
+
+    async def panel_providers(request):
+        body = await request.json() if request.can_read_body else {}
+        if not _adm_auth(request, body): return _adm_err("forbidden", 403)
+        action = str(body.get("action") or "list")
+        if action == "reset_cooldown":
+            name = str(body.get("name") or "")
+            reset_done = False
+            try:
+                from llm_router import router as _lr
+                for fn_name in ("reset_cooldown", "reset_provider", "clear_cooldown"):
+                    fn = getattr(_lr, fn_name, None)
+                    if callable(fn):
+                        try:
+                            r = fn(name)
+                            if hasattr(r, "__await__"): await r
+                            reset_done = True; break
+                        except Exception: pass
+                for attr in ("_cooldowns", "cooldowns", "cooldown_until"):
+                    d = getattr(_lr, attr, None)
+                    if isinstance(d, dict):
+                        for k in list(d.keys()):
+                            if name in str(k) or k == name: d[k] = 0; reset_done = True
+            except Exception: pass
+            try:
+                if hasattr(mm, "redis") and mm.redis:
+                    for k in mm.redis.keys(f"*{name}*cooldown*") or []:
+                        mm.redis.delete(k); reset_done = True
+            except Exception: pass
+            return _adm_ok(reset=reset_done)
+        if action == "set_model":
+            model = str(body.get("model") or "").strip()
+            try: mm.set_setting("model_override", model)
+            except Exception: pass
+            try:
+                from llm_router import router as _lr
+                if model:
+                    ml = model.lower()
+                    if "gemini" in ml: _lr.models["gemini"] = [model]
+                    elif "gpt-oss" in ml or "llama" in ml or "groq" in ml: _lr.models["groq"] = [model]
+            except Exception: pass
+            try: mm.save_memory()
+            except Exception: pass
+            return _adm_ok(model=model)
+        # list
+        provs = []
+        try:
+            from llm_router import router as _lr
+            snap = _lr.get_stats_snapshot()
+            pers = {}
+            try:
+                from smart import get_metrics
+                pers = get_metrics(mm) or {}
+            except Exception: pass
+            for p in snap.get("providers", []):
+                name = p.get("name")
+                avg_ms = int(p.get("avg_ms", 0) or 0)
+                if not avg_ms and isinstance(pers.get(name), (list, tuple)) and len(pers[name]) >= 2:
+                    avg_ms = int(pers[name][1] or 0)
+                provs.append({
+                    "name": name, "ok": int(p.get("ok", 0) or 0), "err": int(p.get("err", 0) or 0),
+                    "total": int(p.get("total", 0) or 0), "cooldown": int(p.get("cooldown_sec", 0) or 0),
+                    "day_calls": int(p.get("day_calls", 0) or 0), "avg_ms": avg_ms,
+                    "tokens_in": int(p.get("tokens_in", 0) or 0), "tokens_out": int(p.get("tokens_out", 0) or 0),
+                    "last_err": p.get("last_err") or "",
+                })
+        except Exception as e:
+            logger.warning(f"panel_providers err: {e}")
+        try: ov = mm.get_setting("model_override", "") or ""
+        except Exception: ov = ""
+        return _adm_ok(providers=provs, model_override=ov)
+
+    async def panel_settings(request):
+        body = await request.json() if request.can_read_body else {}
+        if not _adm_auth(request, body): return _adm_err("forbidden", 403)
+        if request.method == "POST" and ("default_limit" in body or "partner_percent" in body):
+            try:
+                if "default_limit" in body:
+                    mm.set_setting("default_limit", int(body.get("default_limit") or 10))
+                if "partner_percent" in body:
+                    econ = {}
+                    try: econ = mm.get_economy() or {}
+                    except Exception: econ = {}
+                    if not isinstance(econ, dict): econ = {}
+                    econ["partner_percent"] = int(body.get("partner_percent") or 0)
+                    if hasattr(mm, "save_economy"):
+                        try: mm.save_economy(econ)
+                        except Exception: pass
+                    mm.set_setting("economy", econ)
+                try: mm.save_memory()
+                except Exception: pass
+            except Exception as e:
+                return _adm_err(str(e))
+        try: dl = int(mm.get_setting("default_limit", 10) or 10)
+        except Exception: dl = 10
+        try: econ = mm.get_economy() or {}
+        except Exception: econ = {}
+        if not isinstance(econ, dict): econ = {}
+        return _adm_ok(default_limit=dl, economy=econ, webapp_url=os.getenv("MINIAPP_URL") or get_miniapp_url(), admin_id=ADMIN_ID)
+
+    app.router.add_post("/api/miniapp/admin/panel_overview", panel_overview)
+    app.router.add_post("/api/miniapp/admin/panel_users", panel_users)
+    app.router.add_post("/api/miniapp/admin/panel_user_action", panel_user_action)
+    app.router.add_post("/api/miniapp/admin/panel_promos", panel_promos)
+    app.router.add_post("/api/miniapp/admin/panel_broadcast", panel_broadcast)
+    app.router.add_post("/api/miniapp/admin/panel_providers", panel_providers)
+    app.router.add_post("/api/miniapp/admin/panel_settings", panel_settings)
+
+_orig_setup_routes_v3 = setup_routes
+def setup_routes(app, bot, mm):
+    _orig_setup_routes_v3(app, bot, mm)
+    _register_admin_panel_v3(app, bot, mm)
+
