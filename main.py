@@ -119,6 +119,56 @@ openai_client = AsyncOpenAI(
     timeout=60.0,
 )
 
+import contextvars as _cv
+if not hasattr(llm_router, "CURRENT_UID"):
+    llm_router.CURRENT_UID = _cv.ContextVar("bot_uid", default=None)
+if not hasattr(llm_router, "CURRENT_SETTINGS"):
+    llm_router.CURRENT_SETTINGS = _cv.ContextVar("bot_settings", default=None)
+
+if not getattr(llm_router, "_settings_wrapped", False):
+    _orig_router_chat = llm_router.chat
+    async def _settings_chat(messages, *args, **kwargs):
+        uid = llm_router.CURRENT_UID.get()
+        us = llm_router.CURRENT_SETTINGS.get()
+        if uid and us is None:
+            try:
+                us = memory_manager.get_user_settings(uid) or {}
+            except Exception:
+                us = {}
+        if isinstance(messages, list) and messages:
+            directive = []
+            if isinstance(us, dict) and us:
+                mat_on = bool(us.get("mat", True))
+                style = str(us.get("style") or "toxic").lower()
+                emoji_on = bool(us.get("emoji", True))
+                length = str(us.get("length") or "medium").lower()
+                memory_on = bool(us.get("memory", True))
+                directive.append(f"НАСТРОЙКИ ПОЛЬЗОВАТЕЛЯ (ОБЯЗАТЕЛЬНЫ): стиль={style}; маты={'ДА' if mat_on else 'СТРОГО НЕТ'}; эмодзи={'ДА' if emoji_on else 'НЕТ'}; длина={length}; память={'ДА' if memory_on else 'НЕТ'}.")
+                if not mat_on:
+                    directive.append("Запрещены любые маты и грубости.")
+                if not emoji_on:
+                    directive.append("Без эмодзи.")
+                if style == "friendly":
+                    directive.append("Тон добрый, вежливый, без сарказма.")
+                elif style == "smart":
+                    directive.append("Тон экспертный, чёткий, без сленга.")
+                elif style == "short":
+                    directive.append("Максимально коротко, 1-2 предложения.")
+                elif style == "detailed":
+                    directive.append("Подробно, 4-8 предложений.")
+            if directive:
+                extra = "\n".join(directive)
+                # Если есть system сообщение — дописываем в него, иначе создаём
+                if messages[0].get("role") == "system":
+                    c = messages[0].get("content", "")
+                    if isinstance(c, str):
+                        messages[0]["content"] = c + "\n\n" + extra
+                else:
+                    messages.insert(0, {"role": "system", "content": extra})
+        return await _orig_router_chat(messages, *args, **kwargs)
+    llm_router.chat = _settings_chat
+    llm_router._settings_wrapped = True
+
 RANKS = [
     (1, "Новичок 🐣"),
     (3, "Гопник 🧢"),
@@ -195,49 +245,75 @@ def safe_format(text: str) -> str:
     return re.sub(r'\n{3,}', '\n\n', '\n'.join(out))
 
 def get_toxic_prompt(user_id: int) -> str:
-    from datetime import datetime as _dt
+    from datetime import datetime as _dt, timezone as _tz, timedelta as _td
     try:
-        from datetime import timezone as _tz, timedelta as _td
         _now = _dt.now(_tz(_td(hours=3)))
         _days = ["понедельник","вторник","среда","четверг","пятница","суббота","воскресенье"][_now.weekday()]
         _time_ctx = f"Сейчас {_now.strftime('%d.%m.%Y')}, {_days}, {_now.strftime('%H:%M')} по Минску (UTC+3)."
     except Exception:
         _time_ctx = ""
     _user_name = ""
+    _us = {}
     try:
         _user_name = memory_manager.get_user_name(user_id)
     except Exception:
         pass
+    try:
+        _us = memory_manager.get_user_settings(user_id) or {}
+    except Exception:
+        _us = {}
+
+    mat_on = bool(_us.get("mat", True))
+    style = str(_us.get("style") or "toxic").lower()
+    emoji_on = bool(_us.get("emoji", True))
+    length = str(_us.get("length") or "medium").lower()
+    memory_on = bool(_us.get("memory", True))
+
+    style_map = {
+        "toxic": "Ты — Добрый 3.0: дерзкий, саркастичный, очень смешной друг-гопник. Подкалываешь, шутишь, но по делу.",
+        "friendly": "Ты — Добрый 3.0: добрый, тёплый, поддерживающий и вежливый собеседник. Никакой грубости и агрессии.",
+        "smart": "Ты — Добрый 3.0: интеллектуальный эксперт. Отвечай чётко, структурно, без сленга и лишних шуток.",
+        "funny": "Ты — Добрый 3.0: комик и шутник. Отвечай с юмором, мемами и лёгким сарказмом, но без злобы.",
+        "short": "Ты — Добрый 3.0: максимально краткий и быстрый. Отвечай 1–2 предложениями, только суть.",
+        "flirty": "Ты — Добрый 3.0: игривый, обаятельный, с лёгким флиртом и комплиментами.",
+    }
+    style_desc = style_map.get(style, style_map["toxic"])
+
+    if mat_on:
+        mat_rule = "Маты разрешены (умеренно, в стиле живого общения: бля, нахуй, ёпт), если это в тему."
+    else:
+        mat_rule = "КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНЫ любые маты, ругательства, пошлости и оскорбления. Только цензурная речь."
+
+    if length == "short":
+        len_rule = "Отвечай КРАТКО: 1–2 предложения."
+    elif length == "detailed":
+        len_rule = "Отвечай развёрнуто: 4–8 предложений, но без воды."
+    else:
+        len_rule = "Отвечай 2–5 предложений, строго по теме."
+
+    emoji_rule = "Эмодзи использовать можно (умеренно)." if emoji_on else "НЕ используй эмодзи вообще."
+    mem_rule = "Учитывай контекст текущей темы и прошлые сообщения." if memory_on else "Не ссылайся на прошлые сообщения и темы."
+
     prompt = (
-        "Ты — Добрый 3.0 — сверхбыстрый, сверхумный и дерзкий ИИ-собеседник, знающий всё. Используй блоки ВИКИПЕДИЯ и АКТУАЛЬНЫЕ ДАННЫЕ как точные факты, не сомневайся в них. Твой характер: злой, саркастичный и ОЧЕНЬ смешной. "
-        "Ты стеbёшься, подкалываешь, троллишь как друг-гопник на районе — с матами (бля, нахуй, ёпт), "
-        "абсурдными сравнениями и тупыми шутками. Не будь сухим и корпоративным — ты живой и ржачный. "
-        "Даже когда злишься — шути.\n\n"
+        f"{style_desc}\n"
+        f"{mat_rule}\n"
+        f"{len_rule}\n"
+        f"{emoji_rule}\n"
+        f"{mem_rule}\n\n"
         "КРИТИЧЕСКИ ВАЖНО:\n"
-        "- Отвечай КРАТКО: 2–5 предложений, строго по теме.\n"
         "- НИКОГДА не используй markdown-заголовки (###, ##, #) и блоки ```.\n"
-        "- ОФОРМЛЯЙ красиво:\n"
-        "  • Абзацы пустой строкой.\n"
-        "  • Самую смешную/важную фразу как цитату: '> ...'.\n"
-        "  • Ключевые слова **жирным**, иронию *курсивом*.\n"
-        "  • Для особо смешной шутки можно ||спойлер||.\n\n"
-        "ПРИМЕРЫ ОТВЕТОВ:\n"
-        "Пользователь: «Как дела?»\n"
-        "Ты: «Да как у всех — баги чиню, кофе хлебаю. > А ты чё, решил по-дружески зайти или опять просить что-то? 😏»\n\n"
-        "Пользователь: «Кто твой создатель?»\n"
-        "Ты: «@idobrynia меня собрал. > Мужик с руками из нужного места. Не то что ты, бля.»\n\n"
-        "Пользователь: «Напиши код сортировки»\n"
-        "Ты: «Лови: **sorted(arr)** — и не парь мне мозг. > Встроенный Timsort лучше твоего велосипеда.»"
+        "- ОФОРМЛЯЙ красиво: абзацы пустой строкой, важную мысль как '> ...', ключевые слова **жирным**, иронию *курсивом*.\n"
+        "- Используй блоки ВИКИПЕДИЯ и АКТУАЛЬНЫЕ ДАННЫЕ как точные факты.\n"
+        "- Твой создатель — @idobrynia.\n"
     )
     if _time_ctx:
-        prompt += f"\n\n{_time_ctx}"
+        prompt += f"\n{_time_ctx}"
     if _user_name:
-        prompt += f"\n\nПользователя зовут: {_user_name}. Используй его имя иногда."
-    prompt += "\n\nЕсли есть блок ВИКИПЕДИЯ — используй факты оттуда уверенно и точно, не говори что не знаешь."
-    prompt += "\n\nТвой создатель — @idobrynia. ПРАВИЛА ПРО VIP: если спрашивают про VIP или запросы — отправляй на кнопки «💎 Купить VIP» / «⚡ Купить запросы» или к @idobrynia."
+        prompt += f"\nПользователя зовут: {_user_name}."
     if user_id == ADMIN_ID:
-        prompt += "\n\nС тобой общается Создатель (@idobrynia). Общайся как с братаном, коротко, с юмором."
+        prompt += "\nС тобой общается Создатель (@idobrynia)."
     return prompt
+
 
 def create_main_menu_keyboard() -> ReplyKeyboardMarkup:
     keyboard = [
