@@ -3149,3 +3149,1239 @@ def register_miniapp(dp, bot, mm):
             parse_mode="HTML"
         )
     logger.info("✅ Mini App /app command registered")
+
+# === FULL NEW UI HTML_PAGE OVERRIDE ===
+HTML_PAGE = r'''<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="icon" href="data:,">
+<title>Добрый Дон · Mini App</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  --bg:#000006;
+  --card:rgba(10,17,34,.88);
+  --card2:rgba(15,25,48,.92);
+  --card3:rgba(22,36,66,.95);
+  --border:rgba(56,189,248,.16);
+  --border2:rgba(56,189,248,.32);
+  --text:#f4f8ff;
+  --muted:#7d8fb3;
+  --blue:#1d4ed8;
+  --blue2:#2563eb;
+  --cyan:#06b6d4;
+  --sky:#38bdf8;
+  --ok:#22c55e;
+  --err:#ef4444;
+  --gold:#fbbf24;
+  --pink:#ec4899;
+  --r:18px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{
+  margin:0;height:100%;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;
+  overflow:hidden;font-size:14px;line-height:1.4;
+}
+body{
+  display:flex;flex-direction:column;height:100dvh;
+  background:
+    radial-gradient(900px 420px at -10% -10%, rgba(29,78,216,.32), transparent 60%),
+    radial-gradient(900px 420px at 110% 0%, rgba(6,182,212,.24), transparent 60%),
+    radial-gradient(700px 500px at 50% 110%, rgba(37,99,235,.18), transparent 65%),
+    #000006;
+}
+
+/* TOPBAR */
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:10px 14px;margin:8px 10px 0;border-radius:20px;
+  background:rgba(8,14,28,.9);border:1px solid var(--border);
+  backdrop-filter:blur(12px);
+  flex-shrink:0;z-index:40;
+  box-shadow:0 6px 28px rgba(0,0,0,.5), inset 0 1px 0 rgba(147,197,253,.08);
+}
+.brand{display:flex;align-items:center;gap:8px;font-weight:900;font-size:16px;letter-spacing:-.02em}
+.bolt{font-size:20px;filter:drop-shadow(0 0 10px rgba(56,189,248,.8))}
+.pills{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.pill{
+  display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:800;
+  padding:5px 10px;border-radius:999px;
+  background:rgba(21,34,56,.9);border:1px solid var(--border);
+  color:var(--text);white-space:nowrap;
+}
+.pill.online{color:#86efac;border-color:rgba(34,197,94,.4);background:rgba(34,197,94,.1)}
+.pill.vip{color:#fde68a;border-color:rgba(251,191,36,.5);background:rgba(251,191,36,.12)}
+.pill.owner{color:#fde68a;border-color:rgba(251,191,36,.6);background:rgba(251,191,36,.16)}
+.pill.mod{color:#86efac;border-color:rgba(34,197,94,.45);background:rgba(34,197,94,.12)}
+.pill.err{color:#fca5a5;border-color:rgba(239,68,68,.45);background:rgba(239,68,68,.12);display:none}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok)}
+
+/* CONTENT */
+.content{
+  flex:1;overflow-y:auto;padding:10px 10px 156px;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+}
+.content::-webkit-scrollbar{width:0}
+.page{display:none;max-width:640px;margin:0 auto;animation:pageIn .18s ease}
+.page.active{display:block}
+@keyframes pageIn{from{opacity:.35;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* CARDS */
+.card{
+  background:linear-gradient(145deg,rgba(10,18,36,.9),rgba(6,12,26,.94));
+  border:1px solid var(--border);border-radius:var(--r);
+  padding:14px;margin-bottom:10px;
+  box-shadow:0 8px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(147,197,253,.06);
+}
+.card-title{
+  display:flex;align-items:center;gap:7px;font-size:11px;font-weight:900;
+  color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px;
+}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.muted{color:var(--muted);font-size:12px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{
+  background:rgba(17,28,52,.92);border:1px solid var(--border);
+  border-radius:14px;padding:11px;min-width:0;
+}
+.stat .l{font-size:11px;color:var(--muted);font-weight:700;display:flex;align-items:center;gap:4px}
+.stat .v{font-size:20px;font-weight:900;margin-top:2px;color:#fff;letter-spacing:-.02em}
+.stat .s{font-size:10px;color:var(--muted);margin-top:1px}
+
+/* BUTTONS */
+button{
+  border:0;border-radius:12px;padding:10px 14px;font-size:13px;font-weight:800;
+  color:#fff;background:var(--card3);cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  font-family:inherit;transition:transform .08s ease,filter .15s ease,box-shadow .15s;
+}
+button:active{transform:scale(.97)}
+button.primary{
+  background:linear-gradient(135deg,#1d4ed8 0%,#2563eb 45%,#06b6d4 100%);
+  box-shadow:0 4px 18px rgba(6,182,212,.35);
+}
+button.gold{
+  background:linear-gradient(135deg,#f59e0b,#ec4899);
+  box-shadow:0 4px 18px rgba(245,158,11,.32);
+}
+button.ok{background:#14532d;border:1px solid rgba(34,197,94,.4)}
+button.danger{background:#4c1515;border:1px solid rgba(239,68,68,.4)}
+button.sm{padding:7px 11px;font-size:11.5px;border-radius:10px}
+button.xs{padding:5px 9px;font-size:10.5px;border-radius:8px}
+button.wide{width:100%}
+button:disabled{opacity:.5;pointer-events:none}
+
+/* INPUTS */
+input,textarea,select{
+  width:100%;background:rgba(5,10,22,.9);color:var(--text);
+  border:1px solid var(--border);border-radius:12px;
+  padding:11px 13px;font-size:14px;outline:none;font-family:inherit;
+  transition:border-color .15s,box-shadow .15s;
+}
+input:focus,textarea:focus,select:focus{
+  border-color:var(--sky);box-shadow:0 0 0 3px rgba(56,189,248,.16);
+}
+textarea{min-height:70px;resize:vertical}
+
+/* FILE INPUT */
+.file-label{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  padding:11px 14px;border-radius:12px;cursor:pointer;
+  background:rgba(21,34,58,.9);border:1px dashed var(--border2);
+  color:#93c5fd;font-weight:800;font-size:13px;
+}
+.file-label input{display:none}
+
+/* BADGES */
+.badge{
+  display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:900;
+  padding:2px 8px;border-radius:999px;border:1px solid var(--border);line-height:1.25;
+}
+.badge.vip{color:#fde68a;background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.5)}
+.badge.owner{color:#fde68a;background:rgba(251,191,36,.16);border-color:rgba(251,191,36,.6)}
+.badge.mod{color:#86efac;background:rgba(34,197,94,.12);border-color:rgba(34,197,94,.45)}
+.badge.ban{color:#fca5a5;background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.45)}
+.badge.warn{color:#fcd34d;background:rgba(245,158,11,.15);border-color:rgba(245,158,11,.45)}
+.badge.free{color:#93c5fd;background:rgba(59,130,246,.12);border-color:rgba(59,130,246,.35)}
+
+/* XP BAR */
+.bar{height:10px;background:rgba(21,35,64,.95);border-radius:999px;overflow:hidden;margin:10px 0 5px}
+.bar-fill{
+  height:100%;border-radius:999px;
+  background:linear-gradient(90deg,#1d4ed8,#3b82f6,#06b6d4);
+  box-shadow:0 0 12px rgba(6,182,212,.55);transition:width .3s;
+}
+
+/* CHIPS */
+.chips{display:flex;gap:7px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{
+  display:inline-flex;align-items:center;gap:5px;padding:8px 12px;border-radius:999px;
+  background:rgba(21,34,58,.9);border:1px solid var(--border);
+  font-size:11.5px;font-weight:800;color:#cbd5e1;cursor:pointer;white-space:nowrap;
+}
+.chip.active{background:linear-gradient(135deg,#1d4ed8,#06b6d4);color:#fff;border-color:transparent}
+
+/* CHAT */
+.chat-list{display:flex;flex-direction:column;gap:10px}
+.msg-row{display:flex;gap:8px;align-items:flex-end;contain:content}
+.msg-row.user{flex-direction:row-reverse}
+.avatar{
+  width:32px;height:32px;border-radius:50%;flex:0 0 32px;
+  background:linear-gradient(135deg,#1d4ed8,#06b6d4);
+  display:flex;align-items:center;justify-content:center;font-size:15px;
+  box-shadow:0 0 12px rgba(6,182,212,.4);
+}
+.msg{
+  max-width:84%;padding:11px 14px;border-radius:17px;font-size:14px;line-height:1.48;
+  white-space:pre-wrap;word-break:break-word;
+}
+.msg.user{
+  background:linear-gradient(135deg,#1e3a8a,#1d4ed8);
+  border-bottom-right-radius:5px;box-shadow:0 4px 16px rgba(29,78,216,.35);
+}
+.msg.bot{
+  background:rgba(14,24,46,.92);border:1px solid var(--border);
+  border-bottom-left-radius:5px;
+}
+
+/* GLOBAL */
+.g-msg{
+  background:linear-gradient(145deg,rgba(13,22,42,.92),rgba(9,15,30,.95));
+  border:1px solid var(--border);border-radius:15px;
+  padding:12px 13px;margin-bottom:8px;contain:content;
+}
+.g-msg.me{border-color:rgba(56,189,248,.55);background:rgba(12,33,64,.92)}
+.g-head{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px}
+.g-user{display:flex;align-items:center;gap:9px;min-width:0}
+.g-avatar{
+  width:34px;height:34px;border-radius:50%;flex:0 0 34px;display:flex;
+  align-items:center;justify-content:center;font-weight:900;font-size:13px;
+  background:linear-gradient(135deg,#1d4ed8,#06b6d4);
+}
+.g-name{font-weight:800;font-size:13px;display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.g-time{color:var(--muted);font-size:10px}
+.g-text{font-size:13.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+.mod-bar{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;padding-top:8px;border-top:1px dashed rgba(56,189,248,.18)}
+
+/* SHOP */
+.shop-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.shop-grid.req{grid-template-columns:repeat(3,minmax(0,1fr))}
+.shop-card{
+  background:rgba(17,28,52,.94);border:1px solid rgba(251,191,36,.32);
+  border-radius:15px;padding:12px;display:flex;flex-direction:column;gap:5px;
+}
+.shop-card.req{border-color:rgba(56,189,248,.4);align-items:center;text-align:center}
+.shop-card .price{font-size:11px;font-weight:900;color:#fde68a;background:rgba(251,191,36,.16);padding:2px 8px;border-radius:6px;align-self:flex-start}
+.shop-card .title{font-size:14px;font-weight:900}
+.shop-card .desc{font-size:11px;color:#cbd5e1;white-space:pre-line;line-height:1.38}
+.shop-card .buy{
+  margin-top:auto;width:100%;padding:8px;font-size:12px;border-radius:10px;font-weight:900;
+  background:linear-gradient(135deg,#f59e0b,#ec4899);
+}
+.shop-card.req .buy{background:linear-gradient(135deg,#1d4ed8,#06b6d4)}
+.shop-card.req .big{font-size:20px;font-weight:900;color:#60a5fa}
+
+/* IMAGES */
+.img-result{margin-top:10px}
+.img-result img{width:100%;border-radius:14px;border:1px solid var(--border);box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.gallery img{width:100%;height:140px;object-fit:cover;border-radius:12px;border:1px solid var(--border)}
+
+/* BOTTOM INPUT BAR */
+.input-bar{
+  position:fixed;left:10px;right:10px;bottom:74px;z-index:45;
+  background:rgba(9,16,32,.95);border:1px solid var(--border2);
+  border-radius:18px;padding:7px 8px;display:none;gap:7px;align-items:flex-end;
+  backdrop-filter:blur(12px);
+  box-shadow:0 8px 28px rgba(0,0,0,.5);
+}
+.input-bar.show{display:flex}
+.input-bar textarea{min-height:40px;max-height:110px;border:0;background:rgba(21,34,58,.9);border-radius:12px}
+.icon-btn{
+  width:42px;height:42px;padding:0;flex:0 0 42px;border-radius:12px;
+  background:rgba(21,34,58,.95);border:1px solid var(--border);
+  font-size:18px;
+}
+.send-btn{
+  width:42px;height:42px;padding:0;flex:0 0 42px;border-radius:12px;
+  background:linear-gradient(135deg,#1d4ed8,#06b6d4);
+  box-shadow:0 0 16px rgba(6,182,212,.5);font-size:18px;
+}
+
+/* BOTTOM NAV */
+.nav{
+  position:fixed;left:10px;right:10px;bottom:10px;height:58px;z-index:50;
+  background:rgba(8,14,28,.95);border:1px solid var(--border);
+  border-radius:20px;display:flex;backdrop-filter:blur(12px);
+  box-shadow:0 -6px 28px rgba(0,0,0,.5), inset 0 1px 0 rgba(147,197,253,.06);
+}
+.nav-btn{
+  flex:1;min-width:0;background:none;border:0;color:var(--muted);
+  font-size:10px;font-weight:800;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:2px;padding:0;border-radius:16px;position:relative;
+}
+.nav-btn.active{color:#fff}
+.nav-btn.active::before{
+  content:"";position:absolute;top:4px;width:24px;height:3px;border-radius:999px;
+  background:linear-gradient(90deg,#3b82f6,#06b6d4);
+  box-shadow:0 0 10px rgba(6,182,212,.9);
+}
+.nav-btn .ic{font-size:19px;line-height:1}
+
+/* MODALS */
+.overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:200;
+  display:none;align-items:flex-end;justify-content:center;
+  backdrop-filter:blur(5px);
+}
+.overlay.show{display:flex}
+.sheet{
+  background:#070d1c;border:1px solid var(--border2);
+  border-radius:24px 24px 0 0;width:100%;max-width:640px;max-height:88vh;
+  overflow-y:auto;padding:14px 14px 26px;
+  box-shadow:0 -10px 50px rgba(29,78,216,.25);
+}
+.sheet-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;font-size:16px;font-weight:900}
+.drag{width:42px;height:4px;border-radius:999px;background:rgba(56,189,248,.35);margin:0 auto 12px}
+
+/* ROWS */
+.row-item{
+  background:rgba(15,25,48,.92);border:1px solid var(--border);
+  border-radius:13px;padding:10px 12px;margin-bottom:7px;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+}
+.row-item .info{min-width:0;flex:1}
+.row-item .name{font-weight:800;font-size:13px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.row-item .sub{font-size:11px;color:var(--muted);margin-top:2px}
+
+/* TOAST */
+.toast{
+  display:none;position:fixed;left:50%;bottom:150px;transform:translateX(-50%);
+  background:#0b1832;color:#fff;padding:11px 18px;border-radius:14px;
+  font-size:13px;font-weight:800;border:1px solid rgba(56,189,248,.6);
+  z-index:400;max-width:90%;text-align:center;
+  box-shadow:0 8px 32px rgba(29,78,216,.5);
+}
+.toast.show{display:block}
+
+.typing{display:inline-flex;gap:4px;align-items:center}
+.typing i{width:6px;height:6px;border-radius:50%;background:#60a5fa;display:inline-block;animation:blink 1s infinite}
+.typing i:nth-child(2){animation-delay:.2s}
+.typing i:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-2px)}}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand"><span class="bolt">⚡</span> Добрый Дон</div>
+  <div class="pills">
+    <div class="pill online"><span class="dot"></span><span id="onlineCount">0</span></div>
+    <div class="pill" id="levelPill">Ур.1</div>
+    <div id="badges" style="display:flex;gap:4px;flex-wrap:wrap"></div>
+    <div class="pill err" id="errPill">ошибка</div>
+  </div>
+</div>
+
+<div class="content" id="content">
+
+  <!-- CHAT -->
+  <div class="page active" id="page-chat">
+    <div class="card" style="padding:10px 10px 12px">
+      <div class="chips">
+        <div class="chip" onclick="quickPrompt('Какая сегодня погода в Минске?')">🌤 Погода</div>
+        <div class="chip" onclick="quickPrompt('Курс биткоина и доллара сейчас')">🪙 Биткоин</div>
+        <div class="chip" onclick="quickPrompt('Последние главные новости')">📰 Новости</div>
+        <div class="chip" onclick="openTopics()">🧠 Темы</div>
+        <div class="chip" onclick="newTopic()">➕ Новая</div>
+        <div class="chip" onclick="clearActiveTopic()">🧹 Очистить</div>
+      </div>
+      <div class="row" style="margin-top:9px">
+        <span class="muted" id="activeTopicLabel">Тема: авто</span>
+        <button class="xs" onclick="openTopics()">Сменить тему</button>
+      </div>
+    </div>
+    <div class="chat-list" id="chatList"></div>
+  </div>
+
+  <!-- GLOBAL -->
+  <div class="page" id="page-global">
+    <div class="card" style="padding:11px 13px">
+      <div class="row">
+        <div>
+          <b style="font-size:14px">🌐 Глобальный чат</b>
+          <div class="muted">Общайся со всеми участниками бота</div>
+        </div>
+        <button class="sm" onclick="loadGlobal()">🔄</button>
+      </div>
+      <div class="muted" style="margin-top:6px" id="globalOnlineTxt">Онлайн: 0</div>
+    </div>
+    <div id="globalList"></div>
+  </div>
+
+  <!-- IMAGES -->
+  <div class="page" id="page-images">
+    <div class="card">
+      <div class="card-title">🎨 Нарисовать картинку</div>
+      <textarea id="imgPrompt" placeholder="Например: дом на закате с 3 водопадами"></textarea>
+      <div class="chips" style="margin-top:8px">
+        <div class="chip" onclick="setImgPrompt('Кот в космосе, неон, киберпанк, детализировано')">🐱 Кот</div>
+        <div class="chip" onclick="setImgPrompt('Ночной Минск, дождь, неон, cinematic')">🌃 Минск</div>
+        <div class="chip" onclick="setImgPrompt('Дерзкий гопник в очках, стиль GTA')">🧢 GTA</div>
+      </div>
+      <button class="primary wide" style="margin-top:9px" id="genBtn" onclick="generateImage()">✨ Нарисовать</button>
+      <div class="img-result" id="imgResult"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🪄 Изменить фото</div>
+      <label class="file-label">
+        📎 Выбрать фото
+        <input type="file" id="editFile" accept="image/*" onchange="onEditFile(this)">
+      </label>
+      <div class="muted" id="editFileName" style="margin-top:6px">Файл не выбран</div>
+      <textarea id="editPrompt" style="margin-top:8px" placeholder="Например: добавь рыжего кота на колени"></textarea>
+      <button class="primary wide" style="margin-top:9px" onclick="editPhoto()">🪄 Изменить фото</button>
+      <div class="img-result" id="editResult"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🖼 Мои картинки</div>
+      <button class="sm" onclick="loadImages()">Обновить галерею</button>
+      <div class="gallery" id="gallery"></div>
+    </div>
+  </div>
+
+  <!-- PROFILE -->
+  <div class="page" id="page-profile">
+    <div id="profileBox"></div>
+    <div class="card" id="settingsCard">
+      <div class="card-title">⚙️ Настройки стиля</div>
+      <div class="chips" id="styleChips">
+        <div class="chip" id="st-toxic" onclick="setStyle('toxic')">😈 Дерзкий</div>
+        <div class="chip" id="st-friendly" onclick="setStyle('friendly')">😊 Дружелюбный</div>
+        <div class="chip" id="st-short" onclick="setStyle('short')">⚡ Короткий</div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <div>
+          <b style="font-size:13px">🔊 Голосовые ответы</b>
+          <div class="muted">Озвучивать ответы бота</div>
+        </div>
+        <button class="sm" id="voiceBtn" onclick="toggleVoice()">Выкл</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MORE / ADMIN -->
+  <div class="page" id="page-more">
+    <div id="moreBox"></div>
+    <div id="adminBox"></div>
+  </div>
+</div>
+
+<!-- CHAT INPUT BAR -->
+<div class="input-bar" id="chatBar">
+  <button class="icon-btn" onclick="document.getElementById('chatPhoto').click()" title="Фото">📷</button>
+  <input type="file" id="chatPhoto" accept="image/*" style="display:none" onchange="onChatPhoto(this)">
+  <textarea id="chatInput" rows="1" placeholder="Напиши сообщение..."></textarea>
+  <button class="send-btn" onclick="sendChat()">➤</button>
+</div>
+
+<!-- GLOBAL INPUT BAR -->
+<div class="input-bar" id="globalBar">
+  <textarea id="globalInput" rows="1" placeholder="Сообщение в глобальный чат..."></textarea>
+  <button class="send-btn" onclick="sendGlobal()">➤</button>
+</div>
+
+<!-- BOTTOM NAV -->
+<div class="nav">
+  <button class="nav-btn active" data-tab="chat" onclick="switchTab('chat')"><span class="ic">💬</span><span>Чат</span></button>
+  <button class="nav-btn" data-tab="global" onclick="switchTab('global')"><span class="ic">🌐</span><span>Глобал</span></button>
+  <button class="nav-btn" data-tab="images" onclick="switchTab('images')"><span class="ic">🎨</span><span>Картинки</span></button>
+  <button class="nav-btn" data-tab="profile" onclick="switchTab('profile')"><span class="ic">👤</span><span>Профиль</span></button>
+  <button class="nav-btn" data-tab="more" onclick="switchTab('more')"><span class="ic">⚙️</span><span id="navMoreLabel">Ещё</span></button>
+</div>
+
+<!-- TOPICS MODAL -->
+<div class="overlay" id="topicsModal" onclick="if(event.target===this)closeModal('topicsModal')">
+  <div class="sheet">
+    <div class="drag"></div>
+    <div class="sheet-head">
+      <span>🧠 Мои темы</span>
+      <button class="sm" onclick="closeModal('topicsModal')">✕</button>
+    </div>
+    <div style="display:flex;gap:6px;margin-bottom:10px">
+      <input id="newTopicTitle" placeholder="Название новой темы...">
+      <button class="primary sm" onclick="createTopicModal()">➕</button>
+    </div>
+    <button class="sm wide" style="margin-bottom:10px" onclick="clearActiveTopic()">🧹 Очистить активную тему</button>
+    <div id="topicsList"></div>
+  </div>
+</div>
+
+<!-- SHOP MODAL -->
+<div class="overlay" id="shopModal" onclick="if(event.target===this)closeModal('shopModal')">
+  <div class="sheet">
+    <div class="drag"></div>
+    <div class="sheet-head">
+      <span>🛒 VIP Магазин</span>
+      <button class="sm" onclick="closeModal('shopModal')">✕</button>
+    </div>
+    <div id="shopBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+if (tg) { try { tg.ready(); tg.expand(); } catch(e){} }
+
+const S = {
+  profile: null,
+  tab: 'chat',
+  messages: [],
+  global: [],
+  topics: [],
+  images: [],
+  sending: false,
+  chatPhotoData: null,
+  editPhotoData: null,
+  initData: tg ? (tg.initData || '') : '',
+};
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function toast(msg){
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => el.classList.remove('show'), 2400);
+}
+
+function showErr(flag){
+  const el = $('errPill');
+  if (el) el.style.display = flag ? 'inline-flex' : 'none';
+}
+
+async function api(path, body){
+  try {
+    const payload = Object.assign({init_data: S.initData}, body || {});
+    const r = await fetch(path, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Telegram-Init-Data': S.initData,
+        'X-Init-Data': S.initData
+      },
+      body: JSON.stringify(payload)
+    });
+    let data = {};
+    const text = await r.text();
+    try { data = JSON.parse(text); } catch(e){ data = {raw: text}; }
+    if (!r.ok) {
+      showErr(true);
+      return Object.assign({ok:false, error: data.error || data.detail || ('HTTP ' + r.status)}, data);
+    }
+    showErr(false);
+    return data;
+  } catch(e) {
+    showErr(true);
+    return {ok:false, error: 'Сеть: ' + e.message};
+  }
+}
+
+function closeModal(id){ const m = $(id); if (m) m.classList.remove('show'); }
+function openModal(id){ const m = $(id); if (m) m.classList.add('show'); }
+
+/* ---------- PROFILE ---------- */
+async function loadProfile(){
+  let res = await api('/api/miniapp/profile', {});
+  if (!res || (!res.uid && !res.name && !res.profile && !res.user)) {
+    res = await api('/api/profile', {});
+  }
+  let p = res.profile || res.user || res.data || res || {};
+  p.name = p.name || p.first_name || 'Пользователь';
+  p.level = Number(p.level || 1);
+  p.xp_pct = Number(p.xp_pct || 0);
+  p.xp_prog = Number(p.xp_prog || 0);
+  p.xp_need = Number(p.xp_need || 100);
+  p.requests_total = Number(p.requests_total ?? p.requests ?? 0);
+  p.limit_val = Number(p.limit_val ?? p.limit ?? 0);
+  p.streak = Number(p.streak || 0);
+  p.referrals = Number(p.referrals || 0);
+  p.achievements = Number(p.achievements || 0);
+  p.bonus_requests = Number(p.bonus_requests || 0);
+  p.online = Number(p.online || 0);
+  p.style = p.style || 'toxic';
+  p.voice_reply = !!(p.voice_reply);
+  p.is_admin = !!(p.is_admin || p.admin);
+  p.is_mod = !!(p.is_mod || p.mod);
+  p.vip = !!p.vip;
+  p.rank = p.rank || 'Новичок';
+  S.profile = p;
+  renderTop();
+  if (S.tab === 'profile') renderProfile();
+  if (S.tab === 'more') renderMore();
+  return p;
+}
+
+function renderTop(){
+  const p = S.profile;
+  if (!p) return;
+  $('onlineCount').textContent = p.online || 0;
+  $('levelPill').textContent = 'Ур.' + p.level;
+  let b = '';
+  if (p.is_admin) b += '<span class="pill owner">👑</span>';
+  else if (p.is_mod) b += '<span class="pill mod">🛡</span>';
+  if (p.vip) b += '<span class="pill vip">💎 VIP</span>';
+  $('badges').innerHTML = b;
+  $('navMoreLabel').textContent = p.is_admin ? 'Админка' : (p.is_mod ? 'Модерация' : 'Ещё');
+}
+
+/* ---------- CHAT ---------- */
+async function loadChat(){
+  let res = await api('/api/miniapp/history', {});
+  let arr = res.messages || res.history || res.data || (Array.isArray(res) ? res : []);
+  S.messages = (Array.isArray(arr) ? arr : []).map(m => ({
+    role: (m.role === 'user' || m.from === 'user') ? 'user' : 'assistant',
+    content: m.content ?? m.text ?? m.message ?? ''
+  }));
+  renderChat();
+}
+
+function renderChat(){
+  const box = $('chatList');
+  if (!box) return;
+  if (!S.messages.length){
+    box.innerHTML = '<div class="card"><div class="muted" style="text-align:center">Напиши первое сообщение — я отвечу.</div></div>';
+    return;
+  }
+  box.innerHTML = S.messages.map(m => {
+    const content = esc(m.content);
+    if (m.role === 'user')
+      return '<div class="msg-row user"><div class="msg user">' + content + '</div></div>';
+    return '<div class="msg-row"><div class="avatar">⚡</div><div class="msg bot">' + content + '</div></div>';
+  }).join('');
+  const c = $('content');
+  if (c) c.scrollTop = c.scrollHeight;
+}
+
+function quickPrompt(text){
+  $('chatInput').value = text;
+  sendChat();
+}
+
+async function sendChat(){
+  if (S.sending) return;
+  const inp = $('chatInput');
+  const text = (inp.value || '').trim();
+  if (!text && !S.chatPhotoData) return;
+  inp.value = '';
+  S.sending = true;
+  S.messages.push({role:'user', content: text || '[фото]'});
+  renderChat();
+
+  const idx = S.messages.length;
+  S.messages.push({role:'assistant', content:'⏳ Думаю...'});
+  renderChat();
+
+  try {
+    if (S.chatPhotoData) {
+      const b64 = S.chatPhotoData.split(',')[1] || '';
+      const res = await api('/api/miniapp/edit_photo', {
+        image: S.chatPhotoData,
+        image_b64: b64,
+        photo: S.chatPhotoData,
+        prompt: text || 'Опиши это фото',
+        text: text || 'Опиши это фото'
+      });
+      S.chatPhotoData = null;
+      const reply = res.reply || res.answer || res.text || res.message || res.url || res.error || 'Готово';
+      S.messages[idx] = {role:'assistant', content: reply};
+    } else {
+      const payload = {text: text, message: text, prompt: text};
+      const r = await fetch('/api/miniapp/chat_stream', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Telegram-Init-Data': S.initData,
+          'X-Init-Data': S.initData
+        },
+        body: JSON.stringify(Object.assign({init_data: S.initData}, payload))
+      });
+      const ct = (r.headers.get('content-type') || '').toLowerCase();
+      let answer = '';
+      if (ct.includes('text/event-stream') || ct.includes('text/plain')) {
+        const raw = await r.text();
+        if (ct.includes('text/event-stream') || raw.includes('data:')) {
+          const lines = raw.split(/\r?\n/);
+          for (const line of lines) {
+            if (!line.startsWith('data:')) continue;
+            const part = line.slice(5).trim();
+            if (!part || part === '[DONE]') continue;
+            try {
+              const j = JSON.parse(part);
+              answer += (j.delta || j.token || j.text || j.chunk || j.content || '');
+            } catch(e) {
+              answer += part + ' ';
+            }
+          }
+        } else {
+          answer = raw;
+        }
+      } else {
+        const raw = await r.text();
+        try {
+          const j = JSON.parse(raw);
+          answer = j.reply || j.answer || j.text || j.response || j.message || j.content || (j.error ? ('Ошибка: ' + j.error) : '');
+        } catch(e) {
+          answer = raw;
+        }
+      }
+      if (!answer) answer = 'Ошибка: пустой ответ сервера';
+      S.messages[idx] = {role:'assistant', content: answer};
+    }
+  } catch(e) {
+    S.messages[idx] = {role:'assistant', content: 'Ошибка: ' + e.message};
+  }
+  S.sending = false;
+  renderChat();
+}
+
+function onChatPhoto(input){
+  const f = input.files && input.files[0];
+  if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    S.chatPhotoData = rd.result;
+    toast('📸 Фото прикреплено');
+    const inp = $('chatInput');
+    if (inp) inp.placeholder = 'Напиши, что сделать с фото, или отправь как есть...';
+  };
+  rd.readAsDataURL(f);
+}
+
+/* ---------- GLOBAL ---------- */
+async function loadGlobal(){
+  let res = await api('/api/miniapp/global_chat', {action:'list'});
+  if (!res.messages && !res.history && !res.chat && !Array.isArray(res)) {
+    res = await api('/api/miniapp/global_chat', {action:'get'});
+  }
+  if (!res.messages && !res.history && !res.chat && !Array.isArray(res)) {
+    res = await api('/api/miniapp/global_chat', {});
+  }
+  const arr = res.messages || res.history || res.chat || res.data || (Array.isArray(res) ? res : []);
+  S.global = (Array.isArray(arr) ? arr : []).map(m => ({
+    uid: m.uid || m.user_id || m.id || 0,
+    name: m.name || m.username || ('ID ' + (m.uid || m.user_id || '?')),
+    text: m.text ?? m.message ?? m.content ?? '',
+    ts: m.ts || m.time || m.timestamp || 0,
+    badges: m.badges || [],
+    warns: m.warns || 0,
+    muted: !!m.muted,
+  }));
+  const online = res.online ?? res.online_count ?? (S.profile ? S.profile.online : 0) ?? 0;
+  $('globalOnlineTxt').textContent = 'Онлайн: ' + online;
+  $('onlineCount').textContent = online;
+  renderGlobal();
+}
+
+function renderGlobal(){
+  const box = $('globalList');
+  if (!box) return;
+  if (!S.global.length){
+    box.innerHTML = '<div class="card"><div class="muted" style="text-align:center">Пока никто не писал в глобальный чат.</div></div>';
+    return;
+  }
+  const my = S.profile ? S.profile.uid : 0;
+  const canMod = S.profile && (S.profile.is_admin || S.profile.is_mod);
+  box.innerHTML = S.global.map(m => {
+    const me = (m.uid === my) ? ' me' : '';
+    const badges = (m.badges || []).map(b => '<span class="badge ' + esc(b.cls || '') + '">' + esc(b.text || '') + '</span>').join('');
+    const warn = m.warns ? '<span class="badge warn">⚠ ' + m.warns + '</span>' : '';
+    const mute = m.muted ? '<span class="badge ban">🔇 мут</span>' : '';
+    let modBar = '';
+    if (canMod && m.uid && m.uid !== my && m.uid !== 7516994147){
+      modBar = '<div class="mod-bar">' +
+        '<button class="xs" onclick="modAction(\'warn\',' + m.uid + ')">⚠ Варн</button>' +
+        (m.muted
+          ? '<button class="xs ok" onclick="modAction(\'unmute\',' + m.uid + ')">🔊 Снять мут</button>'
+          : '<button class="xs danger" onclick="modAction(\'mute\',' + m.uid + ',10)">🔇 Мут 10м</button>') +
+        '<button class="xs danger" onclick="modAction(\'ban\',' + m.uid + ')">🚫 Бан</button>' +
+        '</div>';
+    }
+    const timeStr = m.ts ? new Date(m.ts * 1000).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : '';
+    return '<div class="g-msg' + me + '">' +
+      '<div class="g-head"><div class="g-user">' +
+      '<div class="g-avatar">' + esc((m.name || '?')[0].toUpperCase()) + '</div>' +
+      '<div><div class="g-name">' + esc(m.name || 'Гость') + badges + warn + mute + '</div>' +
+      '<div class="g-time">' + timeStr + '</div></div></div></div>' +
+      '<div class="g-text">' + esc(m.text || '') + '</div>' +
+      modBar + '</div>';
+  }).join('');
+}
+
+async function sendGlobal(){
+  const inp = $('globalInput');
+  const text = (inp.value || '').trim();
+  if (!text) return;
+  inp.value = '';
+  const res = await api('/api/miniapp/global_chat', {action:'send', text:text, message:text});
+  if (res.error) toast(res.error);
+  loadGlobal();
+}
+
+async function modAction(action, uid, minutes){
+  const res = await api('/api/miniapp/mod_action', {
+    action: action, uid: uid, user_id: uid, minutes: minutes || 0
+  });
+  toast(res.message || (res.ok ? 'Готово' : (res.error || 'Ошибка')));
+  if (res.ok) loadGlobal();
+}
+
+/* ---------- TOPICS ---------- */
+async function loadTopics(){
+  let res = await api('/api/miniapp/topics', {action:'list'});
+  if (!res.topics && !res.list && !Array.isArray(res)) {
+    res = await api('/api/miniapp/topics', {});
+  }
+  const arr = res.topics || res.list || res.data || (Array.isArray(res) ? res : []);
+  S.topics = Array.isArray(arr) ? arr : [];
+  const active = S.topics.find(t => t.active || t.is_active);
+  if (active) {
+    $('activeTopicLabel').textContent = 'Тема: ' + (active.title || active.name || 'без названия');
+  }
+}
+
+function openTopics(){
+  renderTopicsList();
+  openModal('topicsModal');
+  loadTopics().then(renderTopicsList);
+}
+
+function renderTopicsList(){
+  const box = $('topicsList');
+  if (!box) return;
+  if (!S.topics.length){
+    box.innerHTML = '<div class="muted" style="text-align:center;padding:10px">Тем пока нет</div>';
+    return;
+  }
+  box.innerHTML = S.topics.map(t => {
+    const id = t.id || t.tid || t.topic_id;
+    const title = esc(t.title || t.name || 'Тема');
+    const cnt = t.count ?? t.messages ?? 0;
+    const act = t.active || t.is_active;
+    return '<div class="row-item">' +
+      '<div class="info"><div class="name">' + (act ? '🟢 ' : '💬 ') + title + '</div>' +
+      '<div class="sub">' + cnt + ' сообщ.</div></div>' +
+      '<button class="xs" onclick="switchTopic(\'' + id + '\')">Открыть</button>' +
+      '<button class="xs danger" onclick="deleteTopic(\'' + id + '\')">🗑</button>' +
+      '</div>';
+  }).join('');
+}
+
+async function switchTopic(id){
+  const res = await api('/api/miniapp/topic_switch', {topic_id:id, tid:id, id:id, action:'switch'});
+  toast(res.message || (res.ok ? '🔄 Тема переключена' : (res.error || 'Не удалось')));
+  closeModal('topicsModal');
+  await loadTopics();
+  await loadChat();
+}
+
+async function deleteTopic(id){
+  const res = await api('/api/miniapp/topic_del', {topic_id:id, tid:id, id:id, action:'delete'});
+  toast(res.message || (res.ok ? '🗑 Удалено' : (res.error || 'Ошибка')));
+  await loadTopics();
+  renderTopicsList();
+}
+
+async function createTopicModal(){
+  const inp = $('newTopicTitle');
+  const title = (inp.value || '').trim() || 'Новая тема';
+  inp.value = '';
+  const res = await api('/api/miniapp/topic_new', {title:title, name:title, action:'new'});
+  toast(res.message || (res.ok ? '✨ Тема создана' : (res.error || 'Ошибка')));
+  await loadTopics();
+  renderTopicsList();
+}
+
+async function newTopic(){
+  const res = await api('/api/miniapp/topic_new', {title:'Новая тема', action:'new'});
+  toast(res.message || (res.ok ? '✨ Новая тема' : (res.error || 'Ошибка')));
+  await loadTopics();
+}
+
+async function clearActiveTopic(){
+  let res = await api('/api/miniapp/topic_del', {action:'clear'});
+  if (!res.ok && res.error) {
+    res = await api('/api/miniapp/topic_del', {topic_id:'active', action:'clear'});
+  }
+  toast(res.message || (res.ok ? '🧹 Очищено' : (res.error || 'Ошибка')));
+  await loadChat();
+}
+
+/* ---------- IMAGES ---------- */
+function setImgPrompt(p){ $('imgPrompt').value = p; }
+
+async function generateImage(){
+  const prompt = ($('imgPrompt').value || '').trim();
+  if (!prompt){ toast('Опиши картинку'); return; }
+  const btn = $('genBtn');
+  btn.disabled = true; btn.textContent = '⏳ Рисую...';
+  const res = await api('/api/miniapp/generate_image', {prompt:prompt, text:prompt});
+  const url = res.url || res.image || res.image_url || res.result;
+  if (url) {
+    $('imgResult').innerHTML = '<img decoding="async" loading="lazy" src="' + esc(url) + '">';
+  } else {
+    toast(res.error || 'Не удалось нарисовать');
+  }
+  btn.disabled = false; btn.textContent = '✨ Нарисовать';
+}
+
+function onEditFile(input){
+  const f = input.files && input.files[0];
+  if (!f) return;
+  $('editFileName').textContent = '✅ ' + f.name;
+  const rd = new FileReader();
+  rd.onload = () => { S.editPhotoData = rd.result; };
+  rd.readAsDataURL(f);
+}
+
+async function editPhoto(){
+  const prompt = ($('editPrompt').value || '').trim();
+  if (!S.editPhotoData){ toast('Выбери фото'); return; }
+  const b64 = S.editPhotoData.split(',')[1] || '';
+  toast('🪄 Изменяю фото...');
+  const res = await api('/api/miniapp/edit_photo', {
+    image: S.editPhotoData,
+    image_b64: b64,
+    photo: S.editPhotoData,
+    prompt: prompt || 'Улучши фото',
+    text: prompt || 'Улучши фото'
+  });
+  const url = res.url || res.image || res.image_url || res.result;
+  if (url){
+    $('editResult').innerHTML = '<img decoding="async" loading="lazy" src="' + esc(url) + '">';
+  } else {
+    toast(res.error || 'Ошибка обработки');
+  }
+}
+
+async function loadImages(){
+  const res = await api('/api/miniapp/my_images', {});
+  const arr = res.images || res.items || res.data || [];
+  S.images = Array.isArray(arr) ? arr : [];
+  const g = $('gallery');
+  if (!g) return;
+  if (!S.images.length){
+    g.innerHTML = '<div class="muted" style="grid-column:1/-1;text-align:center;padding:8px">Пока нет картинок</div>';
+    return;
+  }
+  g.innerHTML = S.images.map(it => {
+    const url = typeof it === 'string' ? it : (it.url || it.image || it.image_url || '');
+    return url ? '<img src="' + esc(url) + '" loading="lazy">' : '';
+  }).join('');
+}
+
+/* ---------- PROFILE RENDER ---------- */
+function renderProfile(){
+  const p = S.profile;
+  if (!p) return;
+  const vipBadge = p.vip ? '<span class="badge vip">💎 VIP</span>' : '<span class="badge free">🎫 Участник</span>';
+  $('profileBox').innerHTML =
+    '<div class="card">' +
+      '<div class="row" style="margin-bottom:6px">' +
+        '<div><b style="font-size:17px">' + esc(p.name) + '</b> ' + vipBadge + '</div>' +
+        '<span class="muted">' + esc(p.rank) + '</span>' +
+      '</div>' +
+      '<div class="bar"><div class="bar-fill" style="width:' + Math.max(0, Math.min(100, p.xp_pct)) + '%"></div></div>' +
+      '<div class="row" style="font-size:11px;color:var(--muted)"><span>Ур. ' + p.level + '</span><span>' + p.xp_prog + '/' + p.xp_need + ' XP</span></div>' +
+      '<div class="grid2" style="margin-top:10px">' +
+        '<div class="stat"><div class="l">📈 Запросов</div><div class="v">' + p.requests_total + '</div><div class="s">из ' + p.limit_val + ' в день</div></div>' +
+        '<div class="stat"><div class="l">🔥 Стрик</div><div class="v">' + p.streak + '</div><div class="s">дней подряд</div></div>' +
+        '<div class="stat"><div class="l">👥 Рефералы</div><div class="v">' + p.referrals + '</div><div class="s">+' + (p.referrals * 5) + ' к лимиту</div></div>' +
+        '<div class="stat"><div class="l">🎖 Ачивки</div><div class="v">' + p.achievements + '</div><div class="s">открыто</div></div>' +
+        '<div class="stat" style="grid-column:span 2"><div class="l">🎰 Бонус рулетки</div><div class="v">+' + p.bonus_requests + '</div><div class="s">к дневному лимиту</div></div>' +
+      '</div>' +
+      '<div style="display:flex;flex-direction:column;gap:8px;margin-top:11px">' +
+        '<button class="gold wide" onclick="spinRoulette()">🎰 Крутить рулетку</button>' +
+        '<button class="primary wide" onclick="openShop()">🛒 Открыть VIP Магазин</button>' +
+        '<button class="wide" onclick="openTopics()">🧠 Мои темы</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="card"><div class="card-title">🎟️ Промокод</div>' +
+      '<div style="display:flex;gap:6px"><input id="promoInput" placeholder="Введи промокод..."><button class="primary sm" onclick="applyPromo()">ОК</button></div>' +
+    '</div>' +
+    '<div class="card"><div class="card-title">🔗 Реф-ссылка</div>' +
+      '<div style="font-size:12px;word-break:break-all;background:rgba(5,10,22,.9);padding:10px;border-radius:12px;border:1px solid var(--border)">' + esc(p.ref_link || '') + '</div>' +
+      '<button class="sm" style="margin-top:8px" onclick="copyRef()">📋 Скопировать</button>' +
+    '</div>';
+
+  // style chips
+  ['toxic','friendly','short'].forEach(st => {
+    const el = $('st-' + st);
+    if (el) el.classList.toggle('active', p.style === st);
+  });
+  const vb = $('voiceBtn');
+  if (vb) {
+    vb.textContent = p.voice_reply ? 'Вкл 🔊' : 'Выкл';
+    vb.classList.toggle('ok', p.voice_reply);
+  }
+}
+
+async function spinRoulette(){
+  const res = await api('/api/miniapp/spin', {});
+  toast(res.message || (res.bonus != null ? ('🎉 +' + res.bonus + ' запросов!') : (res.error || 'Ошибка')));
+  loadProfile();
+}
+
+async function applyPromo(){
+  const inp = $('promoInput');
+  const code = (inp.value || '').trim();
+  if (!code) return;
+  const res = await api('/api/miniapp/promo', {code:code, promo:code});
+  toast(res.message || (res.ok ? '✅ Промокод применён' : (res.error || 'Ошибка')));
+  if (res.ok){ inp.value = ''; loadProfile(); }
+}
+
+function copyRef(){
+  const p = S.profile;
+  if (!p || !p.ref_link) return;
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(p.ref_link).then(()=>toast('📋 Скопировано')).catch(()=>{});
+  } else {
+    const ta = document.createElement('textarea');
+    ta.value = p.ref_link;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); toast('📋 Скопировано'); } catch(e){}
+    document.body.removeChild(ta);
+  }
+}
+
+async function setStyle(style){
+  if (S.profile) S.profile.style = style;
+  renderProfile();
+  const res = await api('/api/miniapp/settings_update', {style:style});
+  toast(res.message || (res.ok ? '✅ Стиль сохранён' : (res.error || 'Ошибка')));
+}
+
+async function toggleVoice(){
+  if (!S.profile) return;
+  const next = !S.profile.voice_reply;
+  S.profile.voice_reply = next;
+  renderProfile();
+  const res = await api('/api/miniapp/toggle_voice', {voice_reply: next});
+  toast(res.message || (res.ok ? '✅ Голос обновлён' : (res.error || 'Ошибка')));
+}
+
+/* ---------- SHOP ---------- */
+const DEFAULT_SHOP = [
+  {id:'vip_1', title:'VIP 1 день', price:'50 ₽', days:1, section:'vip', lines:['♾ Безлимит','⭐ x2 XP']},
+  {id:'vip_7', title:'VIP 7 дней', price:'250 ₽', days:7, section:'vip', lines:['♾ Безлимит','🎁 Выгода']},
+  {id:'vip_30', title:'VIP 30 дней', price:'700 ₽', days:30, section:'vip', lines:['♾ Безлимит','💎 ТОП']},
+  {id:'req_50', title:'+50', price:'25 ₽', requests:50, section:'requests', lines:['доп. запросов']},
+  {id:'req_100', title:'+100', price:'45 ₽', requests:100, section:'requests', lines:['доп. запросов']},
+  {id:'req_500', title:'+500', price:'190 ₽', requests:500, section:'requests', lines:['доп. запросов']},
+];
+
+function openShop(){
+  const shop = (S.profile && S.profile.shop) || DEFAULT_SHOP;
+  const vip = shop.filter(x => (x.section || 'vip') === 'vip');
+  const req = shop.filter(x => (x.section || 'vip') === 'requests');
+  let html = '<div class="card-title">💎 VIP подписка</div><div class="shop-grid">';
+  html += vip.map(it => (
+    '<div class="shop-card">' +
+      (it.badge ? '<span class="badge vip" style="align-self:flex-start">' + esc(it.badge) + '</span>' : '') +
+      '<div class="title">' + esc(it.title) + '</div>' +
+      '<div class="desc">' + esc((it.lines || []).join('\n')) + '</div>' +
+      '<div class="price">' + esc(it.price || '') + '</div>' +
+      '<button class="buy" onclick="buyItem(\'' + esc(it.id) + '\')">Купить</button>' +
+    '</div>'
+  )).join('') + '</div>';
+  if (req.length){
+    html += '<div class="card-title" style="margin-top:12px">⚡ Запросы</div><div class="shop-grid req">';
+    html += req.map(it => (
+      '<div class="shop-card req">' +
+        '<div class="big">' + esc(it.title) + '</div>' +
+        '<div class="desc">' + esc((it.lines || []).join('\n')) + '</div>' +
+        '<div class="price">' + esc(it.price || '') + '</div>' +
+        '<button class="buy" onclick="buyItem(\'' + esc(it.id) + '\')">Купить</button>' +
+      '</div>'
+    )).join('') + '</div>';
+  }
+  html += '<div class="muted" style="margin-top:12px;text-align:center">Оплата и выдача через @idobrynia</div>';
+  $('shopBody').innerHTML = html;
+  openModal('shopModal');
+}
+
+async function buyItem(id){
+  const res = await api('/api/miniapp/shop_buy', {item_id:id, id:id, item:id, action:'buy'});
+  toast(res.message || (res.ok ? '✅ Заявка создана' : (res.error || 'Ошибка')));
+  if (res.ok) closeModal('shopModal');
+}
+
+/* ---------- MORE / ADMIN ---------- */
+function renderMore(){
+  const p = S.profile;
+  if (!p) return;
+  const isAdmin = p.is_admin;
+  const isMod = p.is_mod;
+  $('navMoreLabel').textContent = isAdmin ? 'Админка' : (isMod ? 'Модерация' : 'Ещё');
+
+  let html = '';
+  if (isAdmin || isMod) {
+    html += '<div class="card"><div class="card-title">⚙️ Панель управления</div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:7px">' +
+        (isAdmin ? '<button class="sm primary" onclick="adminOverview()">📊 Обзор</button>' : '') +
+        '<button class="sm" onclick="adminUsers()">👥 Юзеры</button>' +
+        (isAdmin ? '<button class="sm" onclick="adminPromos()">🎟 Промо</button>' : '') +
+        (isAdmin ? '<button class="sm" onclick="adminProviders()">📡 Провайдеры</button>' : '') +
+        (isAdmin ? '<button class="sm" onclick="adminLogs()">📜 Логи</button>' : '') +
+        (isAdmin ? '<button class="sm danger" onclick="adminCleanup()">🧹 Очистка</button>' : '') +
+      '</div>' +
+      (isAdmin ? '<div style="margin-top:10px;display:flex;gap:6px">' +
+        '<input id="broadcastText" placeholder="Текст рассылки...">' +
+        '<button class="sm primary" onclick="adminBroadcast()">📢</button>' +
+      '</div>' : '') +
+    '</div>';
+  }
+  html += '<div class="card"><div class="card-title">ℹ️ Информация</div>' +
+    '<div class="muted">Добрый Дон · Mini App<br>Чат, глобальный чат, картинки, фото-редактор, темы, профиль и VIP-магазин в одном окне.</div>' +
+    '<button class="sm primary" style="margin-top:10px" onclick="openTopics()">🧠 Открыть темы</button>' +
+  '</div>';
+  $('moreBox').innerHTML = html;
+  $('adminBox').innerHTML = '';
+}
+
+async function adminOverview(){
+  const res = await api('/api/miniapp/admin/full_overview', {});
+  $('adminBox').innerHTML = '<div class="card"><div class="card-title">📊 Обзор</div><pre style="white-space:pre-wrap;font-size:12px;color:#cbd5e1">' + esc(JSON.stringify(res, null, 2)) + '</pre></div>';
+}
+
+async function adminUsers(){
+  const res = await api('/api/miniapp/admin/users_list', {limit:50});
+  const arr = res.users || res.list || res.data || [];
+  let html = '<div class="card"><div class="card-title">👥 Пользователи</div>';
+  if (!Array.isArray(arr) || !arr.length) {
+    html += '<div class="muted">Нет данных</div>';
+  } else {
+    html += arr.map(u => {
+      const uid = u.uid || u.id || u.user_id;
+      const name = esc(u.name || u.username || ('ID ' + uid));
+      return '<div class="row-item"><div class="info"><div class="name">' + name + '</div>' +
+        '<div class="sub">ID ' + uid + ' · ⭐ ' + (u.xp || 0) + ' · 💎 ' + (u.vip ? 'VIP' : '—') + '</div></div>' +
+        '<button class="xs" onclick="viewUser(\'' + uid + '\')">👁</button>' +
+      '</div>';
+    }).join('');
+  }
+  html += '</div>';
+  $('adminBox').innerHTML = html;
+}
+
+async function viewUser(uid){
+  const res = await api('/api/miniapp/user_view', {uid:uid, user_id:uid});
+  $('adminBox').innerHTML = '<div class="card"><div class="card-title">👤 Пользователь ' + esc(uid) + '</div>' +
+    '<pre style="white-space:pre-wrap;font-size:12px;color:#cbd5e1">' + esc(JSON.stringify(res, null, 2)) + '</pre>' +
+    '<button class="sm" onclick="adminUsers()">🔙 Назад</button></div>';
+}
+
+async function adminPromos(){
+  const res = await api('/api/miniapp/admin/promos', {});
+  $('adminBox').innerHTML = '<div class="card"><div class="card-title">🎟 Промокоды</div><pre style="white-space:pre-wrap;font-size:12px;color:#cbd5e1">' + esc(JSON.stringify(res, null, 2)) + '</pre></div>';
+}
+
+async function adminProviders(){
+  const res = await api('/api/miniapp/admin/providers', {});
+  $('adminBox').innerHTML = '<div class="card"><div class="card-title">📡 Провайдеры</div><pre style="white-space:pre-wrap;font-size:12px;color:#cbd5e1">' + esc(JSON.stringify(res, null, 2)) + '</pre></div>';
+}
+
+async function adminLogs(){
+  const res = await api('/api/miniapp/admin/logs', {});
+  const txt = res.logs || res.text || res.raw || JSON.stringify(res, null, 2);
+  $('adminBox').innerHTML = '<div class="card"><div class="card-title">📜 Логи</div><pre style="white-space:pre-wrap;font-size:11px;color:#cbd5e1">' + esc(txt) + '</pre></div>';
+}
+
+async function adminCleanup(){
+  const res = await api('/api/miniapp/admin/cleanup', {});
+  toast(res.message || (res.ok ? '🧹 Очищено' : (res.error || 'Ошибка')));
+}
+
+async function adminBroadcast(){
+  const inp = $('broadcastText');
+  const text = (inp.value || '').trim();
+  if (!text) return;
+  const res = await api('/api/miniapp/admin/broadcast', {text:text, message:text});
+  toast(res.message || (res.ok ? '📢 Отправлено' : (res.error || 'Ошибка')));
+  if (res.ok) inp.value = '';
+}
+
+/* ---------- TABS ---------- */
+function switchTab(tab){
+  S.tab = tab;
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  const pg = $('page-' + tab);
+  if (pg) pg.classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  $('chatBar').classList.toggle('show', tab === 'chat');
+  $('globalBar').classList.toggle('show', tab === 'global');
+
+  if (tab === 'chat') { loadChat(); loadTopics(); }
+  if (tab === 'global') loadGlobal();
+  if (tab === 'images') loadImages();
+  if (tab === 'profile') renderProfile();
+  if (tab === 'more') renderMore();
+}
+
+/* ---------- HEARTBEAT ---------- */
+async function heartbeat(){
+  try { await api('/api/miniapp/heartbeat', {}); } catch(e){}
+  try { await api('/api/miniapp/online', {}); } catch(e){}
+}
+
+/* ---------- INIT ---------- */
+async function init(){
+  await loadProfile();
+  await loadTopics();
+  await loadChat();
+  await loadImages();
+  heartbeat();
+  setInterval(heartbeat, 45000);
+
+  const inp = $('chatInput');
+  if (inp) {
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendChat();
+      }
+    });
+  }
+  const ginp = $('globalInput');
+  if (ginp) {
+    ginp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendGlobal();
+      }
+    });
+  }
+}
+
+init();
+</script>
+</body>
+</html>'''
+HTML = HTML_PAGE
+INDEX_HTML = HTML_PAGE
+MINIAPP_HTML = HTML_PAGE
+PAGE_HTML = HTML_PAGE
+# === END FULL NEW UI ===
