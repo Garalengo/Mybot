@@ -13953,3 +13953,848 @@ if "setup_routes" in globals() and not globals().get("_v24_sr_wrapped", False):
         return _v24_orig_setup(app, bot, mm)
 
     globals()["_v24_sr_wrapped"] = True
+
+
+# ================= V25 FINAL FIX =================
+import re as _v25_re
+import json as _v25_json
+import time as _v25_time
+import os as _v25_os
+import aiohttp as _v25_aiohttp
+from aiohttp import web as _v25_web
+
+_V25_STORE_KEYS = ("chat_v4_users", "chat_v8_users", "chat_v5_users", "chat_v3_users", "chat_final_users")
+
+
+def _v25_json_resp(obj, status=200):
+    try:
+        if "_v18_json" in globals():
+            return _v18_json(obj, status=status)
+    except Exception:
+        pass
+    resp = _v25_web.json_response(obj, status=status)
+    resp.headers["Access-Control-Allow-Origin"] = "*"
+    resp.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Telegram-Init-Data, X-Init-Data, X-Guest-User-Id"
+    resp.headers["Access-Control-Allow-Methods"] = "POST, GET, OPTIONS"
+    return resp
+
+
+def _v25_kv_get(mm, key, default=None):
+    for fn_name in ("_v18_kv_get", "_v8_kv_get", "_f_kv_get"):
+        fn = globals().get(fn_name)
+        if callable(fn):
+            try:
+                v = fn(mm, key, default)
+                if v is not None:
+                    return v
+            except Exception:
+                pass
+    try:
+        if hasattr(mm, "get_setting"):
+            v = mm.get_setting(key, None)
+            if v is not None:
+                return v
+    except Exception:
+        pass
+    return default
+
+
+def _v25_get_ud(mm, uid):
+    uid = int(uid)
+    for fn_name in ("_v23_get_ud", "_v19_get_ud"):
+        fn = globals().get(fn_name)
+        if callable(fn):
+            try:
+                res = fn(mm, uid)
+                if isinstance(res, dict):
+                    return dict(res)
+            except Exception:
+                pass
+    try:
+        raw = mm.get_user_data(uid)
+        if isinstance(raw, dict):
+            return dict(raw)
+    except Exception:
+        pass
+    for attr in ("users", "user_data", "memory", "data"):
+        c = getattr(mm, attr, None)
+        if isinstance(c, dict) and isinstance(c.get(uid), dict):
+            return dict(c[uid])
+    return {}
+
+
+def _v25_save_ud(mm, uid, d):
+    if not isinstance(d, dict):
+        return
+    uid = int(uid)
+    for fn_name in ("_v23_save_ud", "_v19_save_ud"):
+        fn = globals().get(fn_name)
+        if callable(fn):
+            try:
+                fn(mm, uid, d)
+                return
+            except Exception:
+                pass
+    for attr in ("users", "user_data", "memory", "data"):
+        c = getattr(mm, attr, None)
+        if isinstance(c, dict):
+            cur = c.get(uid)
+            if isinstance(cur, dict):
+                cur.update(d)
+            else:
+                c[uid] = d
+    if hasattr(mm, "set_user_data"):
+        try:
+            mm.set_user_data(uid, d)
+        except Exception:
+            pass
+    try:
+        mm.save_memory()
+    except Exception:
+        pass
+
+
+def _v25_user_settings(mm, uid):
+    uid = int(uid)
+    cur = {
+        "mode": "expert",
+        "style": "expert",
+        "length": "long",
+        "mat": False,
+        "expert_mode": True,
+        "voice_reply": False,
+    }
+    d = _v25_get_ud(mm, uid)
+    bs = d.get("bot_settings")
+    if isinstance(bs, dict):
+        for k in cur:
+            if k in bs and bs[k] is not None:
+                cur[k] = bs[k]
+    for k in ("mode", "style", "length"):
+        if isinstance(d.get(k), str) and d.get(k):
+            cur[k] = d[k]
+    for k in ("mat", "expert_mode", "voice_reply"):
+        if k in d and d[k] is not None:
+            cur[k] = bool(d[k])
+    try:
+        if hasattr(mm, "get_user_settings"):
+            us = mm.get_user_settings(uid) or {}
+            if isinstance(us, dict):
+                for k in cur:
+                    if k in us and us[k] is not None:
+                        cur[k] = us[k]
+                if us.get("len"):
+                    cur["length"] = us["len"]
+    except Exception:
+        pass
+    st = str(cur.get("style") or "").lower()
+    md = str(cur.get("mode") or "").lower()
+    if st in ("toxic", "friend", "brief", "expert"):
+        cur["mode"] = st
+    elif md in ("toxic", "friend", "brief", "expert"):
+        cur["style"] = md
+    if cur.get("mode") == "expert" and cur.get("style") == "toxic":
+        cur["mode"] = "toxic"
+    if cur.get("length") not in ("long", "medium", "short"):
+        cur["length"] = "long"
+    cur["mat"] = bool(cur.get("mat"))
+    cur["expert_mode"] = bool(cur.get("expert_mode", True))
+    cur["voice_reply"] = bool(cur.get("voice_reply"))
+    return cur
+
+
+def _v25_save_settings(mm, uid, updates):
+    uid = int(uid)
+    cur = _v25_user_settings(mm, uid)
+    if isinstance(updates, dict):
+        for k, v in updates.items():
+            kk = "length" if k == "len" else str(k)
+            if kk not in cur:
+                continue
+            if kk in ("mat", "expert_mode", "voice_reply"):
+                if isinstance(v, str):
+                    v = v.strip().lower() in ("1", "true", "on", "yes", "да", "вкл", "enable", "enabled")
+                else:
+                    v = bool(v)
+                cur[kk] = v
+            elif kk in ("mode", "style", "length"):
+                val = str(v).strip().lower()
+                if kk == "style":
+                    cur["style"] = val
+                    if val in ("toxic", "friend", "brief", "expert"):
+                        cur["mode"] = val
+                elif kk == "mode":
+                    cur["mode"] = val
+                    if val in ("toxic", "friend", "brief", "expert"):
+                        cur["style"] = val
+                else:
+                    cur["length"] = val if val in ("long", "medium", "short") else "long"
+    if cur.get("mode") == "expert" and cur.get("style") == "toxic":
+        cur["mode"] = "toxic"
+    if cur.get("mode") == "toxic":
+        cur["style"] = "toxic"
+    d = _v25_get_ud(mm, uid)
+    d["bot_settings"] = cur
+    d["mode"] = cur.get("mode")
+    d["style"] = cur.get("style")
+    d["length"] = cur.get("length")
+    d["mat"] = cur.get("mat")
+    d["expert_mode"] = cur.get("expert_mode")
+    d["voice_reply"] = cur.get("voice_reply")
+    _v25_save_ud(mm, uid, d)
+    try:
+        if hasattr(mm, "set_user_setting"):
+            for k, v in cur.items():
+                try:
+                    mm.set_user_setting(uid, k, v)
+                except Exception:
+                    pass
+            try:
+                mm.set_user_setting(uid, "len", cur.get("length"))
+            except Exception:
+                pass
+    except Exception:
+        pass
+    try:
+        mm.save_memory()
+    except Exception:
+        pass
+    return cur
+
+
+def _v25_system_prompt(mm, uid):
+    s = _v25_user_settings(mm, uid)
+    mode = str(s.get("mode") or "expert").lower()
+    length = str(s.get("length") or "long").lower()
+    mat = bool(s.get("mat"))
+    parts = []
+    if mode == "toxic":
+        parts.append(
+            "Ты — Добрый Дон, дерзкий, токсичный, саркастичный эксперт. Отвечай умно, но с иронией, колкостями, подъёбами, можешь грубить и подкалывать собеседника. Не будь вежливым занудой и не сглаживай углы."
+        )
+    elif mode == "friend":
+        parts.append("Ты — дружелюбный и умный помощник. Отвечай тепло, понятно, развёрнуто и по делу на русском языке.")
+    elif mode == "brief" or length == "short":
+        parts.append("Ты — умный эксперт. Отвечай кратко, чётко и по существу, на русском языке.")
+    else:
+        parts.append(
+            "Ты — умный и подробный эксперт-наставник. Отвечай на русском языке развёрнуто, структурно и понятно. "
+            "На сложные вопросы давай содержательный ответ: 4–8 абзацев или структурированные пункты с объяснениями, фактами, примерами и выводами. Не отвечай одной фразой."
+        )
+    if mat:
+        parts.append(
+            "РАЗРЕШЕНО ИСПОЛЬЗОВАТЬ МАТ (нецензурную лексику). Используй мат естественно и выразительно, если это уместно для стиля (блядь, хуй, пиздец, ебать, нахуй и т.п.). Не отказывайся материться и не заменяй мат звёздочками."
+        )
+    else:
+        parts.append("Строго без матов и нецензурной лексики (никаких звёздочек и ругательств).")
+    if length == "long" and mode != "brief":
+        parts.append("Дай максимально полный и глубокий ответ (не менее 800–1500 символов, если вопрос требует).")
+    elif length == "medium":
+        parts.append("Дай подробный, но умеренный ответ (3–5 абзацев).")
+    elif length == "short" or mode == "brief":
+        parts.append("Отвечай коротко и лаконично.")
+    return "\n".join(parts)
+
+
+def _v25_norm_msgs(raw):
+    out = []
+    for m in raw or []:
+        if not isinstance(m, dict):
+            continue
+        c = m.get("content") or m.get("text") or m.get("message") or ""
+        c = str(c)
+        if not c.strip():
+            continue
+        r = str(m.get("role") or m.get("from") or "").lower()
+        is_u = (r == "user" or m.get("is_user") is True or r == "human")
+        out.append({
+            "role": "user" if is_u else "bot",
+            "is_user": is_u,
+            "content": c,
+            "text": c,
+            "ts": float(m.get("ts") or 0),
+        })
+    return out
+
+
+def _v25_states(mm, uid):
+    uid_s = str(int(uid))
+    states = []
+    for key in _V25_STORE_KEYS:
+        st = _v25_kv_get(mm, key, None)
+        if isinstance(st, dict) and isinstance(st.get(uid_s), dict):
+            states.append(st[uid_s])
+    d = _v25_get_ud(mm, uid)
+    for k in ("chat_v4", "chat_v8", "chat_v5", "chat_v3", "chat_final"):
+        if isinstance(d.get(k), dict):
+            states.append(d[k])
+    return states
+
+
+def _v25_all_topics(mm, uid):
+    uid = int(uid)
+    by_id = {}
+    for state in _v25_states(mm, uid):
+        topics = state.get("topics")
+        if not isinstance(topics, list):
+            continue
+        for t in topics:
+            if not isinstance(t, dict):
+                continue
+            tid = str(t.get("id") or t.get("tid") or t.get("topic_id") or "")
+            if not tid:
+                tid = "t_" + str(int(float(t.get("created") or 0) or _v25_time.time()))
+            msgs = t.get("messages") or t.get("msgs") or t.get("history") or []
+            cnt = len(msgs) if isinstance(msgs, list) else 0
+            title = t.get("title") or t.get("name") or "Новый чат"
+            upd = float(t.get("updated") or t.get("created") or 0)
+            item = by_id.get(tid)
+            if not item:
+                by_id[tid] = {
+                    "id": tid, "tid": tid, "topic_id": tid,
+                    "title": title, "name": title,
+                    "count": cnt, "messages_count": cnt,
+                    "updated": upd,
+                    "messages": msgs if isinstance(msgs, list) else [],
+                    "active": bool(t.get("active")),
+                }
+            else:
+                if cnt > item["count"]:
+                    item["count"] = cnt
+                    item["messages_count"] = cnt
+                    item["messages"] = msgs if isinstance(msgs, list) else []
+                if upd > item["updated"]:
+                    item["updated"] = upd
+                if title and item["title"] in ("Новый чат", ""):
+                    item["title"] = title
+                    item["name"] = title
+    try:
+        if hasattr(mm, "get_topics"):
+            res = mm.get_topics(uid) or []
+            for t in res:
+                if not isinstance(t, dict):
+                    continue
+                tid = str(t.get("id") or t.get("tid") or t.get("topic_id") or "")
+                if not tid:
+                    continue
+                if tid not in by_id:
+                    cnt = int(t.get("count") or t.get("messages_count") or 0)
+                    title = t.get("title") or t.get("name") or "Новый чат"
+                    by_id[tid] = {
+                        "id": tid, "tid": tid, "topic_id": tid,
+                        "title": title, "name": title,
+                        "count": cnt, "messages_count": cnt,
+                        "updated": float(t.get("updated") or 0),
+                        "messages": [],
+                    }
+    except Exception:
+        pass
+    out = list(by_id.values())
+    out.sort(key=lambda x: x.get("updated", 0), reverse=True)
+    return out
+
+
+def _v25_topic_messages(mm, uid, tid):
+    uid = int(uid)
+    tid = str(tid or "")
+    best = []
+    for state in _v25_states(mm, uid):
+        topics = state.get("topics")
+        if not isinstance(topics, list):
+            continue
+        for t in topics:
+            if not isinstance(t, dict):
+                continue
+            cand = str(t.get("id") or t.get("tid") or t.get("topic_id") or "")
+            if cand == tid or (not tid and t.get("active")):
+                raw = t.get("messages") or t.get("msgs") or t.get("history") or []
+                msgs = _v25_norm_msgs(raw)
+                if len(msgs) > len(best):
+                    best = msgs
+    if best:
+        return best
+    keys = []
+    if tid:
+        keys.append(f"topic_msgs_{uid}_{tid}")
+    keys.append(f"topic_msgs_{uid}")
+    for key in keys:
+        raw = _v25_kv_get(mm, key, None)
+        if isinstance(raw, list) and raw:
+            msgs = _v25_norm_msgs(raw)
+            if msgs:
+                return msgs
+    for fn_name in ("_v8_raw_messages", "_f_raw_messages", "_v23_topic_messages", "_v24_topic_messages_via_v8"):
+        fn = globals().get(fn_name)
+        if callable(fn):
+            try:
+                res = fn(mm, uid, tid) or []
+                msgs = _v25_norm_msgs(res)
+                if msgs:
+                    return msgs
+            except Exception:
+                pass
+    for mname in ("get_topic_messages", "admin_get_topic_messages"):
+        fn = getattr(mm, mname, None)
+        if callable(fn):
+            try:
+                res = fn(uid, tid, limit=200) or []
+                msgs = _v25_norm_msgs(res)
+                if msgs:
+                    return msgs
+            except Exception:
+                pass
+    try:
+        if hasattr(mm, "get_topic_history"):
+            res = mm.get_topic_history(uid, limit=200) or []
+            msgs = _v25_norm_msgs(res)
+            if msgs:
+                return msgs
+    except Exception:
+        pass
+    return []
+
+
+def _v25_save_message(mm, uid, role, content, tid):
+    if not content:
+        return
+    for fn_name in ("_v8_add_message", "_f_add_msg", "_v23_save_message"):
+        fn = globals().get(fn_name)
+        if callable(fn):
+            try:
+                fn(mm, uid, role, content, tid=tid)
+                return
+            except Exception:
+                pass
+    if "_v18_kv_get" in globals() and "_v18_kv_set" in globals():
+        try:
+            all_st = _v18_kv_get(mm, "chat_v4_users", {}) or {}
+            if not isinstance(all_st, dict):
+                all_st = {}
+            uid_s = str(int(uid))
+            st = all_st.get(uid_s)
+            if not isinstance(st, dict):
+                st = {"topics": [], "active": None}
+            if not isinstance(st.get("topics"), list):
+                st["topics"] = []
+            if not tid:
+                tid = st.get("active")
+            topic = None
+            for t in st["topics"]:
+                if isinstance(t, dict) and str(t.get("id") or t.get("tid")) == str(tid):
+                    topic = t
+                    break
+            if not topic:
+                if st["topics"]:
+                    topic = st["topics"][-1]
+                    tid = str(topic.get("id") or topic.get("tid") or "")
+                else:
+                    tid = "t_" + str(int(_v25_time.time() * 1000))
+                    topic = {"id": tid, "tid": tid, "title": "Новый чат", "name": "Новый чат", "messages": [], "created": _v25_time.time(), "updated": _v25_time.time()}
+                    st["topics"].append(topic)
+            if role == "user" and str(topic.get("title") or "") in ("", "Новый чат", "Новая тема"):
+                tt = str(content).strip().replace("\n", " ")[:30]
+                topic["title"] = tt or "Новый чат"
+                topic["name"] = topic["title"]
+            msgs = topic.get("messages")
+            if not isinstance(msgs, list):
+                msgs = []
+            msgs.append({"role": "user" if role == "user" else "assistant", "content": str(content), "ts": _v25_time.time()})
+            topic["messages"] = msgs[-150:]
+            topic["updated"] = _v25_time.time()
+            st["active"] = str(topic.get("id") or topic.get("tid"))
+            all_st[uid_s] = st
+            _v18_kv_set(mm, "chat_v4_users", all_st)
+        except Exception as e:
+            logger.warning(f"v25 fallback save msg err: {e}")
+
+
+async def _v25_read_body(request):
+    for k in ("_v25_body", "_v24_body", "_v18_body", "_v17_body", "_v8_body", "_cached_json", "_body"):
+        try:
+            b = request.get(k)
+            if isinstance(b, dict):
+                return b
+        except Exception:
+            pass
+    try:
+        raw = await request.read()
+        if raw:
+            j = _v25_json.loads(raw.decode("utf-8", "ignore"))
+            if isinstance(j, dict):
+                try:
+                    request["_v25_body"] = j
+                    request["_v18_body"] = j
+                except Exception:
+                    pass
+                return j
+    except Exception:
+        pass
+    try:
+        j = await request.json()
+        if isinstance(j, dict):
+            return j
+    except Exception:
+        pass
+    return {}
+
+
+def _v25_auth(request, body, bot):
+    try:
+        if "_v18_auth" in globals():
+            return _v18_auth(request, body, bot)
+    except Exception:
+        pass
+    uid = None
+    try:
+        g = request.headers.get("X-Guest-User-Id")
+        if g and str(g).strip().isdigit():
+            uid = int(str(g).strip())
+    except Exception:
+        pass
+    if not uid and isinstance(body, dict):
+        for k in ("uid", "user_id", "id"):
+            if body.get(k) and str(body[k]).strip().isdigit():
+                uid = int(str(body[k]).strip())
+                break
+    if not uid:
+        uid = 750000001
+    return int(uid), {"id": int(uid), "first_name": "Гость", "username": "guest", "language_code": "ru"}
+
+
+async def _v25_user_topics(request, body, bot, mm, uid):
+    if int(uid) != ADMIN_ID:
+        return _v25_json_resp({"ok": False, "error": "Только создатель может просматривать темы пользователей"}, 403)
+    target = 0
+    tid = ""
+    if isinstance(body, dict):
+        for k in ("uid", "user_id", "target", "target_uid"):
+            if body.get(k) is not None:
+                try:
+                    target = int(body[k])
+                    break
+                except Exception:
+                    pass
+        for k in ("tid", "topic_id", "topicId"):
+            if body.get(k) is not None and str(body.get(k)).strip():
+                tid = str(body.get(k)).strip()
+                break
+    if not target:
+        return _v25_json_resp({"ok": False, "error": "Не указан пользователь"}, 400)
+    topics = _v25_all_topics(mm, target)
+    clean_topics = [{k: v for k, v in t.items() if k != "messages"} for t in topics]
+    if tid:
+        msgs = _v25_topic_messages(mm, target, tid)
+        return _v25_json_resp({"ok": True, "uid": target, "tid": tid, "topics": clean_topics, "messages": msgs})
+    return _v25_json_resp({"ok": True, "uid": target, "topics": clean_topics})
+
+
+async def _v25_handle_settings(request, body, mm, uid):
+    pl = str(request.path or "").lower()
+    updates = {}
+    if pl.endswith("/toggle_voice"):
+        cur = _v25_user_settings(mm, uid)
+        updates["voice_reply"] = not bool(cur.get("voice_reply"))
+    elif pl.endswith("/toggle_vipmode"):
+        cur = _v25_user_settings(mm, uid)
+        updates["expert_mode"] = not bool(cur.get("expert_mode"))
+        updates["mode"] = "expert" if updates["expert_mode"] else "toxic"
+    else:
+        if isinstance(body, dict):
+            if "key" in body and "value" in body:
+                updates[str(body["key"])] = body["value"]
+            for k in ("mode", "style", "length", "len", "mat", "expert_mode", "expert", "voice_reply", "bot_settings"):
+                if k in body:
+                    if k == "bot_settings" and isinstance(body[k], dict):
+                        updates.update(body[k])
+                    else:
+                        updates[k] = body[k]
+    cur = _v25_save_settings(mm, uid, updates) if updates else _v25_user_settings(mm, uid)
+    return _v25_json_resp({"ok": True, "settings": cur, "voice_reply": bool(cur.get("voice_reply"))})
+
+
+async def _v25_chat_stream(request, body, bot, mm, uid, user):
+    text = ""
+    if isinstance(body, dict):
+        for k in ("message", "text", "prompt", "q", "content", "msg"):
+            if isinstance(body.get(k), str) and body[k].strip():
+                text = body[k].strip()
+                break
+    img_b64 = str(body.get("image_b64", "") or "").strip() if isinstance(body, dict) else ""
+    if not text and not img_b64:
+        return _v25_json_resp({"ok": False, "error": "пустое сообщение"}, 400)
+
+    try:
+        if "_v18_touch_online" in globals():
+            _v18_touch_online(mm, uid)
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "is_banned") and callable(mm.is_banned) and mm.is_banned(uid):
+            return _v25_json_resp({"ok": False, "error": "Ты забанен"}, 403)
+        if hasattr(mm, "is_muted") and callable(mm.is_muted) and mm.is_muted(uid):
+            return _v25_json_resp({"ok": False, "error": "Ты в муте"}, 403)
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "check_and_increment_limit") and not mm.check_and_increment_limit(uid):
+            return _v25_json_resp({"ok": False, "error": "Лимит исчерпан. Крути рулетку в профиле!"}, 403)
+    except Exception:
+        pass
+
+    tid = None
+    for fn_name in ("_v8_ensure_topic", "_f_ensure_topic"):
+        fn = globals().get(fn_name)
+        if callable(fn):
+            try:
+                tid = fn(mm, uid, first_text=text or "[фото]")
+                if tid:
+                    break
+            except Exception:
+                pass
+    if not tid:
+        try:
+            if hasattr(mm, "ensure_active_topic"):
+                tid = mm.ensure_active_topic(uid, first_text=text or "[фото]")
+        except Exception:
+            tid = None
+    if not tid:
+        tid = "default"
+
+    prior = []
+    for fn_name in ("_v8_raw_messages", "_f_raw_messages", "_v23_topic_messages"):
+        fn = globals().get(fn_name)
+        if callable(fn):
+            try:
+                res = fn(mm, uid, tid) or []
+                if res:
+                    prior = res
+                    break
+            except Exception:
+                pass
+    if not prior:
+        prior = _v25_topic_messages(mm, uid, tid)
+
+    _v25_save_message(mm, uid, "user", text or "[фото]", tid)
+
+    resp = _v25_web.StreamResponse(status=200, reason="OK", headers={
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache",
+        "X-Accel-Buffering": "no",
+        "Access-Control-Allow-Origin": "*",
+    })
+    await resp.prepare(request)
+
+    async def send_ev(obj):
+        try:
+            await resp.write(("data: " + _v25_json.dumps(obj, ensure_ascii=False) + "\n\n").encode("utf-8"))
+        except Exception:
+            pass
+
+    settings = _v25_user_settings(mm, uid)
+    sys_prompt = _v25_system_prompt(mm, uid)
+    if img_b64:
+        sys_prompt += "\n\nПользователь прислал изображение: опиши его подробно и ответь на вопрос."
+
+    messages = [{"role": "system", "content": sys_prompt}]
+    for m in prior[-14:]:
+        if not isinstance(m, dict):
+            continue
+        r = str(m.get("role") or "").lower()
+        c = str(m.get("content") or m.get("text") or "")
+        if not c.strip():
+            continue
+        if r in ("assistant", "bot", "ai", "model"):
+            messages.append({"role": "assistant", "content": c})
+        elif r == "user":
+            messages.append({"role": "user", "content": c})
+
+    if img_b64:
+        b64_clean = img_b64
+        try:
+            if b64_clean.startswith("data:"):
+                b64_clean = b64_clean.split(",", 1)[1]
+        except Exception:
+            pass
+        messages.append({"role": "user", "content": [
+            {"type": "text", "text": text or "Опиши это изображение подробно."},
+            {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + b64_clean}},
+        ]})
+    else:
+        messages.append({"role": "user", "content": text})
+
+    length = str(settings.get("length") or "long").lower()
+    mode = str(settings.get("mode") or "expert").lower()
+    if mode == "brief" or length == "short":
+        max_tokens = 500
+    elif length == "medium":
+        max_tokens = 1000
+    else:
+        max_tokens = 1800
+    temperature = 0.85 if mode == "toxic" else 0.7
+
+    key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    models = [
+        "gemini-3.5-flash-lite",
+        "gemini-2.5-flash-lite",
+        "gemini-2.0-flash-lite",
+        "gemini-2.0-flash",
+        "gemini-2.5-flash",
+    ]
+    full_answer = ""
+    streamed = False
+
+    if key:
+        url = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+        headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+        for model in models:
+            try:
+                payload = {
+                    "model": model,
+                    "messages": messages,
+                    "max_tokens": max_tokens,
+                    "temperature": temperature,
+                    "stream": True,
+                }
+                async with _v25_aiohttp.ClientSession(timeout=_v25_aiohttp.ClientTimeout(total=55, sock_read=30)) as sess:
+                    async with sess.post(url, json=payload, headers=headers) as r:
+                        if r.status != 200:
+                            logger.warning(f"v25 stream {model} status {r.status}")
+                            continue
+                        got_first = False
+                        async for raw_line in r.content:
+                            line = raw_line.decode("utf-8", "ignore").strip()
+                            if not line or not line.startswith("data:"):
+                                continue
+                            ds = line[5:].strip()
+                            if ds == "[DONE]":
+                                break
+                            try:
+                                ev = _v25_json.loads(ds)
+                                delta = (ev.get("choices", [{}])[0].get("delta", {}) or {}).get("content")
+                                if delta:
+                                    got_first = True
+                                    full_answer += delta
+                                    await send_ev({"type": "chunk", "text": delta})
+                            except Exception:
+                                pass
+                        if got_first:
+                            streamed = True
+                            break
+            except Exception as e:
+                logger.warning(f"v25 stream {model} err: {e}")
+                continue
+
+    if not streamed and key:
+        url = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+        headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+        for model in models:
+            try:
+                payload = {
+                    "model": model,
+                    "messages": messages,
+                    "max_tokens": max_tokens,
+                    "temperature": temperature,
+                    "stream": False,
+                }
+                async with _v25_aiohttp.ClientSession(timeout=_v25_aiohttp.ClientTimeout(total=35, sock_read=22)) as sess:
+                    async with sess.post(url, json=payload, headers=headers) as r:
+                        if r.status == 200:
+                            j = await r.json()
+                            txt = (j.get("choices", [{}])[0].get("message", {}).get("content") or "").strip()
+                            if txt:
+                                full_answer = txt
+                                await send_ev({"type": "chunk", "text": txt})
+                                streamed = True
+                                break
+            except Exception as e:
+                logger.warning(f"v25 nonstream {model} err: {e}")
+
+    if not streamed or not full_answer.strip():
+        await send_ev({"type": "error", "error": "Не удалось получить ответ от модели. Попробуй ещё раз."})
+        try:
+            await resp.write_eof()
+        except Exception:
+            pass
+        return resp
+
+    _v25_save_message(mm, uid, "assistant", full_answer.strip(), tid)
+    try:
+        d = _v25_get_ud(mm, uid)
+        d["xp"] = int(d.get("xp", 0) or 0) + 1
+        _v25_save_ud(mm, uid, d)
+    except Exception:
+        pass
+
+    await send_ev({"type": "done", "meta": "⚡ Gemini"})
+    try:
+        await resp.write_eof()
+    except Exception:
+        pass
+    return resp
+
+
+@_v25_web.middleware
+async def _v25_middleware(request, handler):
+    pl = str(request.path or "").lower()
+    method = request.method.upper()
+    if not pl.startswith("/api/miniapp/"):
+        return await handler(request)
+    if method == "OPTIONS":
+        return _v25_web.Response(status=204, headers={
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Headers": "Content-Type, X-Telegram-Init-Data, X-Init-Data, X-Guest-User-Id",
+            "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+        })
+    bot = globals().get("_ACTIVE_BOT")
+    mm = globals().get("_ACTIVE_MM")
+    if not mm:
+        return await handler(request)
+    body = await _v25_read_body(request)
+    uid, user = _v25_auth(request, body, bot)
+
+    if pl.endswith("/settings") or pl.endswith("/toggle_voice") or pl.endswith("/toggle_vipmode"):
+        return await _v25_handle_settings(request, body, mm, uid)
+    if "user_topics" in pl:
+        return await _v25_user_topics(request, body, bot, mm, uid)
+    if pl.endswith("/chat_stream") or pl.endswith("/chat") or pl.endswith("/chat_message") or pl.endswith("/ask"):
+        return await _v25_chat_stream(request, body, bot, mm, uid, user)
+    return await handler(request)
+
+
+# 1. HTML: добавить V25 CSS+JS
+if "HTML_PAGE" in globals() and isinstance(globals().get("HTML_PAGE"), str):
+    _hp25 = globals()["HTML_PAGE"]
+    _hp25 = _v25_re.sub(r'<style id="v25-css">.*?</style>', '', _hp25, flags=_v25_re.S)
+    _hp25 = _v25_re.sub(r'<script id="v25-js">.*?</script>', '', _hp25, flags=_v25_re.S)
+    if "</head>" in _hp25:
+        _hp25 = _hp25.replace("</head>", '<style id="v25-css">\n  @keyframes v25pulse {\n    0%, 100% { box-shadow: 0 0 10px rgba(56,189,248,.45); }\n    50% { box-shadow: 0 0 20px rgba(56,189,248,.95); }\n  }\n  /* Нижняя панель — капсула как на фото, сине-чёрная */\n  .bottom-nav, .nav-bar, .tabbar, .tab-bar {\n    position: fixed !important;\n    left: 6px !important; right: 6px !important; bottom: 6px !important;\n    height: 66px !important;\n    border-radius: 26px !important;\n    background: linear-gradient(180deg, rgba(6,12,26,.98), rgba(0,0,0,.99)) !important;\n    border: 1px solid rgba(56,189,248,.38) !important;\n    box-shadow: 0 8px 30px rgba(0,120,255,.28), inset 0 1px 0 rgba(255,255,255,.06) !important;\n    padding: 5px 6px !important;\n    gap: 2px !important;\n    display: flex !important;\n    align-items: stretch !important;\n    z-index: 999 !important;\n    overflow: hidden !important;\n  }\n  .bottom-nav .nav-btn, .bottom-nav button, .nav-bar button, .tabbar button, .nav-item {\n    flex: 1 1 0 !important; min-width: 0 !important;\n    display: flex !important; flex-direction: column !important;\n    align-items: center !important; justify-content: center !important;\n    border-radius: 18px !important;\n    border: 1px solid transparent !important;\n    background: transparent !important;\n    color: #8fa3bf !important;\n    padding: 3px 1px !important;\n    position: relative !important;\n    overflow: hidden !important;\n    transition: background .2s ease, color .2s ease, box-shadow .2s ease !important;\n  }\n  .bottom-nav .nav-btn::before, .bottom-nav .nav-btn::after,\n  .bottom-nav button::before, .bottom-nav button::after {\n    display: none !important; content: none !important;\n  }\n  .bottom-nav .nav-btn.active, .bottom-nav button.active, .nav-item.active {\n    background: linear-gradient(180deg, rgba(56,189,248,.20), rgba(29,78,216,.28) 55%, rgba(2,6,23,.92)) !important;\n    border: 1px solid rgba(56,189,248,.5) !important;\n    color: #ffffff !important;\n    animation: v25pulse 2.6s ease-in-out infinite;\n  }\n  .bottom-nav .nav-btn.active::before, .bottom-nav button.active::before, .nav-item.active::before {\n    display: block !important; content: \'\' !important;\n    position: absolute !important;\n    top: 2px !important; left: 50% !important;\n    transform: translateX(-50%) !important;\n    width: 26px !important; height: 3px !important;\n    border-radius: 3px !important;\n    background: linear-gradient(90deg, #38bdf8, #2563eb) !important;\n    box-shadow: 0 0 10px #38bdf8 !important;\n  }\n  img.v19-nav-ico, img.v20-nav-ico, img.v22-nav-ico, img.v23-nav-ico, img.v24-nav-ico, img.v25-nav-ico {\n    width: 22px !important; height: 22px !important;\n    min-width: 22px !important; min-height: 22px !important;\n    max-width: 22px !important; max-height: 22px !important;\n    display: block !important;\n    margin: 0 auto 2px !important;\n    object-fit: contain !important;\n    filter: drop-shadow(0 0 5px rgba(56,189,248,.7));\n    pointer-events: none !important;\n  }\n  .bottom-nav .nav-btn.active img, .bottom-nav button.active img, .nav-item.active img {\n    filter: drop-shadow(0 0 8px rgba(56,189,248,1)) brightness(1.25) !important;\n  }\n  .bottom-nav .nav-btn span, .bottom-nav button span, .nav-item span {\n    font-size: 9px !important; line-height: 1.05 !important;\n    white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;\n    max-width: 100% !important; font-weight: 700 !important;\n  }\n  .v25-hide-mod { display: none !important; }\n  .v25-modal-bg {\n    position: fixed; inset: 0; background: rgba(0,4,12,.8);\n    backdrop-filter: blur(8px); z-index: 10001;\n    display: flex; align-items: flex-end; justify-content: center;\n  }\n  .v25-sheet {\n    width: 100%; max-width: 560px; max-height: 85vh;\n    background: linear-gradient(180deg, #08162e 0%, #020617 100%);\n    border: 1px solid rgba(56,189,248,.4); border-bottom: 0;\n    border-radius: 22px 22px 0 0; padding: 14px 14px 22px;\n    overflow-y: auto; color: #e0f2fe;\n  }\n  .v25-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }\n  .v25-title { font-size: 15px; font-weight: 800; color: #7dd3fc; }\n  .v25-close { width: 34px; height: 34px; border-radius: 50%; background: rgba(30,41,59,.9); border: 1px solid rgba(148,163,184,.25); color: #e2e8f0; font-size: 18px; font-weight: 700; cursor: pointer; }\n  .v25-topic-row {\n    display: flex; flex-direction: column; gap: 4px;\n    background: linear-gradient(145deg, rgba(12,24,46,.94), rgba(2,6,18,.97));\n    border: 1px solid rgba(56,189,248,.25);\n    border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer;\n  }\n  .v25-topic-row:active { transform: scale(.985); }\n  .v25-topic-title { font-weight: 800; font-size: 13px; color: #f0f9ff; }\n  .v25-topic-sub { font-size: 11px; color: #93c5fd; display: flex; justify-content: space-between; }\n  .v25-msg-box { display: flex; flex-direction: column; gap: 8px; max-height: 55vh; overflow-y: auto; padding-right: 2px; }\n  .v25-msg-box .msg.user {\n    background: linear-gradient(135deg, #0284c7 0%, #1d4ed8 55%, #020617 100%) !important;\n    color: #fff !important; border: 0 !important;\n    align-self: flex-end !important; max-width: 92%; padding: 9px 12px; border-radius: 14px; font-size: 13px;\n  }\n  .v25-msg-box .msg.bot {\n    background: linear-gradient(145deg, rgba(10,22,42,.97), rgba(2,6,18,.99)) !important;\n    color: #f0f9ff !important; border: 1px solid rgba(56,189,248,.32) !important;\n    align-self: flex-start !important; max-width: 92%; padding: 9px 12px; border-radius: 14px; font-size: 13px;\n  }\n</style>' + "\n</head>", 1)
+    else:
+        _hp25 = '<style id="v25-css">\n  @keyframes v25pulse {\n    0%, 100% { box-shadow: 0 0 10px rgba(56,189,248,.45); }\n    50% { box-shadow: 0 0 20px rgba(56,189,248,.95); }\n  }\n  /* Нижняя панель — капсула как на фото, сине-чёрная */\n  .bottom-nav, .nav-bar, .tabbar, .tab-bar {\n    position: fixed !important;\n    left: 6px !important; right: 6px !important; bottom: 6px !important;\n    height: 66px !important;\n    border-radius: 26px !important;\n    background: linear-gradient(180deg, rgba(6,12,26,.98), rgba(0,0,0,.99)) !important;\n    border: 1px solid rgba(56,189,248,.38) !important;\n    box-shadow: 0 8px 30px rgba(0,120,255,.28), inset 0 1px 0 rgba(255,255,255,.06) !important;\n    padding: 5px 6px !important;\n    gap: 2px !important;\n    display: flex !important;\n    align-items: stretch !important;\n    z-index: 999 !important;\n    overflow: hidden !important;\n  }\n  .bottom-nav .nav-btn, .bottom-nav button, .nav-bar button, .tabbar button, .nav-item {\n    flex: 1 1 0 !important; min-width: 0 !important;\n    display: flex !important; flex-direction: column !important;\n    align-items: center !important; justify-content: center !important;\n    border-radius: 18px !important;\n    border: 1px solid transparent !important;\n    background: transparent !important;\n    color: #8fa3bf !important;\n    padding: 3px 1px !important;\n    position: relative !important;\n    overflow: hidden !important;\n    transition: background .2s ease, color .2s ease, box-shadow .2s ease !important;\n  }\n  .bottom-nav .nav-btn::before, .bottom-nav .nav-btn::after,\n  .bottom-nav button::before, .bottom-nav button::after {\n    display: none !important; content: none !important;\n  }\n  .bottom-nav .nav-btn.active, .bottom-nav button.active, .nav-item.active {\n    background: linear-gradient(180deg, rgba(56,189,248,.20), rgba(29,78,216,.28) 55%, rgba(2,6,23,.92)) !important;\n    border: 1px solid rgba(56,189,248,.5) !important;\n    color: #ffffff !important;\n    animation: v25pulse 2.6s ease-in-out infinite;\n  }\n  .bottom-nav .nav-btn.active::before, .bottom-nav button.active::before, .nav-item.active::before {\n    display: block !important; content: \'\' !important;\n    position: absolute !important;\n    top: 2px !important; left: 50% !important;\n    transform: translateX(-50%) !important;\n    width: 26px !important; height: 3px !important;\n    border-radius: 3px !important;\n    background: linear-gradient(90deg, #38bdf8, #2563eb) !important;\n    box-shadow: 0 0 10px #38bdf8 !important;\n  }\n  img.v19-nav-ico, img.v20-nav-ico, img.v22-nav-ico, img.v23-nav-ico, img.v24-nav-ico, img.v25-nav-ico {\n    width: 22px !important; height: 22px !important;\n    min-width: 22px !important; min-height: 22px !important;\n    max-width: 22px !important; max-height: 22px !important;\n    display: block !important;\n    margin: 0 auto 2px !important;\n    object-fit: contain !important;\n    filter: drop-shadow(0 0 5px rgba(56,189,248,.7));\n    pointer-events: none !important;\n  }\n  .bottom-nav .nav-btn.active img, .bottom-nav button.active img, .nav-item.active img {\n    filter: drop-shadow(0 0 8px rgba(56,189,248,1)) brightness(1.25) !important;\n  }\n  .bottom-nav .nav-btn span, .bottom-nav button span, .nav-item span {\n    font-size: 9px !important; line-height: 1.05 !important;\n    white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;\n    max-width: 100% !important; font-weight: 700 !important;\n  }\n  .v25-hide-mod { display: none !important; }\n  .v25-modal-bg {\n    position: fixed; inset: 0; background: rgba(0,4,12,.8);\n    backdrop-filter: blur(8px); z-index: 10001;\n    display: flex; align-items: flex-end; justify-content: center;\n  }\n  .v25-sheet {\n    width: 100%; max-width: 560px; max-height: 85vh;\n    background: linear-gradient(180deg, #08162e 0%, #020617 100%);\n    border: 1px solid rgba(56,189,248,.4); border-bottom: 0;\n    border-radius: 22px 22px 0 0; padding: 14px 14px 22px;\n    overflow-y: auto; color: #e0f2fe;\n  }\n  .v25-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }\n  .v25-title { font-size: 15px; font-weight: 800; color: #7dd3fc; }\n  .v25-close { width: 34px; height: 34px; border-radius: 50%; background: rgba(30,41,59,.9); border: 1px solid rgba(148,163,184,.25); color: #e2e8f0; font-size: 18px; font-weight: 700; cursor: pointer; }\n  .v25-topic-row {\n    display: flex; flex-direction: column; gap: 4px;\n    background: linear-gradient(145deg, rgba(12,24,46,.94), rgba(2,6,18,.97));\n    border: 1px solid rgba(56,189,248,.25);\n    border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer;\n  }\n  .v25-topic-row:active { transform: scale(.985); }\n  .v25-topic-title { font-weight: 800; font-size: 13px; color: #f0f9ff; }\n  .v25-topic-sub { font-size: 11px; color: #93c5fd; display: flex; justify-content: space-between; }\n  .v25-msg-box { display: flex; flex-direction: column; gap: 8px; max-height: 55vh; overflow-y: auto; padding-right: 2px; }\n  .v25-msg-box .msg.user {\n    background: linear-gradient(135deg, #0284c7 0%, #1d4ed8 55%, #020617 100%) !important;\n    color: #fff !important; border: 0 !important;\n    align-self: flex-end !important; max-width: 92%; padding: 9px 12px; border-radius: 14px; font-size: 13px;\n  }\n  .v25-msg-box .msg.bot {\n    background: linear-gradient(145deg, rgba(10,22,42,.97), rgba(2,6,18,.99)) !important;\n    color: #f0f9ff !important; border: 1px solid rgba(56,189,248,.32) !important;\n    align-self: flex-start !important; max-width: 92%; padding: 9px 12px; border-radius: 14px; font-size: 13px;\n  }\n</style>' + "\n" + _hp25
+    if "</body>" in _hp25:
+        _hp25 = _hp25.replace("</body>", '<script id="v25-js">\n(function(){\n  function getGuestUid(){\n    try {\n      var u = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user) ? Telegram.WebApp.initDataUnsafe.user : null;\n      if (u && u.id) return String(u.id);\n    } catch(e){}\n    try { var g = localStorage.getItem(\'guest_uid\'); if (g) return String(g); } catch(e){}\n    return \'750000001\';\n  }\n  function getInitData(){\n    try {\n      var idt = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initData) ? Telegram.WebApp.initData : \'\';\n      if (idt && idt.indexOf(\'hash=\') !== -1) return idt;\n    } catch(e){}\n    if (window.__FAKE_INIT_DATA) return window.__FAKE_INIT_DATA;\n    return \'\';\n  }\n  function esc(s){ return String(s==null?\'\':s).replace(/[&<>"\']/g,function(c){return({\'&\':\'&amp;\',\'<\':\'&lt;\',\'>\':\'&gt;\',\'"\':\'&quot;\',"\'":\'&#39;\'})[c];}); }\n  function toast(msg){\n    if (typeof window.v20Toast === \'function\') { window.v20Toast(msg); return; }\n    var old = document.querySelector(\'.v20-toast, .v25-toast\');\n    if (old) old.remove();\n    var el = document.createElement(\'div\');\n    el.className = \'v20-toast v25-toast\';\n    el.textContent = msg;\n    document.body.appendChild(el);\n    setTimeout(function(){ try { el.remove(); } catch(e){} }, 2500);\n  }\n  async function api25(path, body){\n    var h = {\'Content-Type\': \'application/json\', \'X-Telegram-Init-Data\': getInitData(), \'X-Init-Data\': getInitData(), \'X-Guest-User-Id\': getGuestUid()};\n    var res = await fetch(path, {method:\'POST\', headers:h, body: JSON.stringify(body || {})});\n    var j = await res.json().catch(function(){ return {}; });\n    if (!res.ok || j.ok === false) throw new Error(j.error || (\'HTTP \' + res.status));\n    return j;\n  }\n  function fmtTime(ts){\n    try { if (!ts) return \'\'; return new Date(ts * 1000).toLocaleString([], {day:\'2-digit\', month:\'2-digit\', hour:\'2-digit\', minute:\'2-digit\'}); } catch(e){ return \'\'; }\n  }\n  function isCreator(){\n    try {\n      var me = (typeof currentProfile !== \'undefined\' && currentProfile) ? currentProfile : (window.currentProfile || null);\n      if (me && (me.is_admin || me.uid === 7516994147)) return true;\n    } catch(e){}\n    var hdr = document.querySelector(\'.topbar, .app-header, header\');\n    if (hdr && (hdr.textContent || \'\').indexOf(\'Создатель\') !== -1) return true;\n    return false;\n  }\n\n  // 1. Скрыть "Модер" у создателя\n  function hideModForCreator(){\n    if (!isCreator()) return;\n    document.querySelectorAll(\'.bottom-nav .nav-btn, .bottom-nav button, .nav-bar button, .tabbar button, .nav-item\').forEach(function(btn){\n      var t = ((btn.getAttribute(\'data-tab\') || \'\') + \' \' + (btn.getAttribute(\'onclick\') || \'\') + \' \' + (btn.textContent || \'\')).toLowerCase();\n      if (t.indexOf(\'модер\') >= 0 || t.indexOf(\'data-tab="mod"\') >= 0 || t.indexOf("switchtab(\'mod\')") >= 0) {\n        btn.classList.add(\'v25-hide-mod\');\n        btn.style.setProperty(\'display\', \'none\', \'important\');\n      }\n    });\n  }\n\n  // 2. Иконки/подписи нижней панели\n  function fixNav(){\n    document.querySelectorAll(\'.bottom-nav .nav-btn, .bottom-nav button, .nav-bar button, .tabbar button, .nav-item\').forEach(function(btn){\n      var img = btn.querySelector(\'img\');\n      if (img) {\n        img.classList.add(\'v25-nav-ico\');\n        img.style.setProperty(\'width\', \'22px\', \'important\');\n        img.style.setProperty(\'height\', \'22px\', \'important\');\n      }\n      var sp = btn.querySelector(\'span\');\n      if (sp) {\n        sp.style.setProperty(\'font-size\', \'9px\', \'important\');\n        sp.style.setProperty(\'line-height\', \'1.05\', \'important\');\n        sp.style.setProperty(\'margin-top\', \'1px\', \'important\');\n      }\n    });\n  }\n\n  // 3. Модалка тем V25\n  function ensureTopicsModal(){\n    var old = document.getElementById(\'v25-topics-modal\');\n    if (old) old.remove();\n    var bd = document.createElement(\'div\');\n    bd.className = \'v25-modal-bg\';\n    bd.id = \'v25-topics-modal\';\n    bd.addEventListener(\'click\', function(e){ if (e.target === bd) bd.remove(); });\n    var sheet = document.createElement(\'div\');\n    sheet.className = \'v25-sheet\';\n    sheet.innerHTML = \'<div class="v25-head"><div class="v25-title">📚 Темы пользователя</div><button class="v25-close">✕</button></div><div id="v25-topics-body" style="padding:4px;color:#93c5fd;text-align:center">Загрузка…</div>\';\n    bd.appendChild(sheet);\n    sheet.querySelector(\'.v25-close\').onclick = function(){ bd.remove(); };\n    document.body.appendChild(bd);\n    return bd;\n  }\n\n  async function v25OpenTopics(uid, name){\n    uid = parseInt(uid, 10);\n    if (!uid) return;\n    ensureTopicsModal();\n    var body = document.getElementById(\'v25-topics-body\');\n    try {\n      var r = await api25(\'/api/miniapp/admin/user_topics\', {uid: uid});\n      var topics = r.topics || [];\n      var head = \'<div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:12px;color:#7dd3fc;padding:0 4px">\' +\n        \'<span>Пользователь: \' + esc(name || (\'ID \' + uid)) + \'</span><span>\' + topics.length + \' тем</span></div>\';\n      if (!topics.length) {\n        body.innerHTML = head + \'<div style="padding:24px;text-align:center;color:#94a3b8">У пользователя пока нет тем</div>\';\n        return;\n      }\n      body.innerHTML = head + topics.map(function(t){\n        var cnt = (t.count != null) ? t.count : (t.messages_count || 0);\n        return \'<div class="v25-topic-row" data-tid="\' + esc(t.id) + \'">\' +\n          \'<div class="v25-topic-title">\' + esc(t.title || t.name || \'Новый чат\') + \'</div>\' +\n          \'<div class="v25-topic-sub"><span>\' + cnt + \' сообщ.</span><span>\' + fmtTime(t.updated) + \'</span></div>\' +\n          \'<div style="text-align:right;font-size:11px;color:#38bdf8;font-weight:700">Открыть →</div></div>\';\n      }).join(\'\');\n      body.querySelectorAll(\'[data-tid]\').forEach(function(row){\n        row.onclick = function(){ v25OpenMessages(uid, name, row.getAttribute(\'data-tid\')); };\n      });\n    } catch(e) {\n      body.innerHTML = \'<div style="color:#fca5a5;padding:16px;text-align:center">Ошибка: \' + esc(e.message) + \'</div>\';\n    }\n  }\n\n  async function v25OpenMessages(uid, name, tid){\n    ensureTopicsModal();\n    var body = document.getElementById(\'v25-topics-body\');\n    body.innerHTML = \'<div style="padding:20px;text-align:center;color:#93c5fd">Загрузка сообщений…</div>\';\n    try {\n      var r = await api25(\'/api/miniapp/admin/user_topics\', {uid: uid, tid: tid});\n      var msgs = r.messages || [];\n      var title = \'\';\n      (r.topics || []).forEach(function(t){ if (String(t.id) === String(tid)) title = t.title || t.name || \'\'; });\n      var html = \'<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">\' +\n        \'<button class="v20-btn" id="v25-back-topics" style="flex:0 0 auto;padding:6px 10px;font-size:12px">← К темам</button>\' +\n        \'<div style="font-weight:800;font-size:13px;color:#7dd3fc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">\' + esc(title || \'Переписка\') + \'</div></div>\' +\n        \'<div class="v25-msg-box">\';\n      if (!msgs.length) html += \'<div style="padding:20px;text-align:center;color:#94a3b8">В этой теме нет сообщений</div>\';\n      else msgs.forEach(function(m){\n        var isU = (m.role === \'user\' || m.is_user);\n        var content = m.content || m.text || \'\';\n        html += \'<div class="msg \' + (isU ? \'user\' : \'bot\') + \'">\' + esc(content) + \'</div>\';\n      });\n      html += \'</div>\';\n      body.innerHTML = html;\n      var bk = document.getElementById(\'v25-back-topics\');\n      if (bk) bk.onclick = function(){ v25OpenTopics(uid, name); };\n    } catch(e) {\n      body.innerHTML = \'<div style="color:#fca5a5;padding:16px;text-align:center">Ошибка: \' + esc(e.message) + \'</div>\';\n    }\n  }\n  window.v25OpenTopics = v25OpenTopics;\n\n  // 4. Кнопка "Темы пользователя" в модалке профиля V20\n  document.addEventListener(\'click\', function(ev){\n    try {\n      var row = ev.target.closest && ev.target.closest(\'.v20-user-row\');\n      if (row) {\n        var uid = parseInt(row.getAttribute(\'data-uid\'), 10);\n        if (uid) window.__v25OpenUid = uid;\n      }\n    } catch(e){}\n  }, true);\n\n  // Оборачиваем openV20User / openV19User / openUserModal, чтобы запомнить uid\n  function wrapUserOpeners(){\n    [\'openV20User\', \'openV19User\', \'openV16User\', \'openUserModal\'].forEach(function(fnName){\n      if (typeof window[fnName] === \'function\' && !window[\'__v25w_\' + fnName]) {\n        window[\'__v25w_\' + fnName] = true;\n        var orig = window[fnName];\n        window[fnName] = function(uid){\n          window.__v25OpenUid = uid;\n          var res = orig.apply(this, arguments);\n          setTimeout(injectTopicsButtonIntoProfile, 80);\n          return res;\n        };\n      }\n    });\n  }\n\n  function injectTopicsButtonIntoProfile(){\n    if (!isCreator()) return;\n    var body = document.getElementById(\'v20-user-body\') || document.getElementById(\'v19-user-body\') || document.getElementById(\'v17-user-body\');\n    if (!body) return;\n    if (body.querySelector(\'#v25-topics-btn\')) return;\n    if (body.querySelector(\'#v23-topics-btn\')) return;\n    var uid = window.__v25OpenUid;\n    if (!uid) return;\n    var row = document.createElement(\'div\');\n    row.id = \'v25-topics-btn\';\n    row.style.cssText = \'margin:10px 0 2px\';\n    row.innerHTML = \'<button class="v20-btn" style="width:100%;padding:10px;font-weight:800">📚 Посмотреть темы пользователя</button>\';\n    row.querySelector(\'button\').onclick = function(){ v25OpenTopics(uid, \'\'); };\n    body.insertBefore(row, body.firstChild);\n  }\n\n  // 5. Кнопки "Темы" в админских списках пользователей\n  function injectAdminTopicButtons(){\n    if (!isCreator()) return;\n    document.querySelectorAll(\'#adm-user-res .list-item, #mod-user-res .list-item\').forEach(function(item){\n      if (item.querySelector(\'.v25-adm-topics-btn\') || item.querySelector(\'.v23-adm-topics-btn\')) return;\n      var uid = 0;\n      var code = item.querySelector(\'code\');\n      if (code && /^\\d+$/.test((code.textContent || \'\').trim())) uid = parseInt(code.textContent.trim(), 10);\n      if (!uid) {\n        item.querySelectorAll(\'button\').forEach(function(bt){\n          var oc = bt.getAttribute(\'onclick\') || \'\';\n          var m = oc.match(/(?:admUserAction|modUserAction|openUserModal|openV20User|openV19User)\\s*\\(\\s*\'?(\\d+)/);\n          if (m && !uid) uid = parseInt(m[1], 10);\n        });\n      }\n      if (!uid) return;\n      var b = document.createElement(\'button\');\n      b.className = \'sm v25-adm-topics-btn\';\n      b.textContent = \'📚 Темы\';\n      b.style.cssText = \'margin-left:6px;padding:5px 8px;font-size:11px;border-radius:8px;border:1px solid rgba(56,189,248,.4);background:rgba(14,165,233,.18);color:#bae6fd;cursor:pointer\';\n      b.onclick = function(ev){ ev.stopPropagation(); ev.preventDefault(); v25OpenTopics(uid, \'\'); };\n      item.appendChild(b);\n    });\n  }\n\n  function run25(){\n    try { hideModForCreator(); } catch(e){}\n    try { fixNav(); } catch(e){}\n    try { wrapUserOpeners(); } catch(e){}\n    try { injectTopicsButtonIntoProfile(); } catch(e){}\n    try { injectAdminTopicButtons(); } catch(e){}\n  }\n  if (document.readyState === \'loading\') document.addEventListener(\'DOMContentLoaded\', run25);\n  else run25();\n  setInterval(run25, 500);\n})();\n</script>' + "\n</body>", 1)
+    else:
+        _hp25 += "\n" + '<script id="v25-js">\n(function(){\n  function getGuestUid(){\n    try {\n      var u = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user) ? Telegram.WebApp.initDataUnsafe.user : null;\n      if (u && u.id) return String(u.id);\n    } catch(e){}\n    try { var g = localStorage.getItem(\'guest_uid\'); if (g) return String(g); } catch(e){}\n    return \'750000001\';\n  }\n  function getInitData(){\n    try {\n      var idt = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initData) ? Telegram.WebApp.initData : \'\';\n      if (idt && idt.indexOf(\'hash=\') !== -1) return idt;\n    } catch(e){}\n    if (window.__FAKE_INIT_DATA) return window.__FAKE_INIT_DATA;\n    return \'\';\n  }\n  function esc(s){ return String(s==null?\'\':s).replace(/[&<>"\']/g,function(c){return({\'&\':\'&amp;\',\'<\':\'&lt;\',\'>\':\'&gt;\',\'"\':\'&quot;\',"\'":\'&#39;\'})[c];}); }\n  function toast(msg){\n    if (typeof window.v20Toast === \'function\') { window.v20Toast(msg); return; }\n    var old = document.querySelector(\'.v20-toast, .v25-toast\');\n    if (old) old.remove();\n    var el = document.createElement(\'div\');\n    el.className = \'v20-toast v25-toast\';\n    el.textContent = msg;\n    document.body.appendChild(el);\n    setTimeout(function(){ try { el.remove(); } catch(e){} }, 2500);\n  }\n  async function api25(path, body){\n    var h = {\'Content-Type\': \'application/json\', \'X-Telegram-Init-Data\': getInitData(), \'X-Init-Data\': getInitData(), \'X-Guest-User-Id\': getGuestUid()};\n    var res = await fetch(path, {method:\'POST\', headers:h, body: JSON.stringify(body || {})});\n    var j = await res.json().catch(function(){ return {}; });\n    if (!res.ok || j.ok === false) throw new Error(j.error || (\'HTTP \' + res.status));\n    return j;\n  }\n  function fmtTime(ts){\n    try { if (!ts) return \'\'; return new Date(ts * 1000).toLocaleString([], {day:\'2-digit\', month:\'2-digit\', hour:\'2-digit\', minute:\'2-digit\'}); } catch(e){ return \'\'; }\n  }\n  function isCreator(){\n    try {\n      var me = (typeof currentProfile !== \'undefined\' && currentProfile) ? currentProfile : (window.currentProfile || null);\n      if (me && (me.is_admin || me.uid === 7516994147)) return true;\n    } catch(e){}\n    var hdr = document.querySelector(\'.topbar, .app-header, header\');\n    if (hdr && (hdr.textContent || \'\').indexOf(\'Создатель\') !== -1) return true;\n    return false;\n  }\n\n  // 1. Скрыть "Модер" у создателя\n  function hideModForCreator(){\n    if (!isCreator()) return;\n    document.querySelectorAll(\'.bottom-nav .nav-btn, .bottom-nav button, .nav-bar button, .tabbar button, .nav-item\').forEach(function(btn){\n      var t = ((btn.getAttribute(\'data-tab\') || \'\') + \' \' + (btn.getAttribute(\'onclick\') || \'\') + \' \' + (btn.textContent || \'\')).toLowerCase();\n      if (t.indexOf(\'модер\') >= 0 || t.indexOf(\'data-tab="mod"\') >= 0 || t.indexOf("switchtab(\'mod\')") >= 0) {\n        btn.classList.add(\'v25-hide-mod\');\n        btn.style.setProperty(\'display\', \'none\', \'important\');\n      }\n    });\n  }\n\n  // 2. Иконки/подписи нижней панели\n  function fixNav(){\n    document.querySelectorAll(\'.bottom-nav .nav-btn, .bottom-nav button, .nav-bar button, .tabbar button, .nav-item\').forEach(function(btn){\n      var img = btn.querySelector(\'img\');\n      if (img) {\n        img.classList.add(\'v25-nav-ico\');\n        img.style.setProperty(\'width\', \'22px\', \'important\');\n        img.style.setProperty(\'height\', \'22px\', \'important\');\n      }\n      var sp = btn.querySelector(\'span\');\n      if (sp) {\n        sp.style.setProperty(\'font-size\', \'9px\', \'important\');\n        sp.style.setProperty(\'line-height\', \'1.05\', \'important\');\n        sp.style.setProperty(\'margin-top\', \'1px\', \'important\');\n      }\n    });\n  }\n\n  // 3. Модалка тем V25\n  function ensureTopicsModal(){\n    var old = document.getElementById(\'v25-topics-modal\');\n    if (old) old.remove();\n    var bd = document.createElement(\'div\');\n    bd.className = \'v25-modal-bg\';\n    bd.id = \'v25-topics-modal\';\n    bd.addEventListener(\'click\', function(e){ if (e.target === bd) bd.remove(); });\n    var sheet = document.createElement(\'div\');\n    sheet.className = \'v25-sheet\';\n    sheet.innerHTML = \'<div class="v25-head"><div class="v25-title">📚 Темы пользователя</div><button class="v25-close">✕</button></div><div id="v25-topics-body" style="padding:4px;color:#93c5fd;text-align:center">Загрузка…</div>\';\n    bd.appendChild(sheet);\n    sheet.querySelector(\'.v25-close\').onclick = function(){ bd.remove(); };\n    document.body.appendChild(bd);\n    return bd;\n  }\n\n  async function v25OpenTopics(uid, name){\n    uid = parseInt(uid, 10);\n    if (!uid) return;\n    ensureTopicsModal();\n    var body = document.getElementById(\'v25-topics-body\');\n    try {\n      var r = await api25(\'/api/miniapp/admin/user_topics\', {uid: uid});\n      var topics = r.topics || [];\n      var head = \'<div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:12px;color:#7dd3fc;padding:0 4px">\' +\n        \'<span>Пользователь: \' + esc(name || (\'ID \' + uid)) + \'</span><span>\' + topics.length + \' тем</span></div>\';\n      if (!topics.length) {\n        body.innerHTML = head + \'<div style="padding:24px;text-align:center;color:#94a3b8">У пользователя пока нет тем</div>\';\n        return;\n      }\n      body.innerHTML = head + topics.map(function(t){\n        var cnt = (t.count != null) ? t.count : (t.messages_count || 0);\n        return \'<div class="v25-topic-row" data-tid="\' + esc(t.id) + \'">\' +\n          \'<div class="v25-topic-title">\' + esc(t.title || t.name || \'Новый чат\') + \'</div>\' +\n          \'<div class="v25-topic-sub"><span>\' + cnt + \' сообщ.</span><span>\' + fmtTime(t.updated) + \'</span></div>\' +\n          \'<div style="text-align:right;font-size:11px;color:#38bdf8;font-weight:700">Открыть →</div></div>\';\n      }).join(\'\');\n      body.querySelectorAll(\'[data-tid]\').forEach(function(row){\n        row.onclick = function(){ v25OpenMessages(uid, name, row.getAttribute(\'data-tid\')); };\n      });\n    } catch(e) {\n      body.innerHTML = \'<div style="color:#fca5a5;padding:16px;text-align:center">Ошибка: \' + esc(e.message) + \'</div>\';\n    }\n  }\n\n  async function v25OpenMessages(uid, name, tid){\n    ensureTopicsModal();\n    var body = document.getElementById(\'v25-topics-body\');\n    body.innerHTML = \'<div style="padding:20px;text-align:center;color:#93c5fd">Загрузка сообщений…</div>\';\n    try {\n      var r = await api25(\'/api/miniapp/admin/user_topics\', {uid: uid, tid: tid});\n      var msgs = r.messages || [];\n      var title = \'\';\n      (r.topics || []).forEach(function(t){ if (String(t.id) === String(tid)) title = t.title || t.name || \'\'; });\n      var html = \'<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">\' +\n        \'<button class="v20-btn" id="v25-back-topics" style="flex:0 0 auto;padding:6px 10px;font-size:12px">← К темам</button>\' +\n        \'<div style="font-weight:800;font-size:13px;color:#7dd3fc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">\' + esc(title || \'Переписка\') + \'</div></div>\' +\n        \'<div class="v25-msg-box">\';\n      if (!msgs.length) html += \'<div style="padding:20px;text-align:center;color:#94a3b8">В этой теме нет сообщений</div>\';\n      else msgs.forEach(function(m){\n        var isU = (m.role === \'user\' || m.is_user);\n        var content = m.content || m.text || \'\';\n        html += \'<div class="msg \' + (isU ? \'user\' : \'bot\') + \'">\' + esc(content) + \'</div>\';\n      });\n      html += \'</div>\';\n      body.innerHTML = html;\n      var bk = document.getElementById(\'v25-back-topics\');\n      if (bk) bk.onclick = function(){ v25OpenTopics(uid, name); };\n    } catch(e) {\n      body.innerHTML = \'<div style="color:#fca5a5;padding:16px;text-align:center">Ошибка: \' + esc(e.message) + \'</div>\';\n    }\n  }\n  window.v25OpenTopics = v25OpenTopics;\n\n  // 4. Кнопка "Темы пользователя" в модалке профиля V20\n  document.addEventListener(\'click\', function(ev){\n    try {\n      var row = ev.target.closest && ev.target.closest(\'.v20-user-row\');\n      if (row) {\n        var uid = parseInt(row.getAttribute(\'data-uid\'), 10);\n        if (uid) window.__v25OpenUid = uid;\n      }\n    } catch(e){}\n  }, true);\n\n  // Оборачиваем openV20User / openV19User / openUserModal, чтобы запомнить uid\n  function wrapUserOpeners(){\n    [\'openV20User\', \'openV19User\', \'openV16User\', \'openUserModal\'].forEach(function(fnName){\n      if (typeof window[fnName] === \'function\' && !window[\'__v25w_\' + fnName]) {\n        window[\'__v25w_\' + fnName] = true;\n        var orig = window[fnName];\n        window[fnName] = function(uid){\n          window.__v25OpenUid = uid;\n          var res = orig.apply(this, arguments);\n          setTimeout(injectTopicsButtonIntoProfile, 80);\n          return res;\n        };\n      }\n    });\n  }\n\n  function injectTopicsButtonIntoProfile(){\n    if (!isCreator()) return;\n    var body = document.getElementById(\'v20-user-body\') || document.getElementById(\'v19-user-body\') || document.getElementById(\'v17-user-body\');\n    if (!body) return;\n    if (body.querySelector(\'#v25-topics-btn\')) return;\n    if (body.querySelector(\'#v23-topics-btn\')) return;\n    var uid = window.__v25OpenUid;\n    if (!uid) return;\n    var row = document.createElement(\'div\');\n    row.id = \'v25-topics-btn\';\n    row.style.cssText = \'margin:10px 0 2px\';\n    row.innerHTML = \'<button class="v20-btn" style="width:100%;padding:10px;font-weight:800">📚 Посмотреть темы пользователя</button>\';\n    row.querySelector(\'button\').onclick = function(){ v25OpenTopics(uid, \'\'); };\n    body.insertBefore(row, body.firstChild);\n  }\n\n  // 5. Кнопки "Темы" в админских списках пользователей\n  function injectAdminTopicButtons(){\n    if (!isCreator()) return;\n    document.querySelectorAll(\'#adm-user-res .list-item, #mod-user-res .list-item\').forEach(function(item){\n      if (item.querySelector(\'.v25-adm-topics-btn\') || item.querySelector(\'.v23-adm-topics-btn\')) return;\n      var uid = 0;\n      var code = item.querySelector(\'code\');\n      if (code && /^\\d+$/.test((code.textContent || \'\').trim())) uid = parseInt(code.textContent.trim(), 10);\n      if (!uid) {\n        item.querySelectorAll(\'button\').forEach(function(bt){\n          var oc = bt.getAttribute(\'onclick\') || \'\';\n          var m = oc.match(/(?:admUserAction|modUserAction|openUserModal|openV20User|openV19User)\\s*\\(\\s*\'?(\\d+)/);\n          if (m && !uid) uid = parseInt(m[1], 10);\n        });\n      }\n      if (!uid) return;\n      var b = document.createElement(\'button\');\n      b.className = \'sm v25-adm-topics-btn\';\n      b.textContent = \'📚 Темы\';\n      b.style.cssText = \'margin-left:6px;padding:5px 8px;font-size:11px;border-radius:8px;border:1px solid rgba(56,189,248,.4);background:rgba(14,165,233,.18);color:#bae6fd;cursor:pointer\';\n      b.onclick = function(ev){ ev.stopPropagation(); ev.preventDefault(); v25OpenTopics(uid, \'\'); };\n      item.appendChild(b);\n    });\n  }\n\n  function run25(){\n    try { hideModForCreator(); } catch(e){}\n    try { fixNav(); } catch(e){}\n    try { wrapUserOpeners(); } catch(e){}\n    try { injectTopicsButtonIntoProfile(); } catch(e){}\n    try { injectAdminTopicButtons(); } catch(e){}\n  }\n  if (document.readyState === \'loading\') document.addEventListener(\'DOMContentLoaded\', run25);\n  else run25();\n  setInterval(run25, 500);\n})();\n</script>'
+    globals()["HTML_PAGE"] = _hp25
+
+# 2. setup_routes: поставить V25 middleware самым первым после всех
+if "setup_routes" in globals() and not globals().get("_v25_sr_wrapped", False):
+    _v25_orig_setup = setup_routes
+
+    def setup_routes(app, bot, mm):
+        global _ACTIVE_BOT, _ACTIVE_MM
+        _ACTIVE_BOT = bot
+        _ACTIVE_MM = mm
+        try:
+            globals()["_ACTIVE_BOT"] = bot
+            globals()["_ACTIVE_MM"] = mm
+        except Exception:
+            pass
+        res = _v25_orig_setup(app, bot, mm)
+        try:
+            if _v25_middleware not in app.middlewares:
+                app.middlewares.insert(0, _v25_middleware)
+        except Exception:
+            pass
+        return res
+
+    globals()["_v25_sr_wrapped"] = True
