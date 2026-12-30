@@ -5688,3 +5688,733 @@ if "register_miniapp" not in globals():
         setup_routes(app, bot, mm)
         globals()["app"] = app
         return app
+
+
+# ================= CHAT SYSTEM V2 (TOPICS + HISTORY + GLOBAL) =================
+
+def _kv_get(mm, key, default=None):
+    try:
+        if hasattr(mm, "get_setting"):
+            v = mm.get_setting(key, default)
+            if v is not None and v != default:
+                return v
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "settings") and isinstance(mm.settings, dict) and key in mm.settings:
+            return mm.settings[key]
+    except Exception:
+        pass
+    try:
+        d0 = mm.get_user_data(0) or {}
+        gs = d0.get("__globals__") or {}
+        if key in gs:
+            return gs[key]
+    except Exception:
+        pass
+    return default
+
+
+def _kv_set(mm, key, value):
+    try:
+        if hasattr(mm, "set_setting"):
+            mm.set_setting(key, value)
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "settings") and isinstance(mm.settings, dict):
+            mm.settings[key] = value
+    except Exception:
+        pass
+    try:
+        d0 = mm.get_user_data(0)
+        if not isinstance(d0, dict):
+            d0 = {}
+        gs = d0.get("__globals__")
+        if not isinstance(gs, dict):
+            gs = {}
+        gs[key] = value
+        d0["__globals__"] = gs
+        if hasattr(mm, "users") and isinstance(mm.users, dict):
+            if 0 not in mm.users or not isinstance(mm.users[0], dict):
+                mm.users[0] = d0
+            else:
+                mm.users[0]["__globals__"] = gs
+        if hasattr(mm, "set_user_data"):
+            try:
+                mm.set_user_data(0, d0)
+            except Exception:
+                pass
+    except Exception:
+        pass
+    try:
+        mm.save_memory()
+    except Exception:
+        pass
+    return True
+
+
+def _get_setting(mm, key, default=None):
+    return _kv_get(mm, key, default)
+
+
+def _touch_online(mm, uid):
+    now = time.time()
+    data = _kv_get(mm, "online_users", {}) or {}
+    if not isinstance(data, dict):
+        data = {}
+    data[str(uid)] = now
+    cleaned = {}
+    for k, v in data.items():
+        try:
+            if now - float(v or 0) < ONLINE_WINDOW:
+                cleaned[str(k)] = float(v or 0)
+        except Exception:
+            pass
+    _kv_set(mm, "online_users", cleaned)
+    return cleaned
+
+
+def _online_ids(mm):
+    now = time.time()
+    data = _kv_get(mm, "online_users", {}) or {}
+    if not isinstance(data, dict):
+        return []
+    out = []
+    for k, v in data.items():
+        try:
+            if now - float(v or 0) < ONLINE_WINDOW:
+                out.append(int(k))
+        except Exception:
+            pass
+    return out
+
+
+def _cs_make_title(text):
+    t = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not t:
+        return "Новый чат"
+    if len(t) > 30:
+        t = t[:30].rstrip() + "…"
+    return t
+
+
+def _cs_load(mm, uid):
+    uid = int(uid)
+    state = None
+    try:
+        d = mm.get_user_data(uid)
+        if isinstance(d, dict) and isinstance(d.get("chat_v2"), dict):
+            state = d["chat_v2"]
+    except Exception:
+        pass
+    if not state:
+        try:
+            all_st = _kv_get(mm, "chat_v2_users", {}) or {}
+            if isinstance(all_st, dict) and isinstance(all_st.get(str(uid)), dict):
+                state = all_st[str(uid)]
+        except Exception:
+            pass
+    if not isinstance(state, dict):
+        state = {}
+    if not isinstance(state.get("topics"), list):
+        state["topics"] = []
+    if "active" not in state:
+        state["active"] = None
+    return state
+
+
+def _cs_save(mm, uid, state):
+    uid = int(uid)
+    try:
+        d = mm.get_user_data(uid)
+        if not isinstance(d, dict):
+            d = {}
+        d["chat_v2"] = state
+        if hasattr(mm, "users") and isinstance(mm.users, dict):
+            if uid not in mm.users or not isinstance(mm.users[uid], dict):
+                mm.users[uid] = d
+            else:
+                mm.users[uid]["chat_v2"] = state
+        if hasattr(mm, "set_user_data"):
+            try:
+                mm.set_user_data(uid, d)
+            except Exception:
+                pass
+    except Exception:
+        pass
+    try:
+        all_st = _kv_get(mm, "chat_v2_users", {}) or {}
+        if not isinstance(all_st, dict):
+            all_st = {}
+        all_st[str(uid)] = state
+        if len(all_st) > 400:
+            ks = list(all_st.keys())[-400:]
+            all_st = {k: all_st[k] for k in ks}
+        _kv_set(mm, "chat_v2_users", all_st)
+    except Exception:
+        pass
+    try:
+        mm.save_memory()
+    except Exception:
+        pass
+
+
+def _cs_find_topic(state, tid):
+    if not tid:
+        return None
+    for t in state.get("topics") or []:
+        if isinstance(t, dict) and str(t.get("id")) == str(tid):
+            return t
+    return None
+
+
+def _cs_ensure_topic(mm, uid, first_text=None):
+    uid = int(uid)
+    state = _cs_load(mm, uid)
+    active = state.get("active")
+    t = _cs_find_topic(state, active)
+    if t:
+        return str(t["id"])
+    topics = state.get("topics") or []
+    if topics:
+        t0 = topics[-1]
+        state["active"] = str(t0["id"])
+        _cs_save(mm, uid, state)
+        return str(t0["id"])
+    now = time.time()
+    tid = "t_" + str(int(now * 1000))
+    title = _cs_make_title(first_text) if first_text else "Новый чат"
+    topic = {"id": tid, "title": title, "created": now, "updated": now, "messages": []}
+    topics.append(topic)
+    state["topics"] = topics
+    state["active"] = tid
+    _cs_save(mm, uid, state)
+    try:
+        if hasattr(mm, "create_topic"):
+            mm.create_topic(uid, title=title)
+        if hasattr(mm, "set_active_topic"):
+            mm.set_active_topic(uid, tid)
+    except Exception:
+        pass
+    return tid
+
+
+def _cs_add_message(mm, uid, role, content, tid=None):
+    if not content:
+        return
+    uid = int(uid)
+    role = "user" if str(role) == "user" else "assistant"
+    state = _cs_load(mm, uid)
+    if not tid:
+        tid = state.get("active")
+    topic = _cs_find_topic(state, tid)
+    if not topic:
+        tid = _cs_ensure_topic(mm, uid, first_text=content if role == "user" else None)
+        state = _cs_load(mm, uid)
+        topic = _cs_find_topic(state, tid)
+    if not topic:
+        now = time.time()
+        tid = tid or ("t_" + str(int(now * 1000)))
+        topic = {"id": str(tid), "title": _cs_make_title(content) if role == "user" else "Новый чат",
+                 "created": now, "updated": now, "messages": []}
+        state["topics"].append(topic)
+    if role == "user" and topic.get("title") in ("", "Новый чат", "Новая тема", None):
+        topic["title"] = _cs_make_title(content)
+    now = time.time()
+    msgs = topic.get("messages")
+    if not isinstance(msgs, list):
+        msgs = []
+    msgs.append({"role": role, "content": str(content), "ts": now})
+    topic["messages"] = msgs[-100:]
+    topic["updated"] = now
+    state["active"] = str(topic["id"])
+    _cs_save(mm, uid, state)
+    try:
+        for fn_name in ("add_topic_message", "append_topic_message", "save_topic_message",
+                        "add_message_to_topic", "add_message", "append_message"):
+            fn = getattr(mm, fn_name, None)
+            if callable(fn):
+                try:
+                    fn(uid, topic["id"], role, content)
+                    break
+                except TypeError:
+                    pass
+                try:
+                    fn(uid, {"role": role, "content": content})
+                    break
+                except TypeError:
+                    pass
+                try:
+                    fn(role, content)
+                    break
+                except TypeError:
+                    pass
+        mm.save_memory()
+    except Exception:
+        pass
+
+
+def _cs_get_raw_messages(mm, uid, tid=None):
+    state = _cs_load(mm, uid)
+    if not tid:
+        tid = state.get("active")
+    topic = _cs_find_topic(state, tid)
+    if not topic and state.get("topics"):
+        topic = state["topics"][-1]
+    if not topic:
+        return []
+    msgs = topic.get("messages") or []
+    out = []
+    for m in msgs:
+        if isinstance(m, dict) and m.get("content"):
+            out.append({
+                "role": "user" if m.get("role") == "user" else "assistant",
+                "content": str(m.get("content")),
+            })
+    return out
+
+
+def _cs_get_history_llm(mm, uid, tid=None, limit=12):
+    msgs = _cs_get_raw_messages(mm, uid, tid)
+    return msgs[-limit:]
+
+
+def _cs_get_history_ui(mm, uid, tid=None):
+    msgs = _cs_get_raw_messages(mm, uid, tid)
+    out = []
+    for m in msgs:
+        out.append({
+            "role": "user" if m.get("role") == "user" else "bot",
+            "content": m.get("content", ""),
+        })
+    return out
+
+
+def _cs_list_topics(mm, uid):
+    state = _cs_load(mm, uid)
+    active = state.get("active")
+    out = []
+    for t in state.get("topics") or []:
+        if not isinstance(t, dict):
+            continue
+        out.append({
+            "id": str(t.get("id") or ""),
+            "title": t.get("title") or "Новый чат",
+            "active": str(t.get("id") or "") == str(active),
+            "count": len(t.get("messages") or []),
+            "updated": float(t.get("updated") or t.get("created") or 0),
+        })
+    out.sort(key=lambda x: (x["active"], x["updated"]), reverse=True)
+    return out
+
+
+def _cs_switch_topic(mm, uid, tid):
+    uid = int(uid)
+    tid = str(tid or "")
+    state = _cs_load(mm, uid)
+    topic = _cs_find_topic(state, tid)
+    if not topic:
+        return False
+    state["active"] = tid
+    _cs_save(mm, uid, state)
+    try:
+        if hasattr(mm, "set_active_topic"):
+            mm.set_active_topic(uid, tid)
+    except Exception:
+        pass
+    return True
+
+
+def _cs_new_topic(mm, uid, title=None):
+    uid = int(uid)
+    state = _cs_load(mm, uid)
+    now = time.time()
+    tid = "t_" + str(int(now * 1000))
+    t_title = (str(title).strip() if title else "") or "Новый чат"
+    topic = {"id": tid, "title": t_title, "created": now, "updated": now, "messages": []}
+    state["topics"].append(topic)
+    state["active"] = tid
+    _cs_save(mm, uid, state)
+    try:
+        if hasattr(mm, "create_topic"):
+            mm.create_topic(uid, title=t_title)
+        if hasattr(mm, "set_active_topic"):
+            mm.set_active_topic(uid, tid)
+    except Exception:
+        pass
+    return tid
+
+
+def _cs_del_topic(mm, uid, tid):
+    uid = int(uid)
+    tid = str(tid or "")
+    state = _cs_load(mm, uid)
+    topics = [t for t in (state.get("topics") or []) if str(t.get("id")) != tid]
+    state["topics"] = topics
+    if str(state.get("active")) == tid:
+        state["active"] = str(topics[-1]["id"]) if topics else None
+    _cs_save(mm, uid, state)
+    try:
+        if hasattr(mm, "delete_topic"):
+            mm.delete_topic(uid, tid)
+    except Exception:
+        pass
+    return True
+
+
+def _cs_clear_active_topic(mm, uid):
+    uid = int(uid)
+    state = _cs_load(mm, uid)
+    topic = _cs_find_topic(state, state.get("active"))
+    if topic:
+        topic["messages"] = []
+        topic["title"] = "Новый чат"
+        topic["updated"] = time.time()
+        _cs_save(mm, uid, state)
+    try:
+        if hasattr(mm, "clear_active_topic"):
+            mm.clear_active_topic(uid)
+    except Exception:
+        pass
+    return True
+
+
+def _cs_err(msg, code=400):
+    from aiohttp import web
+    return web.json_response({"ok": False, "error": msg}, status=code)
+
+
+_ACTIVE_BOT = None
+_ACTIVE_MM = None
+
+
+async def new_api_history(request):
+    from aiohttp import web
+    bot, mm = _ACTIVE_BOT, _ACTIVE_MM
+    body = await request.json() if request.can_read_body else {}
+    user = _get_auth_user(request, body, bot)
+    if not user or not user.get("id"):
+        return _cs_err("unauthorized", 401)
+    uid = int(user["id"])
+    _touch_online(mm, uid)
+    state = _cs_load(mm, uid)
+    tid = state.get("active")
+    if not _cs_find_topic(state, tid) and state.get("topics"):
+        tid = state["topics"][-1]["id"]
+        state["active"] = str(tid)
+        _cs_save(mm, uid, state)
+    topics = _cs_list_topics(mm, uid)
+    msgs = _cs_get_history_ui(mm, uid, tid)
+    return web.json_response({
+        "ok": True,
+        "active_topic": tid,
+        "topics": topics,
+        "messages": msgs,
+    })
+
+
+async def new_api_topics(request):
+    from aiohttp import web
+    bot, mm = _ACTIVE_BOT, _ACTIVE_MM
+    body = await request.json() if request.can_read_body else {}
+    user = _get_auth_user(request, body, bot)
+    if not user or not user.get("id"):
+        return _cs_err("unauthorized", 401)
+    uid = int(user["id"])
+    return web.json_response({"ok": True, "topics": _cs_list_topics(mm, uid)})
+
+
+async def new_api_topic_switch(request):
+    from aiohttp import web
+    bot, mm = _ACTIVE_BOT, _ACTIVE_MM
+    body = await request.json() if request.can_read_body else {}
+    user = _get_auth_user(request, body, bot)
+    if not user or not user.get("id"):
+        return _cs_err("unauthorized", 401)
+    uid = int(user["id"])
+    tid = str(body.get("tid") or body.get("id") or "")
+    ok = _cs_switch_topic(mm, uid, tid)
+    return web.json_response({"ok": bool(ok), "error": None if ok else "Тема не найдена"})
+
+
+async def new_api_topic_del(request):
+    from aiohttp import web
+    bot, mm = _ACTIVE_BOT, _ACTIVE_MM
+    body = await request.json() if request.can_read_body else {}
+    user = _get_auth_user(request, body, bot)
+    if not user or not user.get("id"):
+        return _cs_err("unauthorized", 401)
+    uid = int(user["id"])
+    tid = str(body.get("tid") or body.get("id") or "")
+    _cs_del_topic(mm, uid, tid)
+    return web.json_response({"ok": True})
+
+
+async def new_api_topic_new(request):
+    from aiohttp import web
+    bot, mm = _ACTIVE_BOT, _ACTIVE_MM
+    body = await request.json() if request.can_read_body else {}
+    user = _get_auth_user(request, body, bot)
+    if not user or not user.get("id"):
+        return _cs_err("unauthorized", 401)
+    uid = int(user["id"])
+    title = body.get("title") or body.get("name") or ""
+    tid = _cs_new_topic(mm, uid, title=title)
+    return web.json_response({"ok": True, "tid": tid})
+
+
+async def new_api_clear_topic(request):
+    from aiohttp import web
+    bot, mm = _ACTIVE_BOT, _ACTIVE_MM
+    body = await request.json() if request.can_read_body else {}
+    user = _get_auth_user(request, body, bot)
+    if not user or not user.get("id"):
+        return _cs_err("unauthorized", 401)
+    uid = int(user["id"])
+    _cs_clear_active_topic(mm, uid)
+    return web.json_response({"ok": True})
+
+
+async def new_api_global_chat(request):
+    from aiohttp import web
+    bot, mm = _ACTIVE_BOT, _ACTIVE_MM
+    body = await request.json() if request.can_read_body else {}
+    user = _get_auth_user(request, body, bot)
+    if not user or not user.get("id"):
+        return _cs_err("unauthorized", 401)
+    uid = int(user["id"])
+    _touch_online(mm, uid)
+    action = str(body.get("action", "list"))
+
+    msgs = _kv_get(mm, "global_chat_messages", []) or []
+    if not isinstance(msgs, list):
+        msgs = []
+
+    if action == "send":
+        text = str(body.get("text", "")).strip()
+        if not text:
+            return _cs_err("Пустое сообщение")
+        text = text[:600]
+        try:
+            if mm.is_banned(uid):
+                return _cs_err("Ты забанен", 403)
+            if mm.is_muted(uid):
+                return _cs_err("Ты в муте", 403)
+        except Exception:
+            pass
+        data = {}
+        try:
+            data = mm.get_user_data(uid) or {}
+        except Exception:
+            pass
+        vip = False
+        try:
+            vip = bool(mm.is_premium(uid))
+        except Exception:
+            pass
+        first = (user or {}).get("first_name") or ""
+        last = (user or {}).get("last_name") or ""
+        name = (first + " " + last).strip() or data.get("name") or f"ID {uid}"
+        username = (user or {}).get("username") or (data.get("username") or "").lstrip("@")
+        entry = {
+            "id": str(int(time.time() * 1000)) + "_" + str(uid),
+            "uid": uid,
+            "name": name,
+            "username": username,
+            "badges": _role_badges(mm, uid, vip=vip),
+            "text": text,
+            "ts": time.time(),
+        }
+        msgs.append(entry)
+        msgs = msgs[-120:]
+        _kv_set(mm, "global_chat_messages", msgs)
+
+    online_all = _online_ids(mm)
+    enriched = []
+    for m in msgs[-80:]:
+        try:
+            enriched.append(_enrich_global_msg(mm, m))
+        except Exception:
+            enriched.append(m)
+    is_staff = (uid == ADMIN_ID) or _is_moderator(mm, uid)
+    return web.json_response({
+        "ok": True,
+        "messages": enriched,
+        "online": len(online_all),
+        "online_ids": online_all if is_staff else [],
+    })
+
+
+def _make_chat_stream_wrapper(orig_handler, bot, mm):
+    from aiohttp import web
+
+    async def wrapped(request):
+        body = {}
+        try:
+            if request.can_read_body:
+                body = await request.json()
+                if not isinstance(body, dict):
+                    body = {}
+        except Exception:
+            body = {}
+        user = None
+        try:
+            user = _get_auth_user(request, body, bot)
+        except Exception:
+            user = None
+        uid = int(user["id"]) if (user and user.get("id")) else None
+        text = str(body.get("message", "") or "").strip()
+        img_b64 = str(body.get("image_b64", "") or "").strip()
+
+        st = {"uid": uid, "tid": None, "prepared": False, "chunks": [], "has_img": False}
+
+        orig_prepare = web.StreamResponse.prepare
+        orig_write = web.StreamResponse.write
+        orig_get_hist = getattr(mm, "get_topic_history", None)
+        orig_ensure = getattr(mm, "ensure_active_topic", None)
+        orig_set_active = getattr(mm, "set_active_topic", None)
+
+        async def patched_prepare(self, req, *a, **kw):
+            if not st["prepared"] and st["uid"]:
+                st["tid"] = _cs_ensure_topic(mm, st["uid"], first_text=text or "[фото]")
+                st["prepared"] = True
+            return await orig_prepare(self, req, *a, **kw)
+
+        async def patched_write(self, data, *a, **kw):
+            if data and st["uid"]:
+                try:
+                    s = data.decode("utf-8", errors="ignore") if isinstance(data, (bytes, bytearray)) else str(data)
+                    for line in s.split("\n"):
+                        if line.startswith("data:"):
+                            payload = line[5:].strip()
+                            if payload:
+                                ev = json.loads(payload)
+                                tp = ev.get("type")
+                                if tp == "chunk" and ev.get("text"):
+                                    st["chunks"].append(ev["text"])
+                                elif tp == "image" and ev.get("image_b64"):
+                                    st["has_img"] = True
+                except Exception:
+                    pass
+            return await orig_write(self, data, *a, **kw)
+
+        def _fake_get_hist(uid_x, limit=3, *a, **kw):
+            tid_x = st["tid"] or _cs_ensure_topic(mm, int(uid_x), first_text=text or "[фото]")
+            return _cs_get_history_llm(mm, int(uid_x), tid_x, limit=max(int(limit or 3), 12))
+
+        def _fake_ensure(uid_x, first_text=None, *a, **kw):
+            if not st["tid"]:
+                st["tid"] = _cs_ensure_topic(mm, int(uid_x), first_text=first_text or text or "[фото]")
+            return st["tid"]
+
+        def _fake_set_active(uid_x, tid_x, *a, **kw):
+            if tid_x:
+                _cs_switch_topic(mm, int(uid_x), tid_x)
+            return True
+
+        try:
+            web.StreamResponse.prepare = patched_prepare
+            web.StreamResponse.write = patched_write
+            mm.get_topic_history = _fake_get_hist
+            mm.ensure_active_topic = _fake_ensure
+            mm.set_active_topic = _fake_set_active
+            res = await orig_handler(request)
+            return res
+        finally:
+            web.StreamResponse.prepare = orig_prepare
+            web.StreamResponse.write = orig_write
+            if orig_get_hist is not None:
+                mm.get_topic_history = orig_get_hist
+            else:
+                try:
+                    delattr(mm, "get_topic_history")
+                except Exception:
+                    pass
+            if orig_ensure is not None:
+                mm.ensure_active_topic = orig_ensure
+            if orig_set_active is not None:
+                mm.set_active_topic = orig_set_active
+            if st["uid"] and st["prepared"] and st["tid"]:
+                if text or img_b64:
+                    _cs_add_message(mm, st["uid"], "user", text or "[фото]", tid=st["tid"])
+                if st["chunks"] or st["has_img"]:
+                    full = "".join(st["chunks"]).strip()
+                    if not full and st["has_img"]:
+                        full = "🖼 [картинка]"
+                    if full:
+                        _cs_add_message(mm, st["uid"], "assistant", full, tid=st["tid"])
+
+    return wrapped
+
+
+if "setup_routes" in globals():
+    _orig_setup_routes_v2 = setup_routes
+
+    def setup_routes(app, bot, mm):
+        global _ACTIVE_BOT, _ACTIVE_MM
+        _ACTIVE_BOT = bot
+        _ACTIVE_MM = mm
+        from aiohttp import web
+        router = app.router
+        orig_add_post = router.add_post
+        orig_add_get = router.add_get
+        seen_post = set()
+        seen_get = set()
+
+        def _wrap_post(p, h, *a, **kw):
+            seen_post.add(p)
+            if p == "/api/miniapp/history":
+                h = new_api_history
+            elif p == "/api/miniapp/topics":
+                h = new_api_topics
+            elif p == "/api/miniapp/topic_switch":
+                h = new_api_topic_switch
+            elif p == "/api/miniapp/topic_del":
+                h = new_api_topic_del
+            elif p == "/api/miniapp/topic_new":
+                h = new_api_topic_new
+            elif p == "/api/miniapp/clear_topic":
+                h = new_api_clear_topic
+            elif p == "/api/miniapp/global_chat":
+                h = new_api_global_chat
+            elif p == "/api/miniapp/chat_stream":
+                h = _make_chat_stream_wrapper(h, bot, mm)
+            return orig_add_post(p, h, *a, **kw)
+
+        def _wrap_get(p, h, *a, **kw):
+            seen_get.add(p)
+            return orig_add_get(p, h, *a, **kw)
+
+        router.add_post = _wrap_post
+        router.add_get = _wrap_get
+        try:
+            res = _orig_setup_routes_v2(app, bot, mm)
+        finally:
+            router.add_post = orig_add_post
+            router.add_get = orig_add_get
+
+        fallback_posts = {
+            "/api/miniapp/history": new_api_history,
+            "/api/miniapp/topics": new_api_topics,
+            "/api/miniapp/topic_switch": new_api_topic_switch,
+            "/api/miniapp/topic_del": new_api_topic_del,
+            "/api/miniapp/topic_new": new_api_topic_new,
+            "/api/miniapp/clear_topic": new_api_clear_topic,
+            "/api/miniapp/global_chat": new_api_global_chat,
+        }
+        for p, h in fallback_posts.items():
+            if p not in seen_post:
+                orig_add_post(p, h)
+        if "/api/miniapp/chat_stream" not in seen_post and "api_chat_stream" in globals():
+            orig_add_post("/api/miniapp/chat_stream", _make_chat_stream_wrapper(api_chat_stream, bot, mm))
+        return res
+
+
+if "register_miniapp" not in globals():
+    def register_miniapp(dp, bot, mm):
+        from aiohttp import web
+        app = web.Application()
+        setup_routes(app, bot, mm)
+        globals()["app"] = app
+        return app
