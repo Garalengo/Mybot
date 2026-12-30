@@ -3302,4 +3302,26 @@ except Exception as _ui_e:
     import logging as _ui_log
     _ui_log.getLogger(__name__).warning(f'UI_CSS_PATCH error: {_ui_e}')
 # === UI_CSS_PATCH_END ===
+HTML_PAGE = """<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Добрый Дон</title>
+<style>
+body{margin:0;background:#000008;color:#f6f6fd;font-family:-apple-system,Segoe UI,Roboto,sans-serif;
+     display:flex;align-items:center;justify-content:center;height:100vh;text-align:center}
+.card{background:#0a1020;border:1px solid rgba(100,180,255,.15);border-radius:16px;
+      padding:24px 32px;box-shadow:0 8px 32px rgba(0,0,0,.4)}
+h1{font-size:22px;margin:0 0 8px}
+p{color:#7a8ba8;font-size:14px;margin:0}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>⚡ Добрый Дон</h1>
+  <p>Mini App скоро откроется. Если нет — обнови страницу.</p>
+</div>
+</body>
+</html>"""
 
