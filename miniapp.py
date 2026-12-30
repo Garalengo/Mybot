@@ -55,7 +55,7 @@ def get_public_url() -> str:
     return base
 
 def get_miniapp_url() -> str:
-    return get_public_url() + "/app?v=31"
+    return get_public_url() + "/app?v=32"
 
 def get_rank(level: int) -> str:
     rank = RANKS[0][1]
@@ -1087,31 +1087,48 @@ async function renderAdminLogs(body){
   body.innerHTML='<div class="card"><div class="card-title">📋 Действия админа</div>'+logs+'</div><div class="card"><div class="card-title">📄 bot.log</div><button style="width:100%" onclick="admTailLog()">Показать последние 80 строк</button><pre id="adm-tail"></pre></div>';
 }
 async function admTailLog(){const pre=$('adm-tail');pre.textContent='⏳…';try{const r=await api('/api/miniapp/admin/logs');pre.textContent=r.logs||'пусто'}catch(e){pre.textContent='Ошибка: '+e.message}}
+
 async function fetchOnlineSafe(){
   const paths=['/api/miniapp/online_users','/api/miniapp/online','/api/miniapp/heartbeat'];
+  let best=null;
   for(const pth of paths){
-    try{const r=await api(pth,{});if(r&&r.ok!==false)return r}catch(e){}
+    try{
+      const r=await api(pth,{});
+      if(r&&r.ok!==false){
+        const list=r.online_users||r.users||[];
+        if(list.length) return r;
+        if(!best) best=r;
+      }
+    }catch(e){}
   }
-  return null;
+  return best;
 }
 async function refreshOnline(){
-  const r=await fetchOnlineSafe();if(!r)return null;
-  const users=r.online_users||r.users||[];
+  const r=await fetchOnlineSafe(); if(!r) return null;
+  let users=r.online_users||r.users||[];
+  if(!users.length && Array.isArray(r.online_ids) && r.online_ids.length){
+    users=r.online_ids.map(id=>({uid:id,name:'ID '+id,username:'',level:1}));
+  }
+  if(!users.length && currentProfile && (r.online||0)>0){
+    users=[{uid:currentProfile.uid,name:currentProfile.name,username:currentProfile.username,level:currentProfile.level||1}];
+  }
   const n=(typeof r.online==='number')?r.online:users.length;
-  const op=$('online-count');if(op)op.textContent=n;
-  const po=$('profile-online');if(po)po.textContent=n;
+  const op=document.getElementById('online-count'); if(op) op.textContent=n;
+  const po=document.getElementById('profile-online'); if(po) po.textContent=n;
   return {r,users,n};
 }
 async function openOnlineModal(){
   openModal('online-modal');
-  const body=$('online-modal-body');if(body)body.innerHTML='<div class="muted" style="text-align:center">Загрузка…</div>';
+  const body=document.getElementById('online-modal-body');
+  if(body) body.innerHTML='<div class="muted" style="text-align:center">Загрузка…</div>';
   const res=await refreshOnline();
-  if(!body)return;
-  if(!res){body.innerHTML='<div class="err-txt" style="text-align:center">Не удалось загрузить онлайн</div>';return}
+  if(!body) return;
+  if(!res){ body.innerHTML='<div class="err-txt" style="text-align:center">Не удалось загрузить онлайн</div>'; return; }
   const users=res.users;
-  if(!users.length){body.innerHTML='<div class="muted" style="text-align:center">Сейчас никого нет</div>';return}
+  if(!users.length){ body.innerHTML='<div class="muted" style="text-align:center">Сейчас никого нет</div>'; return; }
   body.innerHTML=users.map(u=>'<div class="v11-user-row"><div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#06b6d4);display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;flex:0 0 36px">'+esc((u.name||'U').charAt(0).toUpperCase())+'</div><div style="flex:1;min-width:0"><div style="font-weight:800;font-size:13px">'+esc(u.name||('ID '+u.uid))+'</div><div class="muted">'+(u.username?'@'+esc(u.username):'ID '+esc(u.uid))+' · Ур.'+(u.level||1)+'</div></div></div>').join('');
 }
+
 async function heartbeat(){try{const r=await api('/api/miniapp/heartbeat',{});const op=$('online-count');if(op&&typeof r.online==='number')op.textContent=r.online;const po=$('profile-online');if(po&&typeof r.online==='number')po.textContent=r.online}catch(e){}}
 function startMiniApp(){
   try{if(tg&&tg.initData)initData=tg.initData}catch(e){}
@@ -1126,6 +1143,29 @@ startMiniApp();
 </script>
 </body>
 </html>"""
+
+
+
+def _online_payload(mm, ids):
+    out = []
+    for oid in ids[:50]:
+        try:
+            oid = int(oid)
+            d = _ud(mm, oid)
+            try:
+                xp = int(d.get("xp", 0) or 0)
+            except Exception:
+                xp = 0
+            try:
+                lvl = get_level_progress(xp)[0]
+            except Exception:
+                lvl = 1
+            name = str(d.get("name") or d.get("username") or f"ID {oid}")
+            username = str(d.get("username") or "").lstrip("@")
+            out.append({"uid": oid, "name": name, "username": username, "level": lvl})
+        except Exception:
+            continue
+    return out
 
 
 def setup_routes(app, bot, mm):
@@ -1149,20 +1189,16 @@ def setup_routes(app, bot, mm):
         app.middlewares.append(cors_middleware)
 
     async def api_heartbeat(request):
-        body = await request.json() if request.can_read_body else {}
+        body = await _body(request)
         user = _get_auth_user(request, body, bot)
         if not user or not user.get("id"):
             return _err("unauthorized", 401)
         uid = int(user["id"])
         _touch_online(mm, uid)
         online = _online_ids(mm)
-        is_staff = (uid == ADMIN_ID) or _is_moderator(mm, uid)
-        return web.json_response({
-            "ok": True,
-            "online": len(online),
-            "online_ids": online if is_staff else [],
-        })
-
+        out = _online_payload(mm, online)
+        return web.json_response({"ok": True, "online": len(online), "online_ids": online, "online_users": out, "users": out})
+    
     async def api_chat_mod(request):
         body = await request.json() if request.can_read_body else {}
         user = _get_auth_user(request, body, bot)
