@@ -16,6 +16,13 @@ from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
 
 logger = logging.getLogger(__name__)
 NL = chr(10)
+
+def _get_setting(mm, key, default=None):
+    try:
+        return mm.get_setting(key, default)
+    except Exception:
+        return default
+
 ADMIN_ID = int(os.getenv("ADMIN_ID", "7516994147"))
 
 RANKS = [
@@ -304,6 +311,41 @@ def _enrich_global_msg(mm, m):
     out["xp_next"] = max(0, need_next)
     return out
 
+def _mm_save_topic_message(mm, uid, role, content):
+    if not content:
+        return
+    for mname in ("add_topic_message", "append_topic_message", "save_topic_message",
+                  "add_message_to_topic", "add_message", "append_message"):
+        fn = getattr(mm, mname, None)
+        if callable(fn):
+            try:
+                try:
+                    fn(uid, role, content)
+                    return
+                except TypeError:
+                    try:
+                        fn(uid, {"role": role, "content": content})
+                        return
+                    except TypeError:
+                        fn(role, content)
+                        return
+            except Exception:
+                pass
+    try:
+        key = f"topic_msgs_{uid}"
+        arr = mm.get_setting(key, []) or []
+        if not isinstance(arr, list):
+            arr = []
+        arr.append({"role": role, "content": content})
+        mm.set_setting(key, arr[-80:])
+        try:
+            mm.save_memory()
+        except Exception:
+            pass
+    except Exception:
+        pass
+
+
 def _normalize_topic_messages(mm, uid, tid):
     msgs = []
     if tid:
@@ -320,6 +362,11 @@ def _normalize_topic_messages(mm, uid, tid):
     if not msgs:
         try:
             msgs = mm.get_topic_history(uid, limit=60) or []
+        except Exception:
+            msgs = []
+    if not msgs:
+        try:
+            msgs = mm.get_setting(f"topic_msgs_{uid}", []) or []
         except Exception:
             msgs = []
     out = []
@@ -762,7 +809,7 @@ function switchTab(name) {
   if (chatBar) chatBar.style.display = (name === "chat") ? "flex" : "none";
   if (globalBar) globalBar.style.display = (name === "global") ? "flex" : "none";
   if (globalTimer) { clearInterval(globalTimer); globalTimer = null; }
-  if (name === "chat") { loadChatHistory(); }
+  if (name === "chat") { var _cl = document.getElementById("chat-list"); loadChatHistory(!!(_cl && _cl.querySelector(".msg"))); }
   if (name === "global") { loadGlobalChat(true); globalTimer = setInterval(() => loadGlobalChat(false), 4000); }
   if (name === "profile") { loadProfile(); loadTopics(); }
   if (name === "settings") { renderSettings(); }
@@ -1837,11 +1884,19 @@ def setup_routes(app, bot, mm):
                     msgs.pop()
                     removed += 1
                 mm.set_setting("global_chat_messages", msgs)
+                try:
+                    mm.save_memory()
+                except Exception:
+                    pass
                 msg_out = "Сообщение удалено" if removed else "Нечего удалять"
             elif action == "wipe":
                 msgs = mm.get_setting("global_chat_messages", []) or []
                 msgs = [m for m in msgs if not (isinstance(m, dict) and int(m.get("uid", 0) or 0) == target)]
                 mm.set_setting("global_chat_messages", msgs)
+                try:
+                    mm.save_memory()
+                except Exception:
+                    pass
                 msg_out = "Все сообщения удалены"
             elif action == "vip":
                 days = int(value or 7)
@@ -1986,6 +2041,10 @@ def setup_routes(app, bot, mm):
             msgs = msgs[-120:]
             try:
                 mm.set_setting("global_chat_messages", msgs)
+                try:
+                    mm.save_memory()
+                except Exception:
+                    pass
             except Exception:
                 pass
 
@@ -2237,6 +2296,11 @@ def setup_routes(app, bot, mm):
         _touch_online(mm, uid)
         text = str(body.get("message", "")).strip()
         img_b64 = str(body.get("image_b64", "") or "").strip()
+        try:
+            if text or img_b64:
+                _mm_save_topic_message(mm, uid, "user", text or "[фото]")
+        except Exception:
+            pass
         if not text and not img_b64:
             return _err("пустое сообщение")
         try:
