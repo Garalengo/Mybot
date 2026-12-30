@@ -55,7 +55,7 @@ def get_public_url() -> str:
     return base
 
 def get_miniapp_url() -> str:
-    return get_public_url() + "/app?v=32"
+    return get_public_url() + "/app?v=33"
 
 def get_rank(level: int) -> str:
     rank = RANKS[0][1]
@@ -849,6 +849,7 @@ async function loadGlobalChat(force){
       if(canMod&&!isMe){
         mb='<div class="g-mod">'+
         '<button class="g-mod-btn" onclick="chatMod('+m.uid+',\'mute\',60)">🔇 Мут 60м</button>'+
+        '<button class="g-mod-btn" onclick="chatMod('+m.uid+',\'unmute\',0)">🔊 Размут</button>'+
         '<button class="g-mod-btn" onclick="chatMod('+m.uid+',\'ban\',0)">🚫 Бан/Разбан</button>'+
         '<button class="g-mod-btn" onclick="chatMod('+m.uid+',\'del_msg\',0)">🗑 Удалить</button>'+
         '<button class="g-mod-btn" onclick="chatMod('+m.uid+',\'wipe\',0)">🧹 Очистить всё</button>'+
@@ -876,6 +877,27 @@ async function editPhoto(){
   catch(e){st.textContent='';out.innerHTML='<div class="err-txt">Ошибка: '+esc(e.message)+'</div>'}
 }
 async function loadMyImages(){const root=$('my-images');root.innerHTML='⏳…';try{const r=await api('/api/miniapp/my_images');const items=r.images||[];root.innerHTML=items.length?items.map(p=>'<div class="list-item">🖼 '+esc(p)+'</div>').join(''):'<div class="muted">Ты ещё ничего не генерировал</div>'}catch(e){root.innerHTML='<div class="err-txt">'+esc(e.message)+'</div>'}}
+function fmtVipDate(v){
+  if(!v) return '';
+  v=String(v).trim(); if(!v) return '';
+  if(/^\d{2}\.\d{2}\.\d{4}$/.test(v)) return v;
+  if(/^\d+(\.\d+)?$/.test(v)){
+    const n=Number(v);
+    const d=new Date(n<1e12?n*1000:n);
+    if(!isNaN(d)&&d.getFullYear()>2000){
+      const dd=String(d.getDate()).padStart(2,'0');
+      const mm=String(d.getMonth()+1).padStart(2,'0');
+      return dd+'.'+mm+'.'+d.getFullYear();
+    }
+  }
+  const d=new Date(v);
+  if(!isNaN(d)&&d.getFullYear()>2000){
+    const dd=String(d.getDate()).padStart(2,'0');
+    const mm=String(d.getMonth()+1).padStart(2,'0');
+    return dd+'.'+mm+'.'+d.getFullYear();
+  }
+  return v;
+}
 function renderProfile(p){
   const root=$('profile-root');const initial=(p.name||'Д').charAt(0).toUpperCase();
   const badgesHtml=(p.badges||[]).map(b=>'<span class="badge '+esc(b.cls||'free')+'">'+esc(b.text)+'</span>').join('');
@@ -884,6 +906,7 @@ function renderProfile(p){
     '<div style="width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#a855f7);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;flex:0 0 52px">'+esc(initial)+'</div>'+
     '<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:16px">'+esc(p.name)+'</div><div class="muted">'+(p.username?'@'+esc(p.username):'ID '+p.uid)+'</div><div style="margin-top:4px">'+badgesHtml+'</div></div>'+
   '</div>'+
+  (p.vip ? '<div class="card" style="padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-color:rgba(251,191,36,.45);background:linear-gradient(135deg,rgba(251,191,36,.14),rgba(245,158,11,.08))"><div style="display:flex;align-items:center;gap:8px;font-weight:800;color:#fde68a;font-size:13px">💎 VIP подписка</div><div style="font-weight:900;color:#fde68a;font-size:13px">'+(fmtVipDate(p.premium_until)?'до '+esc(fmtVipDate(p.premium_until)):'активна')+'</div></div>' : '')+
   '<div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px"><span class="muted">👥 Сейчас в приложении</span><b id="profile-online">'+(p.online||0)+'</b></div>'+
   '<div class="card"><div class="card-title">Ранг и XP</div><div style="font-size:18px;font-weight:800">'+esc(p.rank)+'</div><div class="bar-wrap"><div class="bar-fill" style="width:'+p.xp_pct+'%"></div></div><div class="row"><span>Ур. '+p.level+' · '+p.xp_prog+'/'+p.xp_need+' XP</span><span>до '+(p.level+1)+': '+p.xp_next+' XP</span></div></div>'+
   '<div class="card"><div class="card-title">Активность</div><div class="grid2">'+
@@ -918,7 +941,7 @@ function renderSettings(){
   '<div class="card"><div class="card-title">Мат</div><div class="flex"><button class="'+(p.mat?'primary':'')+'" onclick="setOpt(\'mat\',\'on\')">Мат ВКЛ</button><button class="'+(!p.mat?'primary':'')+'" onclick="setOpt(\'mat\',\'off\')">Мат ВЫКЛ</button></div></div>'+
   '<div class="card"><div class="card-title">Длина ответов</div><div class="flex"><button class="'+(p.length==='short'?'primary':'')+'" onclick="setOpt(\'len\',\'short\')">Коротко</button><button class="'+(p.length==='long'?'primary':'')+'" onclick="setOpt(\'len\',\'long\')">Подробно</button></div></div>'+
   '<div class="card"><div class="card-title">Голосовые ответы</div><button class="'+(p.voice_reply?'primary':'')+'" style="width:100%" onclick="toggleVoice()">'+(p.voice_reply?'🔊 Включены':'🔇 Выключены')+'</button></div>'+
-  '<div class="card"><div class="card-title">VIP-режим (Эксперт)</div><button class="'+(p.vip_mode?'primary':'')+'" style="width:100%" onclick="toggleVipMode()">'+(p.vip_mode?'🎩 Включён':'🎩 Выключен')+'</button><div class="muted" style="margin-top:6px">Доступно только при активном VIP</div></div>'+
+  '<div class="card"><div class="card-title">VIP-режим (Эксперт)</div>'+(p.vip?('<button class="'+(p.vip_mode?'primary':'')+'" style="width:100%" onclick="toggleVipMode()">'+(p.vip_mode?'🎩 Включён':'🎩 Выключен')+'</button>'):('<button style="width:100%;opacity:.5" disabled>🔒 Только для VIP</button>'))+'<div class="muted" style="margin-top:6px">Доступно только при активном VIP</div></div>'+
   '<div class="card"><div class="card-title">Текущая тема</div><button class="danger" style="width:100%" onclick="clearActiveTopic()">🧹 Очистить текущую тему</button></div>';
 }
 async function setOpt(key,val){try{await api('/api/miniapp/settings',{key,value:val});await loadProfile();renderSettings();toast('Сохранено')}catch(e){toast('Ошибка: '+e.message)}}
@@ -1778,6 +1801,14 @@ def setup_routes(app, bot, mm):
                 messages.extend(history)
                 messages.append({"role": "user", "content": text})
                 mt = 500 if len(text) < 180 else 900
+                try:
+                    _len_s = str((mm.get_user_settings(uid) or {}).get("length") or "short").lower()
+                    if _len_s == "short":
+                        mt = 320
+                    elif _len_s == "long":
+                        mt = 900 if len(text) < 180 else 1200
+                except Exception:
+                    pass
                 pref = "gemini_fast"
                 try:
                     import llm_router as lr_mod
