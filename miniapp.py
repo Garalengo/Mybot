@@ -1008,7 +1008,7 @@ async function openOnlineModal(){
   body.innerHTML = '<div class="muted">Загрузка…</div>';
   try {
     const r = await api("/api/miniapp/online_users");
-    const users = (r.online_users || r.users || []);
+    const users = (r.online_users || (r.online_users || r.users || []));
     if (!users.length){ body.innerHTML = '<div class="muted">Сейчас никого нет.</div>'; return; }
     body.innerHTML = users.map(u =>
       '<div class="list-item"><b>'+esc(u.name||("ID "+u.uid))+'</b>'+(u.username?' <span class="muted">@'+esc(u.username)+'</span>':'')+'</div>'
@@ -1649,7 +1649,7 @@ async function renderAdminLogs(body){
     if (!r) return null;
     const n = (typeof r.online === "number")
       ? r.online
-      : ((r.online_users || r.users || []).length);
+      : ((r.online_users || (r.online_users || r.users || [])).length);
     updateOnlineUi(n);
     return r;
   }
@@ -1664,7 +1664,7 @@ async function renderAdminLogs(body){
       body.innerHTML = '<div class="err-txt">Не удалось загрузить онлайн</div>';
       return;
     }
-    const users = (r.online_users || r.users || []);
+    const users = (r.online_users || (r.online_users || r.users || []));
     if (!users.length) {
       body.innerHTML = '<div class="muted" style="text-align:center">Сейчас никого нет</div>';
       return;
@@ -1950,7 +1950,7 @@ async function openOnlineModal(){
   body.innerHTML = '<div class="muted">Загрузка…</div>';
   try {
     const r = await api("/api/miniapp/online_users");
-    const users = (r.online_users || r.users || []);
+    const users = (r.online_users || (r.online_users || r.users || []));
     if (!users.length){ body.innerHTML = '<div class="muted">Сейчас никого нет.</div>'; return; }
     body.innerHTML = users.map(u =>
       '<div class="list-item"><b>'+esc(u.name||("ID "+u.uid))+'</b>'+(u.username?' <span class="muted">@'+esc(u.username)+'</span>':'')+'</div>'
@@ -2667,7 +2667,7 @@ def setup_routes(app, bot, mm):
         return web.json_response({"ok": False, "error": msg}, status=code)
 
     async def page_app(request):
-        return web.Response(text=HTML_PAGE, content_type="text/html", charset="utf-8")
+        return web.Response(text=HTML_PAGE, content_type="text/html", charset="utf-8", headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"})
 
     async def api_profile(request):
         body = await request.json() if request.can_read_body else {}
