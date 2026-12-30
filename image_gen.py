@@ -1,9 +1,4 @@
-import os
-import time
-import json
-import base64
-import logging
-import aiohttp
+import os, time, json, base64, logging, aiohttp
 
 logger = logging.getLogger(__name__)
 
@@ -14,120 +9,57 @@ PROMPT_SYSTEM = (
     "high resolution, masterpiece. Output ONLY the English prompt without explanations or quotes."
 )
 
+FAST_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.0-flash-lite", "gemini-2.0-flash", "gemini-2.5-flash", "gemini-1.5-flash"]
 
 async def _expand_prompt(prompt: str) -> str:
     prompt = (prompt or "").strip()
     if not prompt:
         return prompt
-
-    # 1) Fast direct Gemini REST
     gkey = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
     if gkey:
-        for model in ("gemini-2.0-flash", "gemini-2.5-flash", "gemini-1.5-flash", "gemini-2.0-flash-lite"):
+        headers = {"Authorization": f"Bearer {gkey}", "Content-Type": "application/json"}
+        url = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+        for model in FAST_MODELS:
             try:
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={gkey}"
                 payload = {
-                    "contents": [{"parts": [{"text": PROMPT_SYSTEM + "\n\nUser prompt: " + prompt}]}],
-                    "generationConfig": {"temperature": 0.4, "maxOutputTokens": 300},
+                    "model": model,
+                    "messages": [
+                        {"role": "system", "content": PROMPT_SYSTEM},
+                        {"role": "user", "content": prompt},
+                    ],
+                    "max_tokens": 260,
+                    "temperature": 0.4,
+                    "stream": False,
                 }
-                async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=12)) as s:
-                    async with s.post(url, json=payload) as r:
+                async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=8, sock_read=6)) as s:
+                    async with s.post(url, json=payload, headers=headers) as r:
                         if r.status == 200:
                             j = await r.json()
-                            cands = j.get("candidates") or []
-                            if cands:
-                                parts = cands[0].get("content", {}).get("parts", [])
-                                if parts:
-                                    txt = (parts[0].get("text") or "").strip()
-                                    if txt and len(txt) > 5:
-                                        return txt.replace("\n", " ")
+                            txt = (j.get("choices", [{}])[0].get("message", {}).get("content") or "").strip()
+                            if txt and len(txt) > 5:
+                                return txt.replace("\n", " ")
             except Exception as e:
-                logger.warning(f"gemini expand {model} err: {e}")
-
-    # 2) OpenAI direct
-    okey = os.getenv("OPENAI_API_KEY")
-    if okey:
-        try:
-            url = "https://api.openai.com/v1/chat/completions"
-            payload = {
-                "model": os.getenv("OPENAI_EXPAND_MODEL", "gpt-4o-mini"),
-                "messages": [
-                    {"role": "system", "content": PROMPT_SYSTEM},
-                    {"role": "user", "content": prompt},
-                ],
-                "max_tokens": 300,
-                "temperature": 0.4,
-            }
-            headers = {"Authorization": f"Bearer {okey}", "Content-Type": "application/json"}
-            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as s:
-                async with s.post(url, json=payload, headers=headers) as r:
-                    if r.status == 200:
-                        j = await r.json()
-                        txt = (j.get("choices", [{}])[0].get("message", {}).get("content") or "").strip()
-                        if txt:
-                            return txt.replace("\n", " ")
-        except Exception as e:
-            logger.warning(f"openai expand err: {e}")
-
-    # 3) llm_router fallback
-    try:
-        import llm_router as lr
-        if hasattr(lr, "router") and hasattr(lr.router, "chat"):
-            ans, _ = await lr.router.chat([
-                {"role": "system", "content": PROMPT_SYSTEM},
-                {"role": "user", "content": prompt},
-            ], max_tokens=300)
-            if ans and isinstance(ans, str) and len(ans.strip()) > 5:
-                return ans.strip().replace("\n", " ")
-    except Exception as e:
-        logger.warning(f"llm_router expand err: {e}")
-
+                logger.warning(f"expand {model} err: {e}")
+    # fallback plain prompt
     return prompt
-
 
 async def _translate_pic_prompt(mm, prompt: str) -> str:
     return await _expand_prompt(prompt)
-
 
 async def _img_gemini(prompt: str) -> bytes:
     key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
     if not key:
         return b""
     headers = {"Content-Type": "application/json"}
-    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=75)) as s:
-        # Imagen 3
-        for model in ("imagen-3.0-generate-002", "imagen-3.0-generate-001"):
-            try:
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:predict?key={key}"
-                payload = {
-                    "instances": [{"prompt": prompt}],
-                    "parameters": {"sampleCount": 1, "aspectRatio": "1:1"},
-                }
-                async with s.post(url, json=payload, headers=headers) as r:
-                    if r.status == 200:
-                        j = await r.json()
-                        preds = j.get("predictions") or []
-                        if preds:
-                            b64 = preds[0].get("bytesBase64Encoded") or preds[0].get("image", {}).get("imageBytes")
-                            if b64:
-                                return base64.b64decode(b64)
-                    else:
-                        logger.warning(f"imagen {model} status {r.status}: {(await r.text())[:200]}")
-            except Exception as e:
-                logger.warning(f"imagen {model} err: {e}")
-
-        # Gemini multimodal image generation
-        for model in (
-            "gemini-2.5-flash-image",
-            "gemini-2.5-flash-image-preview",
-            "gemini-2.0-flash-exp-image-generation",
-            "gemini-2.0-flash-preview-image-generation",
-        ):
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25, sock_read=20)) as s:
+        # 1) Gemini multimodal image models
+        for model in ("gemini-2.5-flash-image", "gemini-2.5-flash-image-preview",
+                      "gemini-2.0-flash-exp-image-generation", "gemini-2.0-flash-preview-image-generation"):
             try:
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
                 payload = {
                     "contents": [{"parts": [{"text": f"Generate a high quality image: {prompt}"}]}],
-                    "generationConfig": {"responseModalities": ["IMAGE"]},
+                    "generationConfig": {"responseModalities": ["TEXT", "IMAGE"]},
                 }
                 async with s.post(url, json=payload, headers=headers) as r:
                     if r.status == 200:
@@ -141,12 +73,24 @@ async def _img_gemini(prompt: str) -> bytes:
                                     b64 = inline.get("data") or inline.get("bytesBase64Encoded")
                                     if b64:
                                         return base64.b64decode(b64)
-                    else:
-                        logger.warning(f"gemini-img {model} status {r.status}: {(await r.text())[:200]}")
             except Exception as e:
                 logger.warning(f"gemini-img {model} err: {e}")
+        # 2) Imagen 3
+        for model in ("imagen-3.0-generate-002", "imagen-3.0-generate-001"):
+            try:
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:predict?key={key}"
+                payload = {"instances": [{"prompt": prompt}], "parameters": {"sampleCount": 1, "aspectRatio": "1:1"}}
+                async with s.post(url, json=payload, headers=headers) as r:
+                    if r.status == 200:
+                        j = await r.json()
+                        preds = j.get("predictions") or []
+                        if preds:
+                            b64 = preds[0].get("bytesBase64Encoded") or preds[0].get("image", {}).get("imageBytes")
+                            if b64:
+                                return base64.b64decode(b64)
+            except Exception as e:
+                logger.warning(f"imagen {model} err: {e}")
     return b""
-
 
 async def _img_openai(prompt: str) -> bytes:
     key = os.getenv("OPENAI_API_KEY")
@@ -158,7 +102,7 @@ async def _img_openai(prompt: str) -> bytes:
             payload = {"model": model, "prompt": prompt, "n": 1, "size": "1024x1024"}
             if model.startswith("dall-e"):
                 payload["response_format"] = "b64_json"
-            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=75)) as s:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25, sock_read=20)) as s:
                 async with s.post("https://api.openai.com/v1/images/generations", json=payload, headers=headers) as r:
                     if r.status == 200:
                         j = await r.json()
@@ -170,12 +114,9 @@ async def _img_openai(prompt: str) -> bytes:
                                 async with s.get(data[0]["url"]) as ir:
                                     if ir.status == 200:
                                         return await ir.read()
-                    else:
-                        logger.warning(f"openai {model} status {r.status}: {(await r.text())[:200]}")
         except Exception as e:
             logger.warning(f"openai {model} err: {e}")
     return b""
-
 
 async def _img_together(prompt: str) -> bytes:
     key = os.getenv("TOGETHER_API_KEY")
@@ -185,7 +126,7 @@ async def _img_together(prompt: str) -> bytes:
     for model in ("black-forest-labs/FLUX.1-schnell-Free", "black-forest-labs/FLUX.1-schnell"):
         try:
             payload = {"model": model, "prompt": prompt, "width": 1024, "height": 1024, "steps": 4, "n": 1, "response_format": "b64_json"}
-            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=75)) as s:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25, sock_read=20)) as s:
                 async with s.post("https://api.together.xyz/v1/images/generations", json=payload, headers=headers) as r:
                     if r.status == 200:
                         j = await r.json()
@@ -201,7 +142,6 @@ async def _img_together(prompt: str) -> bytes:
             logger.warning(f"together {model} err: {e}")
     return b""
 
-
 async def _img_cloudflare(prompt: str) -> bytes:
     token = os.getenv("CF_API_TOKEN") or os.getenv("CLOUDFLARE_API_TOKEN")
     acc = os.getenv("CF_ACCOUNT_ID") or os.getenv("CLOUDFLARE_ACCOUNT_ID")
@@ -211,7 +151,7 @@ async def _img_cloudflare(prompt: str) -> bytes:
     for model in ("@cf/black-forest-labs/flux-1-schnell", "@cf/stabilityai/stable-diffusion-xl-base-1.0"):
         try:
             url = f"https://api.cloudflare.com/client/v4/accounts/{acc}/ai/run/{model}"
-            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=75)) as s:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25, sock_read=20)) as s:
                 async with s.post(url, json={"prompt": prompt}, headers=headers) as r:
                     if r.status == 200:
                         raw = await r.read()
@@ -228,7 +168,6 @@ async def _img_cloudflare(prompt: str) -> bytes:
             logger.warning(f"cf {model} err: {e}")
     return b""
 
-
 async def _img_hf(prompt: str) -> bytes:
     key = os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACE_API_KEY")
     if not key:
@@ -237,7 +176,7 @@ async def _img_hf(prompt: str) -> bytes:
     for model in ("black-forest-labs/FLUX.1-schnell", "stabilityai/stable-diffusion-xl-base-1.0"):
         try:
             url = f"https://api-inference.huggingface.co/models/{model}"
-            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=75)) as s:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25, sock_read=20)) as s:
                 async with s.post(url, json={"inputs": prompt}, headers=headers) as r:
                     if r.status == 200:
                         raw = await r.read()
@@ -247,27 +186,15 @@ async def _img_hf(prompt: str) -> bytes:
             logger.warning(f"hf {model} err: {e}")
     return b""
 
-
 async def _img_stability(prompt: str) -> bytes:
     key = os.getenv("STABILITY_API_KEY")
     if not key:
         return b""
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json", "Accept": "application/json"}
-    payload = {
-        "text_prompts": [{"text": prompt, "weight": 1}],
-        "cfg_scale": 7,
-        "height": 1024,
-        "width": 1024,
-        "samples": 1,
-        "steps": 30,
-    }
+    payload = {"text_prompts": [{"text": prompt, "weight": 1}], "cfg_scale": 7, "height": 1024, "width": 1024, "samples": 1, "steps": 25}
     try:
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=75)) as s:
-            async with s.post(
-                "https://api.stability.ai/v1/generation/stable-diffusion-xl-1024-v1-0/text-to-image",
-                json=payload,
-                headers=headers,
-            ) as r:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25, sock_read=20)) as s:
+            async with s.post("https://api.stability.ai/v1/generation/stable-diffusion-xl-1024-v1-0/text-to-image", json=payload, headers=headers) as r:
                 if r.status == 200:
                     j = await r.json()
                     arts = j.get("artifacts") or []
@@ -277,20 +204,12 @@ async def _img_stability(prompt: str) -> bytes:
         logger.warning(f"stability err: {e}")
     return b""
 
-
 async def generate_image_meta(prompt: str, width: int = 1024, height: int = 1024, **kwargs):
     t0 = time.time()
     expanded = await _expand_prompt(prompt)
-    logger.info(f"Expanded image prompt: {expanded[:300]}")
-
-    providers = [
-        ("gemini", _img_gemini),
-        ("openai", _img_openai),
-        ("together", _img_together),
-        ("cloudflare", _img_cloudflare),
-        ("huggingface", _img_hf),
-        ("stability", _img_stability),
-    ]
+    logger.info(f"Expanded image prompt: {expanded[:250]}")
+    providers = [("gemini", _img_gemini), ("openai", _img_openai), ("together", _img_together),
+                 ("cloudflare", _img_cloudflare), ("huggingface", _img_hf), ("stability", _img_stability)]
     for name, fn in providers:
         try:
             data = await fn(expanded)
@@ -298,11 +217,7 @@ async def generate_image_meta(prompt: str, width: int = 1024, height: int = 1024
                 return data, name, time.time() - t0
         except Exception as e:
             logger.warning(f"provider {name} failed: {e}")
-    raise RuntimeError(
-        "Не удалось сгенерировать картинку. Проверь ключи GEMINI_API_KEY / OPENAI_API_KEY / "
-        "TOGETHER_API_KEY / CF_API_TOKEN / HF_TOKEN / STABILITY_API_KEY в Render Environment."
-    )
-
+    raise RuntimeError("Не удалось сгенерировать картинку. Проверь ключи GEMINI_API_KEY / OPENAI_API_KEY / TOGETHER_API_KEY / CF_API_TOKEN / HF_TOKEN.")
 
 async def generate_image(prompt: str, width: int = 1024, height: int = 1024, **kwargs):
     data, _, _ = await generate_image_meta(prompt, width=width, height=height)
