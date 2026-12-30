@@ -12121,6 +12121,9 @@ async def _v18_admin_handlers(request, body, bot, mm, uid, endpoint):
     return None
 
 
+@_v18_web.middleware
+
+
 async def _v18_middleware(request, handler):
     path = str(request.path or "")
     pl = path.lower()
