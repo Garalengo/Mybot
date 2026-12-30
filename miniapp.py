@@ -1,3 +1,4 @@
+from aiohttp import web
 import asyncio
 import base64
 import hashlib
@@ -16164,3 +16165,5 @@ def register_miniapp(dp, bot, memory_manager):
         loop = asyncio.get_event_loop()
     loop.create_task(_start_web_server(app))
     return app
+
+# deploy-fix-1798665345
