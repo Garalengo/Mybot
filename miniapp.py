@@ -1616,6 +1616,13 @@ def _build_profile_safe_v36(mm, uid, user_obj=None):
     return prof
 
 
+def _ud(mm, uid):
+    try:
+        d = mm.get_user_data(int(uid))
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
 def setup_routes(app, bot, mm):
     from aiohttp import web
 
