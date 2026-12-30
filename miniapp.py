@@ -1,7 +1,6 @@
-# miniapp.py — CLEAN SINGLE-LAYER BUILD (Dark Blue UI)
+# miniapp.py — CLEAN BUILD v2 (Dark Blue UI + Animations + Quotes + Reversed Global)
 import asyncio
 import base64
-import contextvars
 import hashlib
 import hmac
 import json
@@ -47,7 +46,6 @@ _FAST_MODELS = [
     "gemini-2.5-flash",
 ]
 
-# Круглая аватарка бота (белая шляпа в неоново-синем круге)
 _AVATAR_SVG = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">'
     '<defs>'
@@ -232,15 +230,12 @@ def _parse_user_loose(init_data: str):
 
 
 def _is_safe_guest_id(uid: int) -> bool:
-    # Гости — 9-значные (750000000..759999999), никогда не ADMIN_ID и не >= 1e9
     return 750_000_000 <= int(uid) < 1_000_000_000 and int(uid) != ADMIN_ID
 
 
 def validate_init_data(init_data: str, bot_token: str):
     if not init_data:
         return None
-
-    # 1) Guest-режим: только безопасные guest ID
     if "hash=guest" in init_data or "hash%3Dguest" in init_data or "query_id=guest" in init_data:
         if not ALLOW_GUEST:
             return None
@@ -248,8 +243,6 @@ def validate_init_data(init_data: str, bot_token: str):
         if u and u.get("id") and _is_safe_guest_id(int(u["id"])):
             return u
         return None
-
-    # 2) Настоящая проверка Telegram HMAC
     if not bot_token:
         return None
     try:
@@ -291,8 +284,6 @@ def _get_auth_user(request, body, bot):
     user = validate_init_data(init_data, token)
     if user and user.get("id"):
         return user
-
-    # Guest fallback по X-Guest-User-Id — ТОЛЬКО безопасный guest ID
     if ALLOW_GUEST:
         g = request.headers.get("X-Guest-User-Id")
         if g and str(g).strip().isdigit():
@@ -368,6 +359,78 @@ def _online_ids(mm):
         except Exception:
             pass
     return out
+
+
+# ----------------- Moderation (KV) -----------------
+def _bans(mm):
+    b = _kv_get(mm, "bans", {}) or {}
+    return b if isinstance(b, dict) else {}
+
+
+def _mutes(mm):
+    m = _kv_get(mm, "mutes", {}) or {}
+    return m if isinstance(m, dict) else {}
+
+
+def _is_banned(mm, uid) -> bool:
+    return str(uid) in _bans(mm)
+
+
+def _is_muted(mm, uid) -> bool:
+    m = _mutes(mm)
+    v = m.get(str(uid))
+    if not v:
+        return False
+    try:
+        return float(v) > time.time()
+    except Exception:
+        return False
+
+
+def _set_ban(mm, uid, on, reason=""):
+    b = _bans(mm)
+    if on:
+        b[str(uid)] = {"ts": time.time(), "reason": reason or "—"}
+    else:
+        b.pop(str(uid), None)
+    _kv_set(mm, "bans", b)
+
+
+def _set_mute(mm, uid, minutes=60):
+    m = _mutes(mm)
+    if minutes <= 0:
+        m.pop(str(uid), None)
+    else:
+        m[str(uid)] = time.time() + int(minutes) * 60
+    _kv_set(mm, "mutes", m)
+
+
+# ----------------- Global chat storage -----------------
+def _gchat_load(mm):
+    d = _kv_get(mm, "global_chat", []) or []
+    return d if isinstance(d, list) else []
+
+
+def _gchat_save(mm, msgs):
+    _kv_set(mm, "global_chat", msgs[-300:])
+
+
+def _gchat_push(mm, uid, name, text):
+    msgs = _gchat_load(mm)
+    msgs.append({
+        "uid": int(uid),
+        "name": str(name)[:64],
+        "text": str(text)[:2000],
+        "ts": time.time(),
+        "id": f"m{int(time.time()*1000)}",
+    })
+    _gchat_save(mm, msgs)
+    return msgs[-1]
+
+
+def _gchat_delete_user(mm, uid):
+    msgs = [m for m in _gchat_load(mm) if int(m.get("uid", 0)) != int(uid)]
+    _gchat_save(mm, msgs)
 
 
 # ============================================================
@@ -599,46 +662,6 @@ def _cs_clear_active_topic(mm, uid):
     return True
 
 
-def _patch_mm_topics(mm):
-    def get_topics_p(uid, *a, **kw):
-        return _cs_list_topics(mm, uid)
-
-    def set_active_topic_p(uid, tid, *a, **kw):
-        return _cs_switch_topic(mm, uid, tid)
-
-    def create_topic_p(uid, title=None, *a, **kw):
-        return _cs_new_topic(mm, uid, title=title)
-
-    def delete_topic_p(uid, tid, *a, **kw):
-        return _cs_del_topic(mm, uid, tid)
-
-    def clear_active_topic_p(uid, *a, **kw):
-        return _cs_clear_active_topic(mm, uid)
-
-    def ensure_active_topic_p(uid, first_text=None, *a, **kw):
-        return _cs_ensure_topic(mm, uid, first_text=first_text)
-
-    def get_topic_messages_p(uid, tid=None, limit=60, *a, **kw):
-        return _cs_get_raw_messages(mm, uid, tid)[-int(limit or 60):]
-
-    def get_topic_history_p(uid, limit=60, *a, **kw):
-        return _cs_get_history_llm(mm, uid, limit=limit)
-
-    def add_topic_message_p(uid, role, content, tid=None, *a, **kw):
-        _cs_add_message(mm, uid, role, content, tid=tid)
-        return True
-
-    mm.get_topics = get_topics_p
-    mm.set_active_topic = set_active_topic_p
-    mm.create_topic = create_topic_p
-    mm.delete_topic = delete_topic_p
-    mm.clear_active_topic = clear_active_topic_p
-    mm.ensure_active_topic = ensure_active_topic_p
-    mm.get_topic_messages = get_topic_messages_p
-    mm.get_topic_history = get_topic_history_p
-    mm.add_topic_message = add_topic_message_p
-
-
 # ============================================================
 # Fast Gemini LLM patch
 # ============================================================
@@ -831,6 +854,8 @@ def _build_profile(mm, uid, user_obj):
         "ref_link": ref_link,
         "is_admin": is_owner,
         "is_mod": bool(is_mod and not is_owner),
+        "banned": _is_banned(mm, uid),
+        "muted": _is_muted(mm, uid),
         "badges": _role_badges(mm, uid, vip=vip),
     }
 
@@ -861,13 +886,13 @@ def _enrich_global_msg(mm, m):
 
 
 # ============================================================
-# HTML PAGE — единый тёмно-синий UI
+# HTML PAGE — единый тёмно-синий UI v2 (animations, quotes, reversed global)
 # ============================================================
 HTML_PAGE = r"""<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="data:,">
 <title>Добрый Дон · Mini App</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -917,144 +942,210 @@ HTML_PAGE = r"""<!DOCTYPE html>
 })();
 </script>
 <style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
   :root{
-    --bg:#050a17; --card:rgba(10,17,34,.88); --card2:rgba(15,25,48,.92); --card3:rgba(22,36,66,.95);
-    --border:rgba(56,189,248,.16); --border2:rgba(56,189,248,.34);
-    --text:#f4f8ff; --muted:#7d8fb3;
-    --accent:#2563eb; --accent2:#06b6d4; --sky:#38bdf8;
-    --ok:#22c55e; --err:#ef4444; --gold:#fbbf24; --r:18px;
+    --bg:#04080f; --bg2:#030610;
+    --card:rgba(9,16,32,.88); --card2:rgba(14,22,42,.94); --card3:rgba(20,32,58,.95);
+    --border:rgba(56,189,248,.14); --border2:rgba(56,189,248,.34); --border3:rgba(56,189,248,.55);
+    --text:#f0f6ff; --muted:#7c8fb6; --dim:#4b5c7e;
+    --accent:#2563eb; --accent2:#06b6d4; --sky:#38bdf8; --cyan:#22d3ee;
+    --ok:#22c55e; --err:#ef4444; --gold:#fbbf24; --pink:#ec4899;
+    --r:18px; --r2:22px;
+    --safe-b:env(safe-area-inset-bottom, 0px);
+    --nav-h:58px;
+    --input-h:56px;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
-    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;
-    overflow:hidden;font-size:14px;line-height:1.4}
-  body{display:flex;flex-direction:column;height:100dvh;
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;
+    overflow:hidden;font-size:14px;line-height:1.45;font-feature-settings:'cv02','cv03','cv04','cv11'}
+  body{display:flex;flex-direction:column;height:100dvh;position:relative;
     background:
       radial-gradient(900px 420px at -10% -10%, rgba(29,78,216,.32), transparent 60%),
       radial-gradient(900px 420px at 110% 0%, rgba(6,182,212,.24), transparent 60%),
       radial-gradient(700px 500px at 50% 110%, rgba(37,99,235,.18), transparent 65%),
-      #050a17}
+      #04080f}
   .topbar{display:flex;align-items:center;justify-content:space-between;gap:6px;
-    padding:8px 12px;background:rgba(6,12,26,.92);border-bottom:1px solid rgba(56,189,248,.22);
-    flex-shrink:0;z-index:40}
+    padding:8px 12px;background:rgba(5,10,22,.92);border-bottom:1px solid rgba(56,189,248,.22);
+    flex-shrink:0;z-index:40;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    padding-top:calc(8px + env(safe-area-inset-top, 0px))}
   .brand{display:flex;align-items:center;gap:7px;font-weight:900;font-size:16px;white-space:nowrap}
   .brand-avatar{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:0 0 30px;
-    border:1.5px solid #38bdf8;box-shadow:0 0 12px rgba(6,182,212,.8);background:#04101f}
+    border:1.5px solid #38bdf8;box-shadow:0 0 14px rgba(6,182,212,.85);background:#04101f;
+    animation:pulseGlow 2.4s ease-in-out infinite}
+  @keyframes pulseGlow{
+    0%,100%{box-shadow:0 0 14px rgba(6,182,212,.85), 0 0 0 0 rgba(56,189,248,.5)}
+    50%{box-shadow:0 0 22px rgba(6,182,212,1), 0 0 0 6px rgba(56,189,248,0)}
+  }
   .brand-text{font-weight:900;letter-spacing:-.02em}
-  .brand-text b{color:#38bdf8}
+  .brand-text b{color:#38bdf8;text-shadow:0 0 14px rgba(56,189,248,.55)}
   .pills{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;justify-content:flex-end;min-width:0}
   .pill{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:800;
     padding:4px 8px;border-radius:999px;background:rgba(21,34,56,.9);border:1px solid var(--border);
-    color:var(--text);white-space:nowrap}
-  .pill.online{color:#e0f2fe;border-color:#38bdf8;background:linear-gradient(135deg,rgba(14,165,233,.55),rgba(37,99,235,.65));
-    box-shadow:0 0 12px rgba(56,189,248,.7);cursor:pointer}
+    color:var(--text);white-space:nowrap;transition:transform .15s}
+  .pill:active{transform:scale(.94)}
+  .pill.online{color:#e0f2fe;border-color:#38bdf8;
+    background:linear-gradient(135deg,rgba(14,165,233,.55),rgba(37,99,235,.65));
+    box-shadow:0 0 14px rgba(56,189,248,.65);cursor:pointer}
   .pill.vip{color:#fde68a;border-color:rgba(251,191,36,.5);background:rgba(251,191,36,.12)}
   .pill.owner{color:#fde68a;border-color:rgba(251,191,36,.6);background:rgba(251,191,36,.16)}
   .pill.mod{color:#86efac;border-color:rgba(34,197,94,.45);background:rgba(34,197,94,.12)}
-  .dot{width:7px;height:7px;border-radius:50%;background:#38bdf8;box-shadow:0 0 8px #38bdf8;display:inline-block}
-  .content{flex:1;overflow-y:auto;padding:10px 10px 76px;-webkit-overflow-scrolling:touch}
+  .dot{width:7px;height:7px;border-radius:50%;background:#38bdf8;box-shadow:0 0 8px #38bdf8;display:inline-block;
+    animation:dotPulse 1.4s ease-in-out infinite}
+  @keyframes dotPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(1.2)}}
+  .content{flex:1;overflow-y:auto;padding:10px 10px calc(160px + var(--safe-b));-webkit-overflow-scrolling:touch;
+    scroll-behavior:smooth;overscroll-behavior:contain}
   .content::-webkit-scrollbar{width:0}
-  .tab-page{display:none;max-width:600px;margin:0 auto}
+  .tab-page{display:none;max-width:600px;margin:0 auto;animation:fadeUp .28s cubic-bezier(.2,.8,.2,1)}
   .tab-page.active{display:block}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
   .card{background:linear-gradient(145deg,rgba(10,18,36,.9),rgba(6,12,26,.94));
     border:1px solid var(--border);border-radius:var(--r);padding:14px;margin-bottom:10px;
-    box-shadow:0 8px 30px rgba(0,0,0,.35)}
+    box-shadow:0 8px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.03);
+    position:relative;overflow:hidden}
+  .card::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:1px;
+    background:linear-gradient(135deg, rgba(56,189,248,.35), rgba(37,99,235,.15), rgba(6,182,212,.25));
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;opacity:.7}
   .card-title{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:900;
-    color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px}
+    color:var(--muted);text-transform:uppercase;letter-spacing:.09em;margin-bottom:10px}
   .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-  .stat{background:rgba(17,28,52,.92);border:1px solid var(--border);border-radius:14px;padding:10px;min-width:0;overflow:hidden}
+  .stat{background:rgba(17,28,52,.92);border:1px solid var(--border);border-radius:14px;padding:10px;min-width:0;overflow:hidden;
+    transition:transform .18s, border-color .18s}
+  .stat:active{transform:scale(.97);border-color:var(--border2)}
   .stat-label{font-size:11px;color:var(--muted);font-weight:700}
   .stat-val{font-size:19px;font-weight:900;margin-top:2px;color:#fff;letter-spacing:-.02em;word-break:break-word}
   .stat-sub{font-size:10px;color:var(--muted);margin-top:1px}
-  .bar-wrap{height:10px;background:rgba(21,35,64,.95);border-radius:999px;overflow:hidden;margin:10px 0 5px}
+  .bar-wrap{height:10px;background:rgba(21,35,64,.95);border-radius:999px;overflow:hidden;margin:10px 0 5px;
+    box-shadow:inset 0 0 8px rgba(0,0,0,.6)}
   .bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#1d4ed8,#3b82f6,#06b6d4);
-    box-shadow:0 0 12px rgba(6,182,212,.55);transition:width .3s}
+    box-shadow:0 0 14px rgba(6,182,212,.6);transition:width .4s cubic-bezier(.2,.8,.2,1)}
   .row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
   .muted{color:var(--muted);font-size:12px}
   .err-txt{color:#fca5a5;font-size:12px}
   .ok-txt{color:#86efac;font-size:12px}
+
   button{border:0;border-radius:12px;padding:10px 14px;font-size:13px;font-weight:800;
     color:#fff;background:var(--card3);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;
-    font-family:inherit;transition:transform .08s}
-  button:active{transform:scale(.97)}
+    font-family:inherit;transition:transform .08s, filter .15s, box-shadow .18s;position:relative;overflow:hidden}
+  button:active{transform:scale(.96)}
+  button::after{content:'';position:absolute;inset:0;background:radial-gradient(circle at center, rgba(255,255,255,.18), transparent 65%);
+    opacity:0;transition:opacity .25s;pointer-events:none}
+  button:active::after{opacity:1}
   button.primary{background:linear-gradient(135deg,#1d4ed8 0%,#2563eb 45%,#06b6d4 100%);
-    box-shadow:0 4px 18px rgba(6,182,212,.35)}
-  button.gold{background:linear-gradient(135deg,#f59e0b,#ec4899)}
+    box-shadow:0 4px 20px rgba(6,182,212,.35)}
+  button.gold{background:linear-gradient(135deg,#f59e0b,#ec4899);box-shadow:0 4px 20px rgba(236,72,153,.3)}
   button.ok{background:#14532d;border:1px solid rgba(34,197,94,.4)}
   button.danger{background:#4c1515;border:1px solid rgba(239,68,68,.4)}
   button.sm{padding:7px 10px;font-size:11.5px;border-radius:10px}
   button.xs{padding:5px 8px;font-size:10.5px;border-radius:8px}
   input,textarea,select{width:100%;background:rgba(5,10,22,.9);color:var(--text);
     border:1px solid var(--border);border-radius:12px;padding:10px 12px;
-    font-size:14px;outline:none;font-family:inherit}
+    font-size:14px;outline:none;font-family:inherit;transition:border-color .18s, box-shadow .18s}
   input:focus,textarea:focus,select:focus{border-color:var(--sky);box-shadow:0 0 0 3px rgba(56,189,248,.16)}
   textarea{min-height:70px;resize:vertical}
   .chips{display:flex;gap:7px;overflow-x:auto;margin-bottom:8px;padding-bottom:2px;scrollbar-width:none}
   .chips::-webkit-scrollbar{display:none}
   .chip{display:inline-flex;align-items:center;gap:5px;padding:7px 11px;border-radius:999px;
     background:rgba(21,34,58,.9);border:1px solid var(--border);font-size:11px;font-weight:800;
-    color:#cbd5e1;cursor:pointer;white-space:nowrap;flex-shrink:0}
-  .chip.active{background:linear-gradient(135deg,#1d4ed8,#06b6d4);color:#fff;border-color:transparent}
+    color:#cbd5e1;cursor:pointer;white-space:nowrap;flex-shrink:0;transition:transform .1s, background .18s}
+  .chip:active{transform:scale(.95)}
+  .chip.active{background:linear-gradient(135deg,#1d4ed8,#06b6d4);color:#fff;border-color:transparent;
+    box-shadow:0 4px 14px rgba(6,182,212,.5)}
+
   .chat-list{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
-  .msg-row{display:flex;gap:8px;align-items:flex-end}
+  .msg-row{display:flex;gap:8px;align-items:flex-end;animation:msgIn .3s cubic-bezier(.2,.8,.2,1)}
+  @keyframes msgIn{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
   .msg-row.user{flex-direction:row-reverse}
-  .msg{max-width:88%;padding:10px 13px;border-radius:16px;font-size:14px;line-height:1.45;
-    white-space:pre-wrap;word-break:break-word}
+  .msg{max-width:86%;padding:10px 13px;border-radius:16px;font-size:14px;line-height:1.45;
+    white-space:pre-wrap;word-break:break-word;position:relative}
   .msg.user{background:linear-gradient(135deg,#1e3a8a,#2563eb);border-bottom-right-radius:5px;
-    box-shadow:0 4px 16px rgba(29,78,216,.35)}
-  .msg.bot{background:rgba(14,24,46,.92);border:1px solid var(--border);border-bottom-left-radius:5px}
+    box-shadow:0 4px 18px rgba(29,78,216,.4)}
+  .msg.bot{background:rgba(14,24,46,.94);border:1px solid var(--border);border-bottom-left-radius:5px;
+    box-shadow:0 4px 18px rgba(0,0,0,.3)}
   .msg.bot img,.msg.user img{max-width:100%;border-radius:12px;margin-top:8px;display:block}
-  .msg-meta{font-size:10px;color:var(--muted);margin-top:6px;display:flex;align-items:center;gap:8px}
+  .msg-meta{font-size:10px;color:var(--muted);margin-top:7px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .msg-copy{background:none;border:1px solid rgba(255,255,255,.15);color:var(--muted);font-size:10px;
-    padding:2px 7px;border-radius:6px;cursor:pointer}
+    padding:2px 7px;border-radius:6px;cursor:pointer;transition:all .15s}
+  .msg-copy:active{background:rgba(56,189,248,.15);color:#fff}
+  .msg blockquote{border-left:3px solid #38bdf8;padding:6px 10px;margin:6px 0 8px 0;
+    background:rgba(56,189,248,.08);border-radius:0 8px 8px 0;color:#a5b4d4;font-size:12.5px;
+    font-style:italic;position:relative}
+  .msg blockquote::before{content:'💬';position:absolute;left:-3px;top:-1px;font-size:9px;opacity:.9}
+  .msg code{background:rgba(0,0,0,.35);padding:1px 5px;border-radius:5px;font-family:ui-monospace,'SF Mono',monospace;
+    font-size:12.5px;color:#7dd3fc;border:1px solid rgba(56,189,248,.15)}
+  .msg b{color:#93c5fd}
+  .msg i{color:#c4b5fd}
   .avatar{width:30px;height:30px;border-radius:50%;flex:0 0 30px;
     background:linear-gradient(135deg,#1d4ed8,#06b6d4);display:flex;align-items:center;justify-content:center;
-    box-shadow:0 0 12px rgba(6,182,212,.5);overflow:hidden}
+    box-shadow:0 0 12px rgba(6,182,212,.5);overflow:hidden;border:1.5px solid rgba(56,189,248,.6)}
   .bot-img{width:100%;height:100%;object-fit:cover;display:block}
-  .cursor{display:inline-block;color:#38bdf8;animation:blink 1s infinite}
+  .cursor{display:inline-block;color:#38bdf8;animation:blink 1s infinite;margin-left:2px}
   @keyframes blink{50%{opacity:0}}
-  .chat-input-bar,.global-input-bar{position:fixed;bottom:64px;left:8px;right:8px;
+  .typing{display:inline-flex;gap:4px;align-items:center;padding:2px 0}
+  .typing span{width:6px;height:6px;border-radius:50%;background:#38bdf8;animation:typingBounce 1.4s infinite ease-in-out}
+  .typing span:nth-child(2){animation-delay:.2s}
+  .typing span:nth-child(3){animation-delay:.4s}
+  @keyframes typingBounce{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-5px);opacity:1}}
+
+  .chat-input-bar,.global-input-bar{position:fixed;bottom:calc(var(--nav-h) + 16px + var(--safe-b));left:8px;right:8px;
     background:rgba(9,16,32,.96);border:1px solid var(--border2);border-radius:18px;
-    padding:7px 8px;display:none;gap:7px;align-items:flex-end;z-index:20;backdrop-filter:blur(12px)}
+    padding:7px 8px;display:none;gap:7px;align-items:flex-end;z-index:20;backdrop-filter:blur(12px);
+    -webkit-backdrop-filter:blur(12px);box-shadow:0 -4px 24px rgba(0,0,0,.45)}
   .chat-input-bar textarea,.global-input-bar textarea{min-height:40px;max-height:100px;border:0;
-    background:rgba(21,34,58,.9);border-radius:12px}
+    background:rgba(21,34,58,.9);border-radius:12px;padding:9px 12px;line-height:1.4}
   .icon-btn{width:42px;height:42px;padding:0;flex:0 0 42px;border-radius:12px;
     background:rgba(21,34,58,.95);border:1px solid var(--border);font-size:18px}
   .send-btn{width:42px;height:42px;padding:0;flex:0 0 42px;border-radius:12px;
-    background:linear-gradient(135deg,#1d4ed8,#06b6d4);box-shadow:0 0 16px rgba(6,182,212,.5);font-size:18px}
-  .bottom-nav{position:fixed;bottom:8px;left:8px;right:8px;height:58px;z-index:30;
-    background:rgba(6,12,26,.96);border:1px solid var(--border);border-radius:20px;
-    display:flex;backdrop-filter:blur(14px);box-shadow:0 -6px 28px rgba(0,0,0,.5)}
-  .nav-btn{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    gap:2px;background:transparent;border:1px solid transparent;color:var(--muted);
-    font-size:9.5px;font-weight:800;border-radius:14px;padding:3px 0}
+    background:linear-gradient(135deg,#1d4ed8,#06b6d4);box-shadow:0 0 18px rgba(6,182,212,.55);font-size:18px}
+
+  .bottom-nav{position:fixed;bottom:calc(6px + var(--safe-b));left:8px;right:8px;height:var(--nav-h);z-index:30;
+    background:rgba(5,10,22,.96);border:1px solid var(--border);border-radius:20px;
+    display:flex;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+    box-shadow:0 -6px 32px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.04);
+    padding:3px 4px;gap:3px;overflow-x:auto;scrollbar-width:none}
+  .bottom-nav::-webkit-scrollbar{display:none}
+  .nav-btn{flex:1;min-width:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:1px;background:transparent;border:1px solid transparent;color:var(--muted);
+    font-size:9.5px;font-weight:800;border-radius:14px;padding:3px 0;transition:all .2s;position:relative}
   .nav-btn img{width:22px;height:22px;object-fit:contain;filter:drop-shadow(0 0 6px rgba(0,200,255,.7));pointer-events:none}
-  .nav-btn.active{color:#e0f2fe;background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.45)}
-  .toast{display:none;position:fixed;left:50%;bottom:130px;transform:translateX(-50%);
-    background:#0b1832;color:#fff;padding:10px 16px;border-radius:14px;font-size:12.5px;font-weight:700;
-    border:1px solid rgba(56,189,248,.6);z-index:99;max-width:90%;text-align:center}
+  .nav-btn.active{color:#e0f2fe;background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.45);
+    box-shadow:0 0 16px rgba(56,189,248,.25), inset 0 0 12px rgba(56,189,248,.1)}
+  .nav-btn.active img{filter:drop-shadow(0 0 10px rgba(56,189,248,1))}
+
+  .toast{display:none;position:fixed;left:50%;bottom:calc(var(--nav-h) + 90px + var(--safe-b));transform:translateX(-50%);
+    background:#0b1832;color:#fff;padding:11px 18px;border-radius:14px;font-size:12.5px;font-weight:700;
+    border:1px solid rgba(56,189,248,.6);z-index:99;max-width:90%;text-align:center;
+    box-shadow:0 8px 30px rgba(0,0,0,.6), 0 0 24px rgba(56,189,248,.35);animation:toastIn .25s}
   .toast.show{display:block}
+  @keyframes toastIn{from{opacity:0;transform:translateX(-50%) translateY(10px)}to{opacity:1;transform:translateX(-50%)}}
+
   .list-item{background:rgba(15,25,48,.92);border:1px solid var(--border);border-radius:13px;
-    padding:9px 11px;margin-bottom:7px;font-size:12px}
+    padding:9px 11px;margin-bottom:7px;font-size:12px;transition:border-color .18s}
+  .list-item:hover{border-color:var(--border2)}
   .row-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
   .flex{display:flex;gap:8px;align-items:center}
   .flex>*{flex:1}
-  pre{white-space:pre-wrap;font-size:11px;max-height:260px;overflow:auto;background:rgba(0,0,0,.3);
-    padding:8px;border-radius:10px}
+  pre{white-space:pre-wrap;font-size:11px;max-height:260px;overflow:auto;background:rgba(0,0,0,.35);
+    padding:8px;border-radius:10px;border:1px solid var(--border)}
   .badge{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:800;
     padding:2px 7px;border-radius:999px;margin-right:4px;border:1px solid rgba(255,255,255,.14)}
   .badge.owner{background:rgba(255,209,102,.18);color:#fde68a;border-color:rgba(255,209,102,.45)}
   .badge.mod{background:rgba(34,197,94,.18);color:#86efac;border-color:rgba(34,197,94,.45)}
   .badge.vip{background:rgba(168,85,247,.2);color:#e9d5ff;border-color:rgba(168,85,247,.45)}
   .badge.free{background:rgba(148,163,184,.15);color:#cbd5e1;border-color:rgba(148,163,184,.3)}
-  .badge.lvl{background:rgba(37,99,235,.22);color:#bfdbfe;border-color:rgba(56,189,248,.45);font-family:monospace}
+  .badge.lvl{background:rgba(37,99,235,.22);color:#bfdbfe;border-color:rgba(56,189,248,.45);font-family:ui-monospace,monospace}
+
   .g-msg{background:linear-gradient(145deg,rgba(13,22,42,.94),rgba(8,14,28,.97));
-    border:1px solid var(--border);border-radius:16px;padding:10px 12px;margin-bottom:8px;position:relative}
-  .g-msg.me{border-color:rgba(56,189,248,.6);background:linear-gradient(145deg,rgba(16,39,76,.95),rgba(10,25,52,.97))}
+    border:1px solid var(--border);border-radius:16px;padding:10px 12px;margin-bottom:8px;position:relative;
+    animation:msgIn .25s cubic-bezier(.2,.8,.2,1)}
+  .g-msg.me{border-color:rgba(56,189,248,.6);background:linear-gradient(145deg,rgba(16,39,76,.95),rgba(10,25,52,.97));
+    box-shadow:0 0 20px rgba(56,189,248,.15)}
   .g-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;font-size:11px}
   .g-name{font-weight:800;color:#e0f2fe;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
-  .g-time{color:var(--muted);font-size:10px}
+  .g-time{color:var(--muted);font-size:10px;font-family:ui-monospace,monospace}
   .g-text{font-size:13px;line-height:1.45;white-space:pre-wrap;word-break:break-word;color:#e2eaff}
   .g-mod{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;padding-top:7px;border-top:1px dashed rgba(56,189,248,.2)}
   .g-mod-btn{font-size:10px;font-weight:700;padding:5px 8px;border-radius:8px;
@@ -1065,19 +1156,35 @@ HTML_PAGE = r"""<!DOCTYPE html>
   .g-mod-btn.wipe{border-color:rgba(168,85,247,.4);color:#e9d5ff}
   .g-mod-btn.vip{border-color:rgba(255,209,102,.4);color:#fde68a}
   .g-mod-btn.req{border-color:rgba(34,197,94,.4);color:#86efac}
+  .g-msg.new{animation:glowIn .5s}
+  @keyframes glowIn{0%{box-shadow:0 0 0 0 rgba(56,189,248,.8)}100%{box-shadow:0 0 0 20px rgba(56,189,248,0)}}
+
   .admin-scroll{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px;scrollbar-width:none}
   .admin-scroll::-webkit-scrollbar{display:none}
-  .prompt-box{font-family:monospace;font-size:11px;line-height:1.35;max-height:120px;overflow:auto;
-    background:rgba(0,0,0,.3);padding:8px;border-radius:10px;margin-bottom:8px}
-  .overlay{position:fixed;inset:0;background:rgba(0,5,15,.78);z-index:200;display:none;
-    align-items:flex-end;justify-content:center;backdrop-filter:blur(6px)}
-  .overlay.show{display:flex}
-  .sheet{background:#070d1c;border:1px solid var(--border2);border-radius:24px 24px 0 0;
-    width:100%;max-width:600px;max-height:85vh;overflow-y:auto;padding:14px 14px 24px}
+  .prompt-box{font-family:ui-monospace,monospace;font-size:11px;line-height:1.35;max-height:120px;overflow:auto;
+    background:rgba(0,0,0,.35);padding:8px;border-radius:10px;margin-bottom:8px;border:1px solid var(--border)}
+
+  .overlay{position:fixed;inset:0;background:rgba(0,5,15,.82);z-index:200;display:none;
+    align-items:flex-end;justify-content:center;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+  .overlay.show{display:flex;animation:fadeIn .2s}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  .sheet{background:#050a17;border:1px solid var(--border3);border-radius:24px 24px 0 0;
+    width:100%;max-width:600px;max-height:86vh;overflow-y:auto;padding:14px 14px calc(24px + var(--safe-b));
+    animation:slideUp .28s cubic-bezier(.2,.8,.2,1);
+    box-shadow:0 -12px 40px rgba(0,0,0,.7), 0 0 40px rgba(56,189,248,.15)}
+  @keyframes slideUp{from{transform:translateY(100%);opacity:0}to{transform:none;opacity:1}}
   .sheet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;
-    font-size:16px;font-weight:900}
+    font-size:16px;font-weight:900;position:sticky;top:0;background:#050a17;padding-bottom:8px;z-index:5}
   .v11-user-row{display:flex;align-items:center;gap:10px;background:rgba(20,30,52,.78);
-    border:1px solid rgba(56,189,248,.2);border-radius:14px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+    border:1px solid rgba(56,189,248,.2);border-radius:14px;padding:10px 12px;margin-bottom:8px;cursor:pointer;
+    transition:border-color .18s, transform .12s}
+  .v11-user-row:active{transform:scale(.98);border-color:var(--border3)}
+  .v11-avatar{width:40px;height:40px;border-radius:50%;flex:0 0 40px;
+    background:linear-gradient(135deg,#1d4ed8,#06b6d4);display:flex;align-items:center;justify-content:center;
+    font-weight:900;font-size:16px;color:#fff;box-shadow:0 0 12px rgba(6,182,212,.5)}
+
+  .empty-state{text-align:center;padding:40px 20px;color:var(--muted)}
+  .empty-state .em{font-size:44px;margin-bottom:8px;opacity:.85}
 </style>
 </head>
 <body>
@@ -1113,7 +1220,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
       <div class="flex" style="justify-content:space-between">
         <div>
           <div style="font-weight:900;font-size:14px">🌐 Глобальный чат</div>
-          <div class="muted">Общайся со всеми участниками бота</div>
+          <div class="muted">Новые сообщения сверху</div>
         </div>
         <button class="sm primary" onclick="loadGlobalChat(true)">🔄</button>
       </div>
@@ -1224,7 +1331,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 <div class="overlay" id="online-modal" onclick="if(event.target===this)closeModal('online-modal')">
   <div class="sheet">
     <div class="sheet-head"><span>👥 Кто сейчас онлайн</span><button class="sm" onclick="closeModal('online-modal')">✕</button></div>
-    <div id="online-modal-body" style="padding:10px 0"></div>
+    <div id="online-modal-body" style="padding:4px 0"></div>
   </div>
 </div>
 
@@ -1234,7 +1341,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 try { if (tg) { tg.ready(); tg.expand(); } } catch(e){}
 const BOT_AVATAR = '/api/miniapp/bot_avatar';
-let initData = "";
+let initData = (tg && tg.initData) ? tg.initData : (window.__FAKE_INIT_DATA || "");
 let currentProfile = null;
 let chatPhotoB64 = null;
 let chatPhotoMime = "image/jpeg";
@@ -1311,7 +1418,7 @@ function switchTab(name){
   if (name==="chat"){ const cl=$("chat-list"); loadChatHistory(!!(cl && cl.querySelector(".msg-row"))); }
   if (name==="global"){ loadGlobalChat(true); globalTimer = setInterval(()=>loadGlobalChat(false), 4000); }
   if (name==="profile"){ loadProfile(); loadTopics(); }
-  if (name==="settings"){ renderSettings(); }
+  if (name==="settings"){ loadProfile().then(renderSettings); }
   if (name==="admin"){ loadAdmin(); }
   if (name==="mod"){ loadMod(); }
 }
@@ -1374,7 +1481,8 @@ async function sendChat(){
   chatPhotoB64 = null;
   stopTyping();
   appendMsg("user", text || "[фото]", "", b64);
-  const botDiv = appendMsg("bot", "⏳ Думаю…");
+  const botDiv = appendMsg("bot", '<span class="typing"><span></span><span></span><span></span></span>');
+  let quoted = "";
   try {
     const res = await fetch("/api/miniapp/chat_stream", {
       method: "POST",
@@ -1402,8 +1510,19 @@ async function sendChat(){
           if (!jsonStr) continue;
           let ev;
           try { ev = JSON.parse(jsonStr); } catch { continue; }
-          if (ev.type === "chunk"){
-            if (firstChunk && ev.text){ firstChunk = false; botDiv.innerHTML = ""; }
+          if (ev.type === "quote"){
+            quoted = ev.text || "";
+            // don't render yet — will be prepended
+          } else if (ev.type === "chunk"){
+            if (firstChunk && ev.text){
+              firstChunk = false;
+              botDiv.innerHTML = "";
+              if (quoted){
+                const qblock = "> " + quoted.split("\n").join("\n> ") + "\n\n";
+                full = qblock;
+              }
+              startTyping(botDiv, full);
+            }
             full += ev.text || "";
             typingState.target = full;
             if (!typingTimer) startTyping(botDiv, full);
@@ -1446,7 +1565,7 @@ async function loadChatHistory(silent){
       list.innerHTML = "";
       const msgs = r.messages || [];
       if (!msgs.length){
-        list.innerHTML = '<div class="card muted" style="text-align:center">Напиши первое сообщение — история сохранится.</div>';
+        list.innerHTML = '<div class="empty-state"><div class="em">💬</div><div>Напиши первое сообщение — история сохранится.</div></div>';
       } else {
         msgs.forEach(m => appendMsg(m.role === "user" ? "user" : "bot", m.content || ""));
       }
@@ -1516,7 +1635,7 @@ async function createTopicModal(){
   catch(e){ toast("Ошибка: "+e.message); }
 }
 
-/* Global chat */
+/* Global chat — reversed (newest at top) */
 async function loadGlobalChat(forceScroll){
   const list = $("global-list"); if(!list) return;
   try {
@@ -1525,9 +1644,11 @@ async function loadGlobalChat(forceScroll){
     if (!forceScroll && msgs.length === globalLastCount) return;
     globalLastCount = msgs.length;
     const myUid = currentProfile ? currentProfile.uid : 0;
-    if (!msgs.length){ list.innerHTML = '<div class="card muted" style="text-align:center">Пока никто ничего не написал.</div>'; return; }
+    if (!msgs.length){ list.innerHTML = '<div class="empty-state"><div class="em">🌐</div><div>Пока никто ничего не написал.</div></div>'; return; }
     const canMod = currentProfile && (currentProfile.is_admin || currentProfile.is_mod);
-    list.innerHTML = msgs.map(m=>{
+    // REVERSE: newest first
+    const ordered = msgs.slice().reverse();
+    list.innerHTML = ordered.map(m=>{
       const isMe = m.uid === myUid;
       const ts = new Date((m.ts || 0)*1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
       const badges = (m.badges||[]).map(b=>'<span class="badge '+esc(b.cls||"free")+'">'+esc(b.text)+'</span>').join("");
@@ -1567,6 +1688,56 @@ async function chatMod(uid, action, value){
     const r = await api("/api/miniapp/chat_mod", { uid, action, value });
     toast("✅ "+(r.message||"Готово"));
     await loadGlobalChat(true);
+  } catch(e){ toast("Ошибка: "+e.message); }
+}
+
+/* Online modal with admin actions */
+async function openOnlineModal(){
+  const body = $("online-modal-body");
+  body.innerHTML = '<div class="muted" style="text-align:center;padding:20px">⏳ Загрузка…</div>';
+  openModal("online-modal");
+  try {
+    const r = await api("/api/miniapp/online_users", {});
+    const users = r.users || [];
+    if (!users.length){
+      body.innerHTML = '<div class="empty-state"><div class="em">👻</div><div>Никого нет онлайн</div></div>';
+      return;
+    }
+    const amAdmin = r.is_admin;
+    const myUid = currentProfile ? currentProfile.uid : 0;
+    body.innerHTML = users.map(u => {
+      const badges = (u.badges||[]).map(b=>'<span class="badge '+esc(b.cls||"free")+'">'+esc(b.text)+'</span>').join("");
+      const lvl = '<span class="badge lvl">Lv.'+(u.level||1)+'</span>';
+      const isMe = u.uid === myUid;
+      let actions = "";
+      if (amAdmin && !isMe){
+        actions = '<div class="row-btns" style="margin-top:8px;gap:5px">'+
+          '<button class="xs '+(u.banned?'ok':'danger')+'" onclick="onlineAct('+u.uid+',\''+(u.banned?'unban':'ban')+'\',0)">'+(u.banned?'✅ Разбан':'🚫 Бан')+'</button>'+
+          '<button class="xs '+(u.muted?'ok':'')+'" onclick="onlineAct('+u.uid+',\''+(u.muted?'unmute':'mute')+'\',60)">'+(u.muted?'🔊 Размут':'🔇 Мут 60м')+'</button>'+
+          '<button class="xs" onclick="onlineAct('+u.uid+',\'vip\',7)">💎 +7 VIP</button>'+
+          '<button class="xs" onclick="onlineAct('+u.uid+',\'delvip\',0)">💔 -VIP</button>'+
+          '<button class="xs" onclick="onlineAct('+u.uid+',\'req\',10)">⚡ +10</button>'+
+          '<button class="xs" onclick="onlineAct('+u.uid+',\'delreq\',10)">⚡ -10</button>'+
+          '</div>';
+      }
+      return '<div class="v11-user-row" style="cursor:default">'+
+        '<div class="v11-avatar">'+esc((u.name||"?").charAt(0).toUpperCase())+'</div>'+
+        '<div style="flex:1;min-width:0">'+
+          '<div style="font-weight:800;font-size:13px">'+esc(u.name||("ID "+u.uid))+' '+lvl+' '+badges+'</div>'+
+          '<div class="muted" style="font-size:11px">ID '+u.uid+' · XP '+(u.xp||0)+' · ⚡ '+(u.requests||0)+'</div>'+
+          actions+
+        '</div>'+
+      '</div>';
+    }).join("");
+  } catch(e){
+    body.innerHTML = '<div class="err-txt">Ошибка: '+esc(e.message)+'</div>';
+  }
+}
+async function onlineAct(uid, action, value){
+  try {
+    const r = await api("/api/miniapp/admin/user_action", { uid, action, value: value||0 });
+    toast("✅ "+(r.message||"Готово"));
+    openOnlineModal();
   } catch(e){ toast("Ошибка: "+e.message); }
 }
 
@@ -1618,7 +1789,7 @@ function renderProfile(p){
   const badgesHtml = (p.badges||[]).map(b=>'<span class="badge '+esc(b.cls||"free")+'">'+esc(b.text)+'</span>').join("");
   root.innerHTML =
     '<div class="card flex" style="align-items:center;gap:12px">'+
-      '<div style="width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#1d4ed8,#06b6d4);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;flex:0 0 52px">'+esc(initial)+'</div>'+
+      '<div class="v11-avatar" style="width:52px;height:52px;flex:0 0 52px;font-size:22px">'+esc(initial)+'</div>'+
       '<div style="flex:1;min-width:0">'+
         '<div style="font-weight:800;font-size:16px">'+esc(p.name)+'</div>'+
         '<div class="muted">'+(p.username?"@"+esc(p.username):"ID "+p.uid)+'</div>'+
@@ -1661,8 +1832,10 @@ async function loadProfile(){
     const adm = $("nav-admin"), mod = $("nav-mod");
     if (adm) adm.style.display = r.profile.is_admin ? "flex" : "none";
     if (mod) mod.style.display = r.profile.is_mod ? "flex" : "none";
+    return r.profile;
   } catch(e){
     $("profile-root").innerHTML = '<div class="card err-txt">Не удалось: '+esc(e.message)+'</div>';
+    return null;
   }
 }
 async function spinWheel(){
@@ -1835,11 +2008,13 @@ async function renderAdminUsers(body){
     '<div class="card"><div class="card-title">👥 Поиск пользователя</div>'+
     '<input id="adm-user-q" placeholder="ID или @username">'+
     '<button class="primary" style="width:100%;margin-top:8px" onclick="admFindUser()">Найти</button>'+
-    '<div id="adm-user-res" style="margin-top:8px"></div></div>';
+    '<div id="adm-user-res" style="margin-top:8px"></div>'+
+    '<div id="adm-user-topics" style="margin-top:12px"></div></div>';
 }
 async function admFindUser(){
   const q = ($("adm-user-q").value||"").trim();
   const out = $("adm-user-res"); out.innerHTML = "⏳…";
+  $("adm-user-topics").innerHTML = "";
   try {
     const r = await api("/api/miniapp/admin/user", { query: q });
     const u = r.user;
@@ -1855,12 +2030,54 @@ async function admFindUser(){
       '<button class="sm" onclick="admUserAction('+u.uid+',\'mute\',60)">Мут 60м</button>'+
       '<button class="danger sm" onclick="admUserAction('+u.uid+',\'ban\',0)">Бан/Разбан</button>'+
       '<button class="danger sm" onclick="admUserAction('+u.uid+',\'del\',0)">Удалить</button>'+
+      '</div>'+
+      '<div class="row-btns" style="margin-top:8px">'+
+      '<button class="sm primary" onclick="admUserTopics('+u.uid+')">🧠 Показать темы</button>'+
       '</div></div>';
   } catch(e){ out.innerHTML = '<div class="err-txt">'+esc(e.message)+'</div>'; }
 }
 async function admUserAction(uid, action, value){
   try { const r = await api("/api/miniapp/admin/user_action", { uid, action, value }); toast("✅ "+(r.message||"Готово")); admFindUser(); }
   catch(e){ toast("Ошибка: "+e.message); }
+}
+async function admUserTopics(uid){
+  const out = $("adm-user-topics"); out.innerHTML = "⏳ Загрузка тем…";
+  try {
+    const r = await api("/api/miniapp/admin/user_topics", { uid });
+    const topics = r.topics || [];
+    if (!topics.length){ out.innerHTML = '<div class="muted">Тем нет</div>'; return; }
+    out.innerHTML = '<div class="card-title">🧠 Темы пользователя</div>' + topics.map(t =>
+      '<div class="list-item"><b>'+esc(t.title)+'</b> · '+t.count+' сообщ.'+
+      '<div class="muted" style="font-size:10px">ID: '+esc(t.id)+' · обновлена: '+new Date((t.updated||0)*1000).toLocaleDateString()+'</div>'+
+      '<div class="row-btns">'+
+      '<button class="sm" onclick="admViewTopic('+uid+',\''+esc(t.id)+'\')">Посмотреть</button>'+
+      '<button class="sm danger" onclick="admDelTopic('+uid+',\''+esc(t.id)+'\')">Удалить</button>'+
+      '</div>'+
+      '<div id="adm-topic-msgs-'+esc(t.id)+'"></div></div>'
+    ).join("");
+  } catch(e){ out.innerHTML = '<div class="err-txt">'+esc(e.message)+'</div>'; }
+}
+async function admViewTopic(uid, tid){
+  const box = $("adm-topic-msgs-"+tid);
+  if (!box) return;
+  if (box.innerHTML){ box.innerHTML = ""; return; }
+  box.innerHTML = "⏳…";
+  try {
+    const r = await api("/api/miniapp/admin/user_topic_msgs", { uid, tid });
+    const msgs = r.messages || [];
+    if (!msgs.length){ box.innerHTML = '<div class="muted" style="font-size:11px">Пусто</div>'; return; }
+    box.innerHTML = '<div style="margin-top:8px;max-height:240px;overflow:auto">' + msgs.map(m =>
+      '<div class="list-item" style="font-size:11px;padding:6px 8px"><b style="color:'+(m.role==="user"?"#93c5fd":"#86efac")+'">'+(m.role==="user"?"👤 Юзер":"🤖 Бот")+':</b> '+esc((m.content||"").slice(0,300))+'</div>'
+    ).join("") + '</div>';
+  } catch(e){ box.innerHTML = '<div class="err-txt">'+esc(e.message)+'</div>'; }
+}
+async function admDelTopic(uid, tid){
+  if (!confirm("Удалить тему?")) return;
+  try {
+    await api("/api/miniapp/admin/user_topic_del", { uid, tid });
+    toast("✅ Удалено");
+    admUserTopics(uid);
+  } catch(e){ toast("Ошибка: "+e.message); }
 }
 async function renderAdminPromos(body){
   const r = await api("/api/miniapp/admin/promos");
@@ -2058,101 +2275,41 @@ async function renderAdminContent(body){
     '<div class="card"><div class="card-title">🎨 Баннер на /start</div>'+
     '<input id="adm-banner-url" placeholder="URL картинки" value="'+esc(c.banner_url||"")+'" style="margin-bottom:6px">'+
     '<textarea id="adm-banner-text" placeholder="Текст баннера">'+esc(c.banner_text||"")+'</textarea>'+
-    '<button class="primary" style="width:100%;margin-top:8px" onclick="admBannerSet()">Сохранить</button></div>'+
-    '<div class="card"><div class="card-title">📝 Цитата дня</div>'+
-    '<input id="adm-quote-hour" type="number" min="0" max="23" value="'+(c.quote_hour||10)+'" style="max-width:120px;margin-bottom:6px">'+
-    '<textarea id="adm-quote-text" placeholder="Текст цитаты">'+esc(c.quote_text||"")+'</textarea>'+
-    '<button class="primary" style="width:100%;margin-top:8px" onclick="admQuoteSet()">Сохранить</button></div>';
+    '<button class="primary" style="width:100%;margin-top:8px" onclick="admSaveContent()">Сохранить</button></div>';
 }
-async function admBannerSet(){
-  const url = ($("adm-banner-url").value||"").trim();
-  const text = ($("adm-banner-text").value||"").trim();
-  try { await api("/api/miniapp/admin/banner_set", { url, text }); toast("✅ Сохранено"); }
-  catch(e){ toast("Ошибка: "+e.message); }
-}
-async function admQuoteSet(){
-  const hour = parseInt($("adm-quote-hour").value||"10", 10);
-  const text = ($("adm-quote-text").value||"").trim();
-  if (!text) return toast("Введи текст");
-  try { await api("/api/miniapp/admin/quote_set", { text, hour }); toast("✅ Сохранено"); }
+async function admSaveContent(){
+  const banner_url = ($("adm-banner-url").value||"").trim();
+  const banner_text = ($("adm-banner-text").value||"").trim();
+  try { await api("/api/miniapp/admin/content_set", { banner_url, banner_text }); toast("✅ Сохранено"); }
   catch(e){ toast("Ошибка: "+e.message); }
 }
 async function renderAdminReports(body){
   const r = await api("/api/miniapp/admin/reports");
-  const funnel = r.funnel || {};
-  const funnelTxt = Object.keys(funnel).map(k=>k+": "+funnel[k]).join(" · ") || "—";
-  const ret = r.retention || {};
-  const hours = r.hours || {};
-  const topHours = Object.keys(hours).map(h=>[h,hours[h]]).sort((a,b)=>b[1]-a[1]).slice(0,5).map(p=>p[0]+"ч: "+p[1]).join(" · ") || "—";
-  body.innerHTML =
-    '<div class="card"><div class="card-title">📈 Отчёты</div>'+
-    '<div class="list-item"><b>Воронка сегодня:</b> '+esc(funnelTxt)+'</div>'+
-    '<div class="list-item"><b>Retention:</b> D1 = '+(ret.d1||0)+' · D7 = '+(ret.d7||0)+' · всего '+(ret.total||0)+'</div>'+
-    '<div class="list-item"><b>VIP выдано сегодня:</b> '+(r.vip_grants||0)+'</div>'+
-    '<div class="list-item"><b>Топ часов активности:</b> '+esc(topHours)+'</div></div>';
+  body.innerHTML = '<div class="card"><div class="card-title">📈 Отчёты</div>'+
+    '<div class="grid2">'+
+    '<div class="stat"><div class="stat-label">DAU</div><div class="stat-val">'+(r.dau||0)+'</div></div>'+
+    '<div class="stat"><div class="stat-label">WAU</div><div class="stat-val">'+(r.wau||0)+'</div></div>'+
+    '<div class="stat"><div class="stat-label">MAU</div><div class="stat-val">'+(r.mau||0)+'</div></div>'+
+    '<div class="stat"><div class="stat-label">Retention</div><div class="stat-val">'+(r.retention||"0%")+'</div></div>'+
+    '</div>'+
+    '<pre style="margin-top:10px">'+esc(JSON.stringify(r.daily||{}, null, 2))+'</pre></div>';
 }
 async function renderAdminLogs(body){
-  const r = await api("/api/miniapp/admin/action_log");
-  const logs = (r.logs||[]).map(x=>'<div class="list-item"><i>'+esc(x.ts)+'</i> — '+esc(x.text)+'</div>').join("")||'<div class="muted">логов нет</div>';
-  body.innerHTML =
-    '<div class="card"><div class="card-title">📋 Действия админа</div>'+logs+'</div>'+
-    '<div class="card"><div class="card-title">📄 bot.log</div>'+
-    '<button style="width:100%" onclick="admTailLog()">Показать последние 80 строк</button>'+
-    '<pre id="adm-tail"></pre></div>';
-}
-async function admTailLog(){
-  const pre = $("adm-tail"); pre.textContent = "⏳…";
-  try { const r = await api("/api/miniapp/admin/logs"); pre.textContent = r.logs || "пусто"; }
-  catch(e){ pre.textContent = "Ошибка: "+e.message; }
+  const r = await api("/api/miniapp/admin/logs");
+  const logs = (r.logs||[]).map(l=>'<div class="list-item"><code style="font-size:10px">'+esc(l.ts||"")+'</code> '+esc(l.msg||"")+'</div>').join("")||'<div class="muted">Логов нет</div>';
+  body.innerHTML = '<div class="card"><div class="card-title">📋 Логи ('+((r.logs||[]).length)+')</div>'+logs+'</div>';
 }
 
-/* Online modal */
-async function openOnlineModal(){
-  openModal("online-modal");
-  const body = $("online-modal-body");
-  body.innerHTML = "⏳ Загрузка…";
+// init
+(async function boot(){
+  await loadProfile();
+  await loadChatHistory();
+  // online count for topbar
   try {
-    const r = await api("/api/miniapp/online_users");
-    const users = r.online_users || [];
-    if (!users.length){ body.innerHTML = '<div class="muted" style="text-align:center">Сейчас никого нет</div>'; return; }
-    body.innerHTML = users.map(u =>
-      '<div class="v11-user-row"><div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#06b6d4);display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;flex:0 0 36px">'+esc((u.name||"U").charAt(0).toUpperCase())+'</div>'+
-      '<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:13px">'+esc(u.name||("ID "+u.uid))+'</div>'+
-      '<div class="muted">'+(u.username?"@"+esc(u.username):"ID "+u.uid)+' · Ур.'+(u.level||1)+'</div></div></div>'
-    ).join("");
-  } catch(e){ body.innerHTML = '<div class="err-txt">'+esc(e.message)+'</div>'; }
-}
-
-async function heartbeat(){
-  try {
-    const r = await api("/api/miniapp/heartbeat");
-    const op = $("online-count"); if(op) op.textContent = r.online || 0;
+    const r = await api("/api/miniapp/online_count", {});
+    const el = $("online-count"); if(el) el.textContent = r.count || 0;
   } catch(e){}
-}
-
-function startMiniApp(){
-  if (tg && tg.initData){ initData = tg.initData; }
-  else {
-    let gid = null;
-    try { gid = localStorage.getItem("guest_uid"); } catch(e){}
-    if (!gid){ gid = "750000001"; try { localStorage.setItem("guest_uid", gid); } catch(e){} }
-    const uidNum = parseInt(gid, 10) || 750000001;
-    const userObj = { id: uidNum, first_name: "Гость", username: "guest", language_code: "ru" };
-    const authDate = Math.floor(Date.now()/1000);
-    initData = "query_id=guest&user=" + encodeURIComponent(JSON.stringify(userObj)) + "&auth_date=" + authDate + "&hash=guest";
-  }
-  loadProfile().then(()=>{
-    switchTab("chat");
-    loadChatHistory();
-    heartbeat();
-    setInterval(heartbeat, 20000);
-  });
-  const inp = $("chat-input");
-  if (inp) inp.addEventListener("keydown", e=>{ if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); sendChat(); } });
-  const ginp = $("global-input");
-  if (ginp) ginp.addEventListener("keydown", e=>{ if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); sendGlobalChat(); } });
-}
-startMiniApp();
+})();
 </script>
 </body>
 </html>
@@ -2160,1323 +2317,1183 @@ startMiniApp();
 
 
 # ============================================================
-# Setup Routes
+# Backend routes
 # ============================================================
-def setup_routes(app, bot, mm):
-    _patch_mm_topics(mm)
-    install_fast_llm()
+def _mk_auth(request, body, bot, mm):
+    user = _get_auth_user(request, body, bot)
+    if not user or not user.get("id"):
+        return None, None
+    uid = int(user["id"])
+    _touch_online(mm, uid)
+    return user, uid
 
-    @web.middleware
-    async def cors_middleware(request, handler):
-        if request.method == "OPTIONS":
-            return web.Response(status=204, headers={
-                "Access-Control-Allow-Origin": "*",
-                "Access-Control-Allow-Headers": "Content-Type, X-Telegram-Init-Data, X-Init-Data, X-Guest-User-Id",
-                "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
-            })
-        response = await handler(request)
-        response.headers["Access-Control-Allow-Origin"] = "*"
-        response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Telegram-Init-Data, X-Init-Data, X-Guest-User-Id"
-        response.headers["Access-Control-Allow-Methods"] = "POST, GET, OPTIONS"
-        return response
 
-    if cors_middleware not in app.middlewares:
-        app.middlewares.append(cors_middleware)
-
-    def _err(msg, code=400):
-        return web.json_response({"ok": False, "error": str(msg)}, status=code)
-
-    async def _body(request):
-        if request.can_read_body:
-            try:
-                j = await request.json()
-                if isinstance(j, dict):
-                    return j
-            except Exception:
-                pass
+async def _read_json(request):
+    try:
+        return await request.json()
+    except Exception:
         return {}
 
-    async def page_app(request):
+
+def _json_ok(**kw):
+    d = {"ok": True}
+    d.update(kw)
+    return web.json_response(d)
+
+
+def _json_err(msg, status=400):
+    return web.json_response({"ok": False, "error": str(msg)}, status=status)
+
+
+def _sse_event(obj):
+    return ("data: " + json.dumps(obj, ensure_ascii=False) + "\n\n").encode("utf-8")
+
+
+def _build_llm_messages(mm, uid, user_text, history):
+    sys_prompt = _kv_get(mm, "ai_system_prompt", None) or ""
+    style = "toxic" if _ud(mm, uid).get("style", "toxic") == "toxic" else "neutral"
+    mat = _ud(mm, uid).get("mat", True)
+    out = []
+    if sys_prompt:
+        out.append({"role": "system", "content": str(sys_prompt)})
+    else:
+        out.append({
+            "role": "system",
+            "content": (
+                "Ты — Добрый Дон, дружелюбный и немного дерзкий AI-помощник в Telegram. "
+                "Отвечай кратко, по делу, с юмором. " + ("Мат разрешён. " if mat else "Без мата. ") +
+                ("Стиль: токсичный/дерзкий. " if style == "toxic" else "Стиль: нейтральный. ")
+            ),
+        })
+    for m in history[-12:]:
+        out.append({"role": m["role"], "content": m["content"]})
+    out.append({"role": "user", "content": user_text})
+    return out
+
+
+def setup_miniapp(app, bot, mm):
+    """Register MiniApp routes on aiohttp app."""
+
+    # ---------- Static ----------
+    async def h_app(request):
         return web.Response(text=HTML_PAGE, content_type="text/html", charset="utf-8")
 
-    async def api_bot_avatar(request):
-        return web.Response(text=_AVATAR_SVG, content_type="image/svg+xml", charset="utf-8",
-                            headers={"Cache-Control": "public, max-age=3600"})
+    async def h_avatar(request):
+        return web.Response(body=_AVATAR_SVG.encode("utf-8"), content_type="image/svg+xml")
 
-    async def api_heartbeat(request):
-        body = await _body(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return _err("unauthorized", 401)
-        uid = int(user["id"])
-        _touch_online(mm, uid)
-        online = _online_ids(mm)
-        is_staff = (uid == ADMIN_ID) or _is_moderator(mm, uid)
-        return web.json_response({"ok": True, "online": len(online), "online_ids": online if is_staff else []})
-
-    async def api_online_users(request):
-        body = await _body(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return _err("unauthorized", 401)
-        uid = int(user["id"])
-        _touch_online(mm, uid)
-        ids = _online_ids(mm)
-        out = []
-        for oid in ids[:50]:
-            d = _ud(mm, oid)
-            lvl = get_level_progress(int(d.get("xp", 0) or 0))[0]
-            out.append({
-                "uid": oid,
-                "name": d.get("name") or d.get("username") or f"ID {oid}",
-                "username": (d.get("username") or "").lstrip("@"),
-                "level": lvl,
-            })
-        return web.json_response({"ok": True, "online": len(ids), "online_users": out})
-
-    async def api_profile(request):
-        body = await _body(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return _err("unauthorized", 401)
-        uid = int(user["id"])
-        _touch_online(mm, uid)
+    # ---------- Profile ----------
+    async def h_profile(request):
+        body = await _read_json(request)
+        user, uid = _mk_auth(request, body, bot, mm)
+        if not user:
+            return _json_err("auth required", 401)
         prof = _build_profile(mm, uid, user)
-        prof["online"] = len(_online_ids(mm))
-        return web.json_response({"ok": True, "profile": prof})
+        return _json_ok(profile=prof)
 
-    async def api_history(request):
-        body = await _body(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return _err("unauthorized", 401)
-        uid = int(user["id"])
+    # ---------- History / Topics ----------
+    async def h_history(request):
+        body = await _read_json(request)
+        user, uid = _mk_auth(request, body, bot, mm)
+        if not user:
+            return _json_err("auth required", 401)
+        msgs = _cs_get_history_ui(mm, uid)
+        topics = _cs_list_topics(mm, uid)
         state = _cs_load(mm, uid)
-        tid = state.get("active")
-        if not _cs_find_topic(state, tid) and state.get("topics"):
-            tid = state["topics"][-1]["id"]
-            state["active"] = str(tid)
-            _cs_save(mm, uid, state)
-        return web.json_response({
-            "ok": True,
-            "active_topic": tid,
-            "topics": _cs_list_topics(mm, uid),
-            "messages": _cs_get_history_ui(mm, uid, tid),
-        })
+        return _json_ok(messages=msgs, topics=topics, active_topic=state.get("active"))
 
-    async def api_topics(request):
-        body = await _body(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return _err("unauthorized", 401)
-        uid = int(user["id"])
-        return web.json_response({"ok": True, "topics": _cs_list_topics(mm, uid)})
+    async def h_topics(request):
+        body = await _read_json(request)
+        user, uid = _mk_auth(request, body, bot, mm)
+        if not user:
+            return _json_err("auth required", 401)
+        return _json_ok(topics=_cs_list_topics(mm, uid))
 
-    async def api_topic_switch(request):
-        body = await _body(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return _err("unauthorized", 401)
-        uid = int(user["id"])
-        tid = str(body.get("tid") or body.get("id") or body.get("topic_id") or "")
-        ok = _cs_switch_topic(mm, uid, tid)
-        return web.json_response({
-            "ok": ok,
-            "error": None if ok else "Тема не найдена",
-            "active_topic": tid if ok else None,
-            "topics": _cs_list_topics(mm, uid),
-            "messages": _cs_get_history_ui(mm, uid, tid) if ok else [],
-        })
+    async def h_topic_new(request):
+        body = await _read_json(request)
+        user, uid = _mk_auth(request, body, bot, mm)
+        if not user:
+            return _json_err("auth required", 401)
+        tid = _cs_new_topic(mm, uid, title=body.get("title"))
+        return _json_ok(tid=tid)
 
-    async def api_topic_del(request):
-        body = await _body(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return _err("unauthorized", 401)
-        uid = int(user["id"])
-        tid = str(body.get("tid") or body.get("id") or body.get("topic_id") or "")
-        _cs_del_topic(mm, uid, tid)
-        state = _cs_load(mm, uid)
-        active = state.get("active")
-        return web.json_response({
-            "ok": True,
-            "active_topic": active,
-            "topics": _cs_list_topics(mm, uid),
-            "messages": _cs_get_history_ui(mm, uid, active),
-        })
+    async def h_topic_switch(request):
+        body = await _read_json(request)
+        user, uid = _mk_auth(request, body, bot, mm)
+        if not user:
+            return _json_err("auth required", 401)
+        ok = _cs_switch_topic(mm, uid, body.get("tid"))
+        return _json_ok(switched=bool(ok))
 
-    async def api_topic_new(request):
-        body = await _body(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return _err("unauthorized", 401)
-        uid = int(user["id"])
-        title = str(body.get("title") or body.get("name") or "").strip()
-        tid = _cs_new_topic(mm, uid, title=title)
-        return web.json_response({
-            "ok": True, "tid": tid, "id": tid, "active_topic": tid,
-            "topics": _cs_list_topics(mm, uid), "messages": [],
-        })
+    async def h_topic_del(request):
+        body = await _read_json(request)
+        user, uid = _mk_auth(request, body, bot, mm)
+        if not user:
+            return _json_err("auth required", 401)
+        _cs_del_topic(mm, uid, body.get("tid"))
+        return _json_ok()
 
-    async def api_clear_topic(request):
-        body = await _body(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return _err("unauthorized", 401)
-        uid = int(user["id"])
+    async def h_clear_topic(request):
+        body = await _read_json(request)
+        user, uid = _mk_auth(request, body, bot, mm)
+        if not user:
+            return _json_err("auth required", 401)
         _cs_clear_active_topic(mm, uid)
-        return web.json_response({"ok": True, "topics": _cs_list_topics(mm, uid)})
+        return _json_ok()
 
-    async def api_settings(request):
-        body = await _body(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return _err("unauthorized", 401)
-        uid = int(user["id"])
-        key = str(body.get("key", ""))
-        val = body.get("value")
-        try:
-            if key == "style":
-                mm.set_user_setting(uid, "style", str(val))
-            elif key == "mat":
-                mm.set_user_setting(uid, "mat", str(val) == "on")
-            elif key == "len":
-                mm.set_user_setting(uid, "length", str(val))
-            else:
-                return _err("unknown key")
-        except Exception as e:
-            return _err(str(e), 500)
-        return web.json_response({"ok": True})
+    # ---------- Chat stream (SSE) ----------
+    async def h_chat_stream(request):
+        body = await _read_json(request)
+        user, uid = _mk_auth(request, body, bot, mm)
+        if not user:
+            return _json_err("auth required", 401)
+        text = str(body.get("message") or "").strip()
+        image_b64 = body.get("image_b64")
+        if not text and not image_b64:
+            return _json_err("empty message")
 
-    async def api_toggle_voice(request):
-        body = await _body(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return _err("unauthorized", 401)
-        uid = int(user["id"])
-        try:
-            us = mm.get_user_settings(uid) or {}
-            new_val = not bool(us.get("voice_reply"))
-            mm.set_user_setting(uid, "voice_reply", new_val)
-        except Exception as e:
-            return _err(str(e), 500)
-        return web.json_response({"ok": True, "voice_reply": bool(new_val)})
-
-    async def api_toggle_vipmode(request):
-        body = await _body(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return _err("unauthorized", 401)
-        uid = int(user["id"])
-        try:
-            us = mm.get_user_settings(uid) or {}
-            new_val = not bool(us.get("vip_mode"))
-            mm.set_user_setting(uid, "vip_mode", new_val)
-        except Exception as e:
-            return _err(str(e), 500)
-        return web.json_response({"ok": True, "vip_mode": bool(new_val)})
-
-    async def api_spin(request):
-        body = await _body(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return _err("unauthorized", 401)
-        uid = int(user["id"])
-        try:
-            bonus = mm.spin_wheel(uid)
-        except Exception as e:
-            return _err(str(e), 500)
-        return web.json_response({"ok": True, "bonus": int(bonus if bonus is not None else -1)})
-
-    async def api_promo(request):
-        body = await _body(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return _err("unauthorized", 401)
-        uid = int(user["id"])
-        code = str(body.get("code", "")).strip().upper()
-        if not code:
-            return _err("Введи промокод")
-        try:
-            result, msg = mm.use_promo(uid, code)
-        except Exception as e:
-            return _err(str(e), 500)
-        if not result:
-            return _err(msg or "Промокод не подошёл")
-        return web.json_response({"ok": True, "message": msg or "Промокод активирован"})
-
-    async def api_my_images(request):
-        body = await _body(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return _err("unauthorized", 401)
-        uid = int(user["id"])
-        d = _ud(mm, uid)
-        return web.json_response({"ok": True, "images": list(d.get("my_images") or [])[-20:]})
-
-    async def api_generate_image(request):
-        body = await _body(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return _err("unauthorized", 401)
-        uid = int(user["id"])
-        prompt = str(body.get("prompt", "")).strip()
-        if not prompt:
-            return _err("пустой промпт")
-        if hasattr(mm, "check_and_increment_limit") and not mm.check_and_increment_limit(uid, amount=2):
-            return _err("Нужно 2 запроса на картинку", 403)
-        try:
-            from extras import _translate_pic_prompt
-            en_prompt = await _translate_pic_prompt(mm, prompt)
-        except Exception:
-            en_prompt = prompt
-        try:
-            from image_gen import generate_image_meta
-            img_bytes, provider, elapsed = await generate_image_meta(en_prompt, width=1024, height=1024)
-        except Exception as e:
-            return _err(str(e), 500)
-        if not img_bytes:
-            return _err("не удалось сгенерировать", 500)
-        try:
-            d = mm.get_user_data(uid)
-            d["xp"] = int(d.get("xp", 0)) + 1
-            _save_mm(mm)
-            if hasattr(mm, "add_my_image"):
-                mm.add_my_image(uid, prompt)
-        except Exception:
-            pass
-        return web.json_response({
-            "ok": True,
-            "image_b64": base64.b64encode(img_bytes).decode("utf-8"),
-            "provider": str(provider or "AI"),
-            "elapsed": float(elapsed or 0),
-        })
-
-    async def api_edit_photo(request):
-        body = await _body(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return _err("unauthorized", 401)
-        uid = int(user["id"])
-        img_b64 = str(body.get("image_b64", "")).strip()
-        instruction = str(body.get("instruction", "")).strip()
-        if not img_b64 or not instruction:
-            return _err("нужно фото и инструкция")
-        if hasattr(mm, "check_and_increment_limit") and not mm.check_and_increment_limit(uid, amount=2):
-            return _err("Нужно 2 запроса на редактирование", 403)
-        try:
-            raw_bytes = base64.b64decode(img_b64)
-        except Exception:
-            return _err("битый файл")
-        try:
-            from photo_edit import edit_photo_pipeline
-            img_out, provider, elapsed = await edit_photo_pipeline(raw_bytes, instruction, uid)
-        except Exception as e:
-            return _err(str(e), 500)
-        if not img_out:
-            return _err("не удалось изменить фото", 500)
-        try:
-            d = mm.get_user_data(uid)
-            d["xp"] = int(d.get("xp", 0)) + 1
-            _save_mm(mm)
-        except Exception:
-            pass
-        return web.json_response({
-            "ok": True,
-            "image_b64": base64.b64encode(img_out).decode("utf-8"),
-            "provider": str(provider or "AI"),
-            "elapsed": float(elapsed or 0),
-        })
-
-    async def api_global_chat(request):
-        body = await _body(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return _err("unauthorized", 401)
-        uid = int(user["id"])
-        _touch_online(mm, uid)
-        action = str(body.get("action", "") or "")
-        text_in = str(body.get("text") or body.get("message") or "").strip()
-        if not action and text_in:
-            action = "send"
-        if not action:
-            action = "list"
-        msgs = _kv_get(mm, "global_chat_messages", []) or []
-        if not isinstance(msgs, list):
-            msgs = []
-        if action == "send":
-            if not text_in:
-                return _err("Пустое сообщение")
-            text_in = text_in[:600]
-            try:
-                if hasattr(mm, "is_banned") and mm.is_banned(uid):
-                    return _err("Ты забанен", 403)
-                if hasattr(mm, "is_muted") and mm.is_muted(uid):
-                    return _err("Ты в муте", 403)
-            except Exception:
-                pass
-            d = _ud(mm, uid)
-            vip = False
-            try:
-                vip = bool(mm.is_premium(uid))
-            except Exception:
-                pass
-            first = (user or {}).get("first_name") or ""
-            last = (user or {}).get("last_name") or ""
-            name = (first + " " + last).strip() or d.get("name") or f"ID {uid}"
-            username = (user or {}).get("username") or (d.get("username") or "").lstrip("@")
-            msgs.append({
-                "id": str(int(time.time() * 1000)) + "_" + str(uid),
-                "uid": uid,
-                "name": name,
-                "username": username,
-                "badges": _role_badges(mm, uid, vip=vip),
-                "text": text_in,
-                "ts": time.time(),
-            })
-            msgs = msgs[-120:]
-            _kv_set(mm, "global_chat_messages", msgs)
-        enriched = [_enrich_global_msg(mm, m) for m in msgs[-80:]]
-        online = _online_ids(mm)
-        is_staff = (uid == ADMIN_ID) or _is_moderator(mm, uid)
-        return web.json_response({
-            "ok": True,
-            "messages": enriched,
-            "online": len(online),
-            "online_ids": online if is_staff else [],
-        })
-
-    async def api_chat_mod(request):
-        body = await _body(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return _err("unauthorized", 401)
-        uid = int(user["id"])
-        if not (uid == ADMIN_ID or _is_moderator(mm, uid)):
-            return _err("forbidden", 403)
-        target = int(body.get("uid", 0) or 0)
-        action = str(body.get("action", ""))
-        value = body.get("value", 0)
-        if not target:
-            return _err("не выбран пользователь")
-        msg_out = ""
-        try:
-            if action == "ban":
-                if mm.is_banned(target):
-                    mm.unban_user(target)
-                    msg_out = "Разбанен"
-                else:
-                    mm.ban_user(target, "модерация чата")
-                    msg_out = "Забанен"
-            elif action == "mute":
-                mins = int(value or 60)
-                mm.mute_user(target, mins)
-                msg_out = f"Мут {mins} мин"
-            elif action == "unmute":
-                mm.unmute_user(target)
-                msg_out = "Мут снят"
-            elif action == "del_msg":
-                msgs = _kv_get(mm, "global_chat_messages", []) or []
-                removed = 0
-                while msgs and removed < 1 and int(msgs[-1].get("uid", 0) or 0) == target:
-                    msgs.pop()
-                    removed += 1
-                _kv_set(mm, "global_chat_messages", msgs)
-                msg_out = "Сообщение удалено" if removed else "Нечего удалять"
-            elif action == "wipe":
-                msgs = _kv_get(mm, "global_chat_messages", []) or []
-                msgs = [m for m in msgs if not (isinstance(m, dict) and int(m.get("uid", 0) or 0) == target)]
-                _kv_set(mm, "global_chat_messages", msgs)
-                msg_out = "Все сообщения удалены"
-            elif action == "vip":
-                days = int(value or 7)
-                mm.set_premium(target, days)
-                msg_out = f"VIP на {days} дн."
-            elif action == "req":
-                amt = int(value or 10)
-                mm.add_extra_requests(target, amt)
-                msg_out = f"+{amt} запросов"
-            elif action == "reset":
-                mm.reset_limits(target)
-                msg_out = "Лимиты сброшены"
-            else:
-                return _err("неизвестное действие")
-        except Exception as e:
-            return _err(str(e), 500)
-        return web.json_response({"ok": True, "message": msg_out})
-
-    async def api_chat_stream(request):
-        import __main__ as app_main
-        body = await _body(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return _err("unauthorized", 401)
-        uid = int(user["id"])
-        _touch_online(mm, uid)
-        text = str(body.get("message", "")).strip()
-        img_b64 = str(body.get("image_b64", "") or "").strip()
-        if not text and not img_b64:
-            return _err("пустое сообщение")
-        try:
-            if hasattr(mm, "is_banned") and mm.is_banned(uid):
-                return _err("Ты забанен", 403)
-            if hasattr(mm, "is_muted") and mm.is_muted(uid):
-                return _err("Ты в муте", 403)
-        except Exception:
-            pass
-        if hasattr(mm, "check_and_increment_limit") and not mm.check_and_increment_limit(uid):
-            return _err("Лимит исчерпан. Крути рулетку в профиле!", 403)
-
-        resp = web.StreamResponse(status=200, reason="OK", headers={
-            "Content-Type": "text/event-stream; charset=utf-8",
+        resp = web.StreamResponse(headers={
+            "Content-Type": "text/event-stream",
             "Cache-Control": "no-cache",
             "X-Accel-Buffering": "no",
-            "Access-Control-Allow-Origin": "*",
         })
         await resp.prepare(request)
 
-        async def send_ev(obj):
+        async def _send(obj):
             try:
-                await resp.write(("data: " + json.dumps(obj, ensure_ascii=False) + "\n\n").encode("utf-8"))
+                await resp.write(_sse_event(obj))
             except Exception:
                 pass
 
+        # Quote user text for display above bot response
+        if text:
+            await _send({"type": "quote", "text": text[:500]})
+
         try:
-            _cs_ensure_topic(mm, uid, first_text=text or "[фото]")
             _cs_add_message(mm, uid, "user", text or "[фото]")
-        except Exception:
-            pass
+            history = _cs_get_history_llm(mm, uid, limit=12)
+            if history and history[-1]["role"] == "user":
+                history = history[:-1]
 
-        try:
-            system_prompt = ""
-            try:
-                system_prompt = app_main.build_system_prompt(uid, text, None)
-            except Exception:
-                try:
-                    system_prompt = app_main.get_toxic_prompt(uid)
-                except Exception:
-                    system_prompt = "Ты — Добрый Дон, дерзкий умный ассистент. Отвечай кратко и по делу."
-            try:
-                us = mm.get_user_settings(uid) or {}
-                if hasattr(mm, "is_premium") and mm.is_premium(uid) and us.get("vip_mode"):
-                    system_prompt += NL + NL + "=== VIP ЭКСПЕРТ РЕЖИМ ===" + NL + "Отвечай подробно, как эксперт."
-            except Exception:
-                pass
-            try:
-                if hasattr(app_main, "_needs_world_info") and app_main._needs_world_info(text):
-                    wc = await app_main.get_context_for_query(text)
-                    if wc:
-                        system_prompt += NL + NL + "=== АКТУАЛЬНЫЕ ДАННЫЕ ===" + NL + wc
-            except Exception:
-                pass
-            try:
-                import ai_tools
-                if ai_tools.needs_tools(text):
-                    tctx = await asyncio.wait_for(ai_tools.get_tool_context(text), timeout=8.0)
-                    if tctx:
-                        system_prompt += NL + NL + "=== ДАННЫЕ ИЗ ИНСТРУМЕНТОВ ===" + NL + tctx
-            except Exception:
-                pass
+            msgs = _build_llm_messages(mm, uid, text or "Опиши фото", history)
 
-            history = _cs_get_history_llm(mm, uid, limit=10)
-            image_out_b64 = None
-            provider = "gemini"
-            full_answer = ""
-
-            if img_b64:
-                try:
-                    raw = base64.b64decode(img_b64)
-                except Exception:
-                    raw = b""
-                if raw:
-                    try:
-                        from photo_edit import is_edit_instruction, edit_photo_pipeline
-                        if text and is_edit_instruction(text):
-                            img_out, prov, _ = await edit_photo_pipeline(raw, text, uid)
-                            if img_out:
-                                image_out_b64 = base64.b64encode(img_out).decode("utf-8")
-                                provider = str(prov or "AI")
-                                full_answer = "🪄 Готово: " + text
-                                await send_ev({"type": "chunk", "text": full_answer})
-                        else:
-                            b64_std = base64.b64encode(raw).decode("utf-8")
-                            messages = [
-                                {"role": "system", "content": system_prompt},
-                                {"role": "user", "content": [
-                                    {"type": "text", "text": text or "Опиши, что на фото."},
-                                    {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + b64_std}},
-                                ]},
-                            ]
-                            import llm_router as lr_mod
-                            ans, prov = await lr_mod.router.chat(messages, max_tokens=800, vision=True)
-                            full_answer = ans or ""
-                            provider = prov or "gemini"
-                            await send_ev({"type": "chunk", "text": full_answer})
-                    except Exception as e:
-                        await send_ev({"type": "error", "error": str(e)})
-                        await resp.write_eof()
-                        return resp
-            else:
-                messages = [{"role": "system", "content": system_prompt}]
-                messages.extend(history)
-                messages.append({"role": "user", "content": text})
-                mt = 500 if len(text) < 180 else 900
-                try:
-                    import llm_router as lr_mod
-                    stream, provider = await lr_mod.router.chat_stream(messages, max_tokens=mt, prefer="gemini_fast")
-                    async for chunk in stream:
-                        if chunk:
-                            full_answer += chunk
-                            await send_ev({"type": "chunk", "text": chunk})
-                except Exception:
-                    try:
-                        import llm_router as lr_mod
-                        ans, provider = await lr_mod.router.chat(messages, max_tokens=mt, prefer="gemini_fast")
-                        full_answer = ans or ""
-                        await send_ev({"type": "chunk", "text": full_answer})
-                    except Exception as e2:
-                        await send_ev({"type": "error", "error": str(e2)})
-                        await resp.write_eof()
-                        return resp
-
-            if image_out_b64:
-                await send_ev({"type": "image", "image_b64": image_out_b64})
-
-            xp_gain = 0
+            provider_used = "ai"
+            full_text = ""
             try:
-                xp_gain = mm.maybe_add_xp(uid) if hasattr(mm, "maybe_add_xp") else 0
-            except Exception:
-                xp_gain = 0
-            meta_parts = [str(provider or "AI")]
-            if xp_gain:
-                meta_parts.append(f"+{xp_gain} XP")
-            await send_ev({"type": "done", "meta": " · ".join(meta_parts)})
+                import llm_router as lr
+                router = getattr(lr, "router", None)
+                if router:
+                    mt = 800
+                    if image_b64 and hasattr(router, "chat_with_image"):
+                        txt, prov = await router.chat_with_image(msgs, image_b64, max_tokens=mt)
+                        full_text = txt or ""
+                        provider_used = prov or "vision"
+                        await _send({"type": "chunk", "text": full_text})
+                    else:
+                        gen, prov = await router.chat_stream(msgs, max_tokens=mt)
+                        provider_used = prov or "ai"
+                        async for chunk in gen:
+                            if chunk:
+                                full_text += chunk
+                                await _send({"type": "chunk", "text": chunk})
+                else:
+                    raise RuntimeError("LLM router недоступен")
+            except Exception as e:
+                logger.warning(f"chat_stream LLM err: {e}")
+                full_text = "Не смог получить ответ. Попробуй ещё раз."
+                await _send({"type": "chunk", "text": full_text})
+                provider_used = "fallback"
 
+            _cs_add_message(mm, uid, "assistant", full_text)
+            # XP update
             try:
-                _cs_add_message(mm, uid, "assistant", full_answer)
+                d = _ud(mm, uid)
+                d["xp"] = int(d.get("xp", 0) or 0) + 5
+                if hasattr(mm, "set_user_data"):
+                    mm.set_user_data(uid, d)
+                elif hasattr(mm, "users"):
+                    mm.users.setdefault(str(uid), {}).update(d)
+                _save_mm(mm)
             except Exception:
                 pass
+
+            await _send({"type": "done", "meta": provider_used})
         except Exception as e:
-            await send_ev({"type": "error", "error": str(e)})
+            logger.exception(f"chat_stream err: {e}")
+            await _send({"type": "error", "error": str(e)})
         try:
             await resp.write_eof()
         except Exception:
             pass
         return resp
 
-    # ---------------- Moderator API ----------------
-    async def _auth_mod(request, body):
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return None
-        uid = int(user["id"])
-        return user if _is_moderator(mm, uid) else None
+    # ---------- Global chat ----------
+    async def h_global_chat(request):
+        body = await _read_json(request)
+        user, uid = _mk_auth(request, body, bot, mm)
+        if not user:
+            return _json_err("auth required", 401)
+        action = body.get("action") or "list"
+        if action == "list":
+            msgs = _gchat_load(mm)
+            enriched = [_enrich_global_msg(mm, m) for m in msgs]
+            return _json_ok(messages=enriched, online=len(_online_ids(mm)))
+        if action == "send":
+            if _is_banned(mm, uid):
+                return _json_err("Вы забанены")
+            if _is_muted(mm, uid):
+                return _json_err("Вы в муте")
+            text = str(body.get("text") or "").strip()
+            if not text:
+                return _json_err("empty text")
+            name = (user.get("first_name") or "") + (" " + user.get("last_name") if user.get("last_name") else "")
+            name = name.strip() or (user.get("username") or f"ID {uid}")
+            _gchat_push(mm, uid, name, text)
+            return _json_ok()
+        return _json_err("unknown action")
 
-    async def api_mod_moderation(request):
-        body = await _body(request)
-        if not await _auth_mod(request, body):
-            return _err("forbidden", 403)
-        today = time.strftime("%Y-%m-%d")
-        banned, muted, online, reports = [], [], [], []
-        mem = getattr(mm, "memory", {}) or {}
-        for uid_k, d in mem.items():
-            try:
-                if isinstance(d, dict) and d.get("banned"):
-                    banned.append({"uid": uid_k, "reason": d.get("ban_reason", "")})
-                if hasattr(mm, "is_muted") and mm.is_muted(uid_k):
-                    muted.append({"uid": uid_k, "until": d.get("muted_until", "")})
-                if isinstance(d, dict) and d.get("last_request_date") == today:
-                    online.append(uid_k)
-            except Exception:
-                pass
-        try:
-            reports = mm.get_reports(20) or []
-        except Exception:
-            reports = []
-        return web.json_response({"ok": True, "banned": banned[:50], "muted": muted[:50],
-                                  "online": online[:60], "reports": reports[:20]})
-
-    async def api_mod_user(request):
-        body = await _body(request)
-        if not await _auth_mod(request, body):
-            return _err("forbidden", 403)
-        q = str(body.get("query", "")).strip()
-        uid = None
-        if q.isdigit():
-            uid = int(q)
-        else:
-            ql = q.lstrip("@").lower()
-            for k, v in (getattr(mm, "memory", {}) or {}).items():
-                if isinstance(v, dict) and (v.get("username") or "").lstrip("@").lower() == ql:
-                    uid = k
-                    break
-        if not uid or uid not in (getattr(mm, "memory", {}) or {}):
-            return web.json_response({"ok": True, "user": None})
-        u = _ud(mm, uid)
-        return web.json_response({"ok": True, "user": {
-            "uid": uid,
-            "name": u.get("name") or u.get("username") or f"ID {uid}",
-            "xp": u.get("xp", 0),
-            "vip": bool(mm.is_premium(uid)) if hasattr(mm, "is_premium") else False,
-            "banned": bool(u.get("banned")),
-            "muted": bool(mm.is_muted(uid)) if hasattr(mm, "is_muted") else False,
-            "topics": len(_cs_list_topics(mm, uid)),
-            "referrals": int(u.get("referrals", 0) or 0),
-        }})
-
-    async def api_mod_user_action(request):
-        body = await _body(request)
-        if not await _auth_mod(request, body):
-            return _err("forbidden", 403)
-        uid = int(body.get("uid", 0) or 0)
-        action = str(body.get("action", ""))
-        value = body.get("value", 0)
-        msg_out = ""
-        try:
-            if action == "mute":
-                mm.mute_user(uid, int(value or 60)); msg_out = f"Мут {value or 60} мин"
-            elif action == "reset":
-                mm.reset_limits(uid); msg_out = "Лимиты сброшены"
-            elif action == "ban":
-                if mm.is_banned(uid):
-                    mm.unban_user(uid); msg_out = "Разбанен"
-                else:
-                    mm.ban_user(uid, "решение модератора"); msg_out = "Забанен"
+    async def h_chat_mod(request):
+        body = await _read_json(request)
+        user, uid = _mk_auth(request, body, bot, mm)
+        if not user or not (uid == ADMIN_ID or _is_moderator(mm, uid)):
+            return _json_err("forbidden", 403)
+        target = int(body.get("uid") or 0)
+        action = body.get("action") or ""
+        value = int(body.get("value") or 0)
+        msg = "Готово"
+        if action == "mute":
+            _set_mute(mm, target, value or 60)
+            msg = f"Мут на {value or 60} мин"
+        elif action == "unmute":
+            _set_mute(mm, target, 0)
+            msg = "Размучен"
+        elif action == "ban":
+            if _is_banned(mm, target):
+                _set_ban(mm, target, False)
+                msg = "Разбанен"
             else:
-                return _err("unknown action")
-        except Exception as e:
-            return _err(str(e), 500)
-        return web.json_response({"ok": True, "message": msg_out})
-
-    # ---------------- Admin API ----------------
-    async def _auth_admin(request, body):
-        user = _get_auth_user(request, body, bot)
-        return user if _is_admin(user) else None
-
-    async def api_admin_overview(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        today = time.strftime("%Y-%m-%d")
-        users = getattr(mm, "memory", {}) or {}
-        users_total = len(users)
-        vip_active = active_today = requests_today = total_refs = banned = muted = mods = 0
-        for uid_k, d in users.items():
+                _set_ban(mm, target, True)
+                msg = "Забанен"
+        elif action == "del_msg":
+            # delete last message from this user
+            msgs = _gchat_load(mm)
+            for i in range(len(msgs) - 1, -1, -1):
+                if int(msgs[i].get("uid", 0)) == target:
+                    msgs.pop(i)
+                    break
+            _gchat_save(mm, msgs)
+            msg = "Сообщение удалено"
+        elif action == "wipe":
+            _gchat_delete_user(mm, target)
+            msg = "Все сообщения удалены"
+        elif action == "vip":
+            days = value or 7
             try:
-                if not isinstance(d, dict):
-                    continue
-                if d.get("last_request_date") == today:
-                    active_today += 1
-                    requests_today += int(d.get("daily_requests", 0) or 0)
-                if hasattr(mm, "is_premium") and mm.is_premium(uid_k):
-                    vip_active += 1
-                total_refs += int(d.get("referrals", 0) or 0)
-                if d.get("banned"):
-                    banned += 1
-                if hasattr(mm, "is_muted") and mm.is_muted(uid_k):
-                    muted += 1
-                if d.get("moderator"):
-                    mods += 1
+                if hasattr(mm, "set_premium"):
+                    mm.set_premium(target, days)
+                elif hasattr(mm, "grant_premium"):
+                    mm.grant_premium(target, days)
+                else:
+                    d = _ud(mm, target)
+                    d["premium_until"] = (datetime.now().timestamp() + days * 86400)
+                    if hasattr(mm, "set_user_data"):
+                        mm.set_user_data(target, d)
             except Exception:
                 pass
+            msg = f"VIP на {days} дней"
+        elif action == "delvip":
+            try:
+                if hasattr(mm, "remove_premium"):
+                    mm.remove_premium(target)
+                elif hasattr(mm, "revoke_premium"):
+                    mm.revoke_premium(target)
+            except Exception:
+                pass
+            msg = "VIP снят"
+        elif action == "req":
+            d = _ud(mm, target)
+            d["bonus_requests"] = int(d.get("bonus_requests", 0) or 0) + (value or 10)
+            if hasattr(mm, "set_user_data"):
+                mm.set_user_data(target, d)
+            msg = f"+{value or 10} запросов"
+        return _json_ok(message=msg)
+
+    # ---------- Online users ----------
+    async def h_online_count(request):
+        return _json_ok(count=len(_online_ids(mm)))
+
+    async def h_online_users(request):
+        body = await _read_json(request)
+        user, uid = _mk_auth(request, body, bot, mm)
+        if not user:
+            return _json_err("auth required", 401)
+        online = _online_ids(mm)
+        out = []
+        for oid in online[:80]:
+            if oid == ADMIN_ID and oid != uid:
+                continue
+            u = _ud(mm, oid)
+            xp = int(u.get("xp", 0) or 0)
+            level, _, _, _, _ = get_level_progress(xp)
+            try:
+                vip = bool(mm.is_premium(oid))
+            except Exception:
+                vip = bool(u.get("premium_until"))
+            try:
+                reqs = mm.get_requests_left(oid)
+                total_left = int(reqs[2]) if isinstance(reqs, (list, tuple)) and len(reqs) == 3 else 0
+            except Exception:
+                total_left = 0
+            out.append({
+                "uid": oid,
+                "name": u.get("name") or f"ID {oid}",
+                "level": level,
+                "xp": xp,
+                "vip": vip,
+                "banned": _is_banned(mm, oid),
+                "muted": _is_muted(mm, oid),
+                "requests": total_left,
+                "badges": _role_badges(mm, oid, vip=vip),
+            })
+        return _json_ok(users=out, is_admin=(uid == ADMIN_ID))
+
+    # ---------- Spin / Promo ----------
+    async def h_spin(request):
+        body = await _read_json(request)
+        user, uid = _mk_auth(request, body, bot, mm)
+        if not user:
+            return _json_err("auth required", 401)
+        today = datetime.now().strftime("%Y-%m-%d")
+        d = _ud(mm, uid)
+        last = d.get("last_spin") or ""
+        if last == today:
+            return _json_ok(bonus=-1)
+        bonus = 1 + (int(time.time()) % 5) * 2
+        d["last_spin"] = today
+        d["bonus_requests"] = int(d.get("bonus_requests", 0) or 0) + bonus
+        if hasattr(mm, "set_user_data"):
+            mm.set_user_data(uid, d)
+        _save_mm(mm)
+        return _json_ok(bonus=bonus)
+
+    async def h_promo(request):
+        body = await _read_json(request)
+        user, uid = _mk_auth(request, body, bot, mm)
+        if not user:
+            return _json_err("auth required", 401)
+        code = str(body.get("code") or "").strip().upper()
+        if not code:
+            return _json_err("empty code")
+        promos = _kv_get(mm, "promos", {}) or {}
+        p = promos.get(code)
+        if not p:
+            return _json_err("промокод не найден")
+        if int(p.get("uses_left", 0)) <= 0:
+            return _json_err("промокод исчерпан")
+        used = p.get("used_by") or []
+        if str(uid) in used:
+            return _json_err("уже активирован")
+        p["uses_left"] = int(p.get("uses_left", 0)) - 1
+        p.setdefault("used_by", []).append(str(uid))
+        promos[code] = p
+        _kv_set(mm, "promos", promos)
+        d = _ud(mm, uid)
+        if p.get("type") == "vip":
+            days = int(p.get("value", 7))
+            try:
+                if hasattr(mm, "set_premium"):
+                    mm.set_premium(uid, days)
+            except Exception:
+                pass
+            msg = f"VIP на {days} дней"
+        else:
+            d["bonus_requests"] = int(d.get("bonus_requests", 0) or 0) + int(p.get("value", 1))
+            if hasattr(mm, "set_user_data"):
+                mm.set_user_data(uid, d)
+            msg = f"+{p.get('value', 1)} запросов"
+        _save_mm(mm)
+        return _json_ok(message=msg)
+
+    # ---------- Settings ----------
+    async def h_settings(request):
+        body = await _read_json(request)
+        user, uid = _mk_auth(request, body, bot, mm)
+        if not user:
+            return _json_err("auth required", 401)
+        key = body.get("key")
+        value = body.get("value")
         try:
-            import llm_router as lr_mod
-            stats = lr_mod.router.get_stats_snapshot()
+            us = mm.get_user_settings(uid) or {}
         except Exception:
-            stats = {
-                "providers": [
-                    {"name": "gemini", "available": True, "ok": 0, "err": 0, "avg_ms": 0, "tokens_in": 0, "tokens_out": 0, "day_calls": 0},
-                    {"name": "groq", "available": True, "ok": 0, "err": 0, "avg_ms": 0, "tokens_in": 0, "tokens_out": 0, "day_calls": 0},
-                ],
-                "totals": {"tokens_in": 0, "tokens_out": 0},
-            }
-        default_limit = 10
+            us = {}
+        if key == "style":
+            us["style"] = "toxic" if value == "toxic" else "neutral"
+        elif key == "mat":
+            us["mat"] = (value == "on")
+        elif key == "len":
+            us["length"] = "short" if value == "short" else "long"
         try:
-            default_limit = int(mm.get_setting("default_limit", 10) or 10)
+            if hasattr(mm, "set_user_settings"):
+                mm.set_user_settings(uid, us)
+            else:
+                d = _ud(mm, uid)
+                d["user_settings"] = us
+                if hasattr(mm, "set_user_data"):
+                    mm.set_user_data(uid, d)
+            _save_mm(mm)
         except Exception:
             pass
-        return web.json_response({
-            "ok": True,
-            "users_total": users_total, "vip_active": vip_active,
-            "active_today": active_today, "requests_today": requests_today,
-            "total_referrals": total_refs, "banned": banned, "muted": muted, "mods": mods,
-            "stats": stats, "default_limit": default_limit,
+        return _json_ok()
+
+    async def h_toggle_voice(request):
+        body = await _read_json(request)
+        user, uid = _mk_auth(request, body, bot, mm)
+        if not user:
+            return _json_err("auth required", 401)
+        try:
+            us = mm.get_user_settings(uid) or {}
+        except Exception:
+            us = {}
+        us["voice_reply"] = not bool(us.get("voice_reply"))
+        try:
+            if hasattr(mm, "set_user_settings"):
+                mm.set_user_settings(uid, us)
+            _save_mm(mm)
+        except Exception:
+            pass
+        return _json_ok(voice_reply=us["voice_reply"])
+
+    async def h_toggle_vipmode(request):
+        body = await _read_json(request)
+        user, uid = _mk_auth(request, body, bot, mm)
+        if not user:
+            return _json_err("auth required", 401)
+        try:
+            us = mm.get_user_settings(uid) or {}
+        except Exception:
+            us = {}
+        us["vip_mode"] = not bool(us.get("vip_mode"))
+        try:
+            if hasattr(mm, "set_user_settings"):
+                mm.set_user_settings(uid, us)
+            _save_mm(mm)
+        except Exception:
+            pass
+        return _json_ok(vip_mode=us["vip_mode"])
+
+    # ---------- Images ----------
+    async def h_gen_image(request):
+        body = await _read_json(request)
+        user, uid = _mk_auth(request, body, bot, mm)
+        if not user:
+            return _json_err("auth required", 401)
+        prompt = str(body.get("prompt") or "").strip()
+        if not prompt:
+            return _json_err("empty prompt")
+        t0 = time.time()
+        try:
+            import llm_router as lr
+            router = getattr(lr, "router", None)
+            if router and hasattr(router, "generate_image"):
+                b64 = await router.generate_image(prompt)
+                return _json_ok(image_b64=b64, provider="ai", elapsed=time.time() - t0)
+            raise RuntimeError("провайдер картинок не настроен")
+        except Exception as e:
+            return _json_err(str(e))
+
+    async def h_edit_photo(request):
+        body = await _read_json(request)
+        user, uid = _mk_auth(request, body, bot, mm)
+        if not user:
+            return _json_err("auth required", 401)
+        img = body.get("image_b64") or ""
+        instr = str(body.get("instruction") or "").strip()
+        if not img or not instr:
+            return _json_err("image + instruction required")
+        t0 = time.time()
+        try:
+            import llm_router as lr
+            router = getattr(lr, "router", None)
+            if router and hasattr(router, "edit_image"):
+                b64 = await router.edit_image(img, instr)
+                return _json_ok(image_b64=b64, provider="ai", elapsed=time.time() - t0)
+            raise RuntimeError("провайдер не настроен")
+        except Exception as e:
+            return _json_err(str(e))
+
+    async def h_my_images(request):
+        body = await _read_json(request)
+        user, uid = _mk_auth(request, body, bot, mm)
+        if not user:
+            return _json_err("auth required", 401)
+        imgs = _kv_get(mm, f"my_images_{uid}", []) or []
+        return _json_ok(images=list(imgs)[-20:])
+
+    # ---------- Mod panel ----------
+    async def h_mod_moderation(request):
+        body = await _read_json(request)
+        user, uid = _mk_auth(request, body, bot, mm)
+        if not user or not (uid == ADMIN_ID or _is_moderator(mm, uid)):
+            return _json_err("forbidden", 403)
+        bans = _bans(mm)
+        mutes = _mutes(mm)
+        now = time.time()
+        banned_list = [{"uid": k, "reason": v.get("reason") if isinstance(v, dict) else "—"} for k, v in bans.items()]
+        muted_list = []
+        for k, v in mutes.items():
+            try:
+                if float(v) > now:
+                    muted_list.append({"uid": k, "until": datetime.fromtimestamp(float(v)).strftime("%H:%M")})
+            except Exception:
+                pass
+        reports = _kv_get(mm, "reports", []) or []
+        return _json_ok(banned=banned_list, muted=muted_list, reports=reports[-50:])
+
+    async def h_mod_user(request):
+        body = await _read_json(request)
+        user, uid = _mk_auth(request, body, bot, mm)
+        if not user or not (uid == ADMIN_ID or _is_moderator(mm, uid)):
+            return _json_err("forbidden", 403)
+        q = str(body.get("query") or "").strip().lstrip("@")
+        if not q:
+            return _json_ok(user=None)
+        target = None
+        if q.isdigit():
+            target = int(q)
+        else:
+            for k, v in _kv_get(mm, "user_index", {}).items():
+                if str(v.get("username") or "").lower() == q.lower():
+                    target = int(k)
+                    break
+        if not target:
+            return _json_ok(user=None)
+        d = _ud(mm, target)
+        xp = int(d.get("xp", 0) or 0)
+        try:
+            vip = bool(mm.is_premium(target))
+        except Exception:
+            vip = bool(d.get("premium_until"))
+        return _json_ok(user={
+            "uid": target,
+            "name": d.get("name") or f"ID {target}",
+            "xp": xp,
+            "vip": vip,
+            "banned": _is_banned(mm, target),
+            "muted": _is_muted(mm, target),
         })
 
-    async def api_admin_user(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        q = str(body.get("query", "")).strip()
-        uid = None
-        if q.isdigit():
-            uid = int(q)
-        else:
-            ql = q.lstrip("@").lower()
-            for k, v in (getattr(mm, "memory", {}) or {}).items():
-                if isinstance(v, dict) and (v.get("username") or "").lstrip("@").lower() == ql:
-                    uid = k
-                    break
-        if not uid or uid not in (getattr(mm, "memory", {}) or {}):
-            return web.json_response({"ok": True, "user": None})
-        u = _ud(mm, uid)
-        return web.json_response({"ok": True, "user": {
-            "uid": uid,
-            "name": u.get("name") or u.get("username") or f"ID {uid}",
-            "xp": u.get("xp", 0),
-            "vip": bool(mm.is_premium(uid)) if hasattr(mm, "is_premium") else False,
-            "banned": bool(u.get("banned")),
-            "muted": bool(mm.is_muted(uid)) if hasattr(mm, "is_muted") else False,
-            "topics": len(_cs_list_topics(mm, uid)),
-            "referrals": int(u.get("referrals", 0) or 0),
-        }})
+    async def h_mod_user_action(request):
+        body = await _read_json(request)
+        user, uid = _mk_auth(request, body, bot, mm)
+        if not user or not (uid == ADMIN_ID or _is_moderator(mm, uid)):
+            return _json_err("forbidden", 403)
+        return await _apply_user_action(mm, body)
 
-    async def api_admin_user_action(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        uid = int(body.get("uid", 0) or 0)
-        action = str(body.get("action", ""))
-        value = body.get("value", 0)
-        msg_out = ""
+    # ---------- Admin ----------
+    def _need_admin(request, body):
+        user, uid = _mk_auth(request, body, bot, mm)
+        if not user or uid != ADMIN_ID:
+            return None, None
+        return user, uid
+
+    async def h_admin_overview(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
         try:
-            if action == "vip":
-                mm.set_premium(uid, int(value or 7)); msg_out = f"VIP на {value} дн."
-            elif action == "delvip":
-                mm.remove_vip(uid); msg_out = "VIP снят"
-            elif action == "req":
-                mm.add_extra_requests(uid, int(value or 10)); msg_out = f"+{value} запросов"
-            elif action == "reset":
-                mm.reset_limits(uid); msg_out = "Лимиты сброшены"
-            elif action == "resetxp":
-                mm.reset_xp(uid); msg_out = "XP сброшен"
-            elif action == "mute":
-                mm.mute_user(uid, int(value or 60)); msg_out = f"Мут {value} мин"
-            elif action == "ban":
-                if mm.is_banned(uid):
-                    mm.unban_user(uid); msg_out = "Разбанен"
-                else:
-                    mm.ban_user(uid, "решение админа"); msg_out = "Забанен"
-            elif action == "del":
-                mm.delete_user(uid); msg_out = "Удалён"
-            else:
-                return _err("unknown action")
-        except Exception as e:
-            return _err(str(e), 500)
-        return web.json_response({"ok": True, "message": msg_out})
-
-    async def api_admin_promos(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        try:
-            promos = mm.get_promos() or {}
-            items = [{"code": code, "type": it.get("type", "vip"), "value": it.get("value", 0),
-                      "uses_left": it.get("uses_left", 0), "total_uses": it.get("total_uses", 0)}
-                     for code, it in promos.items()]
-            return web.json_response({"ok": True, "promos": items})
-        except Exception as e:
-            return _err(str(e), 500)
-
-    async def api_admin_promo_add(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        code = str(body.get("code", "")).strip().upper()
-        ptype = str(body.get("type", "vip"))
-        value = int(body.get("value", 0) or 0)
-        uses = int(body.get("uses", 0) or 0)
-        channel = body.get("channel")
-        if not code or ptype not in ("vip", "req") or value <= 0 or uses <= 0:
-            return _err("Проверь поля")
-        try:
-            ok = mm.add_promo(code, ptype, value, uses, channel=channel)
-        except Exception as e:
-            return _err(str(e), 500)
-        if not ok:
-            return _err("Код уже существует")
-        return web.json_response({"ok": True})
-
-    async def api_admin_promo_del(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        code = str(body.get("code", "")).strip().upper()
-        try:
-            mm.delete_promo(code)
-        except Exception as e:
-            return _err(str(e), 500)
-        return web.json_response({"ok": True})
-
-    async def api_admin_broadcast(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        text = str(body.get("text", "")).strip()
-        seg = str(body.get("seg", "all"))
-        if not text:
-            return _err("пустой текст")
-        today = time.strftime("%Y-%m-%d")
-        targets = []
-        for uid_k, d in list((getattr(mm, "memory", {}) or {}).items()):
-            if uid_k == ADMIN_ID:
-                continue
-            try:
-                if mm.is_banned(uid_k):
-                    continue
-                if seg == "vip" and not mm.is_premium(uid_k):
-                    continue
-                if seg == "active" and d.get("last_request_date") != today:
-                    continue
-                if seg == "sleep" and d.get("last_request_date") == today:
-                    continue
-                targets.append(uid_k)
-            except Exception:
-                pass
-        ok = 0
-        for t_uid in targets[:200]:
-            try:
-                await bot.send_message(t_uid, text, parse_mode="HTML")
-                ok += 1
-                await asyncio.sleep(0.05)
-            except Exception:
-                pass
-        return web.json_response({"ok": True, "sent": ok, "total": len(targets)})
-
-    async def api_admin_moderation(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        today = time.strftime("%Y-%m-%d")
-        banned, muted, online = [], [], []
-        for uid_k, d in (getattr(mm, "memory", {}) or {}).items():
-            try:
-                if isinstance(d, dict) and d.get("banned"):
-                    banned.append({"uid": uid_k, "reason": d.get("ban_reason", "")})
-                if hasattr(mm, "is_muted") and mm.is_muted(uid_k):
-                    muted.append({"uid": uid_k, "until": d.get("muted_until", "")})
-                if isinstance(d, dict) and d.get("last_request_date") == today:
-                    online.append(uid_k)
-            except Exception:
-                pass
-        try:
-            reports = mm.get_reports(20) or []
+            users_total = len(mm.users) if hasattr(mm, "users") else 0
         except Exception:
-            reports = []
-        return web.json_response({"ok": True, "banned": banned[:50], "muted": muted[:50],
-                                  "online": online[:60], "reports": reports[:20]})
-
-    async def api_admin_mods(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
+            users_total = 0
+        bans = _bans(mm)
+        mutes = _mutes(mm)
+        now = time.time()
+        active_muted = sum(1 for v in mutes.values() if isinstance(v, (int, float)) and v > now)
+        mods = []
         try:
             mods = mm.list_moderators() or []
         except Exception:
-            mods = [k for k, v in (getattr(mm, "memory", {}) or {}).items() if isinstance(v, dict) and v.get("moderator")]
-        return web.json_response({"ok": True, "mods": list(mods)})
-
-    async def api_admin_mod_add(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        uid = int(body.get("uid", 0) or 0)
-        if not uid:
-            return _err("Введи ID")
-        try:
-            mm.set_moderator(uid, True)
-        except Exception as e:
-            return _err(str(e), 500)
-        return web.json_response({"ok": True})
-
-    async def api_admin_mod_del(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        uid = int(body.get("uid", 0) or 0)
-        try:
-            mm.set_moderator(uid, False)
-        except Exception as e:
-            return _err(str(e), 500)
-        return web.json_response({"ok": True})
-
-    async def api_admin_ai_settings(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        model = _FAST_MODELS[0]
-        try:
-            import llm_router as lr_mod
-            m = lr_mod.router.models.get("gemini", [model])
-            if isinstance(m, list) and m:
-                model = m[0]
-        except Exception:
             pass
-        prompt = ""
-        limit = 10
-        try:
-            prompt = mm.get_setting("system_prompt") or ""
-            limit = int(mm.get_setting("default_limit", 10) or 10)
-        except Exception:
-            pass
-        return web.json_response({"ok": True, "model": model, "prompt": prompt, "limit": limit})
-
-    async def api_admin_ai_set_model(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        m = str(body.get("model", "")).strip()
-        if not m:
-            return _err("Введи модель")
-        try:
-            import llm_router as lr_mod
-            lr_mod.router.models["gemini"] = [m]
-            mm.set_setting("model_override", m)
-        except Exception as e:
-            return _err(str(e), 500)
-        return web.json_response({"ok": True})
-
-    async def api_admin_ai_set_limit(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        try:
-            val = int(body.get("value", 10))
-            if val < 1 or val > 1000:
-                raise ValueError()
-        except Exception:
-            return _err("число 1..1000")
-        try:
-            mm.set_setting("default_limit", val)
-        except Exception as e:
-            return _err(str(e), 500)
-        return web.json_response({"ok": True})
-
-    async def api_admin_ai_set_prompt(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        text = str(body.get("text", "")).strip()
-        if not text:
-            return _err("Пусто")
-        try:
-            mm.set_setting("system_prompt", text)
-        except Exception as e:
-            return _err(str(e), 500)
-        return web.json_response({"ok": True})
-
-    async def api_admin_ai_reset_prompt(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        try:
-            mm.set_setting("system_prompt", "")
-        except Exception as e:
-            return _err(str(e), 500)
-        return web.json_response({"ok": True})
-
-    async def api_admin_diag_llm(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        try:
-            import llm_router as lr_mod
-            t0 = time.time()
-            text, prov = await lr_mod.router.chat(
-                [{"role": "user", "content": "Ответь одним словом: OK"}], max_tokens=50)
-            ms = int((time.time() - t0) * 1000)
-            return web.json_response({"ok": True, "provider": prov, "ms": ms, "text": (text or "")[:200]})
-        except Exception as e:
-            return _err(str(e), 500)
-
-    async def api_admin_diag_reset(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        try:
-            import llm_router as lr_mod
-            for k in list(lr_mod.router.cooldown_until.keys()):
-                lr_mod.router.cooldown_until[k] = 0
-                lr_mod.router.fail_count[k] = 0
-            lr_mod.router.model_cooldown.clear()
-        except Exception as e:
-            return _err(str(e), 500)
-        return web.json_response({"ok": True})
-
-    async def api_admin_diag_db(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        redis_ok = False
-        try:
-            if getattr(mm, "redis", None) is not None:
-                mm.redis.set("miniapp_diag", "ping", ex=60)
-                v = mm.redis.get("miniapp_diag")
-                redis_ok = v in ("ping", b"ping")
-        except Exception:
-            redis_ok = False
-        return web.json_response({"ok": True, "redis": redis_ok})
-
-    async def api_admin_backups(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        try:
-            items = mm.list_backups()[:20]
-        except Exception:
-            items = []
-        return web.json_response({"ok": True, "backups": items})
-
-    async def api_admin_backup_create(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        try:
-            ts = mm.create_backup()
-        except Exception as e:
-            return _err(str(e), 500)
-        return web.json_response({"ok": True, "ts": ts})
-
-    async def api_admin_backup_restore(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        ts = str(body.get("ts", "")).strip()
-        if not ts:
-            return _err("Введи ts")
-        try:
-            ok = mm.restore_backup(ts)
-        except Exception as e:
-            return _err(str(e), 500)
-        if not ok:
-            return _err("Бэкап не найден")
-        return web.json_response({"ok": True})
-
-    async def api_admin_stopwords(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        try:
-            words = mm.get_stopwords() or []
-        except Exception:
-            words = []
-        return web.json_response({"ok": True, "words": list(words)})
-
-    async def api_admin_stopword_add(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        w = str(body.get("word", "")).strip()
-        if not w:
-            return _err("Введи слово")
-        try:
-            ok = mm.add_stopword(w)
-        except Exception as e:
-            return _err(str(e), 500)
-        return web.json_response({"ok": True, "added": bool(ok)})
-
-    async def api_admin_stopword_del(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        w = str(body.get("word", "")).strip()
-        try:
-            ok = mm.remove_stopword(w)
-        except Exception as e:
-            return _err(str(e), 500)
-        return web.json_response({"ok": True, "removed": bool(ok)})
-
-    async def api_admin_economy(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        try:
-            e = mm.get_economy() or {}
-        except Exception:
-            e = {}
-        return web.json_response({"ok": True, "economy": e})
-
-    async def api_admin_economy_set(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        key = str(body.get("key", ""))
-        val = body.get("value")
-        if key not in ("discount", "discount_until", "partner_percent", "req_price"):
-            return _err("unknown key")
-        try:
-            mm.set_economy(key, val)
-        except Exception as e:
-            return _err(str(e), 500)
-        return web.json_response({"ok": True})
-
-    async def api_admin_content(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        content = {}
-        try:
-            b = mm.get_banner() or {}
-            content["banner_url"] = b.get("url", "")
-            content["banner_text"] = b.get("text", "")
-            q = mm.get_daily_quote() or {}
-            content["quote_text"] = q.get("text", "")
-            content["quote_hour"] = q.get("hour", 10)
-        except Exception:
-            pass
-        return web.json_response({"ok": True, "content": content})
-
-    async def api_admin_banner_set(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        url = str(body.get("url", "")).strip()
-        text = str(body.get("text", "")).strip()
-        try:
-            mm.set_banner(url, text)
-        except Exception as e:
-            return _err(str(e), 500)
-        return web.json_response({"ok": True})
-
-    async def api_admin_quote_set(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        text = str(body.get("text", "")).strip()
-        hour = int(body.get("hour", 10) or 10)
-        if not text:
-            return _err("Введи текст")
-        try:
-            mm.set_daily_quote(text, hour)
-        except Exception as e:
-            return _err(str(e), 500)
-        return web.json_response({"ok": True})
-
-    async def api_admin_reports(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        funnel = retention = hours = {}
-        vip_grants = 0
-        try:
-            funnel = mm.get_funnel() or {}
-            retention = mm.get_retention() or {}
-            hours = mm.get_hourly_activity() or {}
-            vip_grants = int(mm.get_vip_grants() or 0)
-        except Exception:
-            pass
-        return web.json_response({"ok": True, "funnel": funnel, "retention": retention,
-                                  "hours": hours, "vip_grants": vip_grants})
-
-    async def api_admin_action_log(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        logs = []
-        try:
-            for it in (mm.get_admin_log(50) or []):
-                logs.append({"ts": time.strftime("%d.%m %H:%M", time.localtime(it.get("ts", 0))),
-                             "text": it.get("text", "")})
-        except Exception:
-            pass
-        return web.json_response({"ok": True, "logs": logs})
-
-    async def api_admin_logs(request):
-        body = await _body(request)
-        if not await _auth_admin(request, body):
-            return _err("forbidden", 403)
-        try:
-            with open("bot.log", "r", encoding="utf-8", errors="ignore") as f:
-                lines = f.readlines()[-80:]
-            return web.json_response({"ok": True, "logs": "".join(lines)})
-        except Exception as e:
-            return web.json_response({"ok": True, "logs": f"лог недоступен: {e}"})
-
-    # ---------------- Route registration ----------------
-    app.router.add_get("/app", page_app)
-    app.router.add_get("/api/miniapp/bot_avatar", api_bot_avatar)
-
-    app.router.add_post("/api/miniapp/heartbeat", api_heartbeat)
-    app.router.add_get("/api/miniapp/heartbeat", api_heartbeat)
-    app.router.add_post("/api/miniapp/online_users", api_online_users)
-    app.router.add_post("/api/miniapp/profile", api_profile)
-    app.router.add_get("/api/miniapp/profile", api_profile)
-    app.router.add_post("/api/miniapp/history", api_history)
-    app.router.add_get("/api/miniapp/history", api_history)
-
-    app.router.add_post("/api/miniapp/topics", api_topics)
-    app.router.add_post("/api/miniapp/topic_switch", api_topic_switch)
-    app.router.add_post("/api/miniapp/topic_del", api_topic_del)
-    app.router.add_post("/api/miniapp/topic_new", api_topic_new)
-    app.router.add_post("/api/miniapp/clear_topic", api_clear_topic)
-
-    app.router.add_post("/api/miniapp/settings", api_settings)
-    app.router.add_post("/api/miniapp/toggle_voice", api_toggle_voice)
-    app.router.add_post("/api/miniapp/toggle_vipmode", api_toggle_vipmode)
-    app.router.add_post("/api/miniapp/spin", api_spin)
-    app.router.add_post("/api/miniapp/promo", api_promo)
-    app.router.add_post("/api/miniapp/my_images", api_my_images)
-    app.router.add_post("/api/miniapp/generate_image", api_generate_image)
-    app.router.add_post("/api/miniapp/edit_photo", api_edit_photo)
-    app.router.add_post("/api/miniapp/chat_stream", api_chat_stream)
-    app.router.add_post("/api/miniapp/global_chat", api_global_chat)
-    app.router.add_get("/api/miniapp/global_chat", api_global_chat)
-    app.router.add_post("/api/miniapp/chat_mod", api_chat_mod)
-
-    # moderator
-    app.router.add_post("/api/miniapp/mod/moderation", api_mod_moderation)
-    app.router.add_post("/api/miniapp/mod/user", api_mod_user)
-    app.router.add_post("/api/miniapp/mod/user_action", api_mod_user_action)
-
-    # admin
-    app.router.add_post("/api/miniapp/admin/overview", api_admin_overview)
-    app.router.add_post("/api/miniapp/admin/user", api_admin_user)
-    app.router.add_post("/api/miniapp/admin/user_action", api_admin_user_action)
-    app.router.add_post("/api/miniapp/admin/promos", api_admin_promos)
-    app.router.add_post("/api/miniapp/admin/promo_add", api_admin_promo_add)
-    app.router.add_post("/api/miniapp/admin/promo_del", api_admin_promo_del)
-    app.router.add_post("/api/miniapp/admin/broadcast", api_admin_broadcast)
-    app.router.add_post("/api/miniapp/admin/moderation", api_admin_moderation)
-    app.router.add_post("/api/miniapp/admin/mods", api_admin_mods)
-    app.router.add_post("/api/miniapp/admin/mod_add", api_admin_mod_add)
-    app.router.add_post("/api/miniapp/admin/mod_del", api_admin_mod_del)
-    app.router.add_post("/api/miniapp/admin/ai_settings", api_admin_ai_settings)
-    app.router.add_post("/api/miniapp/admin/ai_set_model", api_admin_ai_set_model)
-    app.router.add_post("/api/miniapp/admin/ai_set_limit", api_admin_ai_set_limit)
-    app.router.add_post("/api/miniapp/admin/ai_set_prompt", api_admin_ai_set_prompt)
-    app.router.add_post("/api/miniapp/admin/ai_reset_prompt", api_admin_ai_reset_prompt)
-    app.router.add_post("/api/miniapp/admin/diag_llm", api_admin_diag_llm)
-    app.router.add_post("/api/miniapp/admin/diag_reset", api_admin_diag_reset)
-    app.router.add_post("/api/miniapp/admin/diag_db", api_admin_diag_db)
-    app.router.add_post("/api/miniapp/admin/backups", api_admin_backups)
-    app.router.add_post("/api/miniapp/admin/backup_create", api_admin_backup_create)
-    app.router.add_post("/api/miniapp/admin/backup_restore", api_admin_backup_restore)
-    app.router.add_post("/api/miniapp/admin/stopwords", api_admin_stopwords)
-    app.router.add_post("/api/miniapp/admin/stopword_add", api_admin_stopword_add)
-    app.router.add_post("/api/miniapp/admin/stopword_del", api_admin_stopword_del)
-    app.router.add_post("/api/miniapp/admin/economy", api_admin_economy)
-    app.router.add_post("/api/miniapp/admin/economy_set", api_admin_economy_set)
-    app.router.add_post("/api/miniapp/admin/content", api_admin_content)
-    app.router.add_post("/api/miniapp/admin/banner_set", api_admin_banner_set)
-    app.router.add_post("/api/miniapp/admin/quote_set", api_admin_quote_set)
-    app.router.add_post("/api/miniapp/admin/reports", api_admin_reports)
-    app.router.add_post("/api/miniapp/admin/action_log", api_admin_action_log)
-    app.router.add_post("/api/miniapp/admin/logs", api_admin_logs)
-
-    logger.info("✅ Clean Mini App routes registered")
-
-
-def register_miniapp(dp, bot, mm):
-    @dp.message(Command("app"), StateFilter("*"))
-    async def cmd_app(message: types.Message):
-        url = get_miniapp_url()
-        kb = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="🚀 Открыть Mini App", web_app=WebAppInfo(url=url))]
-        ])
-        await message.answer(
-            "📱 <b>Добрый Дон · Mini App</b>" + NL +
-            "<blockquote>Чат, глобальный чат, картинки, фото-редактор, профиль, темы и панели управления.</blockquote>",
-            reply_markup=kb,
-            parse_mode="HTML",
+        online = _online_ids(mm)
+        return _json_ok(
+            users_total=users_total,
+            vip_active=0,
+            active_today=len(online),
+            requests_today=0,
+            total_referrals=0,
+            mods=len(mods),
+            banned=len(bans),
+            muted=active_muted,
+            default_limit=int(_kv_get(mm, "ai_daily_limit", 10) or 10),
+            stats={"providers": [], "totals": {"tokens_in": 0, "tokens_out": 0}},
         )
-    logger.info("✅ /app command registered")
+
+    async def h_admin_user(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        q = str(body.get("query") or "").strip().lstrip("@")
+        if not q:
+            return _json_ok(user=None)
+        target = None
+        if q.isdigit():
+            target = int(q)
+        else:
+            for k, v in (_kv_get(mm, "user_index", {}) or {}).items():
+                if str(v.get("username") or "").lower() == q.lower():
+                    target = int(k)
+                    break
+        if not target:
+            return _json_ok(user=None)
+        d = _ud(mm, target)
+        xp = int(d.get("xp", 0) or 0)
+        try:
+            vip = bool(mm.is_premium(target))
+        except Exception:
+            vip = bool(d.get("premium_until"))
+        topics = _cs_list_topics(mm, target)
+        return _json_ok(user={
+            "uid": target,
+            "name": d.get("name") or f"ID {target}",
+            "xp": xp,
+            "vip": vip,
+            "banned": _is_banned(mm, target),
+            "muted": _is_muted(mm, target),
+            "topics": len(topics),
+            "referrals": int(d.get("referrals", 0) or 0),
+        })
+
+    async def h_admin_user_action(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        return await _apply_user_action(mm, body)
+
+    async def _apply_user_action(mm, body):
+        target = int(body.get("uid") or 0)
+        action = body.get("action") or ""
+        value = int(body.get("value") or 0)
+        if not target:
+            return _json_err("uid required")
+        msg = "Готово"
+        d = _ud(mm, target)
+        if action == "mute":
+            _set_mute(mm, target, value or 60)
+            msg = f"Мут на {value or 60} мин"
+        elif action == "unmute":
+            _set_mute(mm, target, 0)
+            msg = "Размучен"
+        elif action == "ban":
+            if _is_banned(mm, target):
+                _set_ban(mm, target, False)
+                msg = "Разбанен"
+            else:
+                _set_ban(mm, target, True)
+                msg = "Забанен"
+        elif action == "vip":
+            days = value or 7
+            try:
+                if hasattr(mm, "set_premium"):
+                    mm.set_premium(target, days)
+                elif hasattr(mm, "grant_premium"):
+                    mm.grant_premium(target, days)
+            except Exception:
+                pass
+            msg = f"VIP на {days} дней"
+        elif action == "delvip":
+            try:
+                if hasattr(mm, "remove_premium"):
+                    mm.remove_premium(target)
+                elif hasattr(mm, "revoke_premium"):
+                    mm.revoke_premium(target)
+            except Exception:
+                pass
+            msg = "VIP снят"
+        elif action == "req":
+            d["bonus_requests"] = int(d.get("bonus_requests", 0) or 0) + (value or 10)
+            if hasattr(mm, "set_user_data"):
+                mm.set_user_data(target, d)
+            msg = f"+{value or 10} запросов"
+        elif action == "delreq":
+            d["bonus_requests"] = max(0, int(d.get("bonus_requests", 0) or 0) - (value or 10))
+            if hasattr(mm, "set_user_data"):
+                mm.set_user_data(target, d)
+            msg = f"-{value or 10} запросов"
+        elif action == "reset":
+            d["daily_requests"] = 0
+            if hasattr(mm, "set_user_data"):
+                mm.set_user_data(target, d)
+            msg = "Лимиты сброшены"
+        elif action == "resetxp":
+            d["xp"] = 0
+            if hasattr(mm, "set_user_data"):
+                mm.set_user_data(target, d)
+            msg = "XP сброшен"
+        elif action == "del":
+            try:
+                if hasattr(mm, "users") and str(target) in mm.users:
+                    mm.users.pop(str(target), None)
+            except Exception:
+                pass
+            msg = "Пользователь удалён"
+        _save_mm(mm)
+        return _json_ok(message=msg)
+
+    async def h_admin_user_topics(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        target = int(body.get("uid") or 0)
+        if not target:
+            return _json_err("uid required")
+        topics = _cs_list_topics(mm, target)
+        return _json_ok(topics=topics)
+
+    async def h_admin_user_topic_msgs(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        target = int(body.get("uid") or 0)
+        tid = body.get("tid") or ""
+        if not target or not tid:
+            return _json_err("uid+tid required")
+        msgs = _cs_get_raw_messages(mm, target, tid)
+        return _json_ok(messages=[{"role": m["role"], "content": m["content"]} for m in msgs])
+
+    async def h_admin_user_topic_del(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        target = int(body.get("uid") or 0)
+        tid = body.get("tid") or ""
+        if not target or not tid:
+            return _json_err("uid+tid required")
+        _cs_del_topic(mm, target, tid)
+        return _json_ok()
+
+    async def h_admin_promos(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        promos = _kv_get(mm, "promos", {}) or {}
+        out = []
+        for code, p in promos.items():
+            out.append({
+                "code": code,
+                "type": p.get("type", "req"),
+                "value": p.get("value", 1),
+                "uses_left": int(p.get("uses_left", 0)),
+                "total_uses": int(p.get("total_uses", 0)),
+            })
+        return _json_ok(promos=out)
+
+    async def h_admin_promo_add(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        code = str(body.get("code") or "").strip().upper()
+        if not code:
+            return _json_err("code required")
+        promos = _kv_get(mm, "promos", {}) or {}
+        promos[code] = {
+            "type": body.get("type", "req"),
+            "value": int(body.get("value") or 1),
+            "uses_left": int(body.get("uses") or 1),
+            "total_uses": int(body.get("uses") or 1),
+            "channel": body.get("channel"),
+            "created": time.time(),
+            "used_by": [],
+        }
+        _kv_set(mm, "promos", promos)
+        return _json_ok()
+
+    async def h_admin_promo_del(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        code = str(body.get("code") or "").strip().upper()
+        promos = _kv_get(mm, "promos", {}) or {}
+        promos.pop(code, None)
+        _kv_set(mm, "promos", promos)
+        return _json_ok()
+
+    async def h_admin_broadcast(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        text = str(body.get("text") or "").strip()
+        if not text:
+            return _json_err("text required")
+        seg = body.get("seg") or "all"
+        targets = []
+        try:
+            all_users = list(mm.users.keys()) if hasattr(mm, "users") else []
+            for k in all_users:
+                try:
+                    targets.append(int(k))
+                except Exception:
+                    pass
+        except Exception:
+            pass
+        if seg == "active":
+            targets = [u for u in targets if u in _online_ids(mm)]
+        sent = 0
+        for t in targets:
+            try:
+                await bot.send_message(t, text, parse_mode="HTML")
+                sent += 1
+                await asyncio.sleep(0.04)
+            except Exception:
+                pass
+        return _json_ok(sent=sent, total=len(targets))
+
+    async def h_admin_mods(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        try:
+            mods = mm.list_moderators() or []
+        except Exception:
+            mods = []
+        return _json_ok(mods=[int(x) for x in mods])
+
+    async def h_admin_mod_add(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        target = int(body.get("uid") or 0)
+        if not target:
+            return _json_err("uid required")
+        try:
+            if hasattr(mm, "add_moderator"):
+                mm.add_moderator(target)
+            elif hasattr(mm, "moderators"):
+                if target not in mm.moderators:
+                    mm.moderators.append(target)
+            d = _ud(mm, target)
+            d["moderator"] = True
+            if hasattr(mm, "set_user_data"):
+                mm.set_user_data(target, d)
+            _save_mm(mm)
+        except Exception as e:
+            return _json_err(str(e))
+        return _json_ok()
+
+    async def h_admin_mod_del(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        target = int(body.get("uid") or 0)
+        try:
+            if hasattr(mm, "remove_moderator"):
+                mm.remove_moderator(target)
+            elif hasattr(mm, "moderators"):
+                try:
+                    mm.moderators.remove(target)
+                except ValueError:
+                    pass
+            d = _ud(mm, target)
+            d["moderator"] = False
+            if hasattr(mm, "set_user_data"):
+                mm.set_user_data(target, d)
+            _save_mm(mm)
+        except Exception:
+            pass
+        return _json_ok()
+
+    async def h_admin_ai_settings(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        return _json_ok(
+            model=_kv_get(mm, "ai_model", ""),
+            limit=int(_kv_get(mm, "ai_daily_limit", 10) or 10),
+            prompt=_kv_get(mm, "ai_system_prompt", "") or "",
+        )
+
+    async def h_admin_ai_set_model(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        _kv_set(mm, "ai_model", str(body.get("model") or ""))
+        return _json_ok()
+
+    async def h_admin_ai_set_limit(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        _kv_set(mm, "ai_daily_limit", int(body.get("value") or 10))
+        return _json_ok()
+
+    async def h_admin_ai_set_prompt(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        _kv_set(mm, "ai_system_prompt", str(body.get("text") or ""))
+        return _json_ok()
+
+    async def h_admin_ai_reset_prompt(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        _kv_set(mm, "ai_system_prompt", "")
+        return _json_ok()
+
+    async def h_admin_diag_llm(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        t0 = time.time()
+        try:
+            import llm_router as lr
+            router = getattr(lr, "router", None)
+            if not router:
+                return _json_err("router not found")
+            msgs = [{"role": "user", "content": "ping"}]
+            txt, prov = await router.chat(msgs, max_tokens=20)
+            return _json_ok(provider=prov, text=txt, ms=int((time.time() - t0) * 1000))
+        except Exception as e:
+            return _json_err(str(e))
+
+    async def h_admin_diag_reset(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        try:
+            import llm_router as lr
+            router = getattr(lr, "router", None)
+            if router and hasattr(router, "reset_cooldowns"):
+                router.reset_cooldowns()
+        except Exception:
+            pass
+        return _json_ok()
+
+    async def h_admin_diag_db(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        has_redis = bool(os.getenv("UPSTASH_REDIS_URL") or os.getenv("REDIS_URL"))
+        return _json_ok(redis=has_redis)
+
+    async def h_admin_backups(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        backups = _kv_get(mm, "backups_list", []) or []
+        return _json_ok(backups=list(backups)[-20:])
+
+    async def h_admin_backup_create(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        backups = _kv_get(mm, "backups_list", []) or []
+        backups.append(ts)
+        _kv_set(mm, "backups_list", backups[-30:])
+        snapshot = {}
+        try:
+            if hasattr(mm, "users"):
+                snapshot["users"] = mm.users
+        except Exception:
+            pass
+        _kv_set(mm, f"backup_{ts}", snapshot)
+        return _json_ok()
+
+    async def h_admin_backup_restore(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        ts = body.get("ts") or ""
+        snap = _kv_get(mm, f"backup_{ts}", None)
+        if not snap:
+            return _json_err("бэкап не найден")
+        try:
+            if hasattr(mm, "users") and "users" in snap:
+                mm.users = snap["users"]
+                _save_mm(mm)
+        except Exception:
+            pass
+        return _json_ok()
+
+    async def h_admin_stopwords(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        words = _kv_get(mm, "stopwords", []) or []
+        return _json_ok(words=list(words))
+
+    async def h_admin_stopword_add(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        w = str(body.get("word") or "").strip().lower()
+        if not w:
+            return _json_err("word required")
+        words = _kv_get(mm, "stopwords", []) or []
+        if w not in words:
+            words.append(w)
+        _kv_set(mm, "stopwords", words)
+        return _json_ok()
+
+    async def h_admin_stopword_del(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        w = str(body.get("word") or "").strip().lower()
+        words = _kv_get(mm, "stopwords", []) or []
+        words = [x for x in words if x != w]
+        _kv_set(mm, "stopwords", words)
+        return _json_ok()
+
+    async def h_admin_economy(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        return _json_ok(economy=_kv_get(mm, "economy", {}) or {})
+
+    async def h_admin_economy_set(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        key = body.get("key")
+        value = body.get("value")
+        eco = _kv_get(mm, "economy", {}) or {}
+        eco[key] = value
+        _kv_set(mm, "economy", eco)
+        return _json_ok()
+
+    async def h_admin_content(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        return _json_ok(content=_kv_get(mm, "content_settings", {}) or {})
+
+    async def h_admin_content_set(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        c = _kv_get(mm, "content_settings", {}) or {}
+        if "banner_url" in body:
+            c["banner_url"] = str(body.get("banner_url") or "")
+        if "banner_text" in body:
+            c["banner_text"] = str(body.get("banner_text") or "")
+        _kv_set(mm, "content_settings", c)
+        return _json_ok()
+
+    async def h_admin_reports(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        online = _online_ids(mm)
+        return _json_ok(dau=len(online), wau=len(online), mau=0, retention="—", daily={})
+
+    async def h_admin_logs(request):
+        body = await _read_json(request)
+        user, uid = _need_admin(request, body)
+        if not user:
+            return _json_err("forbidden", 403)
+        logs = _kv_get(mm, "admin_logs", []) or []
+        return _json_ok(logs=list(logs)[-50:])
+
+    # ---------- Register routes ----------
+    app.router.add_get("/app", h_app)
+    app.router.add_get("/api/miniapp/bot_avatar", h_avatar)
+
+    app.router.add_post("/api/miniapp/profile", h_profile)
+    app.router.add_post("/api/miniapp/history", h_history)
+    app.router.add_post("/api/miniapp/topics", h_topics)
+    app.router.add_post("/api/miniapp/topic_new", h_topic_new)
+    app.router.add_post("/api/miniapp/topic_switch", h_topic_switch)
+    app.router.add_post("/api/miniapp/topic_del", h_topic_del)
+    app.router.add_post("/api/miniapp/clear_topic", h_clear_topic)
+    app.router.add_post("/api/miniapp/chat_stream", h_chat_stream)
+    app.router.add_post("/api/miniapp/global_chat", h_global_chat)
+    app.router.add_post("/api/miniapp/chat_mod", h_chat_mod)
+    app.router.add_post("/api/miniapp/online_count", h_online_count)
+    app.router.add_post("/api/miniapp/online_users", h_online_users)
+    app.router.add_post("/api/miniapp/spin", h_spin)
+    app.router.add_post("/api/miniapp/promo", h_promo)
+    app.router.add_post("/api/miniapp/settings", h_settings)
+    app.router.add_post("/api/miniapp/toggle_voice", h_toggle_voice)
+    app.router.add_post("/api/miniapp/toggle_vipmode", h_toggle_vipmode)
+    app.router.add_post("/api/miniapp/generate_image", h_gen_image)
+    app.router.add_post("/api/miniapp/edit_photo", h_edit_photo)
+    app.router.add_post("/api/miniapp/my_images", h_my_images)
+
+    app.router.add_post("/api/miniapp/mod/moderation", h_mod_moderation)
+    app.router.add_post("/api/miniapp/mod/user", h_mod_user)
+    app.router.add_post("/api/miniapp/mod/user_action", h_mod_user_action)
+
+    app.router.add_post("/api/miniapp/admin/overview", h_admin_overview)
+    app.router.add_post("/api/miniapp/admin/user", h_admin_user)
+    app.router.add_post("/api/miniapp/admin/user_action", h_admin_user_action)
+    app.router.add_post("/api/miniapp/admin/user_topics", h_admin_user_topics)
+    app.router.add_post("/api/miniapp/admin/user_topic_msgs", h_admin_user_topic_msgs)
+    app.router.add_post("/api/miniapp/admin/user_topic_del", h_admin_user_topic_del)
+    app.router.add_post("/api/miniapp/admin/promos", h_admin_promos)
+    app.router.add_post("/api/miniapp/admin/promo_add", h_admin_promo_add)
+    app.router.add_post("/api/miniapp/admin/promo_del", h_admin_promo_del)
+    app.router.add_post("/api/miniapp/admin/broadcast", h_admin_broadcast)
+    app.router.add_post("/api/miniapp/admin/moderation", h_mod_moderation)
+    app.router.add_post("/api/miniapp/admin/mods", h_admin_mods)
+    app.router.add_post("/api/miniapp/admin/mod_add", h_admin_mod_add)
+    app.router.add_post("/api/miniapp/admin/mod_del", h_admin_mod_del)
+    app.router.add_post("/api/miniapp/admin/ai_settings", h_admin_ai_settings)
+    app.router.add_post("/api/miniapp/admin/ai_set_model", h_admin_ai_set_model)
+    app.router.add_post("/api/miniapp/admin/ai_set_limit", h_admin_ai_set_limit)
+    app.router.add_post("/api/miniapp/admin/ai_set_prompt", h_admin_ai_set_prompt)
+    app.router.add_post("/api/miniapp/admin/ai_reset_prompt", h_admin_ai_reset_prompt)
+    app.router.add_post("/api/miniapp/admin/diag_llm", h_admin_diag_llm)
+    app.router.add_post("/api/miniapp/admin/diag_reset", h_admin_diag_reset)
+    app.router.add_post("/api/miniapp/admin/diag_db", h_admin_diag_db)
+    app.router.add_post("/api/miniapp/admin/backups", h_admin_backups)
+    app.router.add_post("/api/miniapp/admin/backup_create", h_admin_backup_create)
+    app.router.add_post("/api/miniapp/admin/backup_restore", h_admin_backup_restore)
+    app.router.add_post("/api/miniapp/admin/stopwords", h_admin_stopwords)
+    app.router.add_post("/api/miniapp/admin/stopword_add", h_admin_stopword_add)
+    app.router.add_post("/api/miniapp/admin/stopword_del", h_admin_stopword_del)
+    app.router.add_post("/api/miniapp/admin/economy", h_admin_economy)
+    app.router.add_post("/api/miniapp/admin/economy_set", h_admin_economy_set)
+    app.router.add_post("/api/miniapp/admin/content", h_admin_content)
+    app.router.add_post("/api/miniapp/admin/content_set", h_admin_content_set)
+    app.router.add_post("/api/miniapp/admin/reports", h_admin_reports)
+    app.router.add_post("/api/miniapp/admin/logs", h_admin_logs)
+
+    logger.info("✅ MiniApp routes registered")
+
+
+# Compatibility: auto-install fast LLM on import
+try:
+    install_fast_llm()
+except Exception as e:
+    logger.warning(f"install_fast_llm failed: {e}")
