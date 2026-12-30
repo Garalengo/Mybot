@@ -82,7 +82,7 @@ def _get_bot_token(bot) -> str:
     return os.getenv("TELEGRAM_BOT_TOKEN", "")
 
 def validate_init_data(init_data: str, bot_token: str):
-    logger.info(f"[V11] init_data len={len(init_data or '')} preview={(init_data or '')[:120]}")
+
     if init_data and ('hash=guest' in init_data or 'hash%3Dguest' in init_data):
         try:
             _pairs = dict(urllib.parse.parse_qsl(init_data, keep_blank_values=True))
@@ -608,6 +608,169 @@ HTML_PAGE = r"""<!DOCTYPE html>
   .g-mod-btn.wipe { border-color: rgba(168,85,247,.4); color: #e9d5ff; }
   .g-mod-btn.vip { border-color: rgba(255,209,102,.4); color: #fde68a; }
   .g-mod-btn.req { border-color: rgba(34,197,94,.4); color: #86efac; }
+</style>
+<style id="final-css">
+  html, body { background: #0c0c13 !important; }
+  /* Шапка */
+  .topbar, header, .app-header {
+    background: rgba(12,16,28,.92) !important;
+    border-bottom: 1px solid rgba(56,189,248,.22) !important;
+    box-shadow: 0 2px 14px rgba(0,170,255,.12) !important;
+    backdrop-filter: blur(14px) !important;
+    padding: 8px 10px !important;
+  }
+  .brand, .topbar .brand {
+    display: flex !important; align-items: center !important; gap: 6px !important;
+    font-weight: 800 !important; white-space: nowrap !important; overflow: hidden !important;
+  }
+  .brand img, img.f-avatar {
+    width: 30px !important; height: 30px !important; min-width: 30px !important; min-height: 30px !important;
+    border-radius: 50% !important; object-fit: cover !important; aspect-ratio: 1/1 !important;
+    border: 1.5px solid #38bdf8 !important;
+    box-shadow: 0 0 12px rgba(0,190,255,.85) !important;
+    background: #04101f !important;
+    clip-path: circle(50% at 50% 50%) !important;
+    flex-shrink: 0 !important; margin-right: 6px !important;
+  }
+  .f-topbar-inner {
+    display: flex !important; align-items: center !important; justify-content: space-between !important;
+    gap: 5px !important; flex-wrap: nowrap !important; width: 100% !important;
+  }
+  .f-status {
+    display: flex !important; align-items: center !important; gap: 4px !important;
+    flex-wrap: nowrap !important; flex-shrink: 0 !important;
+  }
+  .f-pill {
+    display: inline-flex !important; align-items: center !important; justify-content: center !important;
+    gap: 3px !important; padding: 0 7px !important; height: 23px !important;
+    box-sizing: border-box !important; border-radius: 999px !important;
+    font-size: 10.5px !important; font-weight: 800 !important; line-height: 1 !important;
+    white-space: nowrap !important; border: 1px solid rgba(255,255,255,.2) !important;
+    color: #e0f2fe !important;
+  }
+  .f-pill svg { width: 13px !important; height: 13px !important; display: block !important; flex: 0 0 13px !important; }
+  .f-level { background: linear-gradient(135deg, rgba(37,99,235,.65), rgba(79,70,229,.75)) !important; border-color: #60a5fa !important; box-shadow: 0 0 9px rgba(56,189,248,.4) !important; }
+  .f-owner { background: linear-gradient(135deg, rgba(245,158,11,.6), rgba(180,83,9,.8)) !important; border-color: #fbbf24 !important; color: #fef3c7 !important; padding: 0 6px !important; }
+  .f-vip { background: linear-gradient(135deg, rgba(147,51,234,.65), rgba(37,99,235,.55)) !important; border-color: #c084fc !important; color: #f3e8ff !important; }
+  .f-mod { background: linear-gradient(135deg, rgba(5,150,105,.65), rgba(6,95,70,.75)) !important; border-color: #34d399 !important; color: #d1fae5 !important; }
+  .f-online {
+    display: inline-flex !important; align-items: center !important; gap: 4px !important;
+    padding: 0 8px !important; height: 23px !important; box-sizing: border-box !important;
+    border-radius: 999px !important; cursor: pointer !important; font-weight: 800 !important;
+    font-size: 10.5px !important; line-height: 1 !important; white-space: nowrap !important;
+    background: linear-gradient(135deg, rgba(14,165,233,.55), rgba(37,99,235,.65)) !important;
+    border: 1px solid #38bdf8 !important; color: #e0f2fe !important;
+    box-shadow: 0 0 12px rgba(56,189,248,.8), inset 0 0 8px rgba(56,189,248,.3) !important;
+    user-select: none !important;
+  }
+  .f-online-dot { width: 7px !important; height: 7px !important; border-radius: 50% !important; background: #38bdf8 !important; box-shadow: 0 0 8px #38bdf8 !important; display: inline-block !important; }
+
+  /* Чат: нормальные пузыри */
+  .chat-list, #chat-list {
+    display: flex !important; flex-direction: column !important; gap: 10px !important;
+    padding: 8px 4px !important;
+  }
+  .chat-list .msg, #chat-list .msg, .msg {
+    max-width: 86% !important; padding: 10px 13px !important; border-radius: 16px !important;
+    font-size: 14px !important; line-height: 1.45 !important;
+    white-space: pre-wrap !important; word-break: break-word !important;
+    box-sizing: border-box !important;
+  }
+  .msg.user, .msg.right {
+    align-self: flex-end !important;
+    background: linear-gradient(135deg, #2563eb, #7c3aed) !important;
+    color: #fff !important; border: 0 !important;
+    border-bottom-right-radius: 4px !important;
+  }
+  .msg.bot, .msg.left {
+    align-self: flex-start !important;
+    background: rgba(28,32,52,.95) !important;
+    color: #f3f4f8 !important;
+    border: 1px solid rgba(124,77,255,.28) !important;
+    border-bottom-left-radius: 4px !important;
+  }
+  .msg.bot img:not(.f-chat-avatar), .msg.user img:not(.f-chat-avatar) {
+    max-width: 100% !important; border-radius: 12px !important; margin-top: 8px !important; display: block !important;
+  }
+  img.f-chat-avatar {
+    width: 24px !important; height: 24px !important; min-width: 24px !important; min-height: 24px !important;
+    border-radius: 50% !important; object-fit: cover !important; aspect-ratio: 1/1 !important;
+    border: 1px solid #38bdf8 !important; box-shadow: 0 0 8px rgba(0,190,255,.8) !important;
+    margin: 0 7px 4px 0 !important; float: left !important; background: #04101f !important;
+  }
+  .msg-meta { font-size: 10px !important; color: #9ca3af !important; margin-top: 6px !important; }
+
+  /* Глобальный чат */
+  .g-msg {
+    background: rgba(28,32,52,.92) !important; border: 1px solid rgba(56,189,248,.16) !important;
+    border-radius: 14px !important; padding: 9px 11px !important; margin-bottom: 8px !important;
+    color: #f3f4f8 !important;
+  }
+  .g-msg.me { border-color: rgba(124,77,255,.55) !important; background: rgba(124,77,255,.14) !important; }
+  .g-text { font-size: 13px !important; line-height: 1.4 !important; white-space: pre-wrap !important; word-break: break-word !important; }
+
+  /* Нижняя навигация */
+  .bottom-nav, .nav-bar, .tabbar, .tab-bar {
+    background: linear-gradient(180deg, rgba(12,16,28,.96), rgba(6,10,20,.99)) !important;
+    border-top: 1px solid rgba(56,189,248,.28) !important;
+    box-shadow: 0 -6px 22px rgba(0,170,255,.14) !important;
+    backdrop-filter: blur(18px) !important;
+    padding: 5px 6px 7px !important;
+  }
+  .bottom-nav button, .bottom-nav .nav-btn, .nav-bar button, .tabbar button, .nav-item {
+    position: relative !important; border-radius: 14px !important;
+    border: 1px solid transparent !important; background: transparent !important;
+    color: #94a3b8 !important; padding: 6px 3px !important; overflow: visible !important;
+  }
+  .bottom-nav button::before, .bottom-nav button::after,
+  .bottom-nav .nav-btn::before, .bottom-nav .nav-btn::after,
+  .nav-bar button::before, .nav-bar button::after,
+  .nav-item::before, .nav-item::after,
+  .tabbar button::before, .tabbar button::after {
+    display: none !important; content: none !important; border: 0 !important;
+  }
+  .bottom-nav button.active, .bottom-nav .nav-btn.active, .nav-item.active {
+    background: linear-gradient(180deg, rgba(56,189,248,.22), rgba(99,102,241,.16)) !important;
+    border: 1px solid rgba(56,189,248,.5) !important;
+    color: #e0f2fe !important;
+    box-shadow: 0 0 14px rgba(56,189,248,.32) !important;
+  }
+  img.f-nav-ico {
+    width: 23px !important; height: 23px !important; display: block !important;
+    margin: 0 auto 2px !important; object-fit: contain !important;
+    filter: drop-shadow(0 0 6px rgba(0,200,255,.75)) !important; pointer-events: none !important;
+  }
+
+  /* Модалки */
+  .f-modal-bg {
+    position: fixed !important; inset: 0 !important; background: rgba(0,5,15,.72) !important;
+    backdrop-filter: blur(8px) !important; z-index: 9999 !important;
+    display: flex !important; align-items: flex-end !important; justify-content: center !important;
+  }
+  .f-sheet {
+    width: 100% !important; max-width: 560px !important; max-height: 82vh !important;
+    background: linear-gradient(180deg,#0e1628,#070d18) !important;
+    border: 1px solid rgba(56,189,248,.35) !important; border-bottom: 0 !important;
+    border-radius: 22px 22px 0 0 !important; padding: 14px 14px 22px !important;
+    overflow-y: auto !important; color: #e0f2fe !important;
+  }
+  .f-sheet-head { display: flex !important; align-items: center !important; justify-content: space-between !important; margin-bottom: 10px !important; }
+  .f-sheet-title { font-size: 15px !important; font-weight: 800 !important; color: #e0f2fe !important; }
+  .f-sheet-close { width: 34px !important; height: 34px !important; border-radius: 50% !important; background: rgba(30,41,59,.9) !important; border: 1px solid rgba(148,163,184,.25) !important; color: #e2e8f0 !important; font-size: 18px !important; font-weight: 700 !important; cursor: pointer !important; }
+  .f-user-row { display: flex !important; align-items: center !important; gap: 10px !important; background: rgba(20,30,52,.78) !important; border: 1px solid rgba(56,189,248,.2) !important; border-radius: 14px !important; padding: 10px 12px !important; margin-bottom: 8px !important; cursor: pointer !important; }
+  .f-user-info { flex: 1 !important; min-width: 0 !important; }
+  .f-user-name { font-weight: 800 !important; font-size: 13px !important; color: #f0f9ff !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+  .f-user-sub { font-size: 11px !important; color: #93c5fd !important; margin-top: 2px !important; }
+  .f-btn-row { display: flex !important; gap: 6px !important; flex-wrap: wrap !important; margin-top: 8px !important; }
+  .f-btn { flex: 1 !important; min-width: 88px !important; padding: 9px 8px !important; border-radius: 11px !important; border: 1px solid rgba(56,189,248,.3) !important; background: rgba(24,38,66,.92) !important; color: #e0f2fe !important; font-size: 12px !important; font-weight: 700 !important; cursor: pointer !important; text-align: center !important; }
+  .f-stat-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 8px !important; margin: 10px 0 !important; }
+  .f-stat { background: rgba(16,26,46,.85) !important; border: 1px solid rgba(56,189,248,.18) !important; border-radius: 12px !important; padding: 8px 10px !important; }
+  .f-stat-l { font-size: 10px !important; color: #94a3b8 !important; text-transform: uppercase !important; }
+  .f-stat-v { font-size: 15px !important; font-weight: 800 !important; color: #f0f9ff !important; margin-top: 2px !important; }
+  .f-settings-card { background: rgba(25,25,38,.92) !important; border: 1px solid rgba(124,77,255,.28) !important; border-radius: 18px !important; padding: 14px !important; margin-bottom: 12px !important; color: #f3f4f8 !important; }
+  .f-mode-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 8px !important; margin-bottom: 8px !important; }
+  .f-mode-btn { border: 1px solid rgba(255,255,255,.12) !important; background: rgba(30,30,48,.9) !important; color: #e5e7eb !important; border-radius: 12px !important; padding: 9px 8px !important; font-size: 12px !important; font-weight: 700 !important; cursor: pointer !important; }
+  .f-mode-btn.active { background: linear-gradient(135deg,#4f46e5,#9333ea) !important; border-color: #a855f7 !important; color: #fff !important; }
 </style>
 </head>
 <body>
@@ -1804,6 +1967,402 @@ function startMiniApp() {
   });
 }
 startMiniApp();
+</script>
+<script id="final-js">
+(function(){
+  var AVATAR = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+CiAgPGRlZnM+CiAgICA8cmFkaWFsR3JhZGllbnQgaWQ9ImJnIiBjeD0iNTAlIiBjeT0iNTAlIiByPSI1MCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMGQzYjY2Ii8+PHN0b3Agb2Zmc2V0PSI2NSUiIHN0b3AtY29sb3I9IiMwNTE3MmIiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMwMDA1MGMiLz4KICAgIDwvcmFkaWFsR3JhZGllbnQ+CiAgICA8ZmlsdGVyIGlkPSJnbG93IiB4PSItNDAlIiB5PSItNDAlIiB3aWR0aD0iMTgwJSIgaGVpZ2h0PSIxODAlIj4KICAgICAgPGZlR2F1c3NpYW5CbHVyIHN0ZERldmlhdGlvbj0iNSIgcmVzdWx0PSJibHVyIi8+PGZlTWVyZ2U+PGZlTWVyZ2VOb2RlIGluPSJibHVyIi8+PGZlTWVyZ2VOb2RlIGluPSJTb3VyY2VHcmFwaGljIi8+PC9mZU1lcmdlPgogICAgPC9maWx0ZXI+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjN2VmMGZmIi8+PHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiMwMGE4ZmYiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMxZDRlZDgiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImhhdCIgeDE9IjAlIiB5MT0iMCUiIHgyPSIwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDZlZmZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGNsaXBQYXRoIGlkPSJjaXJjIj48Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk4Ii8+PC9jbGlwUGF0aD4KICA8L2RlZnM+CiAgPGcgY2xpcC1wYXRoPSJ1cmwoI2NpcmMpIj4KICAgIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTgiIGZpbGw9InVybCgjYmcpIi8+CiAgICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg4IiBmaWxsPSJub25lIiBzdHJva2U9InVybCgjcmluZykiIHN0cm9rZS13aWR0aD0iOSIgZmlsdGVyPSJ1cmwoI2dsb3cpIi8+CiAgICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjgxIiBmaWxsPSJub25lIiBzdHJva2U9IiM2N2U4ZjkiIHN0cm9rZS13aWR0aD0iMS44IiBvcGFjaXR5PSIwLjU1Ii8+CiAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLCA0KSI+CiAgICAgIDxlbGxpcHNlIGN4PSIxMDAiIGN5PSIxMjgiIHJ4PSI2NCIgcnk9IjE4IiBmaWxsPSJ1cmwoI2hhdCkiLz4KICAgICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMyIgcng9IjU2IiByeT0iMTIiIGZpbGw9IiNiN2U0ZmYiIG9wYWNpdHk9IjAuODUiLz4KICAgICAgPHBhdGggZD0iTTY0IDEyNCBMNjkgNzggQzcxIDY3IDgyIDYzIDkwIDY5IEM5NSA3MiAxMDAgNzEgMTA1IDY3IEMxMTMgNjEgMTI2IDY1IDEzMCA3NyBMMTM2IDEyNCBaIiBmaWxsPSJ1cmwoI2hhdCkiLz4KICAgICAgPHBhdGggZD0iTTY1IDExMSBMMTM1IDExMSBMMTM2IDEyNCBMNjQgMTI0IFoiIGZpbGw9IiMwMDk5ZmYiLz4KICAgICAgPHBhdGggZD0iTTcyIDc4IEM3NCA2OCA4MyA2NSA5MCA3MCBDOTUgNzMgMTAwIDcyIDEwNSA2OCBDMTEyIDYzIDEyMyA2NiAxMjcgNzYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSIyIiBvcGFjaXR5PSIwLjkiLz4KICAgIDwvZz4KICA8L2c+Cjwvc3ZnPg==";
+  var SVG_CROWN = '<svg viewBox="0 0 24 24"><path d="M3 18l-1-10 5 4 5-8 5 8 5-4-1 10z" fill="#fde047" stroke="#fef3c7" stroke-width="1.5"/><rect x="2.5" y="18" width="19" height="3" rx="1.2" fill="#f59e0b"/></svg>';
+  var SVG_DIAMOND = '<svg viewBox="0 0 24 24"><path d="M12 2l7 7-7 13-7-13z" fill="#c084fc" stroke="#f5d0fe" stroke-width="1.5"/><path d="M5 9h14" stroke="#fff" stroke-width="1.5"/></svg>';
+  var SVG_SHIELD = '<svg viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z" fill="#34d399" stroke="#d1fae5" stroke-width="1.5"/><path d="M8.5 12l2.5 2.5 4.5-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>';
+  var SVG_BOLT = '<svg viewBox="0 0 24 24"><path d="M13 2L4 14h6l-1 8 9-12h-6z" fill="#7dd3fc" stroke="#e0f2fe" stroke-width="1.2"/></svg>';
+  var NAV_ICONS = {
+    chat: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#6366f1"/></linearGradient></defs><path d="M12 14h40a6 6 0 0 1 6 6v22a6 6 0 0 1-6 6H32l-12 10v-10h-8a6 6 0 0 1-6-6V20a6 6 0 0 1 6-6z" fill="url(#c1)" stroke="#bae6fd" stroke-width="3"/><circle cx="22" cy="31" r="3.5" fill="#fff"/><circle cx="32" cy="31" r="3.5" fill="#fff"/><circle cx="42" cy="31" r="3.5" fill="#fff"/></svg>'),
+    global: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#22d3ee"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs><circle cx="32" cy="32" r="24" fill="url(#c2)" stroke="#bae6fd" stroke-width="3"/><ellipse cx="32" cy="32" rx="10" ry="24" fill="none" stroke="#e0f2fe" stroke-width="2.5"/><path d="M10 32h44M14 20h36M14 44h36" fill="none" stroke="#e0f2fe" stroke-width="2.5"/></svg>'),
+    pics: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f472b6"/><stop offset="50%" stop-color="#a855f7"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient></defs><rect x="10" y="14" width="44" height="36" rx="8" fill="url(#c3)" stroke="#fbcfe8" stroke-width="3"/><circle cx="22" cy="26" r="5" fill="#fff"/><path d="M14 44l12-12 8 8 7-7 9 11z" fill="#fff" opacity=".92"/></svg>'),
+    profile: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c4" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a78bfa"/><stop offset="100%" stop-color="#4f46e5"/></linearGradient></defs><circle cx="32" cy="22" r="11" fill="url(#c4)" stroke="#e0e7ff" stroke-width="3"/><path d="M12 52c3-12 12-18 20-18s17 6 20 18" fill="url(#c4)" stroke="#e0e7ff" stroke-width="3"/></svg>'),
+    admin: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c5" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fde047"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient></defs><path d="M10 44L8 20l13 10 11-16 11 16 13-10-2 24z" fill="url(#c5)" stroke="#fef3c7" stroke-width="3"/><rect x="12" y="44" width="40" height="8" rx="3" fill="#fbbf24" stroke="#fef3c7" stroke-width="2"/></svg>'),
+    mod: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c6" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#34d399"/><stop offset="100%" stop-color="#059669"/></linearGradient></defs><path d="M32 8l20 8v14c0 14-9 22-20 26-11-4-20-12-20-26V16z" fill="url(#c6)" stroke="#d1fae5" stroke-width="3"/><path d="M24 32l6 6 12-12" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>'),
+    settings: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c7" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#475569"/></linearGradient></defs><circle cx="32" cy="32" r="10" fill="none" stroke="url(#c7)" stroke-width="6"/><path d="M32 8v8M32 48v8M8 32h8M48 32h8M15 15l6 6M43 43l6 6M49 15l-6 6M21 43l-6 6" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/></svg>')
+  };
+  var NAV_LABELS = {chat:'Чат', global:'Глобал', pics:'Картинки', profile:'Профиль', admin:'Админка', mod:'Модер', settings:'Ещё'};
+
+  function getGuestUid(){
+    try {
+      var u = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user) ? Telegram.WebApp.initDataUnsafe.user : null;
+      if (u && u.id) return String(u.id);
+    } catch(e){}
+    try { var g = localStorage.getItem('guest_uid'); if (g) return String(g); } catch(e){}
+    return '750000001';
+  }
+  function getInitData(){
+    try {
+      var idt = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initData) ? Telegram.WebApp.initData : '';
+      if (idt && idt.indexOf('hash=') !== -1) return idt;
+    } catch(e){}
+    if (window.__FAKE_INIT_DATA) return window.__FAKE_INIT_DATA;
+    var uid = getGuestUid();
+    var userObj = {id: parseInt(uid,10)||750000001, first_name:'Гость', username:'guest', language_code:'ru'};
+    var authDate = Math.floor(Date.now()/1000);
+    var fake = 'query_id=guest&user=' + encodeURIComponent(JSON.stringify(userObj)) + '&auth_date=' + authDate + '&hash=guest';
+    window.__FAKE_INIT_DATA = fake;
+    return fake;
+  }
+  async function api(path, body){
+    var h = {'Content-Type': 'application/json', 'X-Telegram-Init-Data': getInitData(), 'X-Init-Data': getInitData(), 'X-Guest-User-Id': getGuestUid()};
+    var res = await fetch(path, {method:'POST', headers:h, body: JSON.stringify(body || {})});
+    var j = await res.json().catch(function(){ return {}; });
+    if (!res.ok || j.ok === false) throw new Error(j.error || ('HTTP ' + res.status));
+    return j;
+  }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];}); }
+
+  try {
+    if (window.Telegram && Telegram.WebApp) {
+      Telegram.WebApp.setHeaderColor && Telegram.WebApp.setHeaderColor('#0c0c13');
+      Telegram.WebApp.setBackgroundColor && Telegram.WebApp.setBackgroundColor('#0c0c13');
+      Telegram.WebApp.ready && Telegram.WebApp.ready();
+      Telegram.WebApp.expand && Telegram.WebApp.expand();
+    }
+  } catch(e){}
+
+  // Fetch guard + profile capture
+  if (!window.__finalFetch) {
+    window.__finalFetch = true;
+    var origFetch = window.fetch.bind(window);
+    window.fetch = function(input, init){
+      try {
+        var url = (typeof input === 'string') ? input : ((input && input.url) || '');
+        if (url.indexOf('/api/miniapp/') !== -1) {
+          init = init || {};
+          var headers = new Headers(init.headers || (input && input.headers) || {});
+          if (!headers.has('X-Telegram-Init-Data')) headers.set('X-Telegram-Init-Data', getInitData());
+          if (!headers.has('X-Init-Data')) headers.set('X-Init-Data', getInitData());
+          if (!headers.has('X-Guest-User-Id')) headers.set('X-Guest-User-Id', getGuestUid());
+          init.headers = headers;
+        }
+      } catch(e){}
+      var p = origFetch(input, init);
+      try {
+        var u = (typeof input === 'string') ? input : ((input && input.url) || '');
+        if (u.indexOf('/api/miniapp/profile') !== -1) {
+          p.then(function(res){ return res.clone().json().then(function(j){
+            if (j && j.profile) { window.__fProfile = j.profile; runHeader(true); }
+          }).catch(function(){}); }).catch(function(){});
+        }
+      } catch(e){}
+      return p;
+    };
+  }
+
+  var onlineCount = 0;
+
+  function ensureModal(id){
+    var old = document.getElementById(id);
+    if (old) old.remove();
+    var bd = document.createElement('div');
+    bd.className = 'f-modal-bg';
+    bd.id = id;
+    bd.addEventListener('click', function(e){ if (e.target === bd) bd.remove(); });
+    document.body.appendChild(bd);
+    return bd;
+  }
+
+  function openOnlineModal(){
+    var bd = ensureModal('f-online-modal');
+    var sheet = document.createElement('div');
+    sheet.className = 'f-sheet';
+    sheet.innerHTML = '<div class="f-sheet-head"><div class="f-sheet-title">🔵 Кто сейчас онлайн</div><button class="f-sheet-close">✕</button></div><div id="f-online-body" style="padding:14px;text-align:center;color:#93c5fd">Загрузка…</div>';
+    bd.appendChild(sheet);
+    sheet.querySelector('.f-sheet-close').onclick = function(){ bd.remove(); };
+    api('/api/miniapp/online_users', {}).then(function(r){
+      var users = r.online_users || r.users || [];
+      onlineCount = r.online || users.length;
+      var body = document.getElementById('f-online-body');
+      if (!users.length) { body.innerHTML = '<div style="padding:20px;text-align:center;color:#94a3b8">Сейчас никого нет онлайн</div>'; return; }
+      body.innerHTML = users.map(function(u){
+        var ini = (u.name || 'U').trim().charAt(0).toUpperCase();
+        return '<div class="f-user-row" data-uid="' + u.uid + '"><div style="width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#7c3aed);display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:15px;flex:0 0 38px">' + esc(ini) + '</div><div class="f-user-info"><div class="f-user-name">' + esc(u.name || ('ID ' + u.uid)) + ' ' + (u.is_admin ? '👑' : (u.is_mod ? '🛡' : (u.vip ? '💎' : ''))) + '</div><div class="f-user-sub">' + (u.username ? '@' + esc(u.username) : 'ID ' + u.uid) + ' · Ур.' + (u.level || 1) + ' · ' + esc(u.rank || '') + '</div></div><div class="f-online-dot"></div></div>';
+      }).join('');
+      body.querySelectorAll('.f-user-row').forEach(function(row){
+        row.onclick = function(){ openUserModal(parseInt(row.getAttribute('data-uid'), 10)); };
+      });
+    }).catch(function(e){
+      var body = document.getElementById('f-online-body');
+      if (body) body.innerHTML = '<div style="color:#fca5a5;padding:14px">Ошибка: ' + esc(e.message) + '</div>';
+    });
+  }
+
+  function openUserModal(uid){
+    var bd = ensureModal('f-user-modal');
+    var sheet = document.createElement('div');
+    sheet.className = 'f-sheet';
+    sheet.innerHTML = '<div class="f-sheet-head"><div class="f-sheet-title">👤 Профиль</div><button class="f-sheet-close">✕</button></div><div id="f-user-body" style="padding:14px;text-align:center;color:#93c5fd">Загрузка…</div>';
+    bd.appendChild(sheet);
+    sheet.querySelector('.f-sheet-close').onclick = function(){ bd.remove(); };
+    api('/api/miniapp/admin/user', {query: String(uid), uid: uid}).then(function(r){
+      if (!r.user) throw new Error('Не найден');
+      renderUserModal(r.user, sheet);
+    }).catch(function(e){
+      var b = document.getElementById('f-user-body');
+      if (b) b.innerHTML = '<div style="color:#fca5a5;padding:14px">' + esc(e.message) + '</div>';
+    });
+  }
+
+  function renderUserModal(u, sheet){
+    var body = sheet.querySelector('#f-user-body');
+    if (!body) return;
+    var ini = (u.name || 'U').trim().charAt(0).toUpperCase();
+    body.innerHTML =
+      '<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">' +
+      '<div style="width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#7c3aed);display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:18px;flex:0 0 46px">' + esc(ini) + '</div>' +
+      '<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:16px;color:#f0f9ff">' + esc(u.name || ('ID ' + u.uid)) + '</div>' +
+      '<div style="font-size:12px;color:#93c5fd">' + (u.username ? '@' + esc(u.username) : 'ID ' + u.uid) + ' · Ур.' + (u.level || 1) + ' · ' + esc(u.rank || '') + '</div></div></div>' +
+      '<div class="f-stat-grid">' +
+      '<div class="f-stat"><div class="f-stat-l">XP</div><div class="f-stat-v">' + (u.xp || 0) + '</div></div>' +
+      '<div class="f-stat"><div class="f-stat-l">VIP</div><div class="f-stat-v">' + (u.vip ? 'Да' : 'Нет') + '</div></div>' +
+      '<div class="f-stat"><div class="f-stat-l">Бан</div><div class="f-stat-v">' + (u.banned ? 'Да' : 'Нет') + '</div></div>' +
+      '<div class="f-stat"><div class="f-stat-l">Мут</div><div class="f-stat-v">' + (u.muted ? 'Да' : 'Нет') + '</div></div>' +
+      '<div class="f-stat"><div class="f-stat-l">Запросы</div><div class="f-stat-v">' + (u.requests_total != null ? u.requests_total : (u.bonus_requests || 0)) + '</div></div>' +
+      '<div class="f-stat"><div class="f-stat-l">Темы</div><div class="f-stat-v">' + (u.topics || 0) + '</div></div>' +
+      '</div>' +
+      '<div style="font-size:12px;font-weight:800;color:#c4b5fd;margin-top:8px">⚙️ Управление</div>' +
+      '<div class="f-btn-row">' +
+      '<button class="f-btn" data-act="grant_requests" data-val="10">+10 ⚡</button>' +
+      '<button class="f-btn" data-act="grant_requests" data-val="50">+50 ⚡</button>' +
+      '<button class="f-btn" data-act="grant_vip" data-val="7">+7 VIP</button>' +
+      '<button class="f-btn" data-act="grant_vip" data-val="30">+30 VIP</button>' +
+      '<button class="f-btn" data-act="revoke_vip">-VIP</button>' +
+      '<button class="f-btn" data-act="mute" data-val="60">Мут 60м</button>' +
+      '<button class="f-btn" data-act="unmute">Размут</button>' +
+      '<button class="f-btn" data-act="ban">' + (u.banned ? 'Разбанить' : 'Забанить') + '</button>' +
+      '<button class="f-btn" data-act="warn">Варн</button>' +
+      '<button class="f-btn" data-act="unwarn">Снять варн</button>' +
+      '<button class="f-btn" data-act="add_mod">Сделать модером</button>' +
+      '<button class="f-btn" data-act="del_mod">Снять модера</button>' +
+      '<button class="f-btn" data-act="reset_limits">Сброс лимитов</button>' +
+      '<button class="f-btn" data-act="reset_xp">Сброс XP</button>' +
+      '<button class="f-btn" data-act="delete">Удалить</button>' +
+      '</div><div id="f-user-msg" style="font-size:12px;color:#86efac;margin-top:8px;text-align:center"></div>';
+    body.querySelectorAll('[data-act]').forEach(function(btn){
+      btn.onclick = async function(){
+        var act = btn.getAttribute('data-act');
+        var val = btn.getAttribute('data-val');
+        if (act === 'delete' && !confirm('Удалить пользователя ' + u.uid + '?')) return;
+        try {
+          var res = await api('/api/miniapp/admin/user_action', {uid: u.uid, action: act, value: val ? parseInt(val,10) : 0});
+          var m = document.getElementById('f-user-msg');
+          if (m) m.textContent = '✅ ' + (res.message || 'Готово');
+          if (res.user) renderUserModal(res.user, sheet);
+        } catch(e) {
+          var m2 = document.getElementById('f-user-msg');
+          if (m2) { m2.style.color = '#fca5a5'; m2.textContent = 'Ошибка: ' + e.message; }
+        }
+      };
+    });
+  }
+
+  function findBrand(){
+    var b = document.querySelector('.brand');
+    if (b) return b;
+    var els = document.querySelectorAll('div, span, h1, a');
+    for (var i=0;i<els.length;i++){
+      var el = els[i];
+      if (el.children.length <= 3 && (el.textContent||'').indexOf('Добрый Дон') >= 0 && el.textContent.trim().length < 25) return el;
+    }
+    return null;
+  }
+
+  var lastHeaderSig = '';
+  function runHeader(force){
+    try {
+      var brand = findBrand();
+      if (!brand) return;
+      var topbar = brand.parentElement;
+      for (var lvl=0; lvl<4 && topbar; lvl++) {
+        var txt = topbar.textContent || '';
+        if (txt.indexOf('Ур') >= 0 || txt.indexOf('VIP') >= 0 || topbar.querySelector('#online-pill, .online-pill, [class*="online" i]')) {
+          var r = topbar.getBoundingClientRect();
+          if (r.height <= 140) break;
+        }
+        topbar = topbar.parentElement;
+      }
+      if (!topbar) topbar = brand.parentElement;
+      if (!topbar) return;
+
+      // одна аватарка в brand
+      var brandImgs = brand.querySelectorAll('img');
+      for (var i=1;i<brandImgs.length;i++) brandImgs[i].remove();
+      var av = brand.querySelector('img.f-avatar');
+      if (!av) {
+        brand.querySelectorAll('svg').forEach(function(sv){ sv.remove(); });
+        brand.querySelectorAll('span, div').forEach(function(sp){
+          if (sp.children.length === 0) {
+            var t = (sp.textContent||'').trim();
+            if (t && t.length <= 4 && /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/u.test(t)) sp.remove();
+          }
+        });
+        av = document.createElement('img');
+        av.className = 'f-avatar';
+        av.alt = 'Добрый Дон';
+        brand.insertBefore(av, brand.firstChild);
+      }
+      if (av.getAttribute('src') !== AVATAR) av.src = AVATAR;
+      av.style.setProperty('width','30px','important');
+      av.style.setProperty('height','30px','important');
+
+      topbar.style.setProperty('display','flex','important');
+      topbar.style.setProperty('align-items','center','important');
+      topbar.style.setProperty('justify-content','space-between','important');
+      topbar.style.setProperty('flex-wrap','nowrap','important');
+      topbar.style.setProperty('gap','5px','important');
+      if (!topbar.classList.contains('f-topbar-inner')) topbar.classList.add('f-topbar-inner');
+
+      var p = window.__fProfile || null;
+      var sig = JSON.stringify(p ? [p.uid,p.level,p.vip,p.is_admin,p.is_mod,p.rank,onlineCount] : [onlineCount]);
+      if (!force && sig === lastHeaderSig) return;
+      lastHeaderSig = sig;
+
+      // Убираем старые кластеры статусов, чтобы не было дублей
+      topbar.querySelectorAll('.f-status').forEach(function(x){ x.remove(); });
+      topbar.querySelectorAll('#online-pill, .online-pill').forEach(function(x){
+        if (!x.closest('.f-status')) x.remove();
+      });
+
+      var status = document.createElement('div');
+      status.className = 'f-status';
+      var html = '';
+      // Онлайн
+      html += '<div class="f-online" id="f-online-pill" title="Кто онлайн"><span class="f-online-dot"></span><span class="f-online-num">' + onlineCount + '</span></div>';
+      if (p) {
+        html += '<div class="f-pill f-level">' + SVG_BOLT + '<span>Ур.' + (p.level || 1) + '</span></div>';
+        if (p.is_admin || p.uid === 7516994147) {
+          html += '<div class="f-pill f-owner" title="Создатель">' + SVG_CROWN + '</div>';
+        } else if (p.is_mod) {
+          html += '<div class="f-pill f-mod" title="Модератор">' + SVG_SHIELD + '</div>';
+        }
+        if (p.vip) {
+          html += '<div class="f-pill f-vip" title="VIP">' + SVG_DIAMOND + '<span>VIP</span></div>';
+        }
+      }
+      status.innerHTML = html;
+      topbar.appendChild(status);
+      var op = status.querySelector('#f-online-pill');
+      if (op) op.onclick = function(ev){ ev.preventDefault(); ev.stopPropagation(); openOnlineModal(); };
+    } catch(e) { console.warn('runHeader', e); }
+  }
+
+  function syncChatAvatars(){
+    try {
+      document.querySelectorAll('.msg.bot, .bot-msg, .message.bot, .msg.left').forEach(function(msg){
+        if (msg.closest('#page-pics')) return;
+        if (msg.querySelector('img.f-chat-avatar')) return;
+        var av = document.createElement('img');
+        av.className = 'f-chat-avatar';
+        av.src = AVATAR;
+        av.alt = '';
+        msg.insertBefore(av, msg.firstChild);
+      });
+    } catch(e){}
+  }
+
+  function runNav(){
+    try {
+      var btns = document.querySelectorAll('.bottom-nav button, .bottom-nav .nav-btn, .nav-bar button, .tabbar button, .nav-item');
+      if (!btns.length) {
+        var navs = document.querySelectorAll('.bottom-nav, .nav-bar, .tabbar, .tab-bar');
+        navs.forEach(function(n){ btns = n.querySelectorAll('button, [data-tab], .nav-btn'); });
+      }
+      Array.prototype.forEach.call(btns, function(btn){
+        if (btn.dataset.fNavDone) return;
+        btn.dataset.fNavDone = '1';
+        var t = ((btn.getAttribute('data-tab')||'') + ' ' + (btn.getAttribute('onclick')||'') + ' ' + (btn.textContent||'')).toLowerCase();
+        var key = 'chat';
+        if (t.indexOf('глоб')>=0 || t.indexOf('global')>=0) key = 'global';
+        else if (t.indexOf('картин')>=0 || t.indexOf('pic')>=0 || t.indexOf('image')>=0) key = 'pics';
+        else if (t.indexOf('профил')>=0 || t.indexOf('profile')>=0) key = 'profile';
+        else if (t.indexOf('админ')>=0 || t.indexOf('admin')>=0) key = 'admin';
+        else if (t.indexOf('модер')>=0 || t.indexOf('mod')>=0) key = 'mod';
+        else if (t.indexOf('настрой')>=0 || t.indexOf('ещё')>=0 || t.indexOf('еще')>=0 || t.indexOf('more')>=0) key = 'settings';
+        // Убираем всё старое содержимое-эмодзи/иконки и ставим свою картинку + подпись
+        btn.innerHTML = '<img class="f-nav-ico" src="' + (NAV_ICONS[key]||NAV_ICONS.chat) + '" alt=""><span style="font-size:9px;line-height:1.1;display:block;margin-top:1px">' + (NAV_LABELS[key]||'Чат') + '</span>';
+      });
+    } catch(e){}
+  }
+
+  function runProfileSettings(){
+    try {
+      var prof = document.getElementById('page-profile');
+      if (!prof || !prof.classList.contains('active')) return;
+      if (prof.querySelector('.f-settings-card')) return;
+      var p = window.__fProfile || {};
+      var mode = p.bot_settings && p.bot_settings.mode || p.mode || 'expert';
+      var length = p.bot_settings && p.bot_settings.length || p.length || 'long';
+      var card = document.createElement('div');
+      card.className = 'f-settings-card';
+      card.innerHTML =
+        '<div style="font-size:13px;font-weight:800;color:#c4b5fd;margin-bottom:8px">⚙️ РЕЖИМЫ БОТА</div>' +
+        '<div class="f-mode-grid">' +
+        '<button class="f-mode-btn ' + (mode==='expert'?'active':'') + '" data-mode="expert">🧠 Эксперт</button>' +
+        '<button class="f-mode-btn ' + (mode==='toxic'?'active':'') + '" data-mode="toxic">😈 Токсичный</button>' +
+        '<button class="f-mode-btn ' + (mode==='friend'?'active':'') + '" data-mode="friend">🤝 Дружелюбный</button>' +
+        '<button class="f-mode-btn ' + (mode==='brief'?'active':'') + '" data-mode="brief">⚡ Кратко</button>' +
+        '</div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+        '<button class="f-mode-btn ' + (length==='long'?'active':'') + '" data-len="long">📚 Подробно</button>' +
+        '<button class="f-mode-btn ' + (length==='medium'?'active':'') + '" data-len="medium">📄 Средне</button>' +
+        '<button class="f-mode-btn ' + (length==='short'?'active':'') + '" data-len="short">⚡ Коротко</button>' +
+        '</div>';
+      prof.insertBefore(card, prof.firstChild);
+      card.querySelectorAll('[data-mode]').forEach(function(b){ b.onclick = function(){ api('/api/miniapp/settings', {key:'mode', value:b.getAttribute('data-mode')}).then(function(){ card.remove(); runProfileSettings(); }).catch(function(){}); }; });
+      card.querySelectorAll('[data-len]').forEach(function(b){ b.onclick = function(){ api('/api/miniapp/settings', {key:'length', value:b.getAttribute('data-len')}).then(function(){ card.remove(); runProfileSettings(); }).catch(function(){}); }; });
+    } catch(e){}
+  }
+
+  function runGlobalFallback(){
+    try {
+      var inp = document.getElementById('global-input');
+      var page = document.getElementById('page-global');
+      if (!inp || !page || !page.classList.contains('active')) return;
+      if (page.dataset.fGlobalBound) return;
+      page.dataset.fGlobalBound = '1';
+      var sendBtn = inp.parentElement && inp.parentElement.querySelector('button');
+      if (sendBtn && !sendBtn.dataset.fGlobalSend) {
+        sendBtn.dataset.fGlobalSend = '1';
+        sendBtn.onclick = async function(){
+          var text = (inp.value || '').trim();
+          if (!text) return;
+          inp.value = '';
+          try {
+            await api('/api/miniapp/global_chat', {action:'send', text:text});
+            var list = document.getElementById('global-list');
+            if (typeof window.loadGlobalChat === 'function') window.loadGlobalChat(true);
+            else if (list) {
+              var r = await api('/api/miniapp/global_chat', {action:'list'});
+              list.innerHTML = (r.messages||[]).map(function(m){
+                var ts = new Date((m.ts||0)*1000).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+                return '<div class="g-msg"><div class="g-head"><div class="g-name">' + esc(m.name||('ID '+m.uid)) + '</div><div class="g-time">' + ts + '</div></div><div class="g-text">' + esc(m.text||'') + '</div></div>';
+              }).join('');
+            }
+          } catch(e){}
+        };
+      }
+    } catch(e){}
+  }
+
+  function runAll(){
+    runHeader(false);
+    syncChatAvatars();
+    runNav();
+    runProfileSettings();
+    runGlobalFallback();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', runAll);
+  else runAll();
+  setInterval(runAll, 1200);
+  window.openFinalOnline = openOnlineModal;
+  window.openFinalUser = openUserModal;
+})();
 </script>
 </body>
 </html>
@@ -7740,20 +8299,29 @@ def _v8_extract_text(body):
 
 
 async def _v8_parse_body(request):
-    body = {}
+    for _k in ("_cached_json", "_v9_body", "_v8_body", "_body"):
+        try:
+            _b = request.get(_k)
+            if isinstance(_b, dict) and _b:
+                return _b
+        except Exception:
+            pass
+    try:
+        _rb = getattr(request, "_read_bytes", None)
+        if _rb:
+            _j = json.loads(_rb.decode("utf-8", "ignore"))
+            if isinstance(_j, dict):
+                return _j
+    except Exception:
+        pass
     try:
         if request.can_read_body:
-            raw = await request.read()
-            if raw:
-                try:
-                    body = json.loads(raw.decode("utf-8", "ignore"))
-                except Exception:
-                    body = {}
-                if not isinstance(body, dict):
-                    body = {}
+            _j = await request.json()
+            if isinstance(_j, dict):
+                return _j
     except Exception:
-        body = {}
-    return body
+        pass
+    return {}
 
 
 def _v8_user_profile(mm, uid, viewer_uid=None):
@@ -11120,3 +11688,1510 @@ if "HTML_PAGE" in globals() and isinstance(globals().get("HTML_PAGE"), str):
         else:
             hp += "\n" + _V12_FRONTEND
     globals()["HTML_PAGE"] = hp
+
+
+# ================= V14 FINAL (CLEAN API + FAST STREAM + ADMIN + IMAGES + STORAGE) =================
+import contextvars as _f_ctxvars
+import aiohttp as _f_aiohttp
+from aiohttp import web as _f_web
+
+_F_KV = {}
+_F_FAST_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.0-flash-lite", "gemini-2.0-flash", "gemini-2.5-flash", "gemini-1.5-flash"]
+
+def _f_kv_get(mm, key, default=None):
+    if key in _F_KV:
+        return _F_KV[key]
+    try:
+        if hasattr(mm, "get_setting"):
+            v = mm.get_setting(key, None)
+            if v is not None:
+                _F_KV[key] = v
+                return v
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "settings") and isinstance(mm.settings, dict) and key in mm.settings:
+            v = mm.settings[key]
+            _F_KV[key] = v
+            return v
+    except Exception:
+        pass
+    try:
+        d0 = mm.get_user_data(0) or {}
+        if isinstance(d0, dict):
+            gs = d0.get("__globals__") or {}
+            if isinstance(gs, dict) and key in gs:
+                v = gs[key]
+                _F_KV[key] = v
+                return v
+    except Exception:
+        pass
+    return default
+
+def _f_kv_set(mm, key, value):
+    _F_KV[key] = value
+    try:
+        if hasattr(mm, "set_setting"):
+            mm.set_setting(key, value)
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "settings") and isinstance(mm.settings, dict):
+            mm.settings[key] = value
+    except Exception:
+        pass
+    try:
+        d0 = mm.get_user_data(0)
+        if isinstance(d0, dict):
+            gs = d0.get("__globals__")
+            if not isinstance(gs, dict):
+                gs = {}
+            gs[key] = value
+            d0["__globals__"] = gs
+            if hasattr(mm, "set_user_data"):
+                try:
+                    mm.set_user_data(0, d0)
+                except Exception:
+                    pass
+    except Exception:
+        pass
+    try:
+        mm.save_memory()
+    except Exception:
+        pass
+    return True
+
+def _f_auth(request, body, bot):
+    uid = None
+    user = None
+    try:
+        init_data = _extract_init_data(request, body) or ""
+    except Exception:
+        init_data = ""
+    if not init_data:
+        try:
+            init_data = request.headers.get("X-Telegram-Init-Data") or request.headers.get("X-Init-Data") or ""
+        except Exception:
+            pass
+    if not init_data and isinstance(body, dict):
+        for k in ("init_data", "tgWebAppData", "webapp_data"):
+            if body.get(k):
+                init_data = str(body[k]); break
+    # 1) валидный/невалидный user из init_data
+    try:
+        u = None
+        if "_v12_parse_user_from_init" in globals():
+            u = _v12_parse_user_from_init(init_data)
+        if not u:
+            u = validate_init_data(init_data, _get_bot_token(bot))
+        if isinstance(u, dict) and u.get("id"):
+            user = u
+            uid = int(u["id"])
+    except Exception:
+        pass
+    # 2) guest header / body / query
+    if not uid:
+        try:
+            g = request.headers.get("X-Guest-User-Id")
+            if g and str(g).strip().isdigit():
+                uid = int(str(g).strip())
+        except Exception:
+            pass
+    if not uid and isinstance(body, dict):
+        for k in ("uid", "user_id", "id", "telegram_id"):
+            v = body.get(k)
+            if v and str(v).strip().isdigit():
+                try:
+                    uid = int(str(v).strip()); break
+                except Exception:
+                    pass
+    if not uid:
+        try:
+            for k in ("uid", "user_id", "id"):
+                v = request.query.get(k)
+                if v and str(v).strip().isdigit():
+                    uid = int(str(v).strip()); break
+        except Exception:
+            pass
+    if not uid:
+        uid = 750000001
+    if not user:
+        user = {"id": int(uid), "first_name": "Гость", "username": "guest", "language_code": "ru"}
+    else:
+        user.setdefault("id", int(uid))
+    return int(uid), user
+
+# ---- ONLINE ----
+def _f_online_ids(mm):
+    now = time.time()
+    data = _f_kv_get(mm, "online_users", {}) or {}
+    if not isinstance(data, dict):
+        return []
+    out = []
+    for k, v in data.items():
+        try:
+            if now - float(v or 0) < 90:
+                out.append(int(k))
+        except Exception:
+            pass
+    return out
+
+def _f_online_touch(mm, uid):
+    now = time.time()
+    data = _f_kv_get(mm, "online_users", {}) or {}
+    if not isinstance(data, dict):
+        data = {}
+    data[str(int(uid))] = now
+    cleaned = {}
+    for k, v in data.items():
+        try:
+            if now - float(v or 0) < 90:
+                cleaned[str(k)] = float(v or 0)
+        except Exception:
+            pass
+    _f_kv_set(mm, "online_users", cleaned)
+    try:
+        if "_v8_touch_online" in globals():
+            _v8_touch_online(mm, uid)
+    except Exception:
+        pass
+    return cleaned
+
+# ---- CHAT STORE ----
+_F_AUTO_TITLES = {"", "новый чат", "новая тема", "новая тема 🧠", "авто", "auto", "без темы", "новая"}
+
+def _f_title(text):
+    t = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not t:
+        return "Новый чат"
+    return t if len(t) <= 30 else (t[:30].rstrip() + "…")
+
+def _f_is_auto(title):
+    return str(title or "").strip().lower() in _F_AUTO_TITLES
+
+def _f_store_all(mm):
+    all_st = _f_kv_get(mm, "chat_final_users", None)
+    if not isinstance(all_st, dict):
+        all_st = {}
+    return all_st
+
+def _f_load(mm, uid):
+    uid = int(uid)
+    all_st = _f_store_all(mm)
+    state = all_st.get(str(uid))
+    if not isinstance(state, dict):
+        # миграция из прошлых ключей
+        for old_key in ("chat_v8_users", "chat_v5_users", "chat_v4_users", "chat_v3_users"):
+            old = _f_kv_get(mm, old_key, None)
+            if isinstance(old, dict) and isinstance(old.get(str(uid)), dict):
+                state = old[str(uid)]
+                break
+    if not isinstance(state, dict):
+        try:
+            d = mm.get_user_data(uid) or {}
+            if isinstance(d, dict):
+                for k in ("chat_final", "chat_v8", "chat_v5", "chat_v4", "chat_v3"):
+                    if isinstance(d.get(k), dict):
+                        state = d[k]; break
+        except Exception:
+            pass
+    if not isinstance(state, dict):
+        state = {"topics": [], "active": None}
+    if not isinstance(state.get("topics"), list):
+        state["topics"] = []
+    if "active" not in state:
+        state["active"] = None
+    return state
+
+def _f_save(mm, uid, state):
+    uid = int(uid)
+    all_st = _f_store_all(mm)
+    all_st[str(uid)] = state
+    if len(all_st) > 800:
+        ks = list(all_st.keys())[-800:]
+        all_st = {k: all_st[k] for k in ks}
+    _f_kv_set(mm, "chat_final_users", all_st)
+    try:
+        mm.save_memory()
+    except Exception:
+        pass
+
+def _f_find_topic(state, tid):
+    if not tid:
+        return None
+    tid = str(tid)
+    for t in state.get("topics") or []:
+        if isinstance(t, dict) and str(t.get("id") or t.get("tid") or t.get("topic_id") or "") == tid:
+            return t
+    return None
+
+def _f_rename_if_auto(topic, text):
+    if not topic or not text:
+        return
+    if _f_is_auto(topic.get("title") or topic.get("name")):
+        nt = _f_title(text)
+        topic["title"] = nt
+        topic["name"] = nt
+        topic["updated"] = time.time()
+
+def _f_ensure_topic(mm, uid, first_text=None):
+    uid = int(uid)
+    state = _f_load(mm, uid)
+    t = _f_find_topic(state, state.get("active"))
+    if t:
+        _f_rename_if_auto(t, first_text)
+        _f_save(mm, uid, state)
+        return str(t.get("id") or t.get("tid"))
+    topics = state.get("topics") or []
+    if topics:
+        t0 = topics[-1]
+        state["active"] = str(t0.get("id") or t0.get("tid"))
+        _f_rename_if_auto(t0, first_text)
+        _f_save(mm, uid, state)
+        return str(t0.get("id") or t0.get("tid"))
+    now = time.time()
+    tid = "t_" + str(int(now * 1000))
+    title = _f_title(first_text) if first_text else "Новый чат"
+    topic = {"id": tid, "tid": tid, "topic_id": tid, "title": title, "name": title, "created": now, "updated": now, "messages": []}
+    state["topics"].append(topic)
+    state["active"] = tid
+    _f_save(mm, uid, state)
+    return tid
+
+def _f_add_msg(mm, uid, role, content, tid=None):
+    if not content:
+        return
+    uid = int(uid)
+    role = "user" if str(role) == "user" else "assistant"
+    content = str(content)
+    state = _f_load(mm, uid)
+    if not tid:
+        tid = state.get("active")
+    topic = _f_find_topic(state, tid)
+    if not topic:
+        tid = _f_ensure_topic(mm, uid, first_text=content if role == "user" else None)
+        state = _f_load(mm, uid)
+        topic = _f_find_topic(state, tid)
+    if not topic:
+        now = time.time()
+        tid = str(tid or ("t_" + str(int(now * 1000))))
+        topic = {"id": tid, "tid": tid, "topic_id": tid, "title": _f_title(content) if role == "user" else "Новый чат", "name": _f_title(content) if role == "user" else "Новый чат", "created": now, "updated": now, "messages": []}
+        state["topics"].append(topic)
+    if role == "user":
+        _f_rename_if_auto(topic, content)
+    msgs = topic.get("messages")
+    if not isinstance(msgs, list):
+        msgs = []
+    if msgs and msgs[-1].get("role") == role and str(msgs[-1].get("content")) == content:
+        return
+    now = time.time()
+    msgs.append({"role": role, "content": content, "ts": now})
+    topic["messages"] = msgs[-150:]
+    topic["updated"] = now
+    state["active"] = str(topic.get("id") or topic.get("tid"))
+    _f_save(mm, uid, state)
+    try:
+        mm.save_memory()
+    except Exception:
+        pass
+
+def _f_raw_msgs(mm, uid, tid=None):
+    state = _f_load(mm, uid)
+    tid = tid or state.get("active")
+    topic = _f_find_topic(state, tid)
+    if not topic and state.get("topics"):
+        topic = state["topics"][-1]
+    if not topic:
+        return []
+    out = []
+    for m in topic.get("messages") or []:
+        if isinstance(m, dict) and (m.get("content") or m.get("text")):
+            out.append({"role": "user" if m.get("role") == "user" else "assistant", "content": str(m.get("content") or m.get("text"))})
+    return out
+
+def _f_history_ui(mm, uid, tid=None):
+    out = []
+    for m in _f_raw_msgs(mm, uid, tid):
+        ru = "user" if m["role"] == "user" else "bot"
+        out.append({"role": ru, "is_user": m["role"] == "user", "content": m["content"], "text": m["content"]})
+    return out
+
+def _f_list_topics(mm, uid):
+    state = _f_load(mm, uid)
+    active = state.get("active")
+    out = []
+    for t in state.get("topics") or []:
+        if not isinstance(t, dict):
+            continue
+        msgs = t.get("messages") or []
+        cnt = len(msgs) if isinstance(msgs, list) else 0
+        tid = str(t.get("id") or t.get("tid") or t.get("topic_id") or "")
+        title = t.get("title") or t.get("name") or "Новый чат"
+        upd = float(t.get("updated") or t.get("created") or 0)
+        out.append({"id": tid, "tid": tid, "topic_id": tid, "title": title, "name": title, "active": tid == str(active), "count": cnt, "messages_count": cnt, "msg_count": cnt, "updated": upd, "created": float(t.get("created") or upd)})
+    out.sort(key=lambda x: (1 if x["active"] else 0, x["updated"]), reverse=True)
+    return out
+
+def _f_switch_topic(mm, uid, tid):
+    state = _f_load(mm, uid)
+    tid = str(tid or "")
+    topic = _f_find_topic(state, tid)
+    if not topic:
+        return False
+    state["active"] = str(topic.get("id") or topic.get("tid"))
+    _f_save(mm, uid, state)
+    return True
+
+def _f_new_topic(mm, uid, title=None):
+    state = _f_load(mm, uid)
+    now = time.time()
+    tid = "t_" + str(int(now * 1000))
+    t_title = (str(title).strip() if title else "") or "Новый чат"
+    topic = {"id": tid, "tid": tid, "topic_id": tid, "title": t_title, "name": t_title, "created": now, "updated": now, "messages": []}
+    state["topics"].append(topic)
+    state["active"] = tid
+    _f_save(mm, uid, state)
+    return tid
+
+def _f_del_topic(mm, uid, tid):
+    state = _f_load(mm, uid)
+    tid = str(tid or "")
+    topics = [t for t in (state.get("topics") or []) if str(t.get("id") or t.get("tid") or t.get("topic_id")) != tid]
+    state["topics"] = topics
+    if str(state.get("active")) == tid:
+        state["active"] = str(topics[-1].get("id")) if topics else None
+    _f_save(mm, uid, state)
+    return True
+
+def _f_clear_topic(mm, uid):
+    state = _f_load(mm, uid)
+    topic = _f_find_topic(state, state.get("active"))
+    if topic:
+        topic["messages"] = []
+        topic["title"] = "Новый чат"
+        topic["name"] = "Новый чат"
+        topic["updated"] = time.time()
+        _f_save(mm, uid, state)
+    return True
+
+# ---- PROFILE & SETTINGS ----
+_F_DEFAULT_SETTINGS = {"mode": "expert", "style": "expert", "length": "long", "mat": False, "expert_mode": True, "voice_reply": False}
+
+def _f_bot_settings(mm, uid):
+    res = dict(_F_DEFAULT_SETTINGS)
+    try:
+        d = mm.get_user_data(uid) or {}
+        if isinstance(d, dict):
+            bs = d.get("bot_settings")
+            if isinstance(bs, dict):
+                for k, v in bs.items():
+                    if k in res:
+                        res[k] = v
+            for k in ("mode", "style", "length"):
+                if isinstance(d.get(k), str):
+                    res[k] = d[k]
+            for k in ("expert_mode", "mat", "voice_reply"):
+                if k in d:
+                    res[k] = bool(d.get(k))
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "get_user_settings"):
+            us = mm.get_user_settings(uid) or {}
+            if isinstance(us, dict):
+                for k in _F_DEFAULT_SETTINGS:
+                    if k in us and us[k] is not None:
+                        res[k] = us[k]
+                if us.get("len"):
+                    res["length"] = us["len"]
+    except Exception:
+        pass
+    if res.get("mode") == "expert":
+        res["expert_mode"] = True
+    return res
+
+def _f_save_settings(mm, uid, updates):
+    cur = _f_bot_settings(mm, uid)
+    for k, v in (updates or {}).items():
+        if k == "len":
+            k = "length"
+        if k in cur:
+            if k in ("mat", "expert_mode", "voice_reply"):
+                if isinstance(v, str):
+                    v = v.lower() in ("1", "true", "on", "yes", "да", "вкл")
+                else:
+                    v = bool(v)
+            elif k in ("mode", "style", "length"):
+                v = str(v)
+            cur[k] = v
+    if cur.get("mode") == "expert":
+        cur["expert_mode"] = True
+    try:
+        d = mm.get_user_data(uid)
+        if not isinstance(d, dict):
+            d = {}
+        d["bot_settings"] = cur
+        d["mode"] = cur.get("mode")
+        d["style"] = cur.get("style")
+        d["length"] = cur.get("length")
+        d["expert_mode"] = cur.get("expert_mode")
+        d["mat"] = cur.get("mat")
+        d["voice_reply"] = cur.get("voice_reply")
+        for attr in ("users", "user_data", "memory", "data"):
+            container = getattr(mm, attr, None)
+            if isinstance(container, dict):
+                curd = container.get(uid)
+                if not isinstance(curd, dict):
+                    container[uid] = d
+                else:
+                    curd["bot_settings"] = cur
+        if hasattr(mm, "set_user_data"):
+            try:
+                mm.set_user_data(uid, d)
+            except Exception:
+                pass
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "set_user_setting"):
+            for k, v in cur.items():
+                try:
+                    mm.set_user_setting(uid, k, v)
+                except Exception:
+                    pass
+    except Exception:
+        pass
+    try:
+        mm.save_memory()
+    except Exception:
+        pass
+    return cur
+
+def _f_profile(mm, uid, user_obj=None):
+    uid = int(uid)
+    d = {}
+    try:
+        d = mm.get_user_data(uid) or {}
+    except Exception:
+        d = {}
+    if not isinstance(d, dict):
+        d = {}
+    xp = int(d.get("xp", 0) or 0)
+    try:
+        level, prog, need_step, need_next, pct = get_level_progress(xp)
+        rank = get_rank(level)
+    except Exception:
+        level, prog, need_step, need_next, pct, rank = 1, 0, 10, 10, 0, "Новичок 🐣"
+    vip = False
+    try:
+        if hasattr(mm, "is_premium") and callable(mm.is_premium):
+            vip = bool(mm.is_premium(uid))
+        else:
+            vip = bool(d.get("premium_until") or d.get("vip") or d.get("premium"))
+    except Exception:
+        vip = bool(d.get("premium_until") or d.get("vip") or d.get("premium"))
+    premium_until = d.get("premium_until") or ""
+    banned = False
+    try:
+        banned = bool(mm.is_banned(uid)) if hasattr(mm, "is_banned") and callable(mm.is_banned) else bool(d.get("banned"))
+    except Exception:
+        banned = bool(d.get("banned"))
+    muted = False
+    try:
+        if hasattr(mm, "is_muted") and callable(mm.is_muted):
+            muted = bool(mm.is_muted(uid))
+        else:
+            mu = d.get("muted_until")
+            muted = bool((isinstance(mu, (int, float)) and mu > time.time()) or (isinstance(mu, str) and mu.strip()) or d.get("muted"))
+    except Exception:
+        muted = bool(d.get("muted_until") or d.get("muted"))
+    is_mod = False
+    try:
+        if "_is_moderator" in globals():
+            is_mod = bool(_is_moderator(mm, uid))
+        else:
+            mods = mm.list_moderators() if hasattr(mm, "list_moderators") else []
+            is_mod = bool(d.get("moderator") or (isinstance(mods, (list, tuple, set)) and uid in mods))
+    except Exception:
+        is_mod = bool(d.get("moderator"))
+    is_owner = (uid == ADMIN_ID)
+    referrals = int(d.get("referrals", 0) or 0)
+    bonus = int(d.get("bonus_requests", 0) or 0)
+    used = int(d.get("daily_requests", 0) or 0)
+    streak = int(d.get("streak", 0) or 0)
+    reqs_total = bonus + max(0, 10 - used)
+    reqs_daily = max(0, 10 - used)
+    reqs_extra = bonus
+    try:
+        res = mm.get_requests_left(uid) if hasattr(mm, "get_requests_left") else None
+        if isinstance(res, (list, tuple)) and len(res) == 3:
+            reqs_daily, reqs_extra, reqs_total = int(res[0]), int(res[1]), int(res[2])
+    except Exception:
+        pass
+    achs_raw = d.get("achievements") or []
+    achs = len(achs_raw) if isinstance(achs_raw, (list, tuple, set)) else int(achs_raw or 0)
+    first = (user_obj or {}).get("first_name") or ""
+    last = (user_obj or {}).get("last_name") or ""
+    name = (first + " " + last).strip() or d.get("name") or f"ID {uid}"
+    username = (user_obj or {}).get("username") or (d.get("username") or "").lstrip("@")
+    badges = []
+    if is_owner:
+        badges.append({"text": "👑 Создатель", "cls": "owner"})
+    elif is_mod:
+        badges.append({"text": "🛡 Модератор", "cls": "mod"})
+    if vip:
+        badges.append({"text": "💎 VIP", "cls": "vip"})
+    if not badges:
+        badges.append({"text": "🎫 Участник", "cls": "free"})
+    topics_cnt = len(_f_load(mm, uid).get("topics") or [])
+    return {
+        "uid": uid, "id": uid, "name": name, "username": username,
+        "rank": rank, "level": level, "xp": xp, "xp_prog": prog, "xp_need": need_step,
+        "xp_next": max(0, need_next), "xp_pct": pct,
+        "vip": vip, "premium_until": premium_until,
+        "banned": banned, "muted": muted, "is_banned": banned, "is_muted": muted,
+        "is_admin": is_owner, "is_mod": bool(is_mod and not is_owner), "moderator": is_mod,
+        "referrals": referrals, "bonus_requests": bonus, "daily_requests": used,
+        "requests_total": reqs_total, "requests_daily": reqs_daily, "requests_extra": reqs_extra,
+        "used_today": used, "limit_val": 10, "streak": streak, "achievements": achs,
+        "topics": topics_cnt, "warns": int(d.get("warns", 0) or 0),
+        "badges": badges,
+        "bot_settings": _f_bot_settings(mm, uid),
+        "online": uid in _f_online_ids(mm),
+        "ref_link": f"https://t.me/DonbryiBot?start=ref_{uid}",
+    }
+
+def _f_all_uids(mm):
+    ids = set()
+    for attr in ("users", "user_data", "memory", "data"):
+        c = getattr(mm, attr, None)
+        if isinstance(c, dict):
+            for k in c.keys():
+                try:
+                    i = int(k)
+                    if i != 0: ids.add(i)
+                except Exception:
+                    pass
+    for key in ("users", "user_data", "user_ids"):
+        v = _f_kv_get(mm, key, None)
+        if isinstance(v, dict):
+            for k in v.keys():
+                try:
+                    i = int(k)
+                    if i != 0: ids.add(i)
+                except Exception:
+                    pass
+    try:
+        if hasattr(mm, "get_all_users") and callable(mm.get_all_users):
+            res = mm.get_all_users() or {}
+            if isinstance(res, dict):
+                for k in res.keys():
+                    try:
+                        i = int(k)
+                        if i != 0: ids.add(i)
+                    except Exception:
+                        pass
+            elif isinstance(res, list):
+                for u in res:
+                    if isinstance(u, dict) and (u.get("id") or u.get("uid")):
+                        try: ids.add(int(u.get("id") or u.get("uid")))
+                        except Exception: pass
+    except Exception:
+        pass
+    # добавляем из тем и онлайна
+    try:
+        for k in (_f_store_all(mm).keys()):
+            try:
+                i = int(k)
+                if i != 0: ids.add(i)
+            except Exception: pass
+    except Exception:
+        pass
+    try:
+        for i in _f_online_ids(mm):
+            if i != 0: ids.add(int(i))
+    except Exception:
+        pass
+    return list(ids)
+
+def _f_find_users(mm, query="", limit=60):
+    q = str(query or "").strip().lower()
+    ids = _f_all_uids(mm)
+    matches = []
+    for uid in ids:
+        try:
+            p = _f_profile(mm, uid)
+        except Exception:
+            continue
+        if not q:
+            matches.append(p)
+        else:
+            hay = " ".join([str(p.get("uid")), str(p.get("name") or "").lower(), str(p.get("username") or "").lower()])
+            if q in hay:
+                matches.append(p)
+    if not matches and q.lstrip("-").isdigit():
+        try:
+            p = _f_profile(mm, int(q))
+            if p:
+                matches.append(p)
+        except Exception:
+            pass
+    matches.sort(key=lambda x: (x.get("online", False), x.get("is_admin", False), x.get("xp", 0)), reverse=True)
+    return matches[:limit]
+
+def _f_apply_action(mm, target, action, value=None):
+    target = int(target)
+    act = str(action or "").lower().strip()
+    try:
+        d = mm.get_user_data(target)
+    except Exception:
+        d = None
+    if not isinstance(d, dict):
+        d = {}
+    msg = "Готово"
+    try:
+        if act in ("req", "addreq", "add_req", "bonus", "requests", "add_requests", "grant_requests", "grant_req", "add_requests"):
+            amt = int(value or 10)
+            try:
+                if hasattr(mm, "add_extra_requests"):
+                    mm.add_extra_requests(target, amt)
+            except Exception:
+                pass
+            d["bonus_requests"] = int(d.get("bonus_requests", 0) or 0) + amt
+            msg = f"+{amt} запросов"
+        elif act in ("vip", "addvip", "setvip", "grant_vip", "grantvip"):
+            days = int(value or 7)
+            try:
+                if hasattr(mm, "set_premium"):
+                    mm.set_premium(target, days)
+            except Exception:
+                pass
+            import datetime as _dt
+            until = (_dt.datetime.now() + _dt.timedelta(days=days)).strftime("%Y-%m-%d %H:%M")
+            d["premium_until"] = until
+            d["vip"] = True
+            d["premium"] = True
+            msg = f"VIP +{days} дн."
+        elif act in ("delvip", "removevip", "novip", "revoke_vip", "remove_vip"):
+            try:
+                if hasattr(mm, "set_premium"):
+                    mm.set_premium(target, 0)
+            except Exception:
+                pass
+            d["premium_until"] = ""
+            d["vip"] = False
+            d["premium"] = False
+            msg = "VIP снят"
+        elif act in ("warn", "warning", "warn_user"):
+            d["warns"] = int(d.get("warns", 0) or 0) + 1
+            msg = "Предупреждение выдано"
+        elif act in ("unwarn", "remove_warn", "unwarn_user"):
+            d["warns"] = 0
+            msg = "Предупреждение снято"
+        elif act in ("mute", "mute_user"):
+            mins = int(value or 60)
+            try:
+                if hasattr(mm, "mute_user"):
+                    mm.mute_user(target, mins)
+            except Exception:
+                pass
+            d["muted_until"] = time.time() + mins * 60
+            d["muted"] = True
+            msg = f"Мут {mins} мин"
+        elif act in ("unmute", "unmute_user"):
+            try:
+                if hasattr(mm, "unmute_user"):
+                    mm.unmute_user(target)
+            except Exception:
+                pass
+            d["muted_until"] = None
+            d["muted"] = False
+            msg = "Мут снят"
+        elif act in ("ban", "ban_user", "block"):
+            was_b = False
+            try:
+                if hasattr(mm, "is_banned") and callable(mm.is_banned):
+                    was_b = bool(mm.is_banned(target))
+                else:
+                    was_b = bool(d.get("banned"))
+            except Exception:
+                was_b = bool(d.get("banned"))
+            if was_b:
+                try:
+                    if hasattr(mm, "unban_user"):
+                        mm.unban_user(target)
+                except Exception:
+                    pass
+                d["banned"] = False
+                msg = "Разбанен"
+            else:
+                try:
+                    if hasattr(mm, "ban_user"):
+                        mm.ban_user(target, "админ/модерация")
+                except Exception:
+                    pass
+                d["banned"] = True
+                msg = "Забанен"
+        elif act in ("unban", "unblock"):
+            try:
+                if hasattr(mm, "unban_user"):
+                    mm.unban_user(target)
+            except Exception:
+                pass
+            d["banned"] = False
+            msg = "Разбанен"
+        elif act in ("reset", "reset_limits", "reset_limit"):
+            try:
+                if hasattr(mm, "reset_limits"):
+                    mm.reset_limits(target)
+            except Exception:
+                pass
+            d["daily_requests"] = 0
+            msg = "Лимиты сброшены"
+        elif act in ("resetxp", "reset_xp"):
+            d["xp"] = 0
+            msg = "XP сброшен"
+        elif act in ("setxp", "xp", "set_xp"):
+            d["xp"] = max(0, int(value or 0))
+            msg = f"XP = {d['xp']}"
+        elif act in ("add_mod", "make_mod", "set_mod", "mod"):
+            try:
+                if hasattr(mm, "add_moderator"):
+                    mm.add_moderator(target)
+                elif hasattr(mm, "moderators") and isinstance(mm.moderators, list):
+                    if target not in mm.moderators:
+                        mm.moderators.append(target)
+            except Exception:
+                pass
+            d["moderator"] = True
+            msg = "Назначен модератором"
+        elif act in ("del_mod", "remove_mod", "unmod", "demote_mod"):
+            try:
+                if hasattr(mm, "remove_moderator"):
+                    mm.remove_moderator(target)
+                if hasattr(mm, "moderators") and isinstance(mm.moderators, list) and target in mm.moderators:
+                    mm.moderators.remove(target)
+            except Exception:
+                pass
+            d["moderator"] = False
+            msg = "Снят с модераторов"
+        elif act in ("del", "delete", "remove_user", "del_user"):
+            for attr in ("users", "user_data", "memory", "data"):
+                c = getattr(mm, attr, None)
+                if isinstance(c, dict) and target in c:
+                    try: del c[target]
+                    except Exception: pass
+            try:
+                st = _f_store_all(mm)
+                if str(target) in st:
+                    st.pop(str(target), None)
+                    _f_kv_set(mm, "chat_final_users", st)
+            except Exception:
+                pass
+            msg = "Пользователь удалён"
+        elif act in ("set_name", "rename"):
+            if value:
+                d["name"] = str(value)
+            msg = "Имя изменено"
+        elif act in ("clear_topics", "clear_history"):
+            st = _f_store_all(mm)
+            st[str(target)] = {"topics": [], "active": None}
+            _f_kv_set(mm, "chat_final_users", st)
+            msg = "История очищена"
+        else:
+            msg = f"Неизвестное действие: {act}"
+    except Exception as e:
+        return False, str(e), _f_profile(mm, target)
+    try:
+        for attr in ("users", "user_data", "memory", "data"):
+            c = getattr(mm, attr, None)
+            if isinstance(c, dict):
+                cur = c.get(target)
+                if isinstance(cur, dict):
+                    cur.update(d)
+                else:
+                    c[target] = d
+        if hasattr(mm, "set_user_data"):
+            try:
+                mm.set_user_data(target, d)
+            except Exception:
+                pass
+    except Exception:
+        pass
+    try:
+        mm.save_memory()
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "admin_log"):
+            mm.admin_log(f"FinalAction {act} on {target} val={value}")
+    except Exception:
+        pass
+    return True, msg, _f_profile(mm, target)
+
+# ---- GLOBAL CHAT ----
+def _f_global_msgs(mm):
+    msgs = _f_kv_get(mm, "global_chat_messages", []) or []
+    if not isinstance(msgs, list):
+        msgs = []
+    return msgs
+
+def _f_global_save(mm, msgs):
+    msgs = msgs[-120:]
+    _f_kv_set(mm, "global_chat_messages", msgs)
+
+def _f_global_enrich(mm, m):
+    if not isinstance(m, dict):
+        return m
+    uid = int(m.get("uid", 0) or 0)
+    try:
+        p = _f_profile(mm, uid)
+    except Exception:
+        p = {}
+    out = dict(m)
+    out["level"] = p.get("level", 1)
+    out["rank"] = p.get("rank", "Новичок")
+    out["vip"] = p.get("vip", False)
+    out["is_admin"] = p.get("is_admin", False)
+    out["is_mod"] = p.get("is_mod", False)
+    out["badges"] = p.get("badges", [])
+    return out
+
+# ---- IMAGE PROMPT ----
+def _f_sys_prompt(settings=None):
+    s = settings or _F_DEFAULT_SETTINGS
+    mode = str(s.get("mode") or "expert").lower()
+    length = str(s.get("length") or "long").lower()
+    allow_mat = bool(s.get("mat"))
+    if mode == "toxic":
+        base = "Ты — Добрый Дон, дерзкий, ироничный и саркастичный эксперт. Отвечай умно, но с юмором и колкостями, по сути вопроса."
+        base += (" Можно использовать маты." if allow_mat else " Без матов.")
+        return base
+    if mode == "friend":
+        return "Ты — дружелюбный и умный помощник. Отвечай тепло, понятно, развёрнуто и по делу на русском языке."
+    if mode == "brief" or length == "short":
+        return "Ты — умный эксперт. Отвечай кратко, чётко и по существу, без лишней воды."
+    return (
+        "Ты — высококлассный эксперт, интеллектуальный аналитик и наставник. "
+        "Отвечай УМНО, ГЛУБОКО, СТРУКТУРИРОВАННО и ПОДРОБНО на русском языке. "
+        "На сложные вопросы давай развёрнутый ответ (5–10 абзацев или структурированные тезисы с фактами, примерами и выводами). "
+        "На простые вопросы и приветствия отвечай по делу, без искусственной воды. Без матов и грубостей."
+    )
+
+# ---- HANDLERS (возвращают web.Response или None) ----
+async def _f_handle_api(request, path, method, body, bot, mm):
+    pl = path.lower()
+    uid, user = _f_auth(request, body, bot)
+    _f_online_touch(mm, uid)
+
+    def J(obj, status=200):
+        resp = _f_web.json_response(obj, status=status)
+        resp.headers["Access-Control-Allow-Origin"] = "*"
+        resp.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Telegram-Init-Data, X-Init-Data, X-Guest-User-Id"
+        resp.headers["Access-Control-Allow-Methods"] = "POST, GET, OPTIONS"
+        return resp
+
+    if pl.endswith("/profile"):
+        p = _f_profile(mm, uid, user)
+        p["online"] = len(_f_online_ids(mm))
+        return J({"ok": True, "profile": p})
+
+    if pl.endswith("/settings") or pl.endswith("/toggle_voice") or pl.endswith("/toggle_vipmode"):
+        updates = {}
+        if isinstance(body, dict):
+            if "key" in body and "value" in body:
+                updates[str(body["key"])] = body["value"]
+            for k in ("mode", "style", "length", "len", "mat", "expert_mode", "expert", "voice_reply", "bot_settings"):
+                if k in body:
+                    if k == "bot_settings" and isinstance(body[k], dict):
+                        updates.update(body[k])
+                    else:
+                        updates[k] = body[k]
+        if pl.endswith("/toggle_voice"):
+            cur = _f_bot_settings(mm, uid)
+            updates["voice_reply"] = not bool(cur.get("voice_reply"))
+        if pl.endswith("/toggle_vipmode"):
+            cur = _f_bot_settings(mm, uid)
+            updates["expert_mode"] = not bool(cur.get("expert_mode"))
+            updates["mode"] = "expert" if updates["expert_mode"] else "toxic"
+        cur = _f_save_settings(mm, uid, updates) if updates else _f_bot_settings(mm, uid)
+        return J({"ok": True, "settings": cur, "voice_reply": bool(cur.get("voice_reply"))})
+
+    if pl.endswith("/history"):
+        state = _f_load(mm, uid)
+        tid = state.get("active")
+        if not _f_find_topic(state, tid) and state.get("topics"):
+            tid = state["topics"][-1].get("id")
+            state["active"] = str(tid)
+            _f_save(mm, uid, state)
+        msgs = _f_history_ui(mm, uid, tid)
+        return J({"ok": True, "active_topic": tid, "tid": tid, "topic_id": tid, "topics": _f_list_topics(mm, uid), "messages": msgs, "history": msgs})
+
+    if pl.endswith("/topics") or pl.endswith("/topic_list"):
+        return J({"ok": True, "topics": _f_list_topics(mm, uid), "items": _f_list_topics(mm, uid)})
+
+    if pl.endswith("/topic_new") or pl.endswith("/topics/new") or pl.endswith("/topics/create"):
+        title = ""
+        if isinstance(body, dict):
+            for k in ("title", "name", "topic_name", "topicName"):
+                if body.get(k):
+                    title = str(body[k]); break
+        tid = _f_new_topic(mm, uid, title=title)
+        return J({"ok": True, "tid": tid, "id": tid, "topic_id": tid, "active_topic": tid, "topics": _f_list_topics(mm, uid), "messages": [], "history": []})
+
+    if pl.endswith("/topic_switch") or pl.endswith("/topics/switch") or "topic" in pl and any(x in pl for x in ("switch", "select", "set_active", "open", "activate")):
+        tid = ""
+        if isinstance(body, dict):
+            for k in ("tid", "id", "topic_id", "topicId", "active_topic", "activeTopic", "topic"):
+                if body.get(k) is not None and str(body[k]).strip():
+                    tid = str(body[k]).strip(); break
+        ok = _f_switch_topic(mm, uid, tid)
+        if not ok:
+            return J({"ok": False, "error": "Тема не найдена", "topics": _f_list_topics(mm, uid)}, 404)
+        msgs = _f_history_ui(mm, uid, tid)
+        return J({"ok": True, "active_topic": tid, "tid": tid, "topic_id": tid, "topics": _f_list_topics(mm, uid), "messages": msgs, "history": msgs})
+
+    if pl.endswith("/topic_del") or pl.endswith("/topics/delete") or ("topic" in pl and any(x in pl for x in ("del", "remove"))):
+        tid = ""
+        if isinstance(body, dict):
+            for k in ("tid", "id", "topic_id", "topicId", "topic"):
+                if body.get(k) is not None and str(body[k]).strip():
+                    tid = str(body[k]).strip(); break
+        _f_del_topic(mm, uid, tid)
+        st = _f_load(mm, uid)
+        active = st.get("active")
+        msgs = _f_history_ui(mm, uid, active)
+        return J({"ok": True, "active_topic": active, "tid": active, "topics": _f_list_topics(mm, uid), "messages": msgs, "history": msgs})
+
+    if pl.endswith("/clear_topic") or (("topic" in pl) and "clear" in pl):
+        _f_clear_topic(mm, uid)
+        st = _f_load(mm, uid)
+        active = st.get("active")
+        msgs = _f_history_ui(mm, uid, active)
+        return J({"ok": True, "active_topic": active, "topics": _f_list_topics(mm, uid), "messages": msgs, "history": msgs})
+
+    if "global" in pl and "chat" in pl:
+        action = str(body.get("action") or "").strip().lower() if isinstance(body, dict) else ""
+        text_in = ""
+        if isinstance(body, dict):
+            for k in ("text", "message", "msg", "content"):
+                if isinstance(body.get(k), str) and body[k].strip():
+                    text_in = body[k].strip(); break
+        if not action and text_in:
+            action = "send"
+        if not action:
+            action = "list"
+        msgs = _f_global_msgs(mm)
+        if action == "send":
+            if not text_in:
+                return J({"ok": False, "error": "Пустое сообщение"}, 400)
+            text_in = text_in[:600]
+            p = _f_profile(mm, uid, user)
+            if p.get("banned"):
+                return J({"ok": False, "error": "Ты забанен"}, 403)
+            if p.get("muted"):
+                return J({"ok": False, "error": "Ты в муте"}, 403)
+            first = user.get("first_name") or ""
+            last = user.get("last_name") or ""
+            name = (first + " " + last).strip() or p.get("name") or f"ID {uid}"
+            username = user.get("username") or p.get("username") or ""
+            entry = {
+                "id": str(int(time.time() * 1000)) + "_" + str(uid),
+                "uid": uid, "name": name, "username": username,
+                "badges": p.get("badges", []), "text": text_in, "ts": time.time(),
+            }
+            msgs.append(entry)
+            _f_global_save(mm, msgs)
+        enriched = [_f_global_enrich(mm, m) for m in msgs[-80:]]
+        online_ids = _f_online_ids(mm)
+        return J({"ok": True, "messages": enriched, "online": len(online_ids), "online_ids": online_ids})
+
+    if pl.endswith("/heartbeat") or pl.endswith("/online_users") or pl.endswith("/online"):
+        online_ids = _f_online_ids(mm)
+        users = []
+        for ouid in online_ids:
+            try:
+                users.append(_f_profile(mm, ouid))
+            except Exception:
+                pass
+        users.sort(key=lambda x: (x.get("is_admin", False), x.get("is_mod", False), x.get("xp", 0)), reverse=True)
+        return J({"ok": True, "online": len(users), "online_ids": [u["uid"] for u in users], "online_users": users, "users": users})
+
+    if ("generate_image" in pl or pl.endswith("/draw") or pl.endswith("/image")) and "my_images" not in pl and "edit_photo" not in pl:
+        prompt = ""
+        if isinstance(body, dict):
+            for k in ("prompt", "text", "message", "q", "content"):
+                if isinstance(body.get(k), str) and body[k].strip():
+                    prompt = body[k].strip(); break
+        if not prompt:
+            return J({"ok": False, "error": "Пустой промпт"}, 400)
+        try:
+            if hasattr(mm, "check_and_increment_limit"):
+                if not mm.check_and_increment_limit(uid, amount=2):
+                    return J({"ok": False, "error": "Нужно 2 запроса на картинку"}, 403)
+        except Exception:
+            pass
+        try:
+            import image_gen
+            img_bytes, provider, elapsed = await image_gen.generate_image_meta(prompt, width=1024, height=1024)
+        except Exception as e:
+            logger.exception(f"final image_gen error: {e}")
+            return J({"ok": False, "error": str(e)}, 500)
+        if not img_bytes:
+            return J({"ok": False, "error": "Не удалось сгенерировать картинку"}, 500)
+        b64 = base64.b64encode(img_bytes).decode("ascii")
+        mime = "image/jpeg"
+        if img_bytes[:8] == b"\x89PNG\r\n\x1a\n":
+            mime = "image/png"
+        elif img_bytes[:4] == b"RIFF" and img_bytes[8:12] == b"WEBP":
+            mime = "image/webp"
+        try:
+            d = mm.get_user_data(uid)
+            if not isinstance(d, dict): d = {}
+            d["xp"] = int(d.get("xp", 0) or 0) + 1
+            my_imgs = d.get("my_images")
+            if not isinstance(my_imgs, list): my_imgs = []
+            my_imgs.append(prompt)
+            d["my_images"] = my_imgs[-20:]
+            for attr in ("users", "user_data", "memory", "data"):
+                c = getattr(mm, attr, None)
+                if isinstance(c, dict):
+                    cur = c.get(uid)
+                    if isinstance(cur, dict): cur.update(d)
+                    else: c[uid] = d
+            if hasattr(mm, "set_user_data"):
+                try: mm.set_user_data(uid, d)
+                except Exception: pass
+            mm.save_memory()
+        except Exception:
+            pass
+        return J({"ok": True, "image_b64": b64, "image": f"data:{mime};base64,{b64}", "image_mime": mime, "provider": str(provider or "AI"), "elapsed": float(elapsed or 0)})
+
+    if pl.endswith("/my_images"):
+        try:
+            d = mm.get_user_data(uid) or {}
+            imgs = d.get("my_images") or []
+        except Exception:
+            imgs = []
+        return J({"ok": True, "images": list(imgs)[-20:]})
+
+    if pl.endswith("/edit_photo"):
+        img_b64 = str(body.get("image_b64", "") or "").strip() if isinstance(body, dict) else ""
+        instruction = str(body.get("instruction", "") or "").strip() if isinstance(body, dict) else ""
+        if not img_b64 or not instruction:
+            return J({"ok": False, "error": "Нужно фото и инструкция"}, 400)
+        try:
+            raw = base64.b64decode(img_b64)
+            from photo_edit import edit_photo_pipeline
+            img_out, provider, elapsed = await edit_photo_pipeline(raw, instruction, uid)
+            if not img_out:
+                return J({"ok": False, "error": "Не удалось изменить фото"}, 500)
+            b64 = base64.b64encode(img_out).decode("ascii")
+            return J({"ok": True, "image_b64": b64, "image": "data:image/jpeg;base64," + b64, "provider": str(provider or "AI"), "elapsed": float(elapsed or 0)})
+        except Exception as e:
+            return J({"ok": False, "error": str(e)}, 500)
+
+    if pl.endswith("/spin"):
+        try:
+            bonus = mm.spin_wheel(uid) if hasattr(mm, "spin_wheel") else -1
+        except Exception as e:
+            return J({"ok": False, "error": str(e)}, 500)
+        return J({"ok": True, "bonus": int(bonus if bonus is not None else -1)})
+
+    if pl.endswith("/promo") and "/admin/" not in pl:
+        code = str(body.get("code", "") or "").strip().upper() if isinstance(body, dict) else ""
+        if not code:
+            return J({"ok": False, "error": "Введи промокод"}, 400)
+        try:
+            if hasattr(mm, "use_promo"):
+                res = mm.use_promo(uid, code)
+                if isinstance(res, tuple) and len(res) == 2:
+                    okp, msg = res
+                    if not okp:
+                        return J({"ok": False, "error": msg or "Промокод не подошёл"}, 400)
+                    return J({"ok": True, "message": msg or "Промокод активирован"})
+                return J({"ok": True, "message": "Промокод активирован"})
+            return J({"ok": False, "error": "Промокоды недоступны"}, 400)
+        except Exception as e:
+            return J({"ok": False, "error": str(e)}, 500)
+
+    # ---- ADMIN ----
+    if "/admin/" in pl or "/mod/" in pl:
+        is_staff = (uid == ADMIN_ID) or bool(_f_profile(mm, uid).get("is_mod")) or bool(_f_profile(mm, uid).get("is_admin"))
+        if not is_staff:
+            return J({"ok": False, "error": "forbidden"}, 403)
+
+        if pl.endswith("/admin/overview") or pl.endswith("/admin/full_overview") or pl.endswith("/overview"):
+            ids = _f_all_uids(mm)
+            vip_active = banned = muted = total_ref = active_today = req_today = 0
+            now = time.time()
+            for u in ids:
+                try:
+                    p = _f_profile(mm, u)
+                    if p.get("vip"): vip_active += 1
+                    if p.get("banned"): banned += 1
+                    if p.get("muted"): muted += 1
+                    total_ref += int(p.get("referrals", 0) or 0)
+                    if p.get("online"): active_today += 1
+                    req_today += int(p.get("used_today", 0) or 0)
+                except Exception:
+                    pass
+            try:
+                mods = len(mm.list_moderators() or []) if hasattr(mm, "list_moderators") else 0
+            except Exception:
+                mods = 0
+            providers = []
+            try:
+                raw_stats = mm.get_stats() if hasattr(mm, "get_stats") else {}
+                plist = raw_stats.get("providers") if isinstance(raw_stats, dict) else []
+                if isinstance(plist, list):
+                    providers = [p for p in plist if isinstance(p, dict) and "pollination" not in str(p.get("name", "")).lower()]
+            except Exception:
+                pass
+            if not providers:
+                providers = [
+                    {"name": "gemini", "available": True, "ok": 0, "err": 0, "avg_ms": 0, "tokens_in": 0, "tokens_out": 0, "day_calls": 0},
+                    {"name": "groq", "available": True, "ok": 0, "err": 0, "avg_ms": 0, "tokens_in": 0, "tokens_out": 0, "day_calls": 0},
+                ]
+            return J({
+                "ok": True, "users_total": len(ids), "vip_active": vip_active, "active_today": active_today,
+                "requests_today": req_today, "total_referrals": total_ref, "mods": mods,
+                "banned": banned, "muted": muted, "default_limit": 10,
+                "stats": {"providers": providers, "totals": {"tokens_in": 0, "tokens_out": 0}},
+            })
+
+        if pl.endswith("/admin/users"):
+            q = ""
+            if isinstance(body, dict):
+                for k in ("query", "q", "search"):
+                    if body.get(k): q = str(body[k]); break
+            users = _f_find_users(mm, q, limit=100)
+            return J({"ok": True, "users": users, "items": users, "total": len(users)})
+
+        if pl.endswith("/admin/user") or pl.endswith("/mod/user"):
+            q = ""
+            if isinstance(body, dict):
+                for k in ("query", "q", "uid", "id", "user_id", "target", "target_uid", "search"):
+                    if body.get(k) is not None and str(body[k]).strip():
+                        q = str(body[k]).strip(); break
+            single = None
+            users = []
+            if q:
+                if q.lstrip("-").isdigit():
+                    try:
+                        single = _f_profile(mm, int(q))
+                    except Exception:
+                        single = None
+                users = _f_find_users(mm, q, limit=50)
+            else:
+                users = _f_find_users(mm, "", limit=60)
+            if not single and users:
+                single = users[0]
+            return J({"ok": True, "user": single, "users": users, "items": users, "results": users, "total": len(users)})
+
+        if pl.endswith("/admin/user_action") or pl.endswith("/mod/user_action"):
+            target = 0
+            if isinstance(body, dict):
+                for k in ("uid", "id", "user_id", "target", "target_uid"):
+                    if body.get(k) is not None:
+                        try:
+                            target = int(body[k]); break
+                        except Exception:
+                            pass
+            if not target:
+                return J({"ok": False, "error": "Не указан пользователь"}, 400)
+            action = str(body.get("action") or "").lower().strip() if isinstance(body, dict) else ""
+            value = body.get("value") if isinstance(body, dict) else None
+            if not action:
+                return J({"ok": False, "error": "Не указано действие"}, 400)
+            ok, msg, prof = _f_apply_action(mm, target, action, value)
+            if not ok:
+                return J({"ok": False, "error": msg}, 500)
+            return J({"ok": True, "message": msg, "user": prof})
+
+        # остальные админ-роуты — пробуем старый обработчик
+        return None
+
+    # ---- CHAT STREAM (SSE) ----
+    if pl.endswith("/chat_stream") or pl.endswith("/chat") or pl.endswith("/chat_message") or pl.endswith("/ask"):
+        text = ""
+        img_b64 = ""
+        if isinstance(body, dict):
+            for k in ("message", "text", "prompt", "q", "content", "msg"):
+                if isinstance(body.get(k), str) and body[k].strip():
+                    text = body[k].strip(); break
+            img_b64 = str(body.get("image_b64", "") or "").strip()
+        if not text and not img_b64:
+            return J({"ok": False, "error": "пустое сообщение"}, 400)
+        p = _f_profile(mm, uid, user)
+        if p.get("banned"):
+            return J({"ok": False, "error": "Ты забанен"}, 403)
+        if p.get("muted"):
+            return J({"ok": False, "error": "Ты в муте"}, 403)
+        try:
+            if hasattr(mm, "check_and_increment_limit"):
+                if not mm.check_and_increment_limit(uid):
+                    return J({"ok": False, "error": "Лимит исчерпан. Крути рулетку в профиле!"}, 403)
+        except Exception:
+            pass
+        tid = _f_ensure_topic(mm, uid, first_text=text or "[фото]")
+        _f_add_msg(mm, uid, "user", text or "[фото]", tid)
+        settings = _f_bot_settings(mm, uid)
+        history_msgs = _f_raw_msgs(mm, uid, tid)
+        # удаляем последнее (наше только что добавленное), чтобы не дублировать в LLM
+        if history_msgs and history_msgs[-1]["role"] == "user" and history_msgs[-1]["content"] == (text or "[фото]"):
+            history_msgs = history_msgs[:-1]
+
+        resp = _f_web.StreamResponse(status=200, reason="OK", headers={
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-cache", "X-Accel-Buffering": "no",
+            "Access-Control-Allow-Origin": "*",
+        })
+        await resp.prepare(request)
+
+        async def send_ev(obj):
+            try:
+                await resp.write(("data: " + json.dumps(obj, ensure_ascii=False) + "\n\n").encode("utf-8"))
+            except Exception:
+                pass
+
+        # Если есть картинка: простое описание/редактирование
+        if img_b64 and not text:
+            text = "Опиши, что на этом фото, подробно и интересно."
+        if img_b64:
+            try:
+                raw_img = base64.b64decode(img_b64)
+                from photo_edit import is_edit_instruction, edit_photo_pipeline
+                if text and is_edit_instruction(text):
+                    img_out, prov, _ = await edit_photo_pipeline(raw_img, text, uid)
+                    if img_out:
+                        b64out = base64.b64encode(img_out).decode("ascii")
+                        await send_ev({"type": "image", "image_b64": b64out})
+                        ans = "🪄 Готово: " + text
+                        await send_ev({"type": "chunk", "text": ans})
+                        _f_add_msg(mm, uid, "assistant", ans, tid)
+                        await send_ev({"type": "done", "meta": f"⚡ {prov or 'AI'}"})
+                        await resp.write_eof()
+                        return resp
+            except Exception as e:
+                logger.warning(f"final edit photo err: {e}")
+
+        key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+        base_sys = _f_sys_prompt(settings)
+        length = str(settings.get("length") or "long").lower()
+        if length == "long":
+            base_sys += "\n\nТребование: дай максимально полный, глубокий и структурированный ответ (не менее 1200–2500 символов, если вопрос требует)."
+        elif length == "medium":
+            base_sys += "\n\nТребование: дай подробный, но умеренный ответ (3–5 абзацев)."
+        else:
+            base_sys += "\n\nТребование: отвечай коротко и по существу."
+        messages = [{"role": "system", "content": base_sys}]
+        for hm in history_msgs[-10:]:
+            messages.append({"role": hm["role"], "content": hm["content"]})
+        if img_b64:
+            b64_std = base64.b64encode(base64.b64decode(img_b64)).decode("ascii")
+            messages.append({"role": "user", "content": [
+                {"type": "text", "text": text},
+                {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + b64_std}}
+            ]})
+        else:
+            messages.append({"role": "user", "content": text})
+
+        max_tokens = 1100 if length == "long" else (650 if length == "medium" else 380)
+        full_answer = ""
+        provider = "gemini"
+        streamed = False
+
+        if key:
+            url = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+            headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+            for model in _F_FAST_MODELS:
+                try:
+                    payload = {"model": model, "messages": messages, "max_tokens": max_tokens, "temperature": 0.7, "stream": True}
+                    async with _f_aiohttp.ClientSession(timeout=_f_aiohttp.ClientTimeout(total=35, sock_read=20)) as sess:
+                        async with sess.post(url, json=payload, headers=headers) as r:
+                            if r.status != 200:
+                                continue
+                            first_got = False
+                            async for raw_line in r.content:
+                                line = raw_line.decode("utf-8", "ignore").strip()
+                                if not line or not line.startswith("data:"):
+                                    continue
+                                ds = line[5:].strip()
+                                if ds == "[DONE]":
+                                    break
+                                try:
+                                    ev = json.loads(ds)
+                                    delta = (ev.get("choices", [{}])[0].get("delta", {}) or {}).get("content")
+                                    if delta:
+                                        first_got = True
+                                        full_answer += delta
+                                        await send_ev({"type": "chunk", "text": delta})
+                                except Exception:
+                                    pass
+                            if first_got:
+                                provider = f"gemini:{model}"
+                                streamed = True
+                                break
+                except Exception as e:
+                    logger.warning(f"final stream {model} err: {e}")
+                    continue
+        if not streamed:
+            # fallback via llm_router or non-stream Gemini
+            try:
+                import llm_router as lr
+                ans, prov = await lr.router.chat(messages, max_tokens=max_tokens)
+                full_answer = ans or ""
+                provider = str(prov or "fallback")
+                if full_answer:
+                    await send_ev({"type": "chunk", "text": full_answer})
+                    streamed = True
+            except Exception as e:
+                logger.warning(f"final fallback chat err: {e}")
+        if not streamed or not full_answer.strip():
+            err_txt = "Не удалось получить ответ от модели. Проверь GEMINI_API_KEY или попробуй позже."
+            await send_ev({"type": "error", "error": err_txt})
+            await resp.write_eof()
+            return resp
+
+        _f_add_msg(mm, uid, "assistant", full_answer.strip(), tid)
+        try:
+            d = mm.get_user_data(uid)
+            if isinstance(d, dict):
+                d["xp"] = int(d.get("xp", 0) or 0) + 1
+                for attr in ("users", "user_data", "memory", "data"):
+                    c = getattr(mm, attr, None)
+                    if isinstance(c, dict):
+                        cur = c.get(uid)
+                        if isinstance(cur, dict): cur["xp"] = d["xp"]
+                        else: c[uid] = d
+                mm.save_memory()
+        except Exception:
+            pass
+        await send_ev({"type": "done", "meta": f"⚡ {provider}"})
+        await resp.write_eof()
+        return resp
+
+    return None
+
+def _f_make_middleware(bot, mm):
+    @_f_web.middleware
+    async def final_mw(request, handler):
+        path = str(request.path or "")
+        if not path.startswith("/api/miniapp/"):
+            return await handler(request)
+        if request.method == "OPTIONS":
+            return _f_web.Response(status=204, headers={
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Headers": "Content-Type, X-Telegram-Init-Data, X-Init-Data, X-Guest-User-Id",
+                "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+            })
+        body = {}
+        try:
+            raw = await request.read()
+            if raw:
+                try:
+                    j = json.loads(raw.decode("utf-8", "ignore"))
+                    if isinstance(j, dict):
+                        body = j
+                except Exception:
+                    body = {}
+        except Exception:
+            body = {}
+        if not body:
+            try:
+                if request.can_read_body:
+                    j = await request.json()
+                    if isinstance(j, dict):
+                        body = j
+            except Exception:
+                pass
+        try:
+            request["_cached_json"] = body
+            request["_v8_body"] = body
+            request["_v9_body"] = body
+            request["_body"] = body
+        except Exception:
+            pass
+        try:
+            resp = await _f_handle_api(request, path, request.method.upper(), body, bot, mm)
+            if resp is not None:
+                return resp
+        except Exception as e:
+            logger.exception(f"final_mw error {path}: {e}")
+            r = _f_web.json_response({"ok": False, "error": str(e)}, status=500)
+            r.headers["Access-Control-Allow-Origin"] = "*"
+            return r
+        return await handler(request)
+    return final_mw
+
+# Патч aiohttp Request.json — чтобы старые хендлеры получали кешированное тело даже после middleware.read()
+if not getattr(_f_web.Request, "_final_json_patched", False):
+    _orig_req_json = _f_web.Request.json
+    async def _final_req_json(self, *a, **kw):
+        try:
+            c = self.get("_cached_json")
+            if isinstance(c, dict):
+                return c
+        except Exception:
+            pass
+        try:
+            rb = getattr(self, "_read_bytes", None)
+            if rb:
+                j = json.loads(rb.decode("utf-8", "ignore"))
+                if isinstance(j, dict):
+                    try: self["_cached_json"] = j
+                    except Exception: pass
+                    return j
+        except Exception:
+            pass
+        try:
+            j = await _orig_req_json(self, *a, **kw)
+            if isinstance(j, dict):
+                try: self["_cached_json"] = j
+                except Exception: pass
+                return j
+        except Exception:
+            pass
+        return {}
+    _f_web.Request.json = _final_req_json
+    _f_web.Request._final_json_patched = True
+
+# Оборачиваем setup_routes: ставим final_mw первым и чистим старые кастомные middleware
+if "setup_routes" in globals() and not globals().get("_final_sr_wrapped", False):
+    _orig_sr_final = setup_routes
+    def setup_routes(app, bot, mm):
+        global _ACTIVE_BOT, _ACTIVE_MM
+        _ACTIVE_BOT = bot
+        _ACTIVE_MM = mm
+        try:
+            globals()["_ACTIVE_BOT"] = bot
+            globals()["_ACTIVE_MM"] = mm
+        except Exception:
+            pass
+        # чистим старые middleware, оставляя только CORS если был
+        old_mws = list(getattr(app, "middlewares", []))
+        cors_mw = None
+        for mw in old_mws:
+            nm = getattr(mw, "__name__", "") or ""
+            if "cors" in nm.lower():
+                cors_mw = mw
+                break
+        try:
+            app.middlewares.clear()
+        except Exception:
+            pass
+        app.middlewares.append(_f_make_middleware(bot, mm))
+        if cors_mw:
+            app.middlewares.append(cors_mw)
+        res = _orig_sr_final(app, bot, mm)
+        return res
+    globals()["_final_sr_wrapped"] = True
+
+if "register_miniapp" not in globals():
+    def register_miniapp(dp, bot, mm):
+        from aiohttp import web
+        app = web.Application()
+        setup_routes(app, bot, mm)
+        globals()["app"] = app
+        return app
