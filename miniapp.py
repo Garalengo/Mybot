@@ -7087,3 +7087,285 @@ if "HTML_PAGE" in globals() and isinstance(globals().get("HTML_PAGE"), str):
     if "v6-bot-settings" not in HTML_PAGE:
         if "</body>" in HTML_PAGE:
             HTML_PAGE = HTML_PAGE.replace("</body>", _V6_INJECT + "\n</body>", 1)
+
+# ================= CHAT SYSTEM V7 (BEAUTIFUL NAV BUTTONS + SINGLE AVATAR) =================
+_V7_AVATAR_URL = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj4KICA8ZGVmcz4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0iYmciIGN4PSI1MCUiIGN5PSI1MCUiIHI9IjUwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwYzJmNTIiLz48c3RvcCBvZmZzZXQ9IjcwJSIgc3RvcC1jb2xvcj0iIzA1MTQyNiIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzAwMDAwMCIvPgogICAgPC9yYWRpYWxHcmFkaWVudD4KICAgIDxmaWx0ZXIgaWQ9Imdsb3ciIHg9Ii0zMCUiIHk9Ii0zMCUiIHdpZHRoPSIxNjAlIiBoZWlnaHQ9IjE2MCUiPgogICAgICA8ZmVHYXVzc2lhbkJsdXIgc3RkRGV2aWF0aW9uPSI2IiByZXN1bHQ9ImJsdXIiLz4KICAgICAgPGZlTWVyZ2U+PGZlTWVyZ2VOb2RlIGluPSJibHVyIi8+PGZlTWVyZ2VOb2RlIGluPSJTb3VyY2VHcmFwaGljIi8+PC9mZU1lcmdlPgogICAgPC9maWx0ZXI+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMDBlNWZmIi8+PHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiMwMGE4ZmYiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMyOTYyZmYiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImhhdCIgeDE9IjAlIiB5MT0iMCUiIHgyPSIwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDhmM2ZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk2IiBmaWxsPSJ1cmwoI2JnKSIvPgogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iODgiIGZpbGw9Im5vbmUiIHN0cm9rZT0idXJsKCNyaW5nKSIgc3Ryb2tlLXdpZHRoPSI4IiBmaWx0ZXI9InVybCgjZ2xvdykiLz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg0IiBmaWxsPSJub25lIiBzdHJva2U9IiMzOGJkZjgiIHN0cm9rZS13aWR0aD0iMiIgb3BhY2l0eT0iMC42Ii8+CiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMCwgNikiPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMiIgcng9IjY4IiByeT0iMjAiIGZpbGw9InVybCgjaGF0KSIvPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzNyIgcng9IjYwIiByeT0iMTQiIGZpbGw9IiNiYWU2ZmQiLz4KICAgIDxwYXRoIGQ9Ik02MiAxMzAgTDY4IDc4IEM3MCA2OCA4MCA2NCA4OCA3MCBDOTQgNzQgMTAwIDcyIDEwNiA2OCBDMTE0IDY0IDEyNiA2OCAxMzAgNzggTDEzNiAxMzAgWiIgZmlsbD0idXJsKCNoYXQpIi8+CiAgICA8cGF0aCBkPSJNNjQgMTE4IEwxMzQgMTE4IEwxMzYgMTMwIEw2MiAxMzAgWiIgZmlsbD0iIzAwYThmZiIvPgogIDwvZz4KPC9zdmc+"
+
+_V7_INJECT = r'''<style id="v7-style">
+  /* Панель навигации: стекло + неон */
+  .bottom-nav, .nav-bar, .tabbar, .tab-bar, [class*="bottom-nav"], [class*="bottom_nav"] {
+    background: linear-gradient(180deg, rgba(12,17,32,.92), rgba(6,10,20,.97)) !important;
+    backdrop-filter: blur(18px) !important;
+    -webkit-backdrop-filter: blur(18px) !important;
+    border-top: 1px solid rgba(56,189,248,.28) !important;
+    box-shadow: 0 -8px 28px rgba(0,170,255,.14) !important;
+    padding: 6px 6px 8px !important;
+    gap: 4px !important;
+  }
+  .bottom-nav .nav-btn, .bottom-nav button, .nav-bar button, .tabbar button, .tab-bar button, .nav-item {
+    position: relative !important;
+    border-radius: 16px !important;
+    border: 1px solid transparent !important;
+    background: transparent !important;
+    padding: 6px 4px !important;
+    transition: all .22s cubic-bezier(.4,0,.2,1) !important;
+    overflow: visible !important;
+  }
+  .bottom-nav .nav-btn.active, .bottom-nav button.active, .nav-bar button.active,
+  .tabbar button.active, .nav-item.active {
+    background: linear-gradient(180deg, rgba(56,189,248,.20), rgba(99,102,241,.14)) !important;
+    border: 1px solid rgba(56,189,248,.45) !important;
+    box-shadow: 0 0 16px rgba(56,189,248,.30), inset 0 0 10px rgba(56,189,248,.12) !important;
+  }
+  img.v7-nav-icon {
+    width: 24px !important; height: 24px !important;
+    display: block !important; margin: 0 auto 3px !important;
+    object-fit: contain !important;
+    filter: drop-shadow(0 0 7px rgba(0,200,255,.72));
+    transition: transform .2s ease, filter .2s ease;
+    pointer-events: none;
+  }
+  .bottom-nav .nav-btn.active img.v7-nav-icon, .bottom-nav button.active img.v7-nav-icon,
+  .tabbar button.active img.v7-nav-icon, .nav-item.active img.v7-nav-icon {
+    transform: scale(1.14) translateY(-1px);
+    filter: drop-shadow(0 0 11px rgba(56,189,248,.98));
+  }
+  img.v7-brand-avatar {
+    width: 30px !important; height: 30px !important;
+    border-radius: 50% !important; object-fit: cover !important;
+    vertical-align: middle !important;
+    margin-right: 7px !important;
+    box-shadow: 0 0 12px rgba(0,200,255,.75) !important;
+  }
+</style>
+<script id="v7-script">
+(function(){
+  var AVATAR = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj4KICA8ZGVmcz4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0iYmciIGN4PSI1MCUiIGN5PSI1MCUiIHI9IjUwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwYzJmNTIiLz48c3RvcCBvZmZzZXQ9IjcwJSIgc3RvcC1jb2xvcj0iIzA1MTQyNiIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzAwMDAwMCIvPgogICAgPC9yYWRpYWxHcmFkaWVudD4KICAgIDxmaWx0ZXIgaWQ9Imdsb3ciIHg9Ii0zMCUiIHk9Ii0zMCUiIHdpZHRoPSIxNjAlIiBoZWlnaHQ9IjE2MCUiPgogICAgICA8ZmVHYXVzc2lhbkJsdXIgc3RkRGV2aWF0aW9uPSI2IiByZXN1bHQ9ImJsdXIiLz4KICAgICAgPGZlTWVyZ2U+PGZlTWVyZ2VOb2RlIGluPSJibHVyIi8+PGZlTWVyZ2VOb2RlIGluPSJTb3VyY2VHcmFwaGljIi8+PC9mZU1lcmdlPgogICAgPC9maWx0ZXI+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMDBlNWZmIi8+PHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiMwMGE4ZmYiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMyOTYyZmYiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImhhdCIgeDE9IjAlIiB5MT0iMCUiIHgyPSIwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDhmM2ZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk2IiBmaWxsPSJ1cmwoI2JnKSIvPgogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iODgiIGZpbGw9Im5vbmUiIHN0cm9rZT0idXJsKCNyaW5nKSIgc3Ryb2tlLXdpZHRoPSI4IiBmaWx0ZXI9InVybCgjZ2xvdykiLz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg0IiBmaWxsPSJub25lIiBzdHJva2U9IiMzOGJkZjgiIHN0cm9rZS13aWR0aD0iMiIgb3BhY2l0eT0iMC42Ii8+CiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMCwgNikiPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMiIgcng9IjY4IiByeT0iMjAiIGZpbGw9InVybCgjaGF0KSIvPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzNyIgcng9IjYwIiByeT0iMTQiIGZpbGw9IiNiYWU2ZmQiLz4KICAgIDxwYXRoIGQ9Ik02MiAxMzAgTDY4IDc4IEM3MCA2OCA4MCA2NCA4OCA3MCBDOTQgNzQgMTAwIDcyIDEwNiA2OCBDMTE0IDY0IDEyNiA2OCAxMzAgNzggTDEzNiAxMzAgWiIgZmlsbD0idXJsKCNoYXQpIi8+CiAgICA8cGF0aCBkPSJNNjQgMTE4IEwxMzQgMTE4IEwxMzYgMTMwIEw2MiAxMzAgWiIgZmlsbD0iIzAwYThmZiIvPgogIDwvZz4KPC9zdmc+";
+  var ICONS = {
+    chat: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#6366f1"/></linearGradient></defs><path d="M12 14h40a6 6 0 0 1 6 6v22a6 6 0 0 1-6 6H32l-12 10v-10h-8a6 6 0 0 1-6-6V20a6 6 0 0 1 6-6z" fill="url(#c1)" stroke="#bae6fd" stroke-width="3"/><circle cx="22" cy="31" r="3.5" fill="#fff"/><circle cx="32" cy="31" r="3.5" fill="#fff"/><circle cx="42" cy="31" r="3.5" fill="#fff"/></svg>'),
+    global: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#22d3ee"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs><circle cx="32" cy="32" r="24" fill="url(#c2)" stroke="#bae6fd" stroke-width="3"/><ellipse cx="32" cy="32" rx="10" ry="24" fill="none" stroke="#e0f2fe" stroke-width="2.5"/><path d="M10 32h44M14 20h36M14 44h36" fill="none" stroke="#e0f2fe" stroke-width="2.5"/></svg>'),
+    pics: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f472b6"/><stop offset="50%" stop-color="#a855f7"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient></defs><rect x="10" y="14" width="44" height="36" rx="8" fill="url(#c3)" stroke="#fbcfe8" stroke-width="3"/><circle cx="22" cy="26" r="5" fill="#fff"/><path d="M14 44l12-12 8 8 7-7 9 11z" fill="#fff" opacity=".92"/></svg>'),
+    profile: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c4" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a78bfa"/><stop offset="100%" stop-color="#4f46e5"/></linearGradient></defs><circle cx="32" cy="22" r="11" fill="url(#c4)" stroke="#e0e7ff" stroke-width="3"/><path d="M12 52c3-12 12-18 20-18s17 6 20 18" fill="url(#c4)" stroke="#e0e7ff" stroke-width="3"/></svg>'),
+    admin: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c5" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fde047"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient></defs><path d="M10 44L8 20l13 10 11-16 11 16 13-10-2 24z" fill="url(#c5)" stroke="#fef3c7" stroke-width="3"/><rect x="12" y="44" width="40" height="8" rx="3" fill="#fbbf24" stroke="#fef3c7" stroke-width="2"/></svg>'),
+    mod: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c6" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#34d399"/><stop offset="100%" stop-color="#059669"/></linearGradient></defs><path d="M32 8l20 8v14c0 14-9 22-20 26-11-4-20-12-20-26V16z" fill="url(#c6)" stroke="#d1fae5" stroke-width="3"/><path d="M24 32l6 6 12-12" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>'),
+    settings: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c7" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#475569"/></linearGradient></defs><circle cx="32" cy="32" r="10" fill="none" stroke="url(#c7)" stroke-width="6"/><path d="M32 8v8M32 48v8M8 32h8M48 32h8M15 15l6 6M43 43l6 6M49 15l-6 6M21 43l-6 6" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/></svg>')
+  };
+
+  function detectKey(el){
+    var t = (
+      (el.getAttribute('data-tab') || '') + ' ' +
+      (el.getAttribute('onclick') || '') + ' ' +
+      (el.getAttribute('title') || '') + ' ' +
+      (el.textContent || '')
+    ).toLowerCase();
+    if (t.indexOf('глоб') >= 0 || t.indexOf('global') >= 0 || t.indexOf('мир') >= 0) return 'global';
+    if (t.indexOf('картин') >= 0 || t.indexOf('pic') >= 0 || t.indexOf('image') >= 0 || t.indexOf('рису') >= 0) return 'pics';
+    if (t.indexOf('профил') >= 0 || t.indexOf('profile') >= 0) return 'profile';
+    if (t.indexOf('админ') >= 0 || t.indexOf('admin') >= 0) return 'admin';
+    if (t.indexOf('модер') >= 0 || t.indexOf('mod') >= 0) return 'mod';
+    if (t.indexOf('настрой') >= 0 || t.indexOf('settings') >= 0 || t.indexOf('ещё') >= 0 || t.indexOf('еще') >= 0 || t.indexOf('more') >= 0) return 'settings';
+    return 'chat';
+  }
+
+  function isEmojiOnly(t){
+    t = (t || '').trim();
+    if (!t || t.length > 4) return false;
+    return /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2190}-\u{21FF}\u{2B00}-\u{2BFF}\uFE0F]/u.test(t);
+  }
+
+  function stripEmojiText(str){
+    return (str || '').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2190}-\u{21FF}\u{2B00}-\u{2BFF}\uFE0F]/gu, '').trim();
+  }
+
+  function patchNavItem(btn){
+    var key = detectKey(btn);
+    var src = ICONS[key] || ICONS.chat;
+
+    // Если уже есть наш img — просто обновляем src и чистим лишние эмодзи
+    var existing = btn.querySelector('img.v7-nav-icon');
+    if (existing) {
+      if (existing.getAttribute('src') !== src) existing.setAttribute('src', src);
+    } else {
+      // 1) Ищем дочерний элемент, содержащий только эмодзи (span/div)
+      var replaced = false;
+      var kids = Array.prototype.slice.call(btn.children);
+      for (var i = 0; i < kids.length; i++) {
+        var ch = kids[i];
+        if (ch.tagName === 'IMG') continue;
+        if (ch.tagName === 'svg' || ch.tagName === 'SVG') {
+          var im0 = document.createElement('img');
+          im0.src = src; im0.className = 'v7-nav-icon'; im0.alt = key;
+          ch.replaceWith(im0);
+          replaced = true;
+          break;
+        }
+        if (isEmojiOnly(ch.textContent)) {
+          var im1 = document.createElement('img');
+          im1.src = src; im1.className = 'v7-nav-icon'; im1.alt = key;
+          ch.replaceWith(im1);
+          replaced = true;
+          break;
+        }
+        // Если внутри элемента есть эмодзи + текст (например "💬 Чат")
+        if (ch.children.length === 0 && ch.textContent && ch.textContent.trim()) {
+          var cleaned = stripEmojiText(ch.textContent);
+          if (cleaned !== ch.textContent.trim()) {
+            ch.textContent = cleaned;
+            var im2 = document.createElement('img');
+            im2.src = src; im2.className = 'v7-nav-icon'; im2.alt = key;
+            ch.parentNode.insertBefore(im2, ch);
+            replaced = true;
+            break;
+          }
+        }
+      }
+
+      // 2) Если не нашли в дочерних элементах — проверяем прямые текстовые узлы
+      if (!replaced) {
+        var nodes = Array.prototype.slice.call(btn.childNodes);
+        for (var j = 0; j < nodes.length; j++) {
+          if (nodes[j].nodeType === 3) { // TEXT_NODE
+            var txt = nodes[j].nodeValue || '';
+            if (isEmojiOnly(txt) || stripEmojiText(txt) !== txt.trim()) {
+              var cleanedTxt = stripEmojiText(txt);
+              nodes[j].nodeValue = cleanedTxt;
+              var im3 = document.createElement('img');
+              im3.src = src; im3.className = 'v7-nav-icon'; im3.alt = key;
+              btn.insertBefore(im3, nodes[j]);
+              replaced = true;
+              break;
+            }
+          }
+        }
+      }
+
+      // 3) Если вообще ничего не нашли — просто добавляем иконку первой
+      if (!replaced) {
+        var im4 = document.createElement('img');
+        im4.src = src; im4.className = 'v7-nav-icon'; im4.alt = key;
+        btn.insertBefore(im4, btn.firstChild);
+      }
+    }
+
+    // Убедимся, что в кнопке не осталось эмодзи в тексте
+    try {
+      var walker = document.createTreeWalker(btn, NodeFilter.SHOW_TEXT, null, false);
+      var tn;
+      while ((tn = walker.nextNode())) {
+        if (tn.nodeValue) {
+          var c2 = stripEmojiText(tn.nodeValue);
+          if (c2 !== tn.nodeValue) tn.nodeValue = c2;
+        }
+      }
+    } catch(e){}
+
+    btn.dataset.v7NavKey = key;
+  }
+
+  function findNavButtons(){
+    var list = [];
+    var direct = document.querySelectorAll('.bottom-nav .nav-btn, .bottom-nav button, .bottom-nav > *, .nav-bar button, .nav-bar > *, .tabbar button, .tabbar > *, .tab-bar button, .tab-bar > *');
+    Array.prototype.forEach.call(direct, function(el){
+      if (el.querySelector && (el.tagName === 'BUTTON' || el.className.indexOf('nav') >= 0 || el.className.indexOf('tab') >= 0 || el.hasAttribute('data-tab') || el.hasAttribute('onclick'))) {
+        list.push(el);
+      }
+    });
+    // Fallback: фиксированный контейнер внизу экрана с 3+ кнопками
+    if (!list.length) {
+      var containers = document.querySelectorAll('div, nav, footer');
+      Array.prototype.forEach.call(containers, function(el){
+        var cs;
+        try { cs = getComputedStyle(el); } catch(e){ return; }
+        if ((cs.position === 'fixed' || cs.position === 'sticky') && el.getBoundingClientRect().bottom >= window.innerHeight - 30 && el.getBoundingClientRect().top > window.innerHeight * 0.6) {
+          var btns = el.querySelectorAll('button, [onclick], .nav-btn, .nav-item');
+          if (btns.length >= 3) {
+            Array.prototype.forEach.call(btns, function(b){ list.push(b); });
+          }
+        }
+      });
+    }
+    return list;
+  }
+
+  function patchBottomNav(){
+    var btns = findNavButtons();
+    btns.forEach(function(btn){
+      try { patchNavItem(btn); } catch(e){}
+    });
+  }
+
+  function fixDuplicateAvatar(){
+    document.querySelectorAll('.brand, .topbar .brand, .header .brand').forEach(function(b){
+      var imgs = Array.prototype.slice.call(b.querySelectorAll('img'));
+      // Удаляем все лишние картинки в бренде, кроме одной
+      if (imgs.length > 1) {
+        for (var i = 1; i < imgs.length; i++) {
+          try { imgs[i].remove(); } catch(e){}
+        }
+      }
+      var mainImg = b.querySelector('img.v7-brand-avatar') || (imgs.length ? imgs[0] : null);
+      if (mainImg) {
+        mainImg.src = AVATAR;
+        mainImg.className = 'v7-brand-avatar';
+      } else {
+        // Убираем возможные дубли svg/emoji-шляп
+        b.querySelectorAll('svg').forEach(function(s){ try { s.remove(); } catch(e){} });
+        b.querySelectorAll('span, div').forEach(function(sp){
+          if (sp.children.length === 0 && isEmojiOnly(sp.textContent)) {
+            try { sp.remove(); } catch(e){}
+          }
+        });
+        var im = document.createElement('img');
+        im.src = AVATAR;
+        im.className = 'v7-brand-avatar';
+        im.alt = 'Добрый Дон';
+        b.insertBefore(im, b.firstChild);
+      }
+    });
+  }
+
+  // Оборачиваем switchTab, чтобы иконки не сбрасывались при переключении
+  try {
+    if (typeof window.switchTab === 'function' && !window.__v7SwitchPatched) {
+      window.__v7SwitchPatched = true;
+      var _origST = window.switchTab;
+      window.switchTab = function(){
+        var res = _origST.apply(this, arguments);
+        setTimeout(function(){ patchBottomNav(); fixDuplicateAvatar(); }, 20);
+        setTimeout(function(){ patchBottomNav(); fixDuplicateAvatar(); }, 150);
+        return res;
+      };
+    }
+  } catch(e){}
+
+  function runAll(){
+    try { patchBottomNav(); } catch(e){}
+    try { fixDuplicateAvatar(); } catch(e){}
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', runAll);
+  } else {
+    runAll();
+  }
+  // Быстрый цикл + наблюдатель за DOM
+  setInterval(runAll, 350);
+  try {
+    var mo = new MutationObserver(function(){
+      patchBottomNav();
+      fixDuplicateAvatar();
+    });
+    if (document.body) mo.observe(document.body, {childList: true, subtree: true});
+  } catch(e){}
+})();
+</script>'''
+
+_V7_INJECT = _V7_INJECT.replace("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj4KICA8ZGVmcz4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0iYmciIGN4PSI1MCUiIGN5PSI1MCUiIHI9IjUwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwYzJmNTIiLz48c3RvcCBvZmZzZXQ9IjcwJSIgc3RvcC1jb2xvcj0iIzA1MTQyNiIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzAwMDAwMCIvPgogICAgPC9yYWRpYWxHcmFkaWVudD4KICAgIDxmaWx0ZXIgaWQ9Imdsb3ciIHg9Ii0zMCUiIHk9Ii0zMCUiIHdpZHRoPSIxNjAlIiBoZWlnaHQ9IjE2MCUiPgogICAgICA8ZmVHYXVzc2lhbkJsdXIgc3RkRGV2aWF0aW9uPSI2IiByZXN1bHQ9ImJsdXIiLz4KICAgICAgPGZlTWVyZ2U+PGZlTWVyZ2VOb2RlIGluPSJibHVyIi8+PGZlTWVyZ2VOb2RlIGluPSJTb3VyY2VHcmFwaGljIi8+PC9mZU1lcmdlPgogICAgPC9maWx0ZXI+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMDBlNWZmIi8+PHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiMwMGE4ZmYiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMyOTYyZmYiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImhhdCIgeDE9IjAlIiB5MT0iMCUiIHgyPSIwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDhmM2ZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk2IiBmaWxsPSJ1cmwoI2JnKSIvPgogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iODgiIGZpbGw9Im5vbmUiIHN0cm9rZT0idXJsKCNyaW5nKSIgc3Ryb2tlLXdpZHRoPSI4IiBmaWx0ZXI9InVybCgjZ2xvdykiLz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg0IiBmaWxsPSJub25lIiBzdHJva2U9IiMzOGJkZjgiIHN0cm9rZS13aWR0aD0iMiIgb3BhY2l0eT0iMC42Ii8+CiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMCwgNikiPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMiIgcng9IjY4IiByeT0iMjAiIGZpbGw9InVybCgjaGF0KSIvPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzNyIgcng9IjYwIiByeT0iMTQiIGZpbGw9IiNiYWU2ZmQiLz4KICAgIDxwYXRoIGQ9Ik02MiAxMzAgTDY4IDc4IEM3MCA2OCA4MCA2NCA4OCA3MCBDOTQgNzQgMTAwIDcyIDEwNiA2OCBDMTE0IDY0IDEyNiA2OCAxMzAgNzggTDEzNiAxMzAgWiIgZmlsbD0idXJsKCNoYXQpIi8+CiAgICA8cGF0aCBkPSJNNjQgMTE4IEwxMzQgMTE4IEwxMzYgMTMwIEw2MiAxMzAgWiIgZmlsbD0iIzAwYThmZiIvPgogIDwvZz4KPC9zdmc+", _V7_AVATAR_URL)
+
+if "HTML_PAGE" in globals() and isinstance(globals().get("HTML_PAGE"), str):
+    # Убираем старую инъекцию V7, если была
+    HTML_PAGE = re.sub(r'<style id="v7-style">.*?</script>', '', HTML_PAGE, flags=re.S)
+    # Если V6 вставил старый скрипт с NEW_AV — отключим его дублирующую вставку шляп, оставив только настройки?
+    # Проще оставить, а V7 каждый тик чистит дубли в .brand.
+    if "</body>" in HTML_PAGE:
+        HTML_PAGE = HTML_PAGE.replace("</body>", _V7_INJECT + "\n</body>", 1)

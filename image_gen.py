@@ -21,7 +21,28 @@ async def _llm_expand_prompt(prompt: str) -> str:
     prompt = (prompt or "").strip()
     if not prompt:
         return prompt
-    # 1) Try llm_router
+    # 1) Direct fast Gemini REST (no 503 slow model in llm_router)
+    gkey = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    if gkey:
+        for gmodel in ("gemini-2.0-flash", "gemini-2.5-flash", "gemini-1.5-flash"):
+            try:
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{gmodel}:generateContent?key={gkey}"
+                payload = {
+                    "contents": [{"parts": [{"text": PROMPT_SYSTEM + "\n\nUser prompt: " + prompt}]}],
+                    "generationConfig": {"temperature": 0.4, "maxOutputTokens": 300},
+                }
+                async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as s:
+                    async with s.post(url, json=payload) as r:
+                        if r.status == 200:
+                            j = await r.json()
+                            cands = j.get("candidates") or []
+                            if cands:
+                                txt = (cands[0].get("content", {}).get("parts", [{}])[0].get("text") or "").strip()
+                                if txt:
+                                    return txt.replace("\n", " ")
+            except Exception as e:
+                logger.warning(f"gemini expand {gmodel} err: {e}")
+    # 2) Try llm_router as fallback
     try:
         import llm_router as lr
         msgs = [
@@ -34,27 +55,6 @@ async def _llm_expand_prompt(prompt: str) -> str:
                 return ans.strip().replace("\n", " ")
     except Exception as e:
         logger.warning(f"llm_expand via llm_router err: {e}")
-
-    # 2) Direct Gemini REST
-    gkey = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
-    if gkey:
-        try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={gkey}"
-            payload = {
-                "contents": [{"parts": [{"text": PROMPT_SYSTEM + "\n\nUser prompt: " + prompt}]}],
-                "generationConfig": {"temperature": 0.4, "maxOutputTokens": 300},
-            }
-            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20)) as s:
-                async with s.post(url, json=payload) as r:
-                    if r.status == 200:
-                        j = await r.json()
-                        cands = j.get("candidates") or []
-                        if cands:
-                            txt = (cands[0].get("content", {}).get("parts", [{}])[0].get("text") or "").strip()
-                            if txt:
-                                return txt.replace("\n", " ")
-        except Exception as e:
-            logger.warning(f"gemini expand err: {e}")
 
     # 3) Direct OpenAI
     okey = os.getenv("OPENAI_API_KEY")
