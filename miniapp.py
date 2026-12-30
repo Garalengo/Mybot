@@ -12197,3 +12197,791 @@ if "setup_routes" in globals() and not globals().get("_v18_sr_wrapped", False):
         return _v18_orig_setup(app, bot, mm)
 
     globals()["_v18_sr_wrapped"] = True
+
+
+# ================= V19 FINAL FIXES =================
+import re as _v19_re
+import json as _v19_json
+import base64 as _v19_b64
+import time as _v19_time
+import datetime as _v19_dt
+import os as _v19_os
+
+# 1. Правим HTML_PAGE: убираем старые v17/v18 скрипты, добавляем V19 CSS+JS
+if "HTML_PAGE" in globals() and isinstance(globals().get("HTML_PAGE"), str):
+    _hp19 = globals()["HTML_PAGE"]
+    _hp19 = _v19_re.sub(r'<script id="v1[789]-js">.*?</script>', '', _hp19, flags=_v19_re.S)
+    _hp19 = _v19_re.sub(r'<script id="v2\d-js">.*?</script>', '', _hp19, flags=_v19_re.S)
+    _hp19 = _v19_re.sub(r'<style id="v19-css">.*?</style>', '', _hp19, flags=_v19_re.S)
+    _hp19 = _v19_re.sub(r'<script id="v19-js">.*?</script>', '', _hp19, flags=_v19_re.S)
+    if "</head>" in _hp19:
+        _hp19 = _hp19.replace("</head>", '<style id="v19-css">\n  .v17-settings-card, #v17-bot-settings, .v8-settings-card, .v6-settings-card, .f-settings-card,\n  #v6-bot-settings, #v8-bot-settings, [id*="bot-settings"] { display: none !important; }\n  .v19-modal-bg { position: fixed; inset: 0; background: rgba(0,4,12,.78); backdrop-filter: blur(8px); z-index: 9999; display: flex; align-items: flex-end; justify-content: center; }\n  .v19-sheet { width: 100%; max-width: 560px; max-height: 85vh; background: linear-gradient(180deg,#08162e 0%,#020617 100%); border: 1px solid rgba(56,189,248,.4); border-bottom: 0; border-radius: 22px 22px 0 0; padding: 14px 14px 22px; overflow-y: auto; color: #e0f2fe; }\n  .v19-sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }\n  .v19-sheet-title { font-size: 15px; font-weight: 800; color: #7dd3fc; }\n  .v19-sheet-close { width: 34px; height: 34px; border-radius: 50%; background: rgba(30,41,59,.9); border: 1px solid rgba(148,163,184,.25); color: #e2e8f0; font-size: 18px; font-weight: 700; cursor: pointer; }\n  .v19-user-row { display: flex; align-items: center; gap: 10px; background: linear-gradient(145deg,rgba(12,24,46,.94),rgba(2,6,18,.97)); border: 1px solid rgba(56,189,248,.25); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; }\n  .v19-user-row:active { transform: scale(.985); }\n  .v19-user-info { flex: 1; min-width: 0; }\n  .v19-user-name { font-weight: 800; font-size: 13px; color: #f0f9ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n  .v19-user-sub { font-size: 11px; color: #93c5fd; margin-top: 2px; }\n  .v19-dot { width: 8px; height: 8px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 8px #38bdf8; flex: 0 0 8px; }\n  .v19-stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }\n  .v19-stat { background: linear-gradient(145deg,rgba(15,30,56,.96),rgba(3,9,22,.98)); border: 1px solid rgba(56,189,248,.22); border-radius: 12px; padding: 8px 10px; }\n  .v19-stat-l { font-size: 10px; color: #7dd3fc; text-transform: uppercase; }\n  .v19-stat-v { font-size: 15px; font-weight: 800; color: #f0f9ff; margin-top: 2px; }\n  .v19-btn-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }\n  .v19-btn { flex: 1; min-width: 88px; padding: 9px 8px; border-radius: 11px; border: 1px solid rgba(56,189,248,.35); background: linear-gradient(135deg,#0b1a33 0%,#030712 100%); color: #e0f2fe; font-size: 12px; font-weight: 700; cursor: pointer; text-align: center; }\n  .v19-btn:active { transform: scale(.97); }\n  img.v19-avatar { width: 30px !important; height: 30px !important; min-width: 30px !important; min-height: 30px !important; border-radius: 50% !important; object-fit: cover !important; border: 1.5px solid #38bdf8 !important; box-shadow: 0 0 12px rgba(0,190,255,.85) !important; background: #04101f !important; margin-right: 7px !important; flex-shrink: 0 !important; display: inline-block !important; vertical-align: middle !important; }\n  img.v19-chat-av { width: 26px !important; height: 26px !important; min-width: 26px !important; min-height: 26px !important; border-radius: 50% !important; object-fit: cover !important; border: 1.5px solid #38bdf8 !important; box-shadow: 0 0 10px rgba(0,190,255,.8) !important; background: #04101f !important; margin: 0 7px 3px 0 !important; float: left !important; }\n  .msg.bot img:not(.v19-chat-av):not(.v17-chat-av):not(.v19-avatar) { max-width: 100% !important; height: auto !important; border-radius: 12px !important; margin-top: 8px !important; display: block !important; clear: both !important; }\n  img.v19-nav-ico { width: 22px !important; height: 22px !important; display: block !important; margin: 0 auto 2px !important; object-fit: contain !important; filter: drop-shadow(0 0 6px rgba(56,189,248,.75)) !important; pointer-events: none !important; }\n  #pic-result img, #edit-result img { max-width: 100% !important; border-radius: 14px !important; display: block !important; margin: 10px auto 0 !important; }\n</style>' + "\n</head>", 1)
+    else:
+        _hp19 = '<style id="v19-css">\n  .v17-settings-card, #v17-bot-settings, .v8-settings-card, .v6-settings-card, .f-settings-card,\n  #v6-bot-settings, #v8-bot-settings, [id*="bot-settings"] { display: none !important; }\n  .v19-modal-bg { position: fixed; inset: 0; background: rgba(0,4,12,.78); backdrop-filter: blur(8px); z-index: 9999; display: flex; align-items: flex-end; justify-content: center; }\n  .v19-sheet { width: 100%; max-width: 560px; max-height: 85vh; background: linear-gradient(180deg,#08162e 0%,#020617 100%); border: 1px solid rgba(56,189,248,.4); border-bottom: 0; border-radius: 22px 22px 0 0; padding: 14px 14px 22px; overflow-y: auto; color: #e0f2fe; }\n  .v19-sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }\n  .v19-sheet-title { font-size: 15px; font-weight: 800; color: #7dd3fc; }\n  .v19-sheet-close { width: 34px; height: 34px; border-radius: 50%; background: rgba(30,41,59,.9); border: 1px solid rgba(148,163,184,.25); color: #e2e8f0; font-size: 18px; font-weight: 700; cursor: pointer; }\n  .v19-user-row { display: flex; align-items: center; gap: 10px; background: linear-gradient(145deg,rgba(12,24,46,.94),rgba(2,6,18,.97)); border: 1px solid rgba(56,189,248,.25); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; }\n  .v19-user-row:active { transform: scale(.985); }\n  .v19-user-info { flex: 1; min-width: 0; }\n  .v19-user-name { font-weight: 800; font-size: 13px; color: #f0f9ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n  .v19-user-sub { font-size: 11px; color: #93c5fd; margin-top: 2px; }\n  .v19-dot { width: 8px; height: 8px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 8px #38bdf8; flex: 0 0 8px; }\n  .v19-stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }\n  .v19-stat { background: linear-gradient(145deg,rgba(15,30,56,.96),rgba(3,9,22,.98)); border: 1px solid rgba(56,189,248,.22); border-radius: 12px; padding: 8px 10px; }\n  .v19-stat-l { font-size: 10px; color: #7dd3fc; text-transform: uppercase; }\n  .v19-stat-v { font-size: 15px; font-weight: 800; color: #f0f9ff; margin-top: 2px; }\n  .v19-btn-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }\n  .v19-btn { flex: 1; min-width: 88px; padding: 9px 8px; border-radius: 11px; border: 1px solid rgba(56,189,248,.35); background: linear-gradient(135deg,#0b1a33 0%,#030712 100%); color: #e0f2fe; font-size: 12px; font-weight: 700; cursor: pointer; text-align: center; }\n  .v19-btn:active { transform: scale(.97); }\n  img.v19-avatar { width: 30px !important; height: 30px !important; min-width: 30px !important; min-height: 30px !important; border-radius: 50% !important; object-fit: cover !important; border: 1.5px solid #38bdf8 !important; box-shadow: 0 0 12px rgba(0,190,255,.85) !important; background: #04101f !important; margin-right: 7px !important; flex-shrink: 0 !important; display: inline-block !important; vertical-align: middle !important; }\n  img.v19-chat-av { width: 26px !important; height: 26px !important; min-width: 26px !important; min-height: 26px !important; border-radius: 50% !important; object-fit: cover !important; border: 1.5px solid #38bdf8 !important; box-shadow: 0 0 10px rgba(0,190,255,.8) !important; background: #04101f !important; margin: 0 7px 3px 0 !important; float: left !important; }\n  .msg.bot img:not(.v19-chat-av):not(.v17-chat-av):not(.v19-avatar) { max-width: 100% !important; height: auto !important; border-radius: 12px !important; margin-top: 8px !important; display: block !important; clear: both !important; }\n  img.v19-nav-ico { width: 22px !important; height: 22px !important; display: block !important; margin: 0 auto 2px !important; object-fit: contain !important; filter: drop-shadow(0 0 6px rgba(56,189,248,.75)) !important; pointer-events: none !important; }\n  #pic-result img, #edit-result img { max-width: 100% !important; border-radius: 14px !important; display: block !important; margin: 10px auto 0 !important; }\n</style>' + "\n" + _hp19
+    if "</body>" in _hp19:
+        _hp19 = _hp19.replace("</body>", '<script id="v19-js">\n(function(){\n  var AVATAR = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+CiAgPGRlZnM+CiAgICA8cmFkaWFsR3JhZGllbnQgaWQ9ImJnIiBjeD0iNTAlIiBjeT0iNTAlIiByPSI1MCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMGQzYjY2Ii8+PHN0b3Agb2Zmc2V0PSI2NSUiIHN0b3AtY29sb3I9IiMwNTE3MmIiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMwMDA1MGMiLz4KICAgIDwvcmFkaWFsR3JhZGllbnQ+CiAgICA8ZmlsdGVyIGlkPSJnbG93IiB4PSItNDAlIiB5PSItNDAlIiB3aWR0aD0iMTgwJSIgaGVpZ2h0PSIxODAlIj4KICAgICAgPGZlR2F1c3NpYW5CbHVyIHN0ZERldmlhdGlvbj0iNSIgcmVzdWx0PSJibHVyIi8+PGZlTWVyZ2U+PGZlTWVyZ2VOb2RlIGluPSJibHVyIi8+PGZlTWVyZ2VOb2RlIGluPSJTb3VyY2VHcmFwaGljIi8+PC9mZU1lcmdlPgogICAgPC9maWx0ZXI+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjN2VmMGZmIi8+PHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiMwMGE4ZmYiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMxZDRlZDgiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImhhdCIgeDE9IjAlIiB5MT0iMCUiIHgyPSIwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDZlZmZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGNsaXBQYXRoIGlkPSJjaXJjIj48Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk4Ii8+PC9jbGlwUGF0aD4KICA8L2RlZnM+CiAgPGcgY2xpcC1wYXRoPSJ1cmwoI2NpcmMpIj4KICAgIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTgiIGZpbGw9InVybCgjYmcpIi8+CiAgICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg4IiBmaWxsPSJub25lIiBzdHJva2U9InVybCgjcmluZykiIHN0cm9rZS13aWR0aD0iOSIgZmlsdGVyPSJ1cmwoI2dsb3cpIi8+CiAgICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjgxIiBmaWxsPSJub25lIiBzdHJva2U9IiM2N2U4ZjkiIHN0cm9rZS13aWR0aD0iMS44IiBvcGFjaXR5PSIwLjU1Ii8+CiAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLCA0KSI+CiAgICAgIDxlbGxpcHNlIGN4PSIxMDAiIGN5PSIxMjgiIHJ4PSI2NCIgcnk9IjE4IiBmaWxsPSJ1cmwoI2hhdCkiLz4KICAgICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMyIgcng9IjU2IiByeT0iMTIiIGZpbGw9IiNiN2U0ZmYiIG9wYWNpdHk9IjAuODUiLz4KICAgICAgPHBhdGggZD0iTTY0IDEyNCBMNjkgNzggQzcxIDY3IDgyIDYzIDkwIDY5IEM5NSA3MiAxMDAgNzEgMTA1IDY3IEMxMTMgNjEgMTI2IDY1IDEzMCA3NyBMMTM2IDEyNCBaIiBmaWxsPSJ1cmwoI2hhdCkiLz4KICAgICAgPHBhdGggZD0iTTY1IDExMSBMMTM1IDExMSBMMTM2IDEyNCBMNjQgMTI0IFoiIGZpbGw9IiMwMDk5ZmYiLz4KICAgICAgPHBhdGggZD0iTTcyIDc4IEM3NCA2OCA4MyA2NSA5MCA3MCBDOTUgNzMgMTAwIDcyIDEwNSA2OCBDMTEyIDYzIDEyMyA2NiAxMjcgNzYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSIyIiBvcGFjaXR5PSIwLjkiLz4KICAgIDwvZz4KICA8L2c+Cjwvc3ZnPg==";\n  var NAV_ICONS = {\n    chat: \'data:image/svg+xml;utf8,\' + encodeURIComponent(\'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="b1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient></defs><path d="M12 14h40a6 6 0 0 1 6 6v22a6 6 0 0 1-6 6H32l-12 10v-10h-8a6 6 0 0 1-6-6V20a6 6 0 0 1 6-6z" fill="url(#b1)" stroke="#bae6fd" stroke-width="3"/><circle cx="22" cy="31" r="3.5" fill="#fff"/><circle cx="32" cy="31" r="3.5" fill="#fff"/><circle cx="42" cy="31" r="3.5" fill="#fff"/></svg>\'),\n    global: \'data:image/svg+xml;utf8,\' + encodeURIComponent(\'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="b2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#22d3ee"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient></defs><circle cx="32" cy="32" r="24" fill="url(#b2)" stroke="#bae6fd" stroke-width="3"/><ellipse cx="32" cy="32" rx="10" ry="24" fill="none" stroke="#e0f2fe" stroke-width="2.5"/><path d="M10 32h44M14 20h36M14 44h36" fill="none" stroke="#e0f2fe" stroke-width="2.5"/></svg>\'),\n    pics: \'data:image/svg+xml;utf8,\' + encodeURIComponent(\'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="b3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#020617"/></linearGradient></defs><rect x="10" y="14" width="44" height="36" rx="8" fill="url(#b3)" stroke="#bae6fd" stroke-width="3"/><circle cx="22" cy="26" r="5" fill="#fff"/><path d="M14 44l12-12 8 8 7-7 9 11z" fill="#fff" opacity=".92"/></svg>\'),\n    profile: \'data:image/svg+xml;utf8,\' + encodeURIComponent(\'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="b4" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#60a5fa"/><stop offset="100%" stop-color="#1e3a8a"/></linearGradient></defs><circle cx="32" cy="22" r="11" fill="url(#b4)" stroke="#dbeafe" stroke-width="3"/><path d="M12 52c3-12 12-18 20-18s17 6 20 18" fill="url(#b4)" stroke="#dbeafe" stroke-width="3"/></svg>\'),\n    admin: \'data:image/svg+xml;utf8,\' + encodeURIComponent(\'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="b5" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient></defs><path d="M10 44L8 20l13 10 11-16 11 16 13-10-2 24z" fill="url(#b5)" stroke="#e0f2fe" stroke-width="3"/><rect x="12" y="44" width="40" height="8" rx="3" fill="#2563eb" stroke="#e0f2fe" stroke-width="2"/></svg>\'),\n    mod: \'data:image/svg+xml;utf8,\' + encodeURIComponent(\'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="b6" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs><path d="M32 8l20 8v14c0 14-9 22-20 26-11-4-20-12-20-26V16z" fill="url(#b6)" stroke="#bae6fd" stroke-width="3"/><path d="M24 32l6 6 12-12" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>\'),\n    settings: \'data:image/svg+xml;utf8,\' + encodeURIComponent(\'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="b7" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#020617"/></linearGradient></defs><circle cx="32" cy="32" r="10" fill="none" stroke="url(#b7)" stroke-width="6"/><path d="M32 8v8M32 48v8M8 32h8M48 32h8M15 15l6 6M43 43l6 6M49 15l-6 6M21 43l-6 6" stroke="#7dd3fc" stroke-width="5" stroke-linecap="round"/></svg>\')\n  };\n  var NAV_LABELS = {chat:\'Чат\', global:\'Глобал\', pics:\'Картинки\', profile:\'Профиль\', settings:\'Настройки\', mod:\'Модер\', admin:\'Админка\'};\n\n  function getGuestUid(){\n    try {\n      var u = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user) ? Telegram.WebApp.initDataUnsafe.user : null;\n      if (u && u.id) return String(u.id);\n    } catch(e){}\n    try { var g = localStorage.getItem(\'guest_uid\'); if (g) return String(g); } catch(e){}\n    return \'750000001\';\n  }\n  function getInitData(){\n    try {\n      var idt = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initData) ? Telegram.WebApp.initData : \'\';\n      if (idt && idt.indexOf(\'hash=\') !== -1) return idt;\n    } catch(e){}\n    if (window.__FAKE_INIT_DATA) return window.__FAKE_INIT_DATA;\n    var uid = getGuestUid();\n    var userObj = {id: parseInt(uid,10)||750000001, first_name:\'Гость\', username:\'guest\', language_code:\'ru\'};\n    var authDate = Math.floor(Date.now()/1000);\n    var fake = \'query_id=guest&user=\' + encodeURIComponent(JSON.stringify(userObj)) + \'&auth_date=\' + authDate + \'&hash=guest\';\n    window.__FAKE_INIT_DATA = fake;\n    return fake;\n  }\n  function esc(s){ return String(s==null?\'\':s).replace(/[&<>"\']/g,function(c){return({\'&\':\'&amp;\',\'<\':\'&lt;\',\'>\':\'&gt;\',\'"\':\'&quot;\',"\'":\'&#39;\'})[c];}); }\n  async function api19(path, body){\n    var h = {\'Content-Type\': \'application/json\', \'X-Telegram-Init-Data\': getInitData(), \'X-Init-Data\': getInitData(), \'X-Guest-User-Id\': getGuestUid()};\n    var res = await fetch(path, {method:\'POST\', headers:h, body: JSON.stringify(body || {})});\n    var j = await res.json().catch(function(){ return {}; });\n    if (!res.ok || j.ok === false) throw new Error(j.error || (\'HTTP \' + res.status));\n    return j;\n  }\n\n  try {\n    if (window.Telegram && Telegram.WebApp) {\n      if (Telegram.WebApp.setHeaderColor) Telegram.WebApp.setHeaderColor(\'#020617\');\n      if (Telegram.WebApp.setBackgroundColor) Telegram.WebApp.setBackgroundColor(\'#020617\');\n      if (Telegram.WebApp.setBottomBarColor) Telegram.WebApp.setBottomBarColor(\'#000000\');\n    }\n  } catch(e){}\n\n  if (!window.__v19FetchGuard) {\n    window.__v19FetchGuard = true;\n    var origFetch = window.fetch.bind(window);\n    window.fetch = function(input, init){\n      try {\n        var url = (typeof input === \'string\') ? input : ((input && input.url) || \'\');\n        if (url.indexOf(\'/api/miniapp/\') !== -1) {\n          init = init || {};\n          var headers = new Headers(init.headers || (input && input.headers) || {});\n          if (!headers.has(\'X-Telegram-Init-Data\')) headers.set(\'X-Telegram-Init-Data\', getInitData());\n          if (!headers.has(\'X-Init-Data\')) headers.set(\'X-Init-Data\', getInitData());\n          if (!headers.has(\'X-Guest-User-Id\')) headers.set(\'X-Guest-User-Id\', getGuestUid());\n          init.headers = headers;\n        }\n      } catch(e){}\n      return origFetch(input, init);\n    };\n  }\n\n  var me = null;\n  async function loadMe(){\n    if (me) return me;\n    try {\n      var r = await api19(\'/api/miniapp/profile\', {});\n      if (r && r.profile) me = r.profile;\n    } catch(e){}\n    return me;\n  }\n\n  function ensureModal(id){\n    var old = document.getElementById(id);\n    if (old) old.remove();\n    var bd = document.createElement(\'div\');\n    bd.className = \'v19-modal-bg\';\n    bd.id = id;\n    bd.addEventListener(\'click\', function(e){ if (e.target === bd) bd.remove(); });\n    document.body.appendChild(bd);\n    return bd;\n  }\n\n  var onlineCount = 0;\n  async function refreshOnlineCount(){\n    try {\n      var r = await api19(\'/api/miniapp/online_users\', {});\n      onlineCount = r.online || (r.online_users || r.users || []).length;\n      document.querySelectorAll(\'#online-pill, .online-pill\').forEach(function(el){\n        var m = (el.textContent||\'\').match(/\\d+/);\n        if (el.querySelector(\'.v19-dot\')) {\n          var num = el.querySelector(\'.v19-online-num\');\n          if (num) num.textContent = onlineCount;\n        } else if (m) {\n          el.innerHTML = \'<span class="v19-dot"></span><span class="v19-online-num">\' + onlineCount + \'</span>\';\n        }\n      });\n    } catch(e){}\n  }\n\n  async function openOnlineModal(){\n    var bd = ensureModal(\'v19-online-modal\');\n    var sheet = document.createElement(\'div\');\n    sheet.className = \'v19-sheet\';\n    sheet.innerHTML = \'<div class="v19-sheet-head"><div class="v19-sheet-title">🔵 Кто сейчас онлайн</div><button class="v19-sheet-close">✕</button></div><div id="v19-online-body" style="padding:14px;text-align:center;color:#93c5fd">Загрузка…</div>\';\n    bd.appendChild(sheet);\n    sheet.querySelector(\'.v19-sheet-close\').onclick = function(){ bd.remove(); };\n    try {\n      var r = await api19(\'/api/miniapp/online_users\', {});\n      var users = r.online_users || r.users || [];\n      onlineCount = r.online || users.length;\n      var body = document.getElementById(\'v19-online-body\');\n      if (!users.length) { body.innerHTML = \'<div style="padding:20px;text-align:center;color:#94a3b8">Сейчас никого нет онлайн</div>\'; return; }\n      body.innerHTML = users.map(function(u){\n        var ini = (u.name || \'U\').trim().charAt(0).toUpperCase();\n        var badge = u.is_admin ? \'👑\' : (u.is_mod ? \'🛡\' : (u.vip ? \'💎\' : \'\'));\n        return \'<div class="v19-user-row" data-uid="\' + u.uid + \'">\' +\n          \'<div style="width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#38bdf8 0%,#1d4ed8 55%,#020617 100%);display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:15px;flex:0 0 38px">\' + esc(ini) + \'</div>\' +\n          \'<div class="v19-user-info"><div class="v19-user-name">\' + esc(u.name || (\'ID \' + u.uid)) + \' \' + badge + \'</div>\' +\n          \'<div class="v19-user-sub">\' + (u.username ? \'@\' + esc(u.username) : \'ID \' + u.uid) + \' · Ур.\' + (u.level || 1) + \' · \' + esc(u.rank || \'\') + \'</div></div>\' +\n          \'<div class="v19-dot"></div></div>\';\n      }).join(\'\');\n      body.querySelectorAll(\'.v19-user-row\').forEach(function(row){\n        row.onclick = function(){ openUserModal(parseInt(row.getAttribute(\'data-uid\'), 10)); };\n      });\n    } catch(e) {\n      var body = document.getElementById(\'v19-online-body\');\n      if (body) body.innerHTML = \'<div style="color:#fca5a5;padding:14px">Ошибка: \' + esc(e.message) + \'</div>\';\n    }\n  }\n\n  async function openUserModal(uid){\n    var bd = ensureModal(\'v19-user-modal\');\n    var sheet = document.createElement(\'div\');\n    sheet.className = \'v19-sheet\';\n    sheet.innerHTML = \'<div class="v19-sheet-head"><div class="v19-sheet-title">👤 Профиль</div><button class="v19-sheet-close">✕</button></div><div id="v19-user-body" style="padding:14px;text-align:center;color:#93c5fd">Загрузка…</div>\';\n    bd.appendChild(sheet);\n    sheet.querySelector(\'.v19-sheet-close\').onclick = function(){ bd.remove(); };\n    await loadMe();\n    try {\n      var r = await api19(\'/api/miniapp/admin/user\', {query: String(uid), uid: uid});\n      if (!r.user) throw new Error(\'Не найден\');\n      renderUserModal(r.user, sheet);\n    } catch(e) {\n      var b = document.getElementById(\'v19-user-body\');\n      if (b) b.innerHTML = \'<div style="color:#fca5a5;padding:14px">\' + esc(e.message) + \'</div>\';\n    }\n  }\n\n  function renderUserModal(u, sheet){\n    var body = sheet.querySelector(\'#v19-user-body\');\n    if (!body) return;\n    var ini = (u.name || \'U\').trim().charAt(0).toUpperCase();\n    var isStaff = !!(me && (me.is_admin || me.is_mod));\n    if (!isStaff && u.uid === 7516994147) isStaff = true;\n    var actions = isStaff ? (\n      \'<div style="font-size:12px;font-weight:800;color:#7dd3fc;margin-top:8px">⚙️ Управление</div>\' +\n      \'<div class="v19-btn-row">\' +\n      \'<button class="v19-btn" data-act="req" data-val="10">+10 ⚡</button>\' +\n      \'<button class="v19-btn" data-act="req" data-val="50">+50 ⚡</button>\' +\n      \'<button class="v19-btn" data-act="vip" data-val="7">+7 VIP</button>\' +\n      \'<button class="v19-btn" data-act="vip" data-val="30">+30 VIP</button>\' +\n      \'<button class="v19-btn" data-act="delvip">-VIP</button>\' +\n      \'<button class="v19-btn" data-act="reset">Сброс лимитов</button>\' +\n      \'<button class="v19-btn" data-act="resetxp">Сброс XP</button>\' +\n      \'<button class="v19-btn" data-act="mute" data-val="60">Мут 60м</button>\' +\n      \'<button class="v19-btn" data-act="unmute">Размут</button>\' +\n      \'<button class="v19-btn" data-act="ban">\' + (u.banned ? \'Разбанить\' : \'Забанить\') + \'</button>\' +\n      \'<button class="v19-btn" data-act="warn">Варн</button>\' +\n      \'<button class="v19-btn" data-act="unwarn">Снять варн</button>\' +\n      \'<button class="v19-btn" data-act="add_mod">Сделать модером</button>\' +\n      \'<button class="v19-btn" data-act="del_mod">Снять модера</button>\' +\n      \'<button class="v19-btn" data-act="del">Удалить</button>\' +\n      \'</div>\'\n    ) : \'<div style="font-size:12px;color:#94a3b8;margin-top:10px;text-align:center">Просмотр профиля</div>\';\n    body.innerHTML =\n      \'<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">\' +\n      \'<div style="width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#38bdf8 0%,#1d4ed8 55%,#020617 100%);display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:18px;flex:0 0 46px">\' + esc(ini) + \'</div>\' +\n      \'<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:16px;color:#f0f9ff">\' + esc(u.name || (\'ID \' + u.uid)) + \'</div>\' +\n      \'<div style="font-size:12px;color:#93c5fd">\' + (u.username ? \'@\' + esc(u.username) : \'ID \' + u.uid) + \' · Ур.\' + (u.level || 1) + \' · \' + esc(u.rank || \'\') + \'</div></div></div>\' +\n      \'<div class="v19-stat-grid">\' +\n      \'<div class="v19-stat"><div class="v19-stat-l">XP</div><div class="v19-stat-v">\' + (u.xp || 0) + \'</div></div>\' +\n      \'<div class="v19-stat"><div class="v19-stat-l">VIP</div><div class="v19-stat-v">\' + (u.vip ? \'Да\' : \'Нет\') + \'</div></div>\' +\n      \'<div class="v19-stat"><div class="v19-stat-l">Бан</div><div class="v19-stat-v">\' + (u.banned ? \'Да\' : \'Нет\') + \'</div></div>\' +\n      \'<div class="v19-stat"><div class="v19-stat-l">Мут</div><div class="v19-stat-v">\' + (u.muted ? \'Да\' : \'Нет\') + \'</div></div>\' +\n      \'<div class="v19-stat"><div class="v19-stat-l">Запросы</div><div class="v19-stat-v">\' + (u.requests_total != null ? u.requests_total : (u.bonus_requests || 0)) + \'</div></div>\' +\n      \'<div class="v19-stat"><div class="v19-stat-l">Темы</div><div class="v19-stat-v">\' + (u.topics || 0) + \'</div></div>\' +\n      \'<div class="v19-stat"><div class="v19-stat-l">Варны</div><div class="v19-stat-v">\' + (u.warns || 0) + \'</div></div>\' +\n      \'<div class="v19-stat"><div class="v19-stat-l">Роль</div><div class="v19-stat-v">\' + (u.is_admin ? \'Владелец\' : (u.is_mod ? \'Модер\' : \'Юзер\')) + \'</div></div>\' +\n      \'</div>\' + actions +\n      \'<div id="v19-user-msg" style="font-size:12px;color:#86efac;margin-top:8px;text-align:center"></div>\';\n    body.querySelectorAll(\'[data-act]\').forEach(function(btn){\n      btn.onclick = async function(){\n        var act = btn.getAttribute(\'data-act\');\n        var val = btn.getAttribute(\'data-val\');\n        if (act === \'del\' && !confirm(\'Удалить пользователя \' + u.uid + \'?\')) return;\n        try {\n          var res = await api19(\'/api/miniapp/admin/user_action\', {uid: u.uid, action: act, value: val ? parseInt(val,10) : 0});\n          var m = document.getElementById(\'v19-user-msg\');\n          if (m) m.textContent = \'✅ \' + (res.message || \'Готово\');\n          if (res.user) renderUserModal(res.user, sheet);\n          else {\n            var rr = await api19(\'/api/miniapp/admin/user\', {query: String(u.uid), uid: u.uid});\n            if (rr.user) renderUserModal(rr.user, sheet);\n          }\n        } catch(e) {\n          var m2 = document.getElementById(\'v19-user-msg\');\n          if (m2) { m2.style.color = \'#fca5a5\'; m2.textContent = \'Ошибка: \' + e.message; }\n        }\n      };\n    });\n  }\n\n  function fixHeaderAvatar(){\n    var b = document.querySelector(\'.brand\');\n    if (!b) return;\n    var imgs = b.querySelectorAll(\'img\');\n    for (var i = 1; i < imgs.length; i++) imgs[i].remove();\n    b.querySelectorAll(\'svg\').forEach(function(sv){ sv.remove(); });\n    b.querySelectorAll(\'span, div\').forEach(function(sp){\n      if (sp.children.length === 0) {\n        var t = (sp.textContent || \'\').trim();\n        if (t && t.length <= 4 && /[\\u{1F300}-\\u{1FAFF}\\u{2600}-\\u{27BF}\\uFE0F]/u.test(t)) sp.remove();\n      }\n    });\n    var im = b.querySelector(\'img.v19-avatar\');\n    if (!im) {\n      im = document.createElement(\'img\');\n      im.className = \'v19-avatar\';\n      im.alt = \'Добрый Дон\';\n      b.insertBefore(im, b.firstChild);\n    }\n    if (im.getAttribute(\'src\') !== AVATAR) im.src = AVATAR;\n  }\n\n  function fixOnlinePill(){\n    document.querySelectorAll(\'#online-pill, .online-pill\').forEach(function(el){\n      el.style.background = \'linear-gradient(135deg, #0284c7 0%, #1d4ed8 60%, #020617 100%)\';\n      el.style.border = \'1px solid #38bdf8\';\n      el.style.color = \'#f0f9ff\';\n      el.style.boxShadow = \'0 0 14px rgba(56,189,248,.8)\';\n      el.style.cursor = \'pointer\';\n      el.style.borderRadius = \'999px\';\n      el.style.padding = \'3px 9px\';\n      el.style.fontWeight = \'800\';\n      el.style.display = \'inline-flex\';\n      el.style.alignItems = \'center\';\n      el.style.gap = \'4px\';\n      if (!el.dataset.v19Bound) {\n        el.dataset.v19Bound = \'1\';\n        el.onclick = function(ev){ ev.preventDefault(); ev.stopPropagation(); openOnlineModal(); };\n      }\n      var txt = (el.textContent || \'\');\n      var m = txt.match(/\\d+/);\n      if (m) onlineCount = parseInt(m[0], 10) || onlineCount;\n      if (!el.querySelector(\'.v19-dot\')) {\n        el.innerHTML = \'<span class="v19-dot"></span><span class="v19-online-num">\' + onlineCount + \'</span>\';\n      }\n    });\n  }\n\n  function fixBottomNav(){\n    var btns = document.querySelectorAll(\'.bottom-nav .nav-btn, .bottom-nav button, .nav-bar button, .tabbar button, .nav-item\');\n    Array.prototype.forEach.call(btns, function(btn){\n      if (btn.dataset.v19NavDone) return;\n      btn.dataset.v19NavDone = \'1\';\n      var t = ((btn.getAttribute(\'data-tab\')||\'\') + \' \' + (btn.getAttribute(\'onclick\')||\'\') + \' \' + (btn.textContent||\'\')).toLowerCase();\n      var key = \'chat\';\n      if (t.indexOf(\'глоб\') >= 0 || t.indexOf(\'global\') >= 0) key = \'global\';\n      else if (t.indexOf(\'картин\') >= 0 || t.indexOf(\'pic\') >= 0 || t.indexOf(\'image\') >= 0) key = \'pics\';\n      else if (t.indexOf(\'профил\') >= 0 || t.indexOf(\'profile\') >= 0) key = \'profile\';\n      else if (t.indexOf(\'админ\') >= 0 || t.indexOf(\'admin\') >= 0) key = \'admin\';\n      else if (t.indexOf(\'модер\') >= 0 || t.indexOf(\'mod\') >= 0) key = \'mod\';\n      else if (t.indexOf(\'настрой\') >= 0 || t.indexOf(\'settings\') >= 0 || t.indexOf(\'ещё\') >= 0 || t.indexOf(\'еще\') >= 0) key = \'settings\';\n      var label = NAV_LABELS[key] || \'Чат\';\n      btn.innerHTML = \'<img class="v19-nav-ico" src="\' + (NAV_ICONS[key] || NAV_ICONS.chat) + \'" alt=""><span style="font-size:9px;line-height:1.1;display:block;margin-top:1px">\' + label + \'</span>\';\n    });\n  }\n\n  function fixChatAvatars(){\n    document.querySelectorAll(\'#chat-list .msg.bot, #chat-list .bot-msg, .chat-list .msg.bot, .msg.bot\').forEach(function(msg){\n      if (msg.closest(\'#page-pics\') || msg.closest(\'.g-msg\')) return;\n      var existing = msg.querySelector(\'img.v19-chat-av, img.v17-chat-av\');\n      if (existing) {\n        existing.classList.add(\'v19-chat-av\');\n        existing.classList.remove(\'v17-chat-av\');\n        if (existing.getAttribute(\'src\') !== AVATAR) existing.src = AVATAR;\n        return;\n      }\n      var im = document.createElement(\'img\');\n      im.className = \'v19-chat-av\';\n      im.src = AVATAR;\n      im.alt = \'\';\n      msg.insertBefore(im, msg.firstChild);\n    });\n  }\n\n  function removeSettingsCards(){\n    document.querySelectorAll(\'.v17-settings-card, #v17-bot-settings, .v8-settings-card, .v6-settings-card, .f-settings-card, #v6-bot-settings, #v8-bot-settings, [id*="bot-settings"]\').forEach(function(el){\n      el.remove();\n    });\n  }\n\n  function cleanProviderText(s){\n    s = String(s || \'\');\n    s = s.replace(/gemini[:\\s]*[a-z0-9.\\-]+/ig, \'Gemini\');\n    s = s.replace(/groq[:\\s]*[a-z0-9.\\-/]+/ig, \'GROQ\');\n    s = s.replace(/pollinations[:\\s]*[a-z0-9.\\-/]*/ig, \'Pollinations\');\n    return s;\n  }\n  function sanitizeMeta(){\n    document.querySelectorAll(\'.msg-meta\').forEach(function(el){\n      el.childNodes.forEach(function(n){\n        if (n.nodeType === 3) {\n          var c = cleanProviderText(n.nodeValue);\n          if (c !== n.nodeValue) n.nodeValue = c;\n        }\n      });\n    });\n  }\n\n  // Один запрос -> одна картинка, без мерцания/дублей\n  window.genPicture = async function(){\n    var promptEl = document.getElementById(\'pic-prompt\');\n    var prompt = (promptEl && promptEl.value || \'\').trim();\n    var st = document.getElementById(\'pic-status\');\n    var out = document.getElementById(\'pic-result\');\n    if (!prompt) { if (st) st.textContent = \'Напиши промпт\'; return; }\n    if (window.__v19GenBusy) return;\n    window.__v19GenBusy = true;\n    if (st) st.textContent = \'🎨 Рисую…\';\n    if (out) out.innerHTML = \'\';\n    try {\n      var r = await api19(\'/api/miniapp/generate_image\', {prompt: prompt});\n      if (st) st.textContent = \'✨ \' + (r.provider || \'Gemini\') + \' · ⏱ \' + Number(r.elapsed || 0).toFixed(1) + \'с\';\n      if (out) out.innerHTML = \'<img src="data:\' + (r.image_mime || \'image/jpeg\') + \';base64,\' + r.image_b64 + \'" alt="generated">\';\n    } catch(e) {\n      if (st) st.textContent = \'\';\n      if (out) out.innerHTML = \'<div style="color:#fca5a5;font-size:12px">Ошибка: \' + esc(e.message) + \'</div>\';\n    } finally {\n      window.__v19GenBusy = false;\n    }\n  };\n\n  window.editPhoto = async function(){\n    var b64 = \'\';\n    try { b64 = (typeof editFileB64 !== \'undefined\' && editFileB64) ? editFileB64 : (window.editFileB64 || \'\'); } catch(e){}\n    var instrEl = document.getElementById(\'edit-instruction\');\n    var instruction = (instrEl && instrEl.value || \'\').trim();\n    var st = document.getElementById(\'edit-status\');\n    var out = document.getElementById(\'edit-result\');\n    if (!b64) { if (st) st.textContent = \'Выбери фото\'; return; }\n    if (!instruction) { if (st) st.textContent = \'Напиши, что изменить\'; return; }\n    if (window.__v19EditBusy) return;\n    window.__v19EditBusy = true;\n    if (st) st.textContent = \'🪄 Колдую над фото…\';\n    if (out) out.innerHTML = \'\';\n    try {\n      var r = await api19(\'/api/miniapp/edit_photo\', {image_b64: b64, instruction: instruction});\n      if (st) st.textContent = \'✨ \' + (r.provider || \'Gemini\') + \' · ⏱ \' + Number(r.elapsed || 0).toFixed(1) + \'с\';\n      if (out) out.innerHTML = \'<img src="data:\' + (r.image_mime || \'image/jpeg\') + \';base64,\' + r.image_b64 + \'" alt="edited">\';\n    } catch(e) {\n      if (st) st.textContent = \'\';\n      if (out) out.innerHTML = \'<div style="color:#fca5a5;font-size:12px">Ошибка: \' + esc(e.message) + \'</div>\';\n    } finally {\n      window.__v19EditBusy = false;\n    }\n  };\n\n  function run19(){\n    removeSettingsCards();\n    fixHeaderAvatar();\n    fixOnlinePill();\n    fixBottomNav();\n    fixChatAvatars();\n    sanitizeMeta();\n  }\n\n  if (document.readyState === \'loading\') document.addEventListener(\'DOMContentLoaded\', function(){ run19(); refreshOnlineCount(); });\n  else { run19(); refreshOnlineCount(); }\n  setInterval(run19, 900);\n  setInterval(refreshOnlineCount, 20000);\n  window.openV19Online = openOnlineModal;\n  window.openV19User = openUserModal;\n})();\n</script>' + "\n</body>", 1)
+    else:
+        _hp19 += "\n" + '<script id="v19-js">\n(function(){\n  var AVATAR = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+CiAgPGRlZnM+CiAgICA8cmFkaWFsR3JhZGllbnQgaWQ9ImJnIiBjeD0iNTAlIiBjeT0iNTAlIiByPSI1MCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMGQzYjY2Ii8+PHN0b3Agb2Zmc2V0PSI2NSUiIHN0b3AtY29sb3I9IiMwNTE3MmIiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMwMDA1MGMiLz4KICAgIDwvcmFkaWFsR3JhZGllbnQ+CiAgICA8ZmlsdGVyIGlkPSJnbG93IiB4PSItNDAlIiB5PSItNDAlIiB3aWR0aD0iMTgwJSIgaGVpZ2h0PSIxODAlIj4KICAgICAgPGZlR2F1c3NpYW5CbHVyIHN0ZERldmlhdGlvbj0iNSIgcmVzdWx0PSJibHVyIi8+PGZlTWVyZ2U+PGZlTWVyZ2VOb2RlIGluPSJibHVyIi8+PGZlTWVyZ2VOb2RlIGluPSJTb3VyY2VHcmFwaGljIi8+PC9mZU1lcmdlPgogICAgPC9maWx0ZXI+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjN2VmMGZmIi8+PHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiMwMGE4ZmYiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMxZDRlZDgiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImhhdCIgeDE9IjAlIiB5MT0iMCUiIHgyPSIwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDZlZmZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGNsaXBQYXRoIGlkPSJjaXJjIj48Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk4Ii8+PC9jbGlwUGF0aD4KICA8L2RlZnM+CiAgPGcgY2xpcC1wYXRoPSJ1cmwoI2NpcmMpIj4KICAgIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTgiIGZpbGw9InVybCgjYmcpIi8+CiAgICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg4IiBmaWxsPSJub25lIiBzdHJva2U9InVybCgjcmluZykiIHN0cm9rZS13aWR0aD0iOSIgZmlsdGVyPSJ1cmwoI2dsb3cpIi8+CiAgICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjgxIiBmaWxsPSJub25lIiBzdHJva2U9IiM2N2U4ZjkiIHN0cm9rZS13aWR0aD0iMS44IiBvcGFjaXR5PSIwLjU1Ii8+CiAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLCA0KSI+CiAgICAgIDxlbGxpcHNlIGN4PSIxMDAiIGN5PSIxMjgiIHJ4PSI2NCIgcnk9IjE4IiBmaWxsPSJ1cmwoI2hhdCkiLz4KICAgICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMyIgcng9IjU2IiByeT0iMTIiIGZpbGw9IiNiN2U0ZmYiIG9wYWNpdHk9IjAuODUiLz4KICAgICAgPHBhdGggZD0iTTY0IDEyNCBMNjkgNzggQzcxIDY3IDgyIDYzIDkwIDY5IEM5NSA3MiAxMDAgNzEgMTA1IDY3IEMxMTMgNjEgMTI2IDY1IDEzMCA3NyBMMTM2IDEyNCBaIiBmaWxsPSJ1cmwoI2hhdCkiLz4KICAgICAgPHBhdGggZD0iTTY1IDExMSBMMTM1IDExMSBMMTM2IDEyNCBMNjQgMTI0IFoiIGZpbGw9IiMwMDk5ZmYiLz4KICAgICAgPHBhdGggZD0iTTcyIDc4IEM3NCA2OCA4MyA2NSA5MCA3MCBDOTUgNzMgMTAwIDcyIDEwNSA2OCBDMTEyIDYzIDEyMyA2NiAxMjcgNzYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSIyIiBvcGFjaXR5PSIwLjkiLz4KICAgIDwvZz4KICA8L2c+Cjwvc3ZnPg==";\n  var NAV_ICONS = {\n    chat: \'data:image/svg+xml;utf8,\' + encodeURIComponent(\'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="b1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient></defs><path d="M12 14h40a6 6 0 0 1 6 6v22a6 6 0 0 1-6 6H32l-12 10v-10h-8a6 6 0 0 1-6-6V20a6 6 0 0 1 6-6z" fill="url(#b1)" stroke="#bae6fd" stroke-width="3"/><circle cx="22" cy="31" r="3.5" fill="#fff"/><circle cx="32" cy="31" r="3.5" fill="#fff"/><circle cx="42" cy="31" r="3.5" fill="#fff"/></svg>\'),\n    global: \'data:image/svg+xml;utf8,\' + encodeURIComponent(\'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="b2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#22d3ee"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient></defs><circle cx="32" cy="32" r="24" fill="url(#b2)" stroke="#bae6fd" stroke-width="3"/><ellipse cx="32" cy="32" rx="10" ry="24" fill="none" stroke="#e0f2fe" stroke-width="2.5"/><path d="M10 32h44M14 20h36M14 44h36" fill="none" stroke="#e0f2fe" stroke-width="2.5"/></svg>\'),\n    pics: \'data:image/svg+xml;utf8,\' + encodeURIComponent(\'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="b3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#020617"/></linearGradient></defs><rect x="10" y="14" width="44" height="36" rx="8" fill="url(#b3)" stroke="#bae6fd" stroke-width="3"/><circle cx="22" cy="26" r="5" fill="#fff"/><path d="M14 44l12-12 8 8 7-7 9 11z" fill="#fff" opacity=".92"/></svg>\'),\n    profile: \'data:image/svg+xml;utf8,\' + encodeURIComponent(\'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="b4" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#60a5fa"/><stop offset="100%" stop-color="#1e3a8a"/></linearGradient></defs><circle cx="32" cy="22" r="11" fill="url(#b4)" stroke="#dbeafe" stroke-width="3"/><path d="M12 52c3-12 12-18 20-18s17 6 20 18" fill="url(#b4)" stroke="#dbeafe" stroke-width="3"/></svg>\'),\n    admin: \'data:image/svg+xml;utf8,\' + encodeURIComponent(\'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="b5" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient></defs><path d="M10 44L8 20l13 10 11-16 11 16 13-10-2 24z" fill="url(#b5)" stroke="#e0f2fe" stroke-width="3"/><rect x="12" y="44" width="40" height="8" rx="3" fill="#2563eb" stroke="#e0f2fe" stroke-width="2"/></svg>\'),\n    mod: \'data:image/svg+xml;utf8,\' + encodeURIComponent(\'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="b6" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs><path d="M32 8l20 8v14c0 14-9 22-20 26-11-4-20-12-20-26V16z" fill="url(#b6)" stroke="#bae6fd" stroke-width="3"/><path d="M24 32l6 6 12-12" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>\'),\n    settings: \'data:image/svg+xml;utf8,\' + encodeURIComponent(\'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="b7" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#020617"/></linearGradient></defs><circle cx="32" cy="32" r="10" fill="none" stroke="url(#b7)" stroke-width="6"/><path d="M32 8v8M32 48v8M8 32h8M48 32h8M15 15l6 6M43 43l6 6M49 15l-6 6M21 43l-6 6" stroke="#7dd3fc" stroke-width="5" stroke-linecap="round"/></svg>\')\n  };\n  var NAV_LABELS = {chat:\'Чат\', global:\'Глобал\', pics:\'Картинки\', profile:\'Профиль\', settings:\'Настройки\', mod:\'Модер\', admin:\'Админка\'};\n\n  function getGuestUid(){\n    try {\n      var u = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user) ? Telegram.WebApp.initDataUnsafe.user : null;\n      if (u && u.id) return String(u.id);\n    } catch(e){}\n    try { var g = localStorage.getItem(\'guest_uid\'); if (g) return String(g); } catch(e){}\n    return \'750000001\';\n  }\n  function getInitData(){\n    try {\n      var idt = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initData) ? Telegram.WebApp.initData : \'\';\n      if (idt && idt.indexOf(\'hash=\') !== -1) return idt;\n    } catch(e){}\n    if (window.__FAKE_INIT_DATA) return window.__FAKE_INIT_DATA;\n    var uid = getGuestUid();\n    var userObj = {id: parseInt(uid,10)||750000001, first_name:\'Гость\', username:\'guest\', language_code:\'ru\'};\n    var authDate = Math.floor(Date.now()/1000);\n    var fake = \'query_id=guest&user=\' + encodeURIComponent(JSON.stringify(userObj)) + \'&auth_date=\' + authDate + \'&hash=guest\';\n    window.__FAKE_INIT_DATA = fake;\n    return fake;\n  }\n  function esc(s){ return String(s==null?\'\':s).replace(/[&<>"\']/g,function(c){return({\'&\':\'&amp;\',\'<\':\'&lt;\',\'>\':\'&gt;\',\'"\':\'&quot;\',"\'":\'&#39;\'})[c];}); }\n  async function api19(path, body){\n    var h = {\'Content-Type\': \'application/json\', \'X-Telegram-Init-Data\': getInitData(), \'X-Init-Data\': getInitData(), \'X-Guest-User-Id\': getGuestUid()};\n    var res = await fetch(path, {method:\'POST\', headers:h, body: JSON.stringify(body || {})});\n    var j = await res.json().catch(function(){ return {}; });\n    if (!res.ok || j.ok === false) throw new Error(j.error || (\'HTTP \' + res.status));\n    return j;\n  }\n\n  try {\n    if (window.Telegram && Telegram.WebApp) {\n      if (Telegram.WebApp.setHeaderColor) Telegram.WebApp.setHeaderColor(\'#020617\');\n      if (Telegram.WebApp.setBackgroundColor) Telegram.WebApp.setBackgroundColor(\'#020617\');\n      if (Telegram.WebApp.setBottomBarColor) Telegram.WebApp.setBottomBarColor(\'#000000\');\n    }\n  } catch(e){}\n\n  if (!window.__v19FetchGuard) {\n    window.__v19FetchGuard = true;\n    var origFetch = window.fetch.bind(window);\n    window.fetch = function(input, init){\n      try {\n        var url = (typeof input === \'string\') ? input : ((input && input.url) || \'\');\n        if (url.indexOf(\'/api/miniapp/\') !== -1) {\n          init = init || {};\n          var headers = new Headers(init.headers || (input && input.headers) || {});\n          if (!headers.has(\'X-Telegram-Init-Data\')) headers.set(\'X-Telegram-Init-Data\', getInitData());\n          if (!headers.has(\'X-Init-Data\')) headers.set(\'X-Init-Data\', getInitData());\n          if (!headers.has(\'X-Guest-User-Id\')) headers.set(\'X-Guest-User-Id\', getGuestUid());\n          init.headers = headers;\n        }\n      } catch(e){}\n      return origFetch(input, init);\n    };\n  }\n\n  var me = null;\n  async function loadMe(){\n    if (me) return me;\n    try {\n      var r = await api19(\'/api/miniapp/profile\', {});\n      if (r && r.profile) me = r.profile;\n    } catch(e){}\n    return me;\n  }\n\n  function ensureModal(id){\n    var old = document.getElementById(id);\n    if (old) old.remove();\n    var bd = document.createElement(\'div\');\n    bd.className = \'v19-modal-bg\';\n    bd.id = id;\n    bd.addEventListener(\'click\', function(e){ if (e.target === bd) bd.remove(); });\n    document.body.appendChild(bd);\n    return bd;\n  }\n\n  var onlineCount = 0;\n  async function refreshOnlineCount(){\n    try {\n      var r = await api19(\'/api/miniapp/online_users\', {});\n      onlineCount = r.online || (r.online_users || r.users || []).length;\n      document.querySelectorAll(\'#online-pill, .online-pill\').forEach(function(el){\n        var m = (el.textContent||\'\').match(/\\d+/);\n        if (el.querySelector(\'.v19-dot\')) {\n          var num = el.querySelector(\'.v19-online-num\');\n          if (num) num.textContent = onlineCount;\n        } else if (m) {\n          el.innerHTML = \'<span class="v19-dot"></span><span class="v19-online-num">\' + onlineCount + \'</span>\';\n        }\n      });\n    } catch(e){}\n  }\n\n  async function openOnlineModal(){\n    var bd = ensureModal(\'v19-online-modal\');\n    var sheet = document.createElement(\'div\');\n    sheet.className = \'v19-sheet\';\n    sheet.innerHTML = \'<div class="v19-sheet-head"><div class="v19-sheet-title">🔵 Кто сейчас онлайн</div><button class="v19-sheet-close">✕</button></div><div id="v19-online-body" style="padding:14px;text-align:center;color:#93c5fd">Загрузка…</div>\';\n    bd.appendChild(sheet);\n    sheet.querySelector(\'.v19-sheet-close\').onclick = function(){ bd.remove(); };\n    try {\n      var r = await api19(\'/api/miniapp/online_users\', {});\n      var users = r.online_users || r.users || [];\n      onlineCount = r.online || users.length;\n      var body = document.getElementById(\'v19-online-body\');\n      if (!users.length) { body.innerHTML = \'<div style="padding:20px;text-align:center;color:#94a3b8">Сейчас никого нет онлайн</div>\'; return; }\n      body.innerHTML = users.map(function(u){\n        var ini = (u.name || \'U\').trim().charAt(0).toUpperCase();\n        var badge = u.is_admin ? \'👑\' : (u.is_mod ? \'🛡\' : (u.vip ? \'💎\' : \'\'));\n        return \'<div class="v19-user-row" data-uid="\' + u.uid + \'">\' +\n          \'<div style="width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#38bdf8 0%,#1d4ed8 55%,#020617 100%);display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:15px;flex:0 0 38px">\' + esc(ini) + \'</div>\' +\n          \'<div class="v19-user-info"><div class="v19-user-name">\' + esc(u.name || (\'ID \' + u.uid)) + \' \' + badge + \'</div>\' +\n          \'<div class="v19-user-sub">\' + (u.username ? \'@\' + esc(u.username) : \'ID \' + u.uid) + \' · Ур.\' + (u.level || 1) + \' · \' + esc(u.rank || \'\') + \'</div></div>\' +\n          \'<div class="v19-dot"></div></div>\';\n      }).join(\'\');\n      body.querySelectorAll(\'.v19-user-row\').forEach(function(row){\n        row.onclick = function(){ openUserModal(parseInt(row.getAttribute(\'data-uid\'), 10)); };\n      });\n    } catch(e) {\n      var body = document.getElementById(\'v19-online-body\');\n      if (body) body.innerHTML = \'<div style="color:#fca5a5;padding:14px">Ошибка: \' + esc(e.message) + \'</div>\';\n    }\n  }\n\n  async function openUserModal(uid){\n    var bd = ensureModal(\'v19-user-modal\');\n    var sheet = document.createElement(\'div\');\n    sheet.className = \'v19-sheet\';\n    sheet.innerHTML = \'<div class="v19-sheet-head"><div class="v19-sheet-title">👤 Профиль</div><button class="v19-sheet-close">✕</button></div><div id="v19-user-body" style="padding:14px;text-align:center;color:#93c5fd">Загрузка…</div>\';\n    bd.appendChild(sheet);\n    sheet.querySelector(\'.v19-sheet-close\').onclick = function(){ bd.remove(); };\n    await loadMe();\n    try {\n      var r = await api19(\'/api/miniapp/admin/user\', {query: String(uid), uid: uid});\n      if (!r.user) throw new Error(\'Не найден\');\n      renderUserModal(r.user, sheet);\n    } catch(e) {\n      var b = document.getElementById(\'v19-user-body\');\n      if (b) b.innerHTML = \'<div style="color:#fca5a5;padding:14px">\' + esc(e.message) + \'</div>\';\n    }\n  }\n\n  function renderUserModal(u, sheet){\n    var body = sheet.querySelector(\'#v19-user-body\');\n    if (!body) return;\n    var ini = (u.name || \'U\').trim().charAt(0).toUpperCase();\n    var isStaff = !!(me && (me.is_admin || me.is_mod));\n    if (!isStaff && u.uid === 7516994147) isStaff = true;\n    var actions = isStaff ? (\n      \'<div style="font-size:12px;font-weight:800;color:#7dd3fc;margin-top:8px">⚙️ Управление</div>\' +\n      \'<div class="v19-btn-row">\' +\n      \'<button class="v19-btn" data-act="req" data-val="10">+10 ⚡</button>\' +\n      \'<button class="v19-btn" data-act="req" data-val="50">+50 ⚡</button>\' +\n      \'<button class="v19-btn" data-act="vip" data-val="7">+7 VIP</button>\' +\n      \'<button class="v19-btn" data-act="vip" data-val="30">+30 VIP</button>\' +\n      \'<button class="v19-btn" data-act="delvip">-VIP</button>\' +\n      \'<button class="v19-btn" data-act="reset">Сброс лимитов</button>\' +\n      \'<button class="v19-btn" data-act="resetxp">Сброс XP</button>\' +\n      \'<button class="v19-btn" data-act="mute" data-val="60">Мут 60м</button>\' +\n      \'<button class="v19-btn" data-act="unmute">Размут</button>\' +\n      \'<button class="v19-btn" data-act="ban">\' + (u.banned ? \'Разбанить\' : \'Забанить\') + \'</button>\' +\n      \'<button class="v19-btn" data-act="warn">Варн</button>\' +\n      \'<button class="v19-btn" data-act="unwarn">Снять варн</button>\' +\n      \'<button class="v19-btn" data-act="add_mod">Сделать модером</button>\' +\n      \'<button class="v19-btn" data-act="del_mod">Снять модера</button>\' +\n      \'<button class="v19-btn" data-act="del">Удалить</button>\' +\n      \'</div>\'\n    ) : \'<div style="font-size:12px;color:#94a3b8;margin-top:10px;text-align:center">Просмотр профиля</div>\';\n    body.innerHTML =\n      \'<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">\' +\n      \'<div style="width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#38bdf8 0%,#1d4ed8 55%,#020617 100%);display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:18px;flex:0 0 46px">\' + esc(ini) + \'</div>\' +\n      \'<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:16px;color:#f0f9ff">\' + esc(u.name || (\'ID \' + u.uid)) + \'</div>\' +\n      \'<div style="font-size:12px;color:#93c5fd">\' + (u.username ? \'@\' + esc(u.username) : \'ID \' + u.uid) + \' · Ур.\' + (u.level || 1) + \' · \' + esc(u.rank || \'\') + \'</div></div></div>\' +\n      \'<div class="v19-stat-grid">\' +\n      \'<div class="v19-stat"><div class="v19-stat-l">XP</div><div class="v19-stat-v">\' + (u.xp || 0) + \'</div></div>\' +\n      \'<div class="v19-stat"><div class="v19-stat-l">VIP</div><div class="v19-stat-v">\' + (u.vip ? \'Да\' : \'Нет\') + \'</div></div>\' +\n      \'<div class="v19-stat"><div class="v19-stat-l">Бан</div><div class="v19-stat-v">\' + (u.banned ? \'Да\' : \'Нет\') + \'</div></div>\' +\n      \'<div class="v19-stat"><div class="v19-stat-l">Мут</div><div class="v19-stat-v">\' + (u.muted ? \'Да\' : \'Нет\') + \'</div></div>\' +\n      \'<div class="v19-stat"><div class="v19-stat-l">Запросы</div><div class="v19-stat-v">\' + (u.requests_total != null ? u.requests_total : (u.bonus_requests || 0)) + \'</div></div>\' +\n      \'<div class="v19-stat"><div class="v19-stat-l">Темы</div><div class="v19-stat-v">\' + (u.topics || 0) + \'</div></div>\' +\n      \'<div class="v19-stat"><div class="v19-stat-l">Варны</div><div class="v19-stat-v">\' + (u.warns || 0) + \'</div></div>\' +\n      \'<div class="v19-stat"><div class="v19-stat-l">Роль</div><div class="v19-stat-v">\' + (u.is_admin ? \'Владелец\' : (u.is_mod ? \'Модер\' : \'Юзер\')) + \'</div></div>\' +\n      \'</div>\' + actions +\n      \'<div id="v19-user-msg" style="font-size:12px;color:#86efac;margin-top:8px;text-align:center"></div>\';\n    body.querySelectorAll(\'[data-act]\').forEach(function(btn){\n      btn.onclick = async function(){\n        var act = btn.getAttribute(\'data-act\');\n        var val = btn.getAttribute(\'data-val\');\n        if (act === \'del\' && !confirm(\'Удалить пользователя \' + u.uid + \'?\')) return;\n        try {\n          var res = await api19(\'/api/miniapp/admin/user_action\', {uid: u.uid, action: act, value: val ? parseInt(val,10) : 0});\n          var m = document.getElementById(\'v19-user-msg\');\n          if (m) m.textContent = \'✅ \' + (res.message || \'Готово\');\n          if (res.user) renderUserModal(res.user, sheet);\n          else {\n            var rr = await api19(\'/api/miniapp/admin/user\', {query: String(u.uid), uid: u.uid});\n            if (rr.user) renderUserModal(rr.user, sheet);\n          }\n        } catch(e) {\n          var m2 = document.getElementById(\'v19-user-msg\');\n          if (m2) { m2.style.color = \'#fca5a5\'; m2.textContent = \'Ошибка: \' + e.message; }\n        }\n      };\n    });\n  }\n\n  function fixHeaderAvatar(){\n    var b = document.querySelector(\'.brand\');\n    if (!b) return;\n    var imgs = b.querySelectorAll(\'img\');\n    for (var i = 1; i < imgs.length; i++) imgs[i].remove();\n    b.querySelectorAll(\'svg\').forEach(function(sv){ sv.remove(); });\n    b.querySelectorAll(\'span, div\').forEach(function(sp){\n      if (sp.children.length === 0) {\n        var t = (sp.textContent || \'\').trim();\n        if (t && t.length <= 4 && /[\\u{1F300}-\\u{1FAFF}\\u{2600}-\\u{27BF}\\uFE0F]/u.test(t)) sp.remove();\n      }\n    });\n    var im = b.querySelector(\'img.v19-avatar\');\n    if (!im) {\n      im = document.createElement(\'img\');\n      im.className = \'v19-avatar\';\n      im.alt = \'Добрый Дон\';\n      b.insertBefore(im, b.firstChild);\n    }\n    if (im.getAttribute(\'src\') !== AVATAR) im.src = AVATAR;\n  }\n\n  function fixOnlinePill(){\n    document.querySelectorAll(\'#online-pill, .online-pill\').forEach(function(el){\n      el.style.background = \'linear-gradient(135deg, #0284c7 0%, #1d4ed8 60%, #020617 100%)\';\n      el.style.border = \'1px solid #38bdf8\';\n      el.style.color = \'#f0f9ff\';\n      el.style.boxShadow = \'0 0 14px rgba(56,189,248,.8)\';\n      el.style.cursor = \'pointer\';\n      el.style.borderRadius = \'999px\';\n      el.style.padding = \'3px 9px\';\n      el.style.fontWeight = \'800\';\n      el.style.display = \'inline-flex\';\n      el.style.alignItems = \'center\';\n      el.style.gap = \'4px\';\n      if (!el.dataset.v19Bound) {\n        el.dataset.v19Bound = \'1\';\n        el.onclick = function(ev){ ev.preventDefault(); ev.stopPropagation(); openOnlineModal(); };\n      }\n      var txt = (el.textContent || \'\');\n      var m = txt.match(/\\d+/);\n      if (m) onlineCount = parseInt(m[0], 10) || onlineCount;\n      if (!el.querySelector(\'.v19-dot\')) {\n        el.innerHTML = \'<span class="v19-dot"></span><span class="v19-online-num">\' + onlineCount + \'</span>\';\n      }\n    });\n  }\n\n  function fixBottomNav(){\n    var btns = document.querySelectorAll(\'.bottom-nav .nav-btn, .bottom-nav button, .nav-bar button, .tabbar button, .nav-item\');\n    Array.prototype.forEach.call(btns, function(btn){\n      if (btn.dataset.v19NavDone) return;\n      btn.dataset.v19NavDone = \'1\';\n      var t = ((btn.getAttribute(\'data-tab\')||\'\') + \' \' + (btn.getAttribute(\'onclick\')||\'\') + \' \' + (btn.textContent||\'\')).toLowerCase();\n      var key = \'chat\';\n      if (t.indexOf(\'глоб\') >= 0 || t.indexOf(\'global\') >= 0) key = \'global\';\n      else if (t.indexOf(\'картин\') >= 0 || t.indexOf(\'pic\') >= 0 || t.indexOf(\'image\') >= 0) key = \'pics\';\n      else if (t.indexOf(\'профил\') >= 0 || t.indexOf(\'profile\') >= 0) key = \'profile\';\n      else if (t.indexOf(\'админ\') >= 0 || t.indexOf(\'admin\') >= 0) key = \'admin\';\n      else if (t.indexOf(\'модер\') >= 0 || t.indexOf(\'mod\') >= 0) key = \'mod\';\n      else if (t.indexOf(\'настрой\') >= 0 || t.indexOf(\'settings\') >= 0 || t.indexOf(\'ещё\') >= 0 || t.indexOf(\'еще\') >= 0) key = \'settings\';\n      var label = NAV_LABELS[key] || \'Чат\';\n      btn.innerHTML = \'<img class="v19-nav-ico" src="\' + (NAV_ICONS[key] || NAV_ICONS.chat) + \'" alt=""><span style="font-size:9px;line-height:1.1;display:block;margin-top:1px">\' + label + \'</span>\';\n    });\n  }\n\n  function fixChatAvatars(){\n    document.querySelectorAll(\'#chat-list .msg.bot, #chat-list .bot-msg, .chat-list .msg.bot, .msg.bot\').forEach(function(msg){\n      if (msg.closest(\'#page-pics\') || msg.closest(\'.g-msg\')) return;\n      var existing = msg.querySelector(\'img.v19-chat-av, img.v17-chat-av\');\n      if (existing) {\n        existing.classList.add(\'v19-chat-av\');\n        existing.classList.remove(\'v17-chat-av\');\n        if (existing.getAttribute(\'src\') !== AVATAR) existing.src = AVATAR;\n        return;\n      }\n      var im = document.createElement(\'img\');\n      im.className = \'v19-chat-av\';\n      im.src = AVATAR;\n      im.alt = \'\';\n      msg.insertBefore(im, msg.firstChild);\n    });\n  }\n\n  function removeSettingsCards(){\n    document.querySelectorAll(\'.v17-settings-card, #v17-bot-settings, .v8-settings-card, .v6-settings-card, .f-settings-card, #v6-bot-settings, #v8-bot-settings, [id*="bot-settings"]\').forEach(function(el){\n      el.remove();\n    });\n  }\n\n  function cleanProviderText(s){\n    s = String(s || \'\');\n    s = s.replace(/gemini[:\\s]*[a-z0-9.\\-]+/ig, \'Gemini\');\n    s = s.replace(/groq[:\\s]*[a-z0-9.\\-/]+/ig, \'GROQ\');\n    s = s.replace(/pollinations[:\\s]*[a-z0-9.\\-/]*/ig, \'Pollinations\');\n    return s;\n  }\n  function sanitizeMeta(){\n    document.querySelectorAll(\'.msg-meta\').forEach(function(el){\n      el.childNodes.forEach(function(n){\n        if (n.nodeType === 3) {\n          var c = cleanProviderText(n.nodeValue);\n          if (c !== n.nodeValue) n.nodeValue = c;\n        }\n      });\n    });\n  }\n\n  // Один запрос -> одна картинка, без мерцания/дублей\n  window.genPicture = async function(){\n    var promptEl = document.getElementById(\'pic-prompt\');\n    var prompt = (promptEl && promptEl.value || \'\').trim();\n    var st = document.getElementById(\'pic-status\');\n    var out = document.getElementById(\'pic-result\');\n    if (!prompt) { if (st) st.textContent = \'Напиши промпт\'; return; }\n    if (window.__v19GenBusy) return;\n    window.__v19GenBusy = true;\n    if (st) st.textContent = \'🎨 Рисую…\';\n    if (out) out.innerHTML = \'\';\n    try {\n      var r = await api19(\'/api/miniapp/generate_image\', {prompt: prompt});\n      if (st) st.textContent = \'✨ \' + (r.provider || \'Gemini\') + \' · ⏱ \' + Number(r.elapsed || 0).toFixed(1) + \'с\';\n      if (out) out.innerHTML = \'<img src="data:\' + (r.image_mime || \'image/jpeg\') + \';base64,\' + r.image_b64 + \'" alt="generated">\';\n    } catch(e) {\n      if (st) st.textContent = \'\';\n      if (out) out.innerHTML = \'<div style="color:#fca5a5;font-size:12px">Ошибка: \' + esc(e.message) + \'</div>\';\n    } finally {\n      window.__v19GenBusy = false;\n    }\n  };\n\n  window.editPhoto = async function(){\n    var b64 = \'\';\n    try { b64 = (typeof editFileB64 !== \'undefined\' && editFileB64) ? editFileB64 : (window.editFileB64 || \'\'); } catch(e){}\n    var instrEl = document.getElementById(\'edit-instruction\');\n    var instruction = (instrEl && instrEl.value || \'\').trim();\n    var st = document.getElementById(\'edit-status\');\n    var out = document.getElementById(\'edit-result\');\n    if (!b64) { if (st) st.textContent = \'Выбери фото\'; return; }\n    if (!instruction) { if (st) st.textContent = \'Напиши, что изменить\'; return; }\n    if (window.__v19EditBusy) return;\n    window.__v19EditBusy = true;\n    if (st) st.textContent = \'🪄 Колдую над фото…\';\n    if (out) out.innerHTML = \'\';\n    try {\n      var r = await api19(\'/api/miniapp/edit_photo\', {image_b64: b64, instruction: instruction});\n      if (st) st.textContent = \'✨ \' + (r.provider || \'Gemini\') + \' · ⏱ \' + Number(r.elapsed || 0).toFixed(1) + \'с\';\n      if (out) out.innerHTML = \'<img src="data:\' + (r.image_mime || \'image/jpeg\') + \';base64,\' + r.image_b64 + \'" alt="edited">\';\n    } catch(e) {\n      if (st) st.textContent = \'\';\n      if (out) out.innerHTML = \'<div style="color:#fca5a5;font-size:12px">Ошибка: \' + esc(e.message) + \'</div>\';\n    } finally {\n      window.__v19EditBusy = false;\n    }\n  };\n\n  function run19(){\n    removeSettingsCards();\n    fixHeaderAvatar();\n    fixOnlinePill();\n    fixBottomNav();\n    fixChatAvatars();\n    sanitizeMeta();\n  }\n\n  if (document.readyState === \'loading\') document.addEventListener(\'DOMContentLoaded\', function(){ run19(); refreshOnlineCount(); });\n  else { run19(); refreshOnlineCount(); }\n  setInterval(run19, 900);\n  setInterval(refreshOnlineCount, 20000);\n  window.openV19Online = openOnlineModal;\n  window.openV19User = openUserModal;\n})();\n</script>'
+    globals()["HTML_PAGE"] = _hp19
+
+
+def _v19_pub_chat_provider(p):
+    s = str(p or "").lower()
+    if "groq" in s:
+        return "GROQ"
+    if "pollination" in s:
+        return "Pollinations"
+    return "Gemini"
+
+
+def _v19_pub_image_provider(p):
+    s = str(p or "").lower()
+    if "groq" in s:
+        return "GROQ"
+    if "gemini" in s or "google" in s or "imagen" in s:
+        return "Gemini"
+    return "Pollinations"
+
+
+def _v19_get_ud(mm, uid):
+    uid = int(uid)
+    d = None
+    try:
+        raw = mm.get_user_data(uid)
+        if isinstance(raw, dict):
+            d = dict(raw)
+    except Exception:
+        d = None
+    if d is None:
+        for attr in ("users", "user_data", "memory", "data"):
+            c = getattr(mm, attr, None)
+            if isinstance(c, dict) and isinstance(c.get(uid), dict):
+                d = dict(c[uid])
+                break
+    if not isinstance(d, dict):
+        d = {}
+    return d
+
+
+def _v19_save_ud(mm, uid, d):
+    uid = int(uid)
+    if not isinstance(d, dict):
+        d = {}
+    for attr in ("users", "user_data", "memory", "data"):
+        c = getattr(mm, attr, None)
+        if isinstance(c, dict):
+            cur = c.get(uid)
+            if isinstance(cur, dict):
+                cur.update(d)
+            else:
+                c[uid] = d
+    if hasattr(mm, "set_user_data"):
+        try:
+            mm.set_user_data(uid, d)
+        except Exception:
+            pass
+    try:
+        mm.save_memory()
+    except Exception:
+        pass
+
+
+def _v19_all_uids(mm):
+    if "_v18_all_uids" in globals():
+        try:
+            return _v18_all_uids(mm)
+        except Exception:
+            pass
+    if "_v8_all_user_ids" in globals():
+        try:
+            return _v8_all_user_ids(mm)
+        except Exception:
+            pass
+    ids = set()
+    for attr in ("users", "user_data", "memory", "data"):
+        c = getattr(mm, attr, None)
+        if isinstance(c, dict):
+            for k in c.keys():
+                try:
+                    i = int(k)
+                    if i != 0:
+                        ids.add(i)
+                except Exception:
+                    pass
+    try:
+        st = _v18_kv_get(mm, "chat_v8_users", {}) if "_v18_kv_get" in globals() else {}
+        if isinstance(st, dict):
+            for k in st.keys():
+                try:
+                    i = int(k)
+                    if i != 0:
+                        ids.add(i)
+                except Exception:
+                    pass
+    except Exception:
+        pass
+    try:
+        for i in _v18_online_ids(mm):
+            if i != 0:
+                ids.add(int(i))
+    except Exception:
+        pass
+    return list(ids)
+
+
+def _v19_topics_count(mm, uid):
+    try:
+        if "_v8_list_topics" in globals():
+            return len(_v8_list_topics(mm, uid) or [])
+    except Exception:
+        pass
+    try:
+        if "_f_list_topics" in globals():
+            return len(_f_list_topics(mm, uid) or [])
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "get_topics"):
+            return len(mm.get_topics(uid) or [])
+    except Exception:
+        pass
+    for key in ("chat_v8_users", "chat_v5_users", "chat_v4_users", "chat_v3_users"):
+        try:
+            st = _v18_kv_get(mm, key, {}) if "_v18_kv_get" in globals() else {}
+            if isinstance(st, dict) and isinstance(st.get(str(uid)), dict):
+                return len(st[str(uid)].get("topics") or [])
+        except Exception:
+            pass
+    return 0
+
+
+def _v19_profile(mm, uid, user_obj=None):
+    uid = int(uid)
+    d = _v19_get_ud(mm, uid)
+    xp = int(d.get("xp", 0) or 0)
+    try:
+        level, prog, need_step, need_next, pct = get_level_progress(xp)
+        rank = get_rank(level)
+    except Exception:
+        level, prog, need_step, need_next, pct, rank = 1, 0, 10, 10, 0, "Новичок 🐣"
+    vip = False
+    try:
+        if hasattr(mm, "is_premium") and callable(mm.is_premium):
+            vip = bool(mm.is_premium(uid))
+        else:
+            vip = bool(d.get("vip") or d.get("premium") or d.get("premium_until"))
+    except Exception:
+        vip = bool(d.get("vip") or d.get("premium") or d.get("premium_until"))
+    banned = False
+    try:
+        if hasattr(mm, "is_banned") and callable(mm.is_banned):
+            banned = bool(mm.is_banned(uid))
+        else:
+            banned = bool(d.get("banned"))
+    except Exception:
+        banned = bool(d.get("banned"))
+    muted = False
+    try:
+        if hasattr(mm, "is_muted") and callable(mm.is_muted):
+            muted = bool(mm.is_muted(uid))
+        else:
+            mu = d.get("muted_until")
+            if isinstance(mu, (int, float)):
+                muted = mu > _v19_time.time()
+            elif isinstance(mu, str):
+                muted = bool(mu.strip())
+            else:
+                muted = bool(d.get("muted"))
+    except Exception:
+        muted = bool(d.get("muted") or d.get("muted_until"))
+    is_admin = (uid == ADMIN_ID)
+    is_mod = False
+    try:
+        if "_is_moderator" in globals():
+            is_mod = bool(_is_moderator(mm, uid))
+        else:
+            mods = mm.list_moderators() if hasattr(mm, "list_moderators") else []
+            is_mod = bool(d.get("moderator") or (isinstance(mods, (list, tuple, set)) and uid in mods))
+    except Exception:
+        is_mod = bool(d.get("moderator"))
+    bonus = int(d.get("bonus_requests", 0) or 0)
+    used = int(d.get("daily_requests", 0) or 0)
+    req_total = bonus + max(0, 10 - used)
+    req_daily = max(0, 10 - used)
+    req_extra = bonus
+    try:
+        res = mm.get_requests_left(uid) if hasattr(mm, "get_requests_left") else None
+        if isinstance(res, (list, tuple)) and len(res) == 3:
+            req_daily, req_extra, req_total = int(res[0]), int(res[1]), int(res[2])
+    except Exception:
+        pass
+    first = (user_obj or {}).get("first_name") or ""
+    last = (user_obj or {}).get("last_name") or ""
+    name = (first + " " + last).strip() or d.get("name") or f"ID {uid}"
+    username = (user_obj or {}).get("username") or (d.get("username") or "").lstrip("@")
+    badges = []
+    if is_admin:
+        badges.append({"text": "👑 Создатель", "cls": "owner"})
+    elif is_mod:
+        badges.append({"text": "🛡 Модератор", "cls": "mod"})
+    if vip:
+        badges.append({"text": "💎 VIP", "cls": "vip"})
+    if not badges:
+        badges.append({"text": "🎫 Участник", "cls": "free"})
+    return {
+        "uid": uid, "id": uid, "name": name, "username": username,
+        "rank": rank, "level": level, "xp": xp,
+        "xp_prog": prog, "xp_need": need_step, "xp_next": max(0, need_next), "xp_pct": pct,
+        "vip": vip, "premium_until": d.get("premium_until") or "",
+        "banned": banned, "muted": muted, "is_banned": banned, "is_muted": muted,
+        "is_admin": is_admin, "is_mod": bool(is_mod and not is_admin), "moderator": is_mod,
+        "referrals": int(d.get("referrals", 0) or 0),
+        "bonus_requests": bonus, "daily_requests": used,
+        "requests_total": req_total, "requests_daily": req_daily, "requests_extra": req_extra,
+        "used_today": used, "limit_val": 10,
+        "streak": int(d.get("streak", 0) or 0),
+        "achievements": len(d.get("achievements") or []) if isinstance(d.get("achievements"), (list, tuple, set)) else int(d.get("achievements", 0) or 0),
+        "topics": _v19_topics_count(mm, uid),
+        "warns": int(d.get("warns", 0) or 0),
+        "badges": badges,
+        "online": uid in (_v18_online_ids(mm) if "_v18_online_ids" in globals() else []),
+        "ref_link": f"https://t.me/DonbryiBot?start=ref_{uid}",
+    }
+
+
+def _v19_find_users(mm, q="", limit=60):
+    q = str(q or "").strip().lower()
+    ids = _v19_all_uids(mm)
+    out = []
+    for uid in ids:
+        try:
+            p = _v19_profile(mm, uid)
+        except Exception:
+            continue
+        if not q:
+            out.append(p)
+        else:
+            hay = " ".join([str(p.get("uid")), str(p.get("name") or "").lower(), str(p.get("username") or "").lower()])
+            if q in hay:
+                out.append(p)
+    if not out and q.lstrip("-").isdigit():
+        try:
+            out.append(_v19_profile(mm, int(q)))
+        except Exception:
+            pass
+    out.sort(key=lambda x: (x.get("online", False), x.get("is_admin", False), x.get("is_mod", False), x.get("xp", 0)), reverse=True)
+    return out[:limit]
+
+
+def _v19_apply_action(mm, target, action, value=None):
+    target = int(target)
+    act = str(action or "").strip().lower()
+    if target == ADMIN_ID and act in ("del", "delete", "remove_user"):
+        return False, "Нельзя удалить создателя", _v19_profile(mm, target)
+    d = _v19_get_ud(mm, target)
+    msg = "Готово"
+    try:
+        if act in ("req", "grant_requests", "grant_req", "add_requests", "add_req", "addreq", "bonus", "requests"):
+            amt = int(value or 10)
+            try:
+                if hasattr(mm, "add_extra_requests"):
+                    mm.add_extra_requests(target, amt)
+            except Exception:
+                pass
+            d["bonus_requests"] = int(d.get("bonus_requests", 0) or 0) + amt
+            msg = f"+{amt} запросов"
+        elif act in ("vip", "grant_vip", "grantvip", "add_vip", "addvip", "setvip"):
+            days = int(value or 7)
+            try:
+                if hasattr(mm, "set_premium"):
+                    mm.set_premium(target, days)
+            except Exception:
+                pass
+            until = (_v19_dt.datetime.now() + _v19_dt.timedelta(days=days)).strftime("%Y-%m-%d %H:%M")
+            d["premium_until"] = until
+            d["vip"] = True
+            d["premium"] = True
+            msg = f"VIP +{days} дн."
+        elif act in ("delvip", "revoke_vip", "remove_vip", "del_vip", "removevip", "novip"):
+            try:
+                if hasattr(mm, "set_premium"):
+                    mm.set_premium(target, 0)
+            except Exception:
+                pass
+            d["premium_until"] = ""
+            d["vip"] = False
+            d["premium"] = False
+            msg = "VIP снят"
+        elif act in ("warn", "warn_user", "warning"):
+            d["warns"] = int(d.get("warns", 0) or 0) + 1
+            msg = "Предупреждение выдано"
+        elif act in ("unwarn", "remove_warn", "unwarn_user"):
+            d["warns"] = 0
+            msg = "Предупреждение снято"
+        elif act in ("mute", "mute_user"):
+            mins = int(value or 60)
+            try:
+                if hasattr(mm, "mute_user"):
+                    mm.mute_user(target, mins)
+            except Exception:
+                pass
+            d["muted"] = True
+            d["muted_until"] = _v19_time.time() + mins * 60
+            msg = f"Мут {mins} мин"
+        elif act in ("unmute", "unmute_user", "unmute_user"):
+            try:
+                if hasattr(mm, "unmute_user"):
+                    mm.unmute_user(target)
+            except Exception:
+                pass
+            d["muted"] = False
+            d["muted_until"] = None
+            msg = "Мут снят"
+        elif act in ("ban", "ban_user", "block"):
+            was_b = False
+            try:
+                if hasattr(mm, "is_banned") and callable(mm.is_banned):
+                    was_b = bool(mm.is_banned(target))
+                else:
+                    was_b = bool(d.get("banned"))
+            except Exception:
+                was_b = bool(d.get("banned"))
+            if was_b:
+                try:
+                    if hasattr(mm, "unban_user"):
+                        mm.unban_user(target)
+                except Exception:
+                    pass
+                d["banned"] = False
+                msg = "Разбанен"
+            else:
+                try:
+                    if hasattr(mm, "ban_user"):
+                        mm.ban_user(target, "админ/модерация")
+                except Exception:
+                    pass
+                d["banned"] = True
+                msg = "Забанен"
+        elif act in ("unban", "unban_user", "unblock"):
+            try:
+                if hasattr(mm, "unban_user"):
+                    mm.unban_user(target)
+            except Exception:
+                pass
+            d["banned"] = False
+            msg = "Разбанен"
+        elif act in ("reset", "reset_limits", "reset_limit"):
+            try:
+                if hasattr(mm, "reset_limits"):
+                    mm.reset_limits(target)
+            except Exception:
+                pass
+            d["daily_requests"] = 0
+            msg = "Лимиты сброшены"
+        elif act in ("resetxp", "reset_xp"):
+            d["xp"] = 0
+            msg = "XP сброшен"
+        elif act in ("add_mod", "make_mod", "set_mod", "mod"):
+            try:
+                if hasattr(mm, "add_moderator"):
+                    mm.add_moderator(target)
+                elif hasattr(mm, "moderators") and isinstance(mm.moderators, list):
+                    if target not in mm.moderators:
+                        mm.moderators.append(target)
+            except Exception:
+                pass
+            d["moderator"] = True
+            msg = "Назначен модератором"
+        elif act in ("del_mod", "remove_mod", "unmod", "demote_mod"):
+            try:
+                if hasattr(mm, "remove_moderator"):
+                    mm.remove_moderator(target)
+                if hasattr(mm, "moderators") and isinstance(mm.moderators, list) and target in mm.moderators:
+                    mm.moderators.remove(target)
+            except Exception:
+                pass
+            d["moderator"] = False
+            msg = "Снят с модераторов"
+        elif act in ("del", "delete", "remove_user", "del_user"):
+            for attr in ("users", "user_data", "memory", "data"):
+                c = getattr(mm, attr, None)
+                if isinstance(c, dict) and target in c:
+                    try:
+                        del c[target]
+                    except Exception:
+                        pass
+            for key in ("chat_v8_users", "chat_v5_users", "chat_v4_users", "chat_v3_users"):
+                try:
+                    st = _v18_kv_get(mm, key, {}) if "_v18_kv_get" in globals() else {}
+                    if isinstance(st, dict) and str(target) in st:
+                        st.pop(str(target), None)
+                        if "_v18_kv_set" in globals():
+                            _v18_kv_set(mm, key, st)
+                except Exception:
+                    pass
+            msg = "Пользователь удалён"
+            try:
+                mm.save_memory()
+            except Exception:
+                pass
+            return True, msg, {"uid": target, "id": target, "name": f"ID {target}", "xp": 0, "level": 1, "rank": "Новичок", "vip": False, "banned": False, "muted": False, "topics": 0, "warns": 0, "badges": []}
+        else:
+            msg = f"Неизвестное действие: {act}"
+    except Exception as e:
+        return False, str(e), _v19_profile(mm, target)
+    _v19_save_ud(mm, target, d)
+    return True, msg, _v19_profile(mm, target)
+
+
+if "_v18_admin_handlers" in globals():
+    _v19_admin_handlers_orig = globals()["_v18_admin_handlers"]
+else:
+    _v19_admin_handlers_orig = None
+
+
+async def _v18_admin_handlers(request, body, bot, mm, uid, endpoint):
+    ep = str(endpoint or "").lower()
+    if ep in ("user", "user_info", "get_user"):
+        q = ""
+        if isinstance(body, dict):
+            for k in ("query", "q", "uid", "id", "user_id", "target", "target_uid", "search"):
+                if body.get(k) is not None and str(body.get(k)).strip():
+                    q = str(body.get(k)).strip()
+                    break
+        single = None
+        if q.lstrip("-").isdigit():
+            try:
+                single = _v19_profile(mm, int(q))
+            except Exception:
+                single = None
+        users = _v19_find_users(mm, q, limit=50)
+        if not single and users:
+            single = users[0]
+        return _v18_json({"ok": True, "user": single, "users": users, "items": users, "total": len(users)})
+
+    if ep in ("user_action", "action", "mod_action"):
+        target = 0
+        if isinstance(body, dict):
+            for k in ("uid", "id", "user_id", "target", "target_uid"):
+                if body.get(k) is not None:
+                    try:
+                        target = int(body[k])
+                        break
+                    except Exception:
+                        pass
+        if not target:
+            return _v18_json({"ok": False, "error": "Не указан пользователь"}, 400)
+        action = str(body.get("action") or "").lower().strip() if isinstance(body, dict) else ""
+        value = body.get("value") if isinstance(body, dict) else None
+        if not action:
+            return _v18_json({"ok": False, "error": "Не указано действие"}, 400)
+        ok, msg, prof = _v19_apply_action(mm, target, action, value)
+        if not ok:
+            return _v18_json({"ok": False, "error": msg}, 500)
+        return _v18_json({"ok": True, "message": msg, "user": prof})
+
+    if ep in ("overview", "full_overview"):
+        ids = _v19_all_uids(mm)
+        vip_active = banned = muted = total_ref = active_today = req_today = 0
+        for u in ids:
+            try:
+                p = _v19_profile(mm, u)
+                if p.get("vip"): vip_active += 1
+                if p.get("banned"): banned += 1
+                if p.get("muted"): muted += 1
+                total_ref += int(p.get("referrals", 0) or 0)
+                if p.get("online"): active_today += 1
+                req_today += int(p.get("used_today", 0) or 0)
+            except Exception:
+                pass
+        try:
+            mods = len(mm.list_moderators() or []) if hasattr(mm, "list_moderators") else 0
+        except Exception:
+            mods = 0
+        providers = [
+            {"name": "Gemini", "available": bool(os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")), "ok": 0, "err": 0, "avg_ms": 0, "tokens_in": 0, "tokens_out": 0, "day_calls": 0},
+            {"name": "GROQ", "available": bool(os.getenv("GROQ_API_KEY")), "ok": 0, "err": 0, "avg_ms": 0, "tokens_in": 0, "tokens_out": 0, "day_calls": 0},
+            {"name": "Pollinations", "available": True, "ok": 0, "err": 0, "avg_ms": 0, "tokens_in": 0, "tokens_out": 0, "day_calls": 0},
+        ]
+        return _v18_json({
+            "ok": True, "users_total": len(ids), "vip_active": vip_active,
+            "active_today": active_today, "requests_today": req_today,
+            "total_referrals": total_ref, "mods": mods, "banned": banned, "muted": muted,
+            "default_limit": int(_v18_kv_get(mm, "ai_limit", 10) or 10),
+            "stats": {"providers": providers, "totals": {"tokens_in": 0, "tokens_out": 0}},
+        })
+
+    if ep in ("ai_settings",):
+        return _v18_json({
+            "ok": True,
+            "model": "Gemini",
+            "limit": int(_v18_kv_get(mm, "ai_limit", 10) or 10),
+            "prompt": str(_v18_kv_get(mm, "ai_prompt", "") or ""),
+        })
+
+    if _v19_admin_handlers_orig:
+        return await _v19_admin_handlers_orig(request, body, bot, mm, uid, endpoint)
+    return None
+
+
+# 2. Переопределяем chat stream с чистыми названиями провайдера и стабильным ответом
+if "_v18_handle_chat_stream" in globals():
+    _v19_orig_chat = globals()["_v18_handle_chat_stream"]
+
+async def _v18_handle_chat_stream(request, body, bot, mm, uid, user):
+    # Копируем основную логику, но гарантируем провайдера только Gemini/GROQ/Pollinations
+    text = ""
+    if isinstance(body, dict):
+        for k in ("message", "text", "prompt", "q", "content", "msg"):
+            if isinstance(body.get(k), str) and body[k].strip():
+                text = body[k].strip()
+                break
+    img_b64 = str(body.get("image_b64", "") or "").strip() if isinstance(body, dict) else ""
+    if not text and not img_b64:
+        return _v18_json({"ok": False, "error": "пустое сообщение"}, 400)
+
+    _v18_touch_online(mm, uid)
+    p = _v19_profile(mm, uid, user)
+    if p.get("banned"):
+        return _v18_json({"ok": False, "error": "Ты забанен"}, 403)
+    if p.get("muted"):
+        return _v18_json({"ok": False, "error": "Ты в муте"}, 403)
+    try:
+        if hasattr(mm, "check_and_increment_limit"):
+            if not mm.check_and_increment_limit(uid):
+                return _v18_json({"ok": False, "error": "Лимит исчерпан. Крути рулетку в профиле!"}, 403)
+    except Exception:
+        pass
+
+    tid = None
+    try:
+        if "_v8_ensure_topic" in globals():
+            tid = _v8_ensure_topic(mm, uid, first_text=text or "[фото]")
+        elif hasattr(mm, "ensure_active_topic"):
+            tid = mm.ensure_active_topic(uid, first_text=text or "[фото]")
+        else:
+            tid = "default"
+    except Exception:
+        tid = "default"
+
+    prior = []
+    try:
+        if "_v8_raw_messages" in globals():
+            prior = _v8_raw_messages(mm, uid, tid) or []
+        elif hasattr(mm, "get_topic_history"):
+            prior = mm.get_topic_history(uid, limit=12) or []
+    except Exception:
+        prior = []
+
+    try:
+        if "_v8_add_message" in globals():
+            _v8_add_message(mm, uid, "user", text or "[фото]", tid=tid)
+        elif hasattr(mm, "add_topic_message"):
+            mm.add_topic_message(uid, tid, "user", text or "[фото]")
+        elif hasattr(mm, "add_message"):
+            mm.add_message(uid, "user", text or "[фото]")
+    except Exception:
+        pass
+
+    resp = _v18_web.StreamResponse(status=200, reason="OK", headers={
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache",
+        "X-Accel-Buffering": "no",
+        "Access-Control-Allow-Origin": "*",
+    })
+    await resp.prepare(request)
+
+    async def send_ev(obj):
+        try:
+            await resp.write(("data: " + _v19_json.dumps(obj, ensure_ascii=False) + "\n\n").encode("utf-8"))
+        except Exception:
+            pass
+
+    sys_prompt = _v18_sys_prompt(mm, uid)
+    if img_b64:
+        sys_prompt += "\n\nПользователь прислал изображение. Опиши и разбери его подробно."
+    messages = [{"role": "system", "content": sys_prompt}]
+    for m in prior[-12:]:
+        if not isinstance(m, dict):
+            continue
+        r = str(m.get("role") or "").lower()
+        c = str(m.get("content") or m.get("text") or "")
+        if not c.strip():
+            continue
+        if r in ("assistant", "bot", "ai", "model"):
+            messages.append({"role": "assistant", "content": c})
+        elif r == "user":
+            messages.append({"role": "user", "content": c})
+    if img_b64:
+        b64_clean = img_b64
+        try:
+            if b64_clean.startswith("data:"):
+                b64_clean = b64_clean.split(",", 1)[1]
+        except Exception:
+            pass
+        messages.append({"role": "user", "content": [
+            {"type": "text", "text": text or "Опиши это изображение подробно."},
+            {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + b64_clean}},
+        ]})
+    else:
+        messages.append({"role": "user", "content": text})
+
+    key = _v19_os.getenv("GEMINI_API_KEY") or _v19_os.getenv("GOOGLE_API_KEY")
+    models = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.0-flash-lite", "gemini-2.0-flash", "gemini-2.5-flash"]
+    full_answer = ""
+    provider = "Gemini"
+    streamed = False
+
+    if key:
+        url = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+        headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+        for model in models:
+            try:
+                payload = {"model": model, "messages": messages, "max_tokens": 1100, "temperature": 0.7, "stream": True}
+                async with _v18_aiohttp.ClientSession(timeout=_v18_aiohttp.ClientTimeout(total=40, sock_read=22)) as sess:
+                    async with sess.post(url, json=payload, headers=headers) as r:
+                        if r.status != 200:
+                            continue
+                        got_first = False
+                        async for raw_line in r.content:
+                            line = raw_line.decode("utf-8", "ignore").strip()
+                            if not line or not line.startswith("data:"):
+                                continue
+                            ds = line[5:].strip()
+                            if ds == "[DONE]":
+                                break
+                            try:
+                                ev = _v19_json.loads(ds)
+                                delta = (ev.get("choices", [{}])[0].get("delta", {}) or {}).get("content")
+                                if delta:
+                                    got_first = True
+                                    full_answer += delta
+                                    await send_ev({"type": "chunk", "text": delta})
+                            except Exception:
+                                pass
+                        if got_first:
+                            streamed = True
+                            provider = "Gemini"
+                            break
+            except Exception as e:
+                logger.warning(f"v19 stream {model} err: {e}")
+                continue
+
+    if not streamed and key:
+        url = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+        headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+        for model in models:
+            try:
+                payload = {"model": model, "messages": messages, "max_tokens": 1100, "temperature": 0.7, "stream": False}
+                async with _v18_aiohttp.ClientSession(timeout=_v18_aiohttp.ClientTimeout(total=25, sock_read=18)) as sess:
+                    async with sess.post(url, json=payload, headers=headers) as r:
+                        if r.status == 200:
+                            j = await r.json()
+                            txt = (j.get("choices", [{}])[0].get("message", {}).get("content") or "").strip()
+                            if txt:
+                                full_answer = txt
+                                provider = "Gemini"
+                                await send_ev({"type": "chunk", "text": txt})
+                                streamed = True
+                                break
+            except Exception as e:
+                logger.warning(f"v19 nonstream {model} err: {e}")
+
+    if not streamed:
+        try:
+            import llm_router as lr
+            ans, prov = await lr.router.chat(messages, max_tokens=1000)
+            if ans and str(ans).strip():
+                full_answer = str(ans).strip()
+                provider = _v19_pub_chat_provider(prov)
+                await send_ev({"type": "chunk", "text": full_answer})
+                streamed = True
+        except Exception as e:
+            logger.warning(f"v19 llm_router fallback err: {e}")
+
+    if not streamed or not full_answer.strip():
+        await send_ev({"type": "error", "error": "Не удалось получить ответ от модели. Попробуй ещё раз."})
+        try:
+            await resp.write_eof()
+        except Exception:
+            pass
+        return resp
+
+    try:
+        if "_v8_add_message" in globals():
+            _v8_add_message(mm, uid, "assistant", full_answer.strip(), tid=tid)
+        elif hasattr(mm, "add_topic_message"):
+            mm.add_topic_message(uid, tid, "assistant", full_answer.strip())
+        elif hasattr(mm, "add_message"):
+            mm.add_message(uid, "assistant", full_answer.strip())
+    except Exception:
+        pass
+
+    try:
+        d = _v19_get_ud(mm, uid)
+        d["xp"] = int(d.get("xp", 0) or 0) + 1
+        _v19_save_ud(mm, uid, d)
+    except Exception:
+        pass
+
+    await send_ev({"type": "done", "meta": f"⚡ {provider}"})
+    try:
+        await resp.write_eof()
+    except Exception:
+        pass
+    return resp
+
+
+# 3. Переопределяем генерацию картинок с провайдером Gemini/Pollinations
+if "_v18_handle_generate_image" in globals():
+    _v19_orig_gen = globals()["_v18_handle_generate_image"]
+
+async def _v18_handle_generate_image(request, body, bot, mm, uid):
+    prompt = ""
+    if isinstance(body, dict):
+        for k in ("prompt", "text", "message", "q", "content"):
+            if isinstance(body.get(k), str) and body[k].strip():
+                prompt = body[k].strip()
+                break
+    if not prompt:
+        return _v18_json({"ok": False, "error": "Пустой промпт"}, 400)
+    try:
+        if hasattr(mm, "check_and_increment_limit"):
+            if not mm.check_and_increment_limit(uid, amount=2):
+                return _v18_json({"ok": False, "error": "Нужно 2 запроса на картинку"}, 403)
+    except Exception:
+        pass
+    try:
+        import image_gen
+        img_bytes, provider, elapsed = await image_gen.generate_image_meta(prompt, width=1024, height=1024)
+    except Exception as e:
+        logger.exception(f"v19 image_gen error: {e}")
+        return _v18_json({"ok": False, "error": str(e)}, 500)
+    if not img_bytes:
+        return _v18_json({"ok": False, "error": "Не удалось сгенерировать картинку"}, 500)
+    b64 = _v19_b64.b64encode(img_bytes).decode("ascii")
+    mime = "image/jpeg"
+    if img_bytes[:8] == b"\x89PNG\r\n\x1a\n":
+        mime = "image/png"
+    elif img_bytes[:4] == b"RIFF" and img_bytes[8:12] == b"WEBP":
+        mime = "image/webp"
+    pub = _v19_pub_image_provider(provider)
+    try:
+        d = _v19_get_ud(mm, uid)
+        d["xp"] = int(d.get("xp", 0) or 0) + 1
+        my_imgs = d.get("my_images")
+        if not isinstance(my_imgs, list):
+            my_imgs = []
+        my_imgs.append(prompt)
+        d["my_images"] = my_imgs[-20:]
+        _v19_save_ud(mm, uid, d)
+    except Exception:
+        pass
+    return _v18_json({
+        "ok": True,
+        "image_b64": b64,
+        "image": f"data:{mime};base64,{b64}",
+        "image_mime": mime,
+        "provider": pub,
+        "elapsed": float(elapsed or 0),
+    })

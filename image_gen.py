@@ -24,12 +24,23 @@ FAST_MODELS = [
     "gemini-1.5-flash",
 ]
 
+QUALITY_SUFFIX = ", highly detailed, sharp focus, cinematic lighting, 8k, masterpiece, best quality"
+NEGATIVE_PROMPT = "low quality, blurry, deformed, extra limbs, bad anatomy, text, watermark, ugly"
+
+
+def public_provider_name(provider):
+    s = str(provider or "").lower()
+    if "groq" in s:
+        return "GROQ"
+    if "gemini" in s or "google" in s or "imagen" in s:
+        return "Gemini"
+    return "Pollinations"
+
 
 async def _expand_prompt(prompt: str) -> str:
     prompt = (prompt or "").strip()
     if not prompt:
         return prompt
-
     gkey = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
     if gkey:
         url = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
@@ -42,11 +53,11 @@ async def _expand_prompt(prompt: str) -> str:
                         {"role": "system", "content": PROMPT_SYSTEM},
                         {"role": "user", "content": prompt},
                     ],
-                    "max_tokens": 260,
+                    "max_tokens": 300,
                     "temperature": 0.4,
                     "stream": False,
                 }
-                async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10, sock_read=8)) as s:
+                async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=12, sock_read=8)) as s:
                     async with s.post(url, json=payload, headers=headers) as r:
                         if r.status == 200:
                             j = await r.json()
@@ -65,11 +76,11 @@ async def _expand_prompt(prompt: str) -> str:
                     {"role": "system", "content": PROMPT_SYSTEM},
                     {"role": "user", "content": prompt},
                 ],
-                "max_tokens": 260,
+                "max_tokens": 300,
                 "temperature": 0.4,
             }
             headers = {"Authorization": f"Bearer {okey}", "Content-Type": "application/json"}
-            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=12)) as s:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=14)) as s:
                 async with s.post("https://api.openai.com/v1/chat/completions", json=payload, headers=headers) as r:
                     if r.status == 200:
                         j = await r.json()
@@ -91,7 +102,7 @@ async def _img_gemini(prompt: str) -> bytes:
     if not key:
         return b""
     headers = {"Content-Type": "application/json"}
-    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25, sock_read=15)) as s:
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30, sock_read=20)) as s:
         for model in ("gemini-2.5-flash-image", "gemini-2.5-flash-image-preview",
                       "gemini-2.0-flash-exp-image-generation", "gemini-2.0-flash-preview-image-generation"):
             for modalities in (["TEXT", "IMAGE"], ["IMAGE"]):
@@ -113,8 +124,6 @@ async def _img_gemini(prompt: str) -> bytes:
                                         b64 = inline.get("data") or inline.get("bytesBase64Encoded")
                                         if b64:
                                             return base64.b64decode(b64)
-                        else:
-                            logger.warning(f"gemini-img {model} {r.status}: {(await r.text())[:150]}")
                 except Exception as e:
                     logger.warning(f"gemini-img {model} err: {e}")
         for model in ("imagen-3.0-generate-002", "imagen-3.0-generate-001"):
@@ -147,18 +156,17 @@ async def _img_openai(prompt: str) -> bytes:
             payload = {"model": model, "prompt": prompt, "n": 1, "size": "1024x1024"}
             if model.startswith("dall-e"):
                 payload["response_format"] = "b64_json"
-            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25, sock_read=18)) as s:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30, sock_read=20)) as s:
                 async with s.post("https://api.openai.com/v1/images/generations", json=payload, headers=headers) as r:
                     if r.status == 200:
                         j = await r.json()
                         data = j.get("data") or []
-                        if data:
-                            if data[0].get("b64_json"):
-                                return base64.b64decode(data[0]["b64_json"])
-                            if data[0].get("url"):
-                                async with s.get(data[0]["url"]) as ir:
-                                    if ir.status == 200:
-                                        return await ir.read()
+                        if data and data[0].get("b64_json"):
+                            return base64.b64decode(data[0]["b64_json"])
+                        if data and data[0].get("url"):
+                            async with s.get(data[0]["url"]) as ir:
+                                if ir.status == 200:
+                                    return await ir.read()
         except Exception as e:
             logger.warning(f"openai {model} err: {e}")
     return b""
@@ -175,18 +183,17 @@ async def _img_together(prompt: str) -> bytes:
                 "model": model, "prompt": prompt, "width": 1024, "height": 1024,
                 "steps": 4, "n": 1, "response_format": "b64_json",
             }
-            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25, sock_read=18)) as s:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30, sock_read=20)) as s:
                 async with s.post("https://api.together.xyz/v1/images/generations", json=payload, headers=headers) as r:
                     if r.status == 200:
                         j = await r.json()
                         data = j.get("data") or []
-                        if data:
-                            if data[0].get("b64_json"):
-                                return base64.b64decode(data[0]["b64_json"])
-                            if data[0].get("url"):
-                                async with s.get(data[0]["url"]) as ir:
-                                    if ir.status == 200:
-                                        return await ir.read()
+                        if data and data[0].get("b64_json"):
+                            return base64.b64decode(data[0]["b64_json"])
+                        if data and data[0].get("url"):
+                            async with s.get(data[0]["url"]) as ir:
+                                if ir.status == 200:
+                                    return await ir.read()
         except Exception as e:
             logger.warning(f"together {model} err: {e}")
     return b""
@@ -201,7 +208,7 @@ async def _img_cloudflare(prompt: str) -> bytes:
     for model in ("@cf/black-forest-labs/flux-1-schnell", "@cf/stabilityai/stable-diffusion-xl-base-1.0"):
         try:
             url = f"https://api.cloudflare.com/client/v4/accounts/{acc}/ai/run/{model}"
-            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25, sock_read=18)) as s:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30, sock_read=20)) as s:
                 async with s.post(url, json={"prompt": prompt}, headers=headers) as r:
                     if r.status == 200:
                         raw = await r.read()
@@ -227,7 +234,7 @@ async def _img_hf(prompt: str) -> bytes:
     for model in ("black-forest-labs/FLUX.1-schnell", "stabilityai/stable-diffusion-xl-base-1.0"):
         try:
             url = f"https://api-inference.huggingface.co/models/{model}"
-            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25, sock_read=18)) as s:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30, sock_read=20)) as s:
                 async with s.post(url, json={"inputs": prompt}, headers=headers) as r:
                     if r.status == 200:
                         raw = await r.read()
@@ -248,7 +255,7 @@ async def _img_stability(prompt: str) -> bytes:
         "cfg_scale": 7, "height": 1024, "width": 1024, "samples": 1, "steps": 25,
     }
     try:
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25, sock_read=18)) as s:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30, sock_read=20)) as s:
             async with s.post("https://api.stability.ai/v1/generation/stable-diffusion-xl-1024-v1-0/text-to-image", json=payload, headers=headers) as r:
                 if r.status == 200:
                     j = await r.json()
@@ -263,20 +270,28 @@ async def _img_stability(prompt: str) -> bytes:
 async def _img_horde(prompt: str) -> bytes:
     headers = {
         "apikey": os.getenv("AI_HORDE_KEY", "0000000000"),
-        "Client-Agent": "dobryidon-miniapp:1.0:render",
+        "Client-Agent": "dobryidon-miniapp:1.1:render",
         "Content-Type": "application/json",
     }
     payload = {
-        "prompt": prompt + " ### high quality, detailed, sharp focus, masterpiece, 8k",
-        "params": {"width": 1024, "height": 1024, "steps": 25, "cfg_scale": 7, "sampler_name": "k_euler", "n": 1},
-        "models": ["Flux.1-Schnell fp8 (Compact)", "DreamShaper", "AlbedoBase XL (SDXL)"],
+        "prompt": prompt + " ### " + QUALITY_SUFFIX,
+        "params": {
+            "width": 1024,
+            "height": 1024,
+            "steps": 25,
+            "cfg_scale": 7,
+            "sampler_name": "k_euler",
+            "n": 1,
+            "karras": True,
+        },
+        "models": ["Flux.1-Schnell fp8 (Compact)", "AlbedoBase XL (SDXL)", "DreamShaper", "Juggernaut XL"],
         "nsfw": False,
         "censor_nsfw": True,
         "r2": True,
         "shared": False,
     }
     try:
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=55, sock_read=25)) as s:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=70, sock_read=30)) as s:
             async with s.post("https://aihorde.net/api/v2/generate/async", json=payload, headers=headers) as r:
                 if r.status not in (200, 202):
                     logger.warning(f"horde async status {r.status}: {(await r.text())[:160]}")
@@ -285,7 +300,7 @@ async def _img_horde(prompt: str) -> bytes:
                 job_id = j.get("id")
                 if not job_id:
                     return b""
-            for _ in range(18):
+            for _ in range(24):
                 await asyncio.sleep(2.5)
                 async with s.get(f"https://aihorde.net/api/v2/generate/check/{job_id}", headers=headers) as cr:
                     if cr.status != 200:
@@ -309,7 +324,9 @@ async def _img_horde(prompt: str) -> bytes:
 async def generate_image_meta(prompt: str, width: int = 1024, height: int = 1024, **kwargs):
     t0 = time.time()
     expanded = await _expand_prompt(prompt)
-    logger.info(f"Expanded image prompt: {expanded[:250]}")
+    if "highly detailed" not in expanded.lower():
+        expanded = expanded.rstrip(", ") + QUALITY_SUFFIX
+    logger.info(f"Expanded image prompt: {expanded[:300]}")
 
     providers = [
         ("gemini", _img_gemini),
@@ -324,11 +341,12 @@ async def generate_image_meta(prompt: str, width: int = 1024, height: int = 1024
         try:
             data = await fn(expanded)
             if data and len(data) > 1000:
-                return data, name, time.time() - t0
+                pub = public_provider_name(name)
+                return data, pub, time.time() - t0
         except Exception as e:
             logger.warning(f"provider {name} failed: {e}")
 
-    raise RuntimeError("Не удалось сгенерировать картинку: проверь AI Horde или ключи GEMINI_API_KEY / OPENAI_API_KEY / CF_API_TOKEN.")
+    raise RuntimeError("Не удалось сгенерировать картинку. Попробуй ещё раз или проверь ключи Gemini/Pollinations.")
 
 
 async def generate_image(prompt: str, width: int = 1024, height: int = 1024, **kwargs):
