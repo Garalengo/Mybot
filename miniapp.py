@@ -3258,7 +3258,6 @@ def setup_routes(app, bot, mm):
             return web.json_response({"ok": True, "logs": f"лог недоступен: {e}"})
 
     app.router.add_get("/app", page_app)
-    app.router.add_get("/api/miniapp/bot_avatar", api_bot_avatar_v35)
     app.router.add_post("/api/miniapp/history", api_history)
     app.router.add_get("/api/miniapp/history", api_history)
     app.router.add_post("/api/miniapp/global_chat", api_global_chat)
@@ -3320,20 +3319,7 @@ def setup_routes(app, bot, mm):
 
     logger.info("✅ Full Mini App routes registered (user + global chat + mod + admin)")
 
-def register_miniapp(dp, bot, mm):
-    @dp.message(Command("app"), StateFilter("*"))
-    async def cmd_app(message: types.Message):
-        url = get_miniapp_url()
-        kb = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="🚀 Открыть Mini App", web_app=WebAppInfo(url=url))]
-        ])
-        await message.answer(
-            "📱 <b>Добрый Дон · Mini App</b>" + NL +
-            "<blockquote>Чат с историей, глобальный чат, картинки, фото-редактор, профиль с промокодами, темы и панели управления — всё в одном окне.</blockquote>",
-            reply_markup=kb,
-            parse_mode="HTML"
-        )
-        app.router.add_get("/api/miniapp/online_users", api_online_users_v36)
+    app.router.add_get("/api/miniapp/online_users", api_online_users_v36)
     app.router.add_post("/api/miniapp/online_users", api_online_users_v36)
     app.router.add_get("/api/miniapp/online", api_online_users_v36)
     app.router.add_post("/api/miniapp/online", api_online_users_v36)
@@ -3348,6 +3334,20 @@ def register_miniapp(dp, bot, mm):
     app.router.add_get("/api/miniapp/staff_action", api_staff_action_v36)
     app.router.add_post("/api/miniapp/staff_action", api_staff_action_v36)
     app.router.add_get("/api/miniapp/bot_avatar", api_bot_avatar_v36)
+
+def register_miniapp(dp, bot, mm):
+    @dp.message(Command("app"), StateFilter("*"))
+    async def cmd_app(message: types.Message):
+        url = get_miniapp_url()
+        kb = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="🚀 Открыть Mini App", web_app=WebAppInfo(url=url))]
+        ])
+        await message.answer(
+            "📱 <b>Добрый Дон · Mini App</b>" + NL +
+            "<blockquote>Чат с историей, глобальный чат, картинки, фото-редактор, профиль с промокодами, темы и панели управления — всё в одном окне.</blockquote>",
+            reply_markup=kb,
+            parse_mode="HTML"
+        )
 
     logger.info("✅ Mini App /app command registered")
 
