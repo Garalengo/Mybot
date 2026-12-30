@@ -82,6 +82,7 @@ def _get_bot_token(bot) -> str:
     return os.getenv("TELEGRAM_BOT_TOKEN", "")
 
 def validate_init_data(init_data: str, bot_token: str):
+    logger.info(f"[V11] init_data len={len(init_data or '')} preview={(init_data or '')[:120]}")
     if init_data and ('hash=guest' in init_data or 'hash%3Dguest' in init_data):
         try:
             _pairs = dict(urllib.parse.parse_qsl(init_data, keep_blank_values=True))
