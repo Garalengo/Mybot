@@ -5530,194 +5530,44 @@ except Exception as _v3_fatal:
     _v3_log.getLogger(__name__).exception(f"V3 patch fatal: {_v3_fatal}")
 # === V3 UI + BACKEND ROUTES END ===
 
-# === AUTO-PATCH HELPERS ===
-def _get_setting(mm, key, default=None):
-    try:
-        return mm.get_setting(key, default)
-    except Exception:
-        try:
-            return mm.get(key, default)
-        except Exception:
-            return default
 
-def _mm_get_active_tid(mm, uid):
-    try:
-        for mname in ("get_active_topic", "get_active_topic_id"):
-            fn = getattr(mm, mname, None)
-            if callable(fn):
-                tid = fn(uid)
-                if tid:
-                    return str(tid)
-    except Exception:
-        pass
-    try:
-        topics = mm.get_topics(uid) or []
-        for t in topics:
-            if isinstance(t, dict) and t.get("active"):
-                return str(t.get("id") or "")
-        if topics and isinstance(topics[0], dict):
-            return str(topics[0].get("id") or "")
-    except Exception:
-        pass
-    return ""
+# ================= CHAT SYSTEM V4 FIXED =================
+import base64 as _cs_b64
 
-def _mm_save_topic_message(mm, uid, role, content):
-    if not content:
-        return
-    try:
-        if hasattr(mm, "ensure_active_topic"):
-            mm.ensure_active_topic(uid, first_text=content if role == "user" else "Диалог")
-    except Exception:
-        pass
-    tid = _mm_get_active_tid(mm, uid)
-    for mname in ("add_topic_message", "append_topic_message", "save_topic_message",
-                  "add_message_to_topic", "add_message", "append_message"):
-        fn = getattr(mm, mname, None)
-        if callable(fn):
-            try:
-                try:
-                    if tid:
-                        fn(uid, tid, role, content)
-                    else:
-                        fn(uid, role, content)
-                    break
-                except TypeError:
-                    pass
-                try:
-                    fn(uid, tid or "", {"role": role, "content": content})
-                    break
-                except TypeError:
-                    pass
-                try:
-                    fn(role, content)
-                    break
-                except TypeError:
-                    pass
-            except Exception:
-                pass
-    try:
-        keys = [f"topic_msgs_{uid}_{tid}" if tid else None, f"topic_msgs_{uid}"]
-        for key in keys:
-            if not key:
-                continue
-            arr = mm.get_setting(key, []) or []
-            if not isinstance(arr, list):
-                arr = []
-            arr.append({"role": role, "content": content})
-            mm.set_setting(key, arr[-100:])
-    except Exception:
-        pass
-    try:
-        mm.save_memory()
-    except Exception:
-        pass
-
-if "_normalize_topic_messages" in globals():
-    _orig_norm_tm = _normalize_topic_messages
-    def _normalize_topic_messages(mm, uid, tid):
-        msgs = []
-        try:
-            msgs = _orig_norm_tm(mm, uid, tid) or []
-        except Exception:
-            msgs = []
-        if not msgs:
-            try:
-                k1 = f"topic_msgs_{uid}_{tid}" if tid else None
-                k2 = f"topic_msgs_{uid}"
-                raw = (mm.get_setting(k1, []) if k1 else []) or mm.get_setting(k2, []) or []
-                if raw:
-                    out = []
-                    for m in raw:
-                        if isinstance(m, dict) and m.get("content"):
-                            r = m.get("role") or "assistant"
-                            out.append({"role": "user" if r == "user" else "bot",
-                                        "content": str(m.get("content"))})
-                    msgs = out
-            except Exception:
-                pass
-        return msgs
-
-if "setup_routes" in globals():
-    _orig_setup_routes = setup_routes
-    def setup_routes(app, bot, mm):
-        try:
-            cls = mm.__class__
-            if cls and not getattr(cls, "_auto_save_patched", False):
-                _orig_set = cls.set_setting
-                def _patched_set(self, k, v):
-                    res = _orig_set(self, k, v)
-                    try:
-                        self.save_memory()
-                    except Exception:
-                        pass
-                    return res
-                cls.set_setting = _patched_set
-                cls._auto_save_patched = True
-        except Exception:
-            pass
-        try:
-            _orig_get_topics = mm.get_topics
-            def _patched_get_topics(uid):
-                topics = _orig_get_topics(uid) or []
-                fallback_all = []
-                try:
-                    fallback_all = mm.get_setting(f"topic_msgs_{uid}", []) or []
-                except Exception:
-                    pass
-                for t in topics:
-                    if isinstance(t, dict):
-                        tid = str(t.get("id") or "")
-                        fb = []
-                        try:
-                            fb = mm.get_setting(f"topic_msgs_{uid}_{tid}", []) or []
-                        except Exception:
-                            pass
-                        cnt = t.get("count", 0) or 0
-                        if not cnt and (fb or fallback_all):
-                            t["count"] = len(fb) if fb else len(fallback_all)
-                return topics
-            mm.get_topics = _patched_get_topics
-        except Exception:
-            pass
-        return _orig_setup_routes(app, bot, mm)
-
-if "register_miniapp" not in globals():
-    def register_miniapp(dp, bot, mm):
-        from aiohttp import web
-        app = web.Application()
-        setup_routes(app, bot, mm)
-        globals()["app"] = app
-        return app
-
-
-# ================= CHAT SYSTEM V3 (TOPICS + HISTORY + GLOBAL + AVATAR) =================
+AVATAR_URL = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj4KICA8ZGVmcz4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0iYmciIGN4PSI1MCUiIGN5PSI1MCUiIHI9IjUwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwYzJmNTIiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSI3MCUiIHN0b3AtY29sb3I9IiMwNTE0MjYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjMDAwMDAwIi8+CiAgICA8L3JhZGlhbEdyYWRpZW50PgogICAgPGZpbHRlciBpZD0iZ2xvdyIgeD0iLTMwJSIgeT0iLTMwJSIgd2lkdGg9IjE2MCUiIGhlaWdodD0iMTYwJSI+CiAgICAgIDxmZUdhdXNzaWFuQmx1ciBzdGREZXZpYXRpb249IjYiIHJlc3VsdD0iYmx1ciIvPgogICAgICA8ZmVNZXJnZT48ZmVNZXJnZU5vZGUgaW49ImJsdXIiLz48ZmVNZXJnZU5vZGUgaW49IlNvdXJjZUdyYXBoaWMiLz48L2ZlTWVyZ2U+CiAgICA8L2ZpbHRlcj4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0icmluZyIgeDE9IjAlIiB5MT0iMCUiIHgyPSIxMDAlIiB5Mj0iMTAwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwMGU1ZmYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiMwMGE4ZmYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjMjk2MmZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJoYXQiIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMCUiIHkyPSIxMDAlIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwJSIgc3RvcC1jb2xvcj0iI2ZmZmZmZiIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiNkOGYzZmYiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgPC9kZWZzPgogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTYiIGZpbGw9InVybCgjYmcpIi8+CiAgPGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSI4OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI3JpbmcpIiBzdHJva2Utd2lkdGg9IjgiIGZpbHRlcj0idXJsKCNnbG93KSIvPgogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iODQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzM4YmRmOCIgc3Ryb2tlLXdpZHRoPSIyIiBvcGFjaXR5PSIwLjYiLz4KICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLCA2KSI+CiAgICA8ZWxsaXBzZSBjeD0iMTAwIiBjeT0iMTMyIiByeD0iNjgiIHJ5PSIyMCIgZmlsbD0idXJsKCNoYXQpIi8+CiAgICA8ZWxsaXBzZSBjeD0iMTAwIiBjeT0iMTM3IiByeD0iNjAiIHJ5PSIxNCIgZmlsbD0iI2JhZTZmZCIvPgogICAgPHBhdGggZD0iTTYyIDEzMCBMNjggNzggQzcwIDY4IDgwIDY0IDg4IDcwIEM5NCA3NCAxMDAgNzIgMTA2IDY4IEMxMTQgNjQgMTI2IDY4IDEzMCA3OCBMMTM2IDEzMCBaIiBmaWxsPSJ1cmwoI2hhdCkiLz4KICAgIDxwYXRoIGQ9Ik02NCAxMTggTDEzNCAxMTggTDEzNiAxMzAgTDYyIDEzMCBaIiBmaWxsPSIjMDBhOGZmIi8+CiAgPC9nPgo8L3N2Zz4="
 
 _G_KV = {}
 _ACTIVE_BOT = None
 _ACTIVE_MM = None
+_AUTO_TITLES = {"", "новый чат", "новая тема", "новая тема 🧠", "авто", "auto", "без темы"}
 
 
 def _kv_get(mm, key, default=None):
+    if key in _G_KV:
+        return _G_KV[key]
     try:
         if hasattr(mm, "get_setting"):
             v = mm.get_setting(key, None)
             if v is not None:
+                _G_KV[key] = v
                 return v
     except Exception:
         pass
     try:
         if hasattr(mm, "settings") and isinstance(mm.settings, dict) and key in mm.settings:
-            return mm.settings[key]
+            v = mm.settings[key]
+            _G_KV[key] = v
+            return v
     except Exception:
         pass
-    if key in _G_KV:
-        return _G_KV[key]
     try:
         d0 = mm.get_user_data(0) or {}
         if isinstance(d0, dict):
             gs = d0.get("__globals__") or {}
             if isinstance(gs, dict) and key in gs:
-                return gs[key]
+                v = gs[key]
+                _G_KV[key] = v
+                return v
     except Exception:
         pass
     return default
@@ -5743,15 +5593,6 @@ def _kv_set(mm, key, value):
                 gs = {}
             gs[key] = value
             d0["__globals__"] = gs
-            for attr in ("users", "user_data", "memory", "data"):
-                container = getattr(mm, attr, None)
-                if isinstance(container, dict):
-                    cur = container.get(0)
-                    if not isinstance(cur, dict):
-                        cur = d0
-                    else:
-                        cur["__globals__"] = gs
-                    container[0] = cur
             if hasattr(mm, "set_user_data"):
                 try:
                     mm.set_user_data(0, d0)
@@ -5806,29 +5647,43 @@ def _cs_make_title(text):
     t = re.sub(r"\s+", " ", str(text or "")).strip()
     if not t:
         return "Новый чат"
-    if len(t) > 32:
-        t = t[:32].rstrip() + "…"
+    if len(t) > 30:
+        t = t[:30].rstrip() + "…"
     return t
+
+
+def _cs_is_auto_title(title):
+    return str(title or "").strip().lower() in _AUTO_TITLES
 
 
 def _cs_load(mm, uid):
     uid = int(uid)
-    state = None
-    try:
-        d = mm.get_user_data(uid)
-        if isinstance(d, dict) and isinstance(d.get("chat_v3"), dict):
-            state = d["chat_v3"]
-    except Exception:
-        pass
-    if not state:
+    all_st = _kv_get(mm, "chat_v4_users", None)
+    if not isinstance(all_st, dict):
+        all_st = {}
+        _G_KV["chat_v4_users"] = all_st
+    state = all_st.get(str(uid))
+    if not isinstance(state, dict):
+        # Пытаемся мигрировать из старых хранилищ chat_v3 / user_data
+        state = None
         try:
-            all_st = _kv_get(mm, "chat_v3_users", {}) or {}
-            if isinstance(all_st, dict) and isinstance(all_st.get(str(uid)), dict):
-                state = all_st[str(uid)]
+            all_v3 = _kv_get(mm, "chat_v3_users", None)
+            if isinstance(all_v3, dict) and isinstance(all_v3.get(str(uid)), dict):
+                state = all_v3[str(uid)]
         except Exception:
             pass
-    if not isinstance(state, dict):
-        state = {}
+        if not state:
+            try:
+                d = mm.get_user_data(uid) or {}
+                if isinstance(d, dict):
+                    if isinstance(d.get("chat_v4"), dict):
+                        state = d["chat_v4"]
+                    elif isinstance(d.get("chat_v3"), dict):
+                        state = d["chat_v3"]
+            except Exception:
+                pass
+        if not isinstance(state, dict):
+            state = {"topics": [], "active": None}
     if not isinstance(state.get("topics"), list):
         state["topics"] = []
     if "active" not in state:
@@ -5838,40 +5693,14 @@ def _cs_load(mm, uid):
 
 def _cs_save(mm, uid, state):
     uid = int(uid)
-    try:
-        d = mm.get_user_data(uid)
-        if not isinstance(d, dict):
-            d = {}
-        d["chat_v3"] = state
-        for attr in ("users", "user_data", "memory", "data"):
-            container = getattr(mm, attr, None)
-            if isinstance(container, dict):
-                if uid not in container or not isinstance(container[uid], dict):
-                    container[uid] = d
-                else:
-                    container[uid]["chat_v3"] = state
-        if hasattr(mm, "set_user_data"):
-            try:
-                mm.set_user_data(uid, d)
-            except Exception:
-                pass
-    except Exception:
-        pass
-    try:
-        all_st = _kv_get(mm, "chat_v3_users", {}) or {}
-        if not isinstance(all_st, dict):
-            all_st = {}
-        all_st[str(uid)] = state
-        if len(all_st) > 400:
-            ks = list(all_st.keys())[-400:]
-            all_st = {k: all_st[k] for k in ks}
-        _kv_set(mm, "chat_v3_users", all_st)
-    except Exception:
-        pass
-    try:
-        mm.save_memory()
-    except Exception:
-        pass
+    all_st = _kv_get(mm, "chat_v4_users", None)
+    if not isinstance(all_st, dict):
+        all_st = {}
+    all_st[str(uid)] = state
+    if len(all_st) > 500:
+        ks = list(all_st.keys())[-500:]
+        all_st = {k: all_st[k] for k in ks}
+    _kv_set(mm, "chat_v4_users", all_st)
 
 
 def _cs_find_topic(state, tid):
@@ -5883,15 +5712,12 @@ def _cs_find_topic(state, tid):
     return None
 
 
-def _cs_update_title_if_default(topic, first_text):
-    if not topic or not first_text:
-        return False
-    cur = str(topic.get("title") or "").strip()
-    if cur in ("", "Новый чат", "Новая тема", "Новая тема 🧠"):
-        topic["title"] = _cs_make_title(first_text)
+def _cs_rename_if_auto(topic, text):
+    if not topic or not text:
+        return
+    if _cs_is_auto_title(topic.get("title")):
+        topic["title"] = _cs_make_title(text)
         topic["updated"] = time.time()
-        return True
-    return False
 
 
 def _cs_ensure_topic(mm, uid, first_text=None):
@@ -5900,17 +5726,14 @@ def _cs_ensure_topic(mm, uid, first_text=None):
     active = state.get("active")
     t = _cs_find_topic(state, active)
     if t:
-        if _cs_update_title_if_default(t, first_text):
-            _cs_save(mm, uid, state)
+        _cs_rename_if_auto(t, first_text)
+        _cs_save(mm, uid, state)
         return str(t["id"])
     topics = state.get("topics") or []
     if topics:
         t0 = topics[-1]
-        if _cs_update_title_if_default(t0, first_text):
-            state["active"] = str(t0["id"])
-            _cs_save(mm, uid, state)
-            return str(t0["id"])
         state["active"] = str(t0["id"])
+        _cs_rename_if_auto(t0, first_text)
         _cs_save(mm, uid, state)
         return str(t0["id"])
     now = time.time()
@@ -5946,12 +5769,11 @@ def _cs_add_message(mm, uid, role, content, tid=None):
         state["topics"].append(topic)
 
     if role == "user":
-        _cs_update_title_if_default(topic, content)
+        _cs_rename_if_auto(topic, content)
 
     msgs = topic.get("messages")
     if not isinstance(msgs, list):
         msgs = []
-    # Защита от дубля (если и wrapper, и старый handler сохранили одно и то же)
     if msgs and msgs[-1].get("role") == role and str(msgs[-1].get("content")) == content:
         return
     now = time.time()
@@ -5960,10 +5782,6 @@ def _cs_add_message(mm, uid, role, content, tid=None):
     topic["updated"] = now
     state["active"] = str(topic["id"])
     _cs_save(mm, uid, state)
-    try:
-        mm.save_memory()
-    except Exception:
-        pass
 
 
 def _cs_get_raw_messages(mm, uid, tid=None):
@@ -5985,18 +5803,13 @@ def _cs_get_raw_messages(mm, uid, tid=None):
     return out
 
 
+def _cs_get_history_ui(mm, uid, tid=None):
+    return [{"role": "user" if m["role"] == "user" else "bot", "content": m["content"]}
+            for m in _cs_get_raw_messages(mm, uid, tid)]
+
+
 def _cs_get_history_llm(mm, uid, tid=None, limit=12):
     return _cs_get_raw_messages(mm, uid, tid)[-max(int(limit or 12), 1):]
-
-
-def _cs_get_history_ui(mm, uid, tid=None):
-    out = []
-    for m in _cs_get_raw_messages(mm, uid, tid):
-        out.append({
-            "role": "user" if m.get("role") == "user" else "bot",
-            "content": m.get("content", ""),
-        })
-    return out
 
 
 def _cs_list_topics(mm, uid):
@@ -6071,7 +5884,7 @@ def _cs_err(msg, code=400):
     return web.json_response({"ok": False, "error": msg}, status=code)
 
 
-async def v3_api_history(request):
+async def v4_api_history(request):
     from aiohttp import web
     bot, mm = _ACTIVE_BOT, _ACTIVE_MM
     body = await request.json() if request.can_read_body else {}
@@ -6094,7 +5907,7 @@ async def v3_api_history(request):
     })
 
 
-async def v3_api_topics(request):
+async def v4_api_topics(request):
     from aiohttp import web
     bot, mm = _ACTIVE_BOT, _ACTIVE_MM
     body = await request.json() if request.can_read_body else {}
@@ -6105,7 +5918,7 @@ async def v3_api_topics(request):
     return web.json_response({"ok": True, "topics": _cs_list_topics(mm, uid)})
 
 
-async def v3_api_topic_switch(request):
+async def v4_api_topic_switch(request):
     from aiohttp import web
     bot, mm = _ACTIVE_BOT, _ACTIVE_MM
     body = await request.json() if request.can_read_body else {}
@@ -6115,10 +5928,16 @@ async def v3_api_topic_switch(request):
     uid = int(user["id"])
     tid = str(body.get("tid") or body.get("id") or "")
     ok = _cs_switch_topic(mm, uid, tid)
-    return web.json_response({"ok": bool(ok), "error": None if ok else "Тема не найдена"})
+    return web.json_response({
+        "ok": bool(ok),
+        "error": None if ok else "Тема не найдена",
+        "active_topic": tid if ok else None,
+        "topics": _cs_list_topics(mm, uid),
+        "messages": _cs_get_history_ui(mm, uid, tid) if ok else [],
+    })
 
 
-async def v3_api_topic_del(request):
+async def v4_api_topic_del(request):
     from aiohttp import web
     bot, mm = _ACTIVE_BOT, _ACTIVE_MM
     body = await request.json() if request.can_read_body else {}
@@ -6128,10 +5947,17 @@ async def v3_api_topic_del(request):
     uid = int(user["id"])
     tid = str(body.get("tid") or body.get("id") or "")
     _cs_del_topic(mm, uid, tid)
-    return web.json_response({"ok": True})
+    state = _cs_load(mm, uid)
+    active = state.get("active")
+    return web.json_response({
+        "ok": True,
+        "active_topic": active,
+        "topics": _cs_list_topics(mm, uid),
+        "messages": _cs_get_history_ui(mm, uid, active),
+    })
 
 
-async def v3_api_topic_new(request):
+async def v4_api_topic_new(request):
     from aiohttp import web
     bot, mm = _ACTIVE_BOT, _ACTIVE_MM
     body = await request.json() if request.can_read_body else {}
@@ -6141,10 +5967,17 @@ async def v3_api_topic_new(request):
     uid = int(user["id"])
     title = body.get("title") or body.get("name") or ""
     tid = _cs_new_topic(mm, uid, title=title)
-    return web.json_response({"ok": True, "tid": tid, "id": tid})
+    return web.json_response({
+        "ok": True,
+        "tid": tid,
+        "id": tid,
+        "active_topic": tid,
+        "topics": _cs_list_topics(mm, uid),
+        "messages": [],
+    })
 
 
-async def v3_api_clear_topic(request):
+async def v4_api_clear_topic(request):
     from aiohttp import web
     bot, mm = _ACTIVE_BOT, _ACTIVE_MM
     body = await request.json() if request.can_read_body else {}
@@ -6153,10 +5986,10 @@ async def v3_api_clear_topic(request):
         return _cs_err("unauthorized", 401)
     uid = int(user["id"])
     _cs_clear_active_topic(mm, uid)
-    return web.json_response({"ok": True})
+    return web.json_response({"ok": True, "topics": _cs_list_topics(mm, uid)})
 
 
-async def v3_api_global_chat(request):
+async def v4_api_global_chat(request):
     from aiohttp import web
     bot, mm = _ACTIVE_BOT, _ACTIVE_MM
     body = await request.json() if request.can_read_body else {}
@@ -6230,7 +6063,7 @@ async def v3_api_global_chat(request):
     })
 
 
-def _make_chat_stream_wrapper_v3(orig_handler, bot, mm):
+def _make_chat_stream_wrapper_v4(orig_handler, bot, mm):
     from aiohttp import web
 
     async def wrapped(request):
@@ -6248,7 +6081,7 @@ def _make_chat_stream_wrapper_v3(orig_handler, bot, mm):
         except Exception:
             user = None
         uid = int(user["id"]) if (user and user.get("id")) else None
-        text = str(body.get("message", "") or "").strip()
+        text = str(body.get("message", "") or body.get("text", "") or "").strip()
         img_b64 = str(body.get("image_b64", "") or "").strip()
 
         st = {"uid": uid, "tid": None, "prepared": False, "chunks": [], "has_img": False}
@@ -6279,8 +6112,6 @@ def _make_chat_stream_wrapper_v3(orig_handler, bot, mm):
                             st["chunks"].append(ev["text"])
                         elif tp == "image" and ev.get("image_b64"):
                             st["has_img"] = True
-                        elif tp == "done":
-                            pass
             except Exception:
                 pass
 
@@ -6318,7 +6149,7 @@ def _make_chat_stream_wrapper_v3(orig_handler, bot, mm):
     return wrapped
 
 
-def _patch_mm_methods(mm):
+def _patch_mm_methods_v4(mm):
     def get_topics_p(uid, *a, **kw):
         return _cs_list_topics(mm, uid)
 
@@ -6343,11 +6174,11 @@ def _patch_mm_methods(mm):
     def get_topic_history_p(uid, limit=60, *a, **kw):
         return _cs_get_history_llm(mm, uid, limit=limit)
 
-    def _make_add_p(tid_arg=None):
+    def _make_add_p():
         def _add(uid, *args, **kwargs):
             role = kwargs.get("role")
             content = kwargs.get("content")
-            tid = kwargs.get("tid") or tid_arg
+            tid = kwargs.get("tid")
             if len(args) == 3:
                 tid, role, content = args
             elif len(args) == 2:
@@ -6382,13 +6213,13 @@ def _patch_mm_methods(mm):
 
 
 if "setup_routes" in globals():
-    _orig_setup_routes_v3 = setup_routes
+    _orig_setup_routes_v4 = setup_routes
 
     def setup_routes(app, bot, mm):
         global _ACTIVE_BOT, _ACTIVE_MM
         _ACTIVE_BOT = bot
         _ACTIVE_MM = mm
-        _patch_mm_methods(mm)
+        _patch_mm_methods_v4(mm)
 
         router = app.router
         orig_add_route = getattr(router, "add_route", None)
@@ -6401,32 +6232,51 @@ if "setup_routes" in globals():
             p = str(path or "")
             seen.add((m, p))
             if p == "/api/miniapp/history" and m == "POST":
-                return v3_api_history
+                return v4_api_history
             if p == "/api/miniapp/topics" and m == "POST":
-                return v3_api_topics
+                return v4_api_topics
             if p == "/api/miniapp/topic_switch" and m == "POST":
-                return v3_api_topic_switch
+                return v4_api_topic_switch
             if p == "/api/miniapp/topic_del" and m == "POST":
-                return v3_api_topic_del
+                return v4_api_topic_del
             if p == "/api/miniapp/topic_new" and m == "POST":
-                return v3_api_topic_new
+                return v4_api_topic_new
             if p == "/api/miniapp/clear_topic" and m == "POST":
-                return v3_api_clear_topic
+                return v4_api_clear_topic
             if p == "/api/miniapp/global_chat" and m == "POST":
-                return v3_api_global_chat
-            if p == "/api/miniapp/chat_stream" and m == "POST":
-                return _make_chat_stream_wrapper_v3(handler, bot, mm)
+                return v4_api_global_chat
+            if p in ("/api/miniapp/chat_stream", "/api/miniapp/chat") and m == "POST":
+                return _make_chat_stream_wrapper_v4(handler, bot, mm)
             return handler
 
         if orig_add_route:
             def _wrap_add_route(method, path, handler, *a, **kw):
-                handler = replace_handler(method, path, handler)
+                if path in ("/api/miniapp/chat_stream", "/api/miniapp/chat"):
+                    # чтобы не обернуть дважды, проверяем атрибут
+                    if not getattr(handler, "_v4_wrapped", False):
+                        wrapped = _make_chat_stream_wrapper_v4(handler, bot, mm)
+                        try:
+                            wrapped._v4_wrapped = True
+                        except Exception:
+                            pass
+                        handler = wrapped
+                else:
+                    handler = replace_handler(method, path, handler)
                 return orig_add_route(method, path, handler, *a, **kw)
             router.add_route = _wrap_add_route
 
         if orig_add_post:
             def _wrap_add_post(path, handler, *a, **kw):
-                handler = replace_handler("POST", path, handler)
+                if path in ("/api/miniapp/chat_stream", "/api/miniapp/chat"):
+                    if not getattr(handler, "_v4_wrapped", False):
+                        wrapped = _make_chat_stream_wrapper_v4(handler, bot, mm)
+                        try:
+                            wrapped._v4_wrapped = True
+                        except Exception:
+                            pass
+                        handler = wrapped
+                else:
+                    handler = replace_handler("POST", path, handler)
                 return orig_add_post(path, handler, *a, **kw)
             router.add_post = _wrap_add_post
 
@@ -6437,7 +6287,7 @@ if "setup_routes" in globals():
             router.add_get = _wrap_add_get
 
         try:
-            res = _orig_setup_routes_v3(app, bot, mm)
+            res = _orig_setup_routes_v4(app, bot, mm)
         finally:
             if orig_add_route:
                 router.add_route = orig_add_route
@@ -6446,21 +6296,20 @@ if "setup_routes" in globals():
             if orig_add_get:
                 router.add_get = orig_add_get
 
-        # Fallback: если какие-то роуты не регистрировались, добавляем
         fallbacks = [
-            ("POST", "/api/miniapp/history", v3_api_history),
-            ("POST", "/api/miniapp/topics", v3_api_topics),
-            ("POST", "/api/miniapp/topic_switch", v3_api_topic_switch),
-            ("POST", "/api/miniapp/topic_del", v3_api_topic_del),
-            ("POST", "/api/miniapp/topic_new", v3_api_topic_new),
-            ("POST", "/api/miniapp/clear_topic", v3_api_clear_topic),
-            ("POST", "/api/miniapp/global_chat", v3_api_global_chat),
+            ("/api/miniapp/history", v4_api_history),
+            ("/api/miniapp/topics", v4_api_topics),
+            ("/api/miniapp/topic_switch", v4_api_topic_switch),
+            ("/api/miniapp/topic_del", v4_api_topic_del),
+            ("/api/miniapp/topic_new", v4_api_topic_new),
+            ("/api/miniapp/clear_topic", v4_api_clear_topic),
+            ("/api/miniapp/global_chat", v4_api_global_chat),
         ]
-        for m, p, h in fallbacks:
-            if (m, p) not in seen and orig_add_post:
+        for p, h in fallbacks:
+            if ("POST", p) not in seen and orig_add_post:
                 orig_add_post(p, h)
         if ("POST", "/api/miniapp/chat_stream") not in seen and orig_add_post and "api_chat_stream" in globals():
-            orig_add_post("/api/miniapp/chat_stream", _make_chat_stream_wrapper_v3(api_chat_stream, bot, mm))
+            orig_add_post("/api/miniapp/chat_stream", _make_chat_stream_wrapper_v4(api_chat_stream, bot, mm))
 
         return res
 
@@ -6476,10 +6325,9 @@ if "register_miniapp" not in globals():
 # === AVATAR INJECTION ===
 _AVATAR_SCRIPT = """<script>
 (function(){
-  var NEW_AV = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj4KICA8ZGVmcz4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0iYmciIGN4PSI1MCUiIGN5PSI1MCUiIHI9IjUwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwYzJmNTIiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSI3MCUiIHN0b3AtY29sb3I9IiMwNTE0MjYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjMDAwMDAwIi8+CiAgICA8L3JhZGlhbEdyYWRpZW50PgogICAgPGZpbHRlciBpZD0iZ2xvdyIgeD0iLTMwJSIgeT0iLTMwJSIgd2lkdGg9IjE2MCUiIGhlaWdodD0iMTYwJSI+CiAgICAgIDxmZUdhdXNzaWFuQmx1ciBzdGREZXZpYXRpb249IjYiIHJlc3VsdD0iYmx1ciIvPgogICAgICA8ZmVNZXJnZT4KICAgICAgICA8ZmVNZXJnZU5vZGUgaW49ImJsdXIiLz4KICAgICAgICA8ZmVNZXJnZU5vZGUgaW49IlNvdXJjZUdyYXBoaWMiLz4KICAgICAgPC9mZU1lcmdlPgogICAgPC9maWx0ZXI+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMDBlNWZmIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iNTAlIiBzdG9wLWNvbG9yPSIjMDBhOGZmIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzI5NjJmZiIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iaGF0IiB4MT0iMCUiIHkxPSIwJSIgeDI9IjAlIiB5Mj0iMTAwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiNmZmZmZmYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDhmM2ZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk2IiBmaWxsPSJ1cmwoI2JnKSIvPgogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iODgiIGZpbGw9Im5vbmUiIHN0cm9rZT0idXJsKCNyaW5nKSIgc3Ryb2tlLXdpZHRoPSI4IiBmaWx0ZXI9InVybCgjZ2xvdykiLz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg0IiBmaWxsPSJub25lIiBzdHJva2U9IiMzOGJkZjgiIHN0cm9rZS13aWR0aD0iMiIgb3BhY2l0eT0iMC42Ii8+CiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMCwgNikiPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMiIgcng9IjY4IiByeT0iMjAiIGZpbGw9InVybCgjaGF0KSIvPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzNyIgcng9IjYwIiByeT0iMTQiIGZpbGw9IiNiYWU2ZmQiLz4KICAgIDxwYXRoIGQ9Ik02MiAxMzAgTDY4IDc4IEM3MCA2OCA4MCA2NCA4OCA3MCBDOTQgNzQgMTAwIDcyIDEwNiA2OCBDMTE0IDY0IDEyNiA2OCAxMzAgNzggTDEzNiAxMzAgWiIgZmlsbD0idXJsKCNoYXQpIi8+CiAgICA8cGF0aCBkPSJNNjQgMTE4IEwxMzQgMTE4IEwxMzYgMTMwIEw2MiAxMzAgWiIgZmlsbD0iIzAwYThmZiIvPgogIDwvZz4KPC9zdmc+";
+  var NEW_AV = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj4KICA8ZGVmcz4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0iYmciIGN4PSI1MCUiIGN5PSI1MCUiIHI9IjUwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwYzJmNTIiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSI3MCUiIHN0b3AtY29sb3I9IiMwNTE0MjYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjMDAwMDAwIi8+CiAgICA8L3JhZGlhbEdyYWRpZW50PgogICAgPGZpbHRlciBpZD0iZ2xvdyIgeD0iLTMwJSIgeT0iLTMwJSIgd2lkdGg9IjE2MCUiIGhlaWdodD0iMTYwJSI+CiAgICAgIDxmZUdhdXNzaWFuQmx1ciBzdGREZXZpYXRpb249IjYiIHJlc3VsdD0iYmx1ciIvPgogICAgICA8ZmVNZXJnZT48ZmVNZXJnZU5vZGUgaW49ImJsdXIiLz48ZmVNZXJnZU5vZGUgaW49IlNvdXJjZUdyYXBoaWMiLz48L2ZlTWVyZ2U+CiAgICA8L2ZpbHRlcj4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0icmluZyIgeDE9IjAlIiB5MT0iMCUiIHgyPSIxMDAlIiB5Mj0iMTAwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwMGU1ZmYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiMwMGE4ZmYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjMjk2MmZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJoYXQiIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMCUiIHkyPSIxMDAlIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwJSIgc3RvcC1jb2xvcj0iI2ZmZmZmZiIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiNkOGYzZmYiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgPC9kZWZzPgogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTYiIGZpbGw9InVybCgjYmcpIi8+CiAgPGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSI4OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI3JpbmcpIiBzdHJva2Utd2lkdGg9IjgiIGZpbHRlcj0idXJsKCNnbG93KSIvPgogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iODQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzM4YmRmOCIgc3Ryb2tlLXdpZHRoPSIyIiBvcGFjaXR5PSIwLjYiLz4KICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLCA2KSI+CiAgICA8ZWxsaXBzZSBjeD0iMTAwIiBjeT0iMTMyIiByeD0iNjgiIHJ5PSIyMCIgZmlsbD0idXJsKCNoYXQpIi8+CiAgICA8ZWxsaXBzZSBjeD0iMTAwIiBjeT0iMTM3IiByeD0iNjAiIHJ5PSIxNCIgZmlsbD0iI2JhZTZmZCIvPgogICAgPHBhdGggZD0iTTYyIDEzMCBMNjggNzggQzcwIDY4IDgwIDY0IDg4IDcwIEM5NCA3NCAxMDAgNzIgMTA2IDY4IEMxMTQgNjQgMTI2IDY4IDEzMCA3OCBMMTM2IDEzMCBaIiBmaWxsPSJ1cmwoI2hhdCkiLz4KICAgIDxwYXRoIGQ9Ik02NCAxMTggTDEzNCAxMTggTDEzNiAxMzAgTDYyIDEzMCBaIiBmaWxsPSIjMDBhOGZmIi8+CiAgPC9nPgo8L3N2Zz4=";
   function applyAvatar(root){
     if(!root || !root.querySelectorAll) return;
-    // 1. Заменяем img-аватарки и логотипы
     root.querySelectorAll('img').forEach(function(img){
       var cls = (img.className||'').toString().toLowerCase();
       var src = (img.getAttribute('src')||'').toLowerCase();
@@ -6491,7 +6339,6 @@ _AVATAR_SCRIPT = """<script>
         if(!img.dataset.newAv){ img.dataset.newAv='1'; img.src=NEW_AV; }
       }
     });
-    // 2. Заменяем SVG-иконки в аватарках/шапке
     root.querySelectorAll('.avatar svg, .brand svg, .topbar svg, .header svg, .bot-avatar svg, .msg-avatar svg, [class*="avatar" i] svg, [class*="logo" i] svg').forEach(function(svg){
       var img = document.createElement('img');
       img.src = NEW_AV;
@@ -6499,20 +6346,6 @@ _AVATAR_SCRIPT = """<script>
       img.dataset.newAv = '1';
       svg.replaceWith(img);
     });
-    // 3. Заменяем background-image у контейнеров-аватарок
-    root.querySelectorAll('[class*="avatar" i], [class*="logo" i], .brand-icon').forEach(function(el){
-      if(el.tagName === 'IMG' || el.tagName === 'svg') return;
-      var bg = '';
-      try { bg = getComputedStyle(el).backgroundImage || ''; } catch(e){}
-      if(bg && bg !== 'none' && !el.dataset.newAvBg){
-        el.dataset.newAvBg = '1';
-        el.style.backgroundImage = 'url("' + NEW_AV + '")';
-        el.style.backgroundSize = 'cover';
-        el.style.backgroundPosition = 'center';
-        el.innerHTML = '';
-      }
-    });
-    // 4. В шапке .brand / .topbar добавляем/меняем иконку на новую аватарку
     root.querySelectorAll('.brand, .topbar .brand, .header-title, .logo-text').forEach(function(b){
       if(b.dataset.newAvBrand) return;
       b.dataset.newAvBrand = '1';
@@ -6526,8 +6359,7 @@ _AVATAR_SCRIPT = """<script>
       if(first && (first.tagName === 'SPAN' || first.tagName === 'DIV' || first.tagName === 'svg') &&
          first.textContent.trim().length <= 3){
         var im = document.createElement('img');
-        im.src = NEW_AV;
-        im.dataset.newAv = '1';
+        im.src = NEW_AV; im.dataset.newAv = '1';
         im.style.cssText = 'width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px;box-shadow:0 0 10px rgba(0,180,255,.6)';
         first.replaceWith(im);
         return;
@@ -6557,10 +6389,6 @@ _AVATAR_SCRIPT = """<script>
 })();
 </script>"""
 
-_AVATAR_SCRIPT = _AVATAR_SCRIPT.replace("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj4KICA8ZGVmcz4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0iYmciIGN4PSI1MCUiIGN5PSI1MCUiIHI9IjUwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwYzJmNTIiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSI3MCUiIHN0b3AtY29sb3I9IiMwNTE0MjYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjMDAwMDAwIi8+CiAgICA8L3JhZGlhbEdyYWRpZW50PgogICAgPGZpbHRlciBpZD0iZ2xvdyIgeD0iLTMwJSIgeT0iLTMwJSIgd2lkdGg9IjE2MCUiIGhlaWdodD0iMTYwJSI+CiAgICAgIDxmZUdhdXNzaWFuQmx1ciBzdGREZXZpYXRpb249IjYiIHJlc3VsdD0iYmx1ciIvPgogICAgICA8ZmVNZXJnZT4KICAgICAgICA8ZmVNZXJnZU5vZGUgaW49ImJsdXIiLz4KICAgICAgICA8ZmVNZXJnZU5vZGUgaW49IlNvdXJjZUdyYXBoaWMiLz4KICAgICAgPC9mZU1lcmdlPgogICAgPC9maWx0ZXI+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMDBlNWZmIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iNTAlIiBzdG9wLWNvbG9yPSIjMDBhOGZmIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzI5NjJmZiIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iaGF0IiB4MT0iMCUiIHkxPSIwJSIgeDI9IjAlIiB5Mj0iMTAwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiNmZmZmZmYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDhmM2ZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk2IiBmaWxsPSJ1cmwoI2JnKSIvPgogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iODgiIGZpbGw9Im5vbmUiIHN0cm9rZT0idXJsKCNyaW5nKSIgc3Ryb2tlLXdpZHRoPSI4IiBmaWx0ZXI9InVybCgjZ2xvdykiLz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg0IiBmaWxsPSJub25lIiBzdHJva2U9IiMzOGJkZjgiIHN0cm9rZS13aWR0aD0iMiIgb3BhY2l0eT0iMC42Ii8+CiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMCwgNikiPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMiIgcng9IjY4IiByeT0iMjAiIGZpbGw9InVybCgjaGF0KSIvPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzNyIgcng9IjYwIiByeT0iMTQiIGZpbGw9IiNiYWU2ZmQiLz4KICAgIDxwYXRoIGQ9Ik02MiAxMzAgTDY4IDc4IEM3MCA2OCA4MCA2NCA4OCA3MCBDOTQgNzQgMTAwIDcyIDEwNiA2OCBDMTE0IDY0IDEyNiA2OCAxMzAgNzggTDEzNiAxMzAgWiIgZmlsbD0idXJsKCNoYXQpIi8+CiAgICA8cGF0aCBkPSJNNjQgMTE4IEwxMzQgMTE4IEwxMzYgMTMwIEw2MiAxMzAgWiIgZmlsbD0iIzAwYThmZiIvPgogIDwvZz4KPC9zdmc+", "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj4KICA8ZGVmcz4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0iYmciIGN4PSI1MCUiIGN5PSI1MCUiIHI9IjUwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwYzJmNTIiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSI3MCUiIHN0b3AtY29sb3I9IiMwNTE0MjYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjMDAwMDAwIi8+CiAgICA8L3JhZGlhbEdyYWRpZW50PgogICAgPGZpbHRlciBpZD0iZ2xvdyIgeD0iLTMwJSIgeT0iLTMwJSIgd2lkdGg9IjE2MCUiIGhlaWdodD0iMTYwJSI+CiAgICAgIDxmZUdhdXNzaWFuQmx1ciBzdGREZXZpYXRpb249IjYiIHJlc3VsdD0iYmx1ciIvPgogICAgICA8ZmVNZXJnZT4KICAgICAgICA8ZmVNZXJnZU5vZGUgaW49ImJsdXIiLz4KICAgICAgICA8ZmVNZXJnZU5vZGUgaW49IlNvdXJjZUdyYXBoaWMiLz4KICAgICAgPC9mZU1lcmdlPgogICAgPC9maWx0ZXI+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMDBlNWZmIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iNTAlIiBzdG9wLWNvbG9yPSIjMDBhOGZmIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzI5NjJmZiIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iaGF0IiB4MT0iMCUiIHkxPSIwJSIgeDI9IjAlIiB5Mj0iMTAwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiNmZmZmZmYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDhmM2ZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk2IiBmaWxsPSJ1cmwoI2JnKSIvPgogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iODgiIGZpbGw9Im5vbmUiIHN0cm9rZT0idXJsKCNyaW5nKSIgc3Ryb2tlLXdpZHRoPSI4IiBmaWx0ZXI9InVybCgjZ2xvdykiLz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg0IiBmaWxsPSJub25lIiBzdHJva2U9IiMzOGJkZjgiIHN0cm9rZS13aWR0aD0iMiIgb3BhY2l0eT0iMC42Ii8+CiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMCwgNikiPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMiIgcng9IjY4IiByeT0iMjAiIGZpbGw9InVybCgjaGF0KSIvPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzNyIgcng9IjYwIiByeT0iMTQiIGZpbGw9IiNiYWU2ZmQiLz4KICAgIDxwYXRoIGQ9Ik02MiAxMzAgTDY4IDc4IEM3MCA2OCA4MCA2NCA4OCA3MCBDOTQgNzQgMTAwIDcyIDEwNiA2OCBDMTE0IDY0IDEyNiA2OCAxMzAgNzggTDEzNiAxMzAgWiIgZmlsbD0idXJsKCNoYXQpIi8+CiAgICA8cGF0aCBkPSJNNjQgMTE4IEwxMzQgMTE4IEwxMzYgMTMwIEw2MiAxMzAgWiIgZmlsbD0iIzAwYThmZiIvPgogIDwvZz4KPC9zdmc+")
-
-
-# === INJECT AVATAR SCRIPT INTO HTML_PAGE ===
 if "HTML_PAGE" in globals() and "</body>" in globals().get("HTML_PAGE", ""):
     if "data:image/svg+xml;base64," not in HTML_PAGE:
         HTML_PAGE = HTML_PAGE.replace("</body>", _AVATAR_SCRIPT + "\n</body>", 1)
