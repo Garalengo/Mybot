@@ -10288,3 +10288,639 @@ if "HTML_PAGE" in globals() and isinstance(globals().get("HTML_PAGE"), str):
     else:
         hp += "\n" + _V9_INJECT
     globals()["HTML_PAGE"] = hp
+
+# ================= CHAT SYSTEM V11 CLEAN =================
+import re as _v11_re
+import aiohttp as _v11_aiohttp
+
+_V11_AVATAR = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+CiAgPGRlZnM+CiAgICA8cmFkaWFsR3JhZGllbnQgaWQ9ImJnIiBjeD0iNTAlIiBjeT0iNTAlIiByPSI1MCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMGQzYjY2Ii8+PHN0b3Agb2Zmc2V0PSI2NSUiIHN0b3AtY29sb3I9IiMwNTE3MmIiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMwMDA1MGMiLz4KICAgIDwvcmFkaWFsR3JhZGllbnQ+CiAgICA8ZmlsdGVyIGlkPSJnbG93IiB4PSItNDAlIiB5PSItNDAlIiB3aWR0aD0iMTgwJSIgaGVpZ2h0PSIxODAlIj4KICAgICAgPGZlR2F1c3NpYW5CbHVyIHN0ZERldmlhdGlvbj0iNSIgcmVzdWx0PSJibHVyIi8+PGZlTWVyZ2U+PGZlTWVyZ2VOb2RlIGluPSJibHVyIi8+PGZlTWVyZ2VOb2RlIGluPSJTb3VyY2VHcmFwaGljIi8+PC9mZU1lcmdlPgogICAgPC9maWx0ZXI+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjN2VmMGZmIi8+PHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiMwMGE4ZmYiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMxZDRlZDgiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImhhdCIgeDE9IjAlIiB5MT0iMCUiIHgyPSIwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDZlZmZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGNsaXBQYXRoIGlkPSJjaXJjIj48Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk4Ii8+PC9jbGlwUGF0aD4KICA8L2RlZnM+CiAgPGcgY2xpcC1wYXRoPSJ1cmwoI2NpcmMpIj4KICAgIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTgiIGZpbGw9InVybCgjYmcpIi8+CiAgICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg4IiBmaWxsPSJub25lIiBzdHJva2U9InVybCgjcmluZykiIHN0cm9rZS13aWR0aD0iOSIgZmlsdGVyPSJ1cmwoI2dsb3cpIi8+CiAgICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjgxIiBmaWxsPSJub25lIiBzdHJva2U9IiM2N2U4ZjkiIHN0cm9rZS13aWR0aD0iMS44IiBvcGFjaXR5PSIwLjU1Ii8+CiAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLCA0KSI+CiAgICAgIDxlbGxpcHNlIGN4PSIxMDAiIGN5PSIxMjgiIHJ4PSI2NCIgcnk9IjE4IiBmaWxsPSJ1cmwoI2hhdCkiLz4KICAgICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMyIgcng9IjU2IiByeT0iMTIiIGZpbGw9IiNiN2U0ZmYiIG9wYWNpdHk9IjAuODUiLz4KICAgICAgPHBhdGggZD0iTTY0IDEyNCBMNjkgNzggQzcxIDY3IDgyIDYzIDkwIDY5IEM5NSA3MiAxMDAgNzEgMTA1IDY3IEMxMTMgNjEgMTI2IDY1IDEzMCA3NyBMMTM2IDEyNCBaIiBmaWxsPSJ1cmwoI2hhdCkiLz4KICAgICAgPHBhdGggZD0iTTY1IDExMSBMMTM1IDExMSBMMTM2IDEyNCBMNjQgMTI0IFoiIGZpbGw9IiMwMDk5ZmYiLz4KICAgICAgPHBhdGggZD0iTTcyIDc4IEM3NCA2OCA4MyA2NSA5MCA3MCBDOTUgNzMgMTAwIDcyIDEwNSA2OCBDMTEyIDYzIDEyMyA2NiAxMjcgNzYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSIyIiBvcGFjaXR5PSIwLjkiLz4KICAgIDwvZz4KICA8L2c+Cjwvc3ZnPg=="
+_V11_FAST_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.0-flash-lite", "gemini-2.0-flash", "gemini-2.5-flash"]
+
+# 1. Чистим HTML_PAGE от всех старых вставок V6-V10
+if "HTML_PAGE" in globals() and isinstance(globals().get("HTML_PAGE"), str):
+    _hp = globals()["HTML_PAGE"]
+    _hp = _v11_re.sub(r'<style id="v\d+-style">.*?</style>', '', _hp, flags=_v11_re.S)
+    _hp = _v11_re.sub(r'<script id="v\d+-script">.*?</script>', '', _hp, flags=_v11_re.S)
+    _hp = _v11_re.sub(r'<style>\s*\.brand img.*?</style>', '', _hp, flags=_v11_re.S)
+    _hp = _v11_re.sub(r'<script>\s*\(function\(\)\s*\{.*?(?:NEW_AV|safePatchBrandAvatar|v6-bot-settings|v7-nav-icon|v8-nav-icon|v9-online|v10-online).*?</script>', '', _hp, flags=_v11_re.S)
+    # Убираем возможные дубли </body>
+    _hp = _v11_re.sub(r'</body>\s*</body>', '</body>', _hp, flags=_v11_re.I)
+    globals()["HTML_PAGE"] = _hp
+
+_V11_INJECT = r'''<style id="v11-style">
+  img.v11-avatar, img.v11-chat-avatar {
+    width: 30px !important; height: 30px !important; min-width: 30px !important; min-height: 30px !important;
+    border-radius: 50% !important; object-fit: cover !important; overflow: hidden !important;
+    display: inline-block !important; vertical-align: middle !important;
+    border: 1.5px solid #38bdf8 !important;
+    box-shadow: 0 0 12px rgba(0,190,255,.85) !important;
+    background: #04101f !important;
+    clip-path: circle(50% at 50% 50%) !important;
+    margin-right: 7px !important; flex-shrink: 0 !important;
+  }
+  img.v11-chat-avatar { width: 26px !important; height: 26px !important; min-width: 26px !important; min-height: 26px !important; margin: 0 6px 0 0 !important; }
+  .v11-topbar { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 5px !important; flex-wrap: nowrap !important; width: 100% !important; }
+  .v11-brand { display: flex !important; align-items: center !important; gap: 5px !important; min-width: 0 !important; flex: 1 1 auto !important; overflow: hidden !important; white-space: nowrap !important; }
+  .v11-status { display: flex !important; align-items: center !important; gap: 4px !important; flex-wrap: nowrap !important; flex-shrink: 0 !important; }
+  .v11-pill {
+    display: inline-flex !important; align-items: center !important; justify-content: center !important; gap: 3px !important;
+    padding: 0 7px !important; height: 23px !important; box-sizing: border-box !important;
+    border-radius: 999px !important; font-size: 10.5px !important; font-weight: 800 !important; line-height: 1 !important;
+    white-space: nowrap !important; border: 1px solid rgba(255,255,255,.2) !important; color: #e0f2fe !important;
+  }
+  .v11-pill svg { width: 13px !important; height: 13px !important; display: block !important; flex: 0 0 13px !important; }
+  .v11-level { background: linear-gradient(135deg, rgba(37,99,235,.65), rgba(79,70,229,.75)) !important; border-color: #60a5fa !important; box-shadow: 0 0 9px rgba(56,189,248,.4) !important; }
+  .v11-owner { background: linear-gradient(135deg, rgba(245,158,11,.6), rgba(180,83,9,.8)) !important; border-color: #fbbf24 !important; color: #fef3c7 !important; padding: 0 6px !important; }
+  .v11-vip { background: linear-gradient(135deg, rgba(147,51,234,.65), rgba(37,99,235,.55)) !important; border-color: #c084fc !important; color: #f3e8ff !important; }
+  .v11-mod { background: linear-gradient(135deg, rgba(5,150,105,.65), rgba(6,95,70,.75)) !important; border-color: #34d399 !important; color: #d1fae5 !important; }
+  .v11-online {
+    display: inline-flex !important; align-items: center !important; gap: 4px !important;
+    padding: 0 8px !important; height: 23px !important; box-sizing: border-box !important;
+    border-radius: 999px !important; cursor: pointer !important; font-weight: 800 !important; font-size: 10.5px !important;
+    background: linear-gradient(135deg, rgba(14,165,233,.55), rgba(37,99,235,.65)) !important;
+    border: 1px solid #38bdf8 !important; color: #e0f2fe !important;
+    box-shadow: 0 0 12px rgba(56,189,248,.8), inset 0 0 8px rgba(56,189,248,.3) !important;
+    line-height: 1 !important; white-space: nowrap !important; user-select: none !important;
+  }
+  .v11-online-dot { width: 7px !important; height: 7px !important; border-radius: 50% !important; background: #38bdf8 !important; box-shadow: 0 0 8px #38bdf8 !important; display: inline-block !important; }
+  img.v11-nav-icon { width: 24px !important; height: 24px !important; display: block !important; margin: 0 auto 3px !important; object-fit: contain !important; filter: drop-shadow(0 0 7px rgba(0,200,255,.75)); pointer-events: none; }
+  .v11-modal-bg { position: fixed !important; inset: 0 !important; background: rgba(0,5,15,.72) !important; backdrop-filter: blur(8px) !important; z-index: 9999 !important; display: flex !important; align-items: flex-end !important; justify-content: center !important; }
+  .v11-sheet { width: 100% !important; max-width: 560px !important; max-height: 82vh !important; background: linear-gradient(180deg,#0e1628,#070d18) !important; border: 1px solid rgba(56,189,248,.35) !important; border-bottom: 0 !important; border-radius: 22px 22px 0 0 !important; padding: 14px 14px 22px !important; overflow-y: auto !important; color: #e0f2fe !important; }
+  .v11-sheet-head { display: flex !important; align-items: center !important; justify-content: space-between !important; margin-bottom: 10px !important; }
+  .v11-sheet-title { font-size: 15px !important; font-weight: 800 !important; color: #e0f2fe !important; }
+  .v11-sheet-close { width: 34px !important; height: 34px !important; border-radius: 50% !important; background: rgba(30,41,59,.9) !important; border: 1px solid rgba(148,163,184,.25) !important; color: #e2e8f0 !important; font-size: 18px !important; font-weight: 700 !important; cursor: pointer !important; }
+  .v11-user-row { display: flex !important; align-items: center !important; gap: 10px !important; background: rgba(20,30,52,.78) !important; border: 1px solid rgba(56,189,248,.2) !important; border-radius: 14px !important; padding: 10px 12px !important; margin-bottom: 8px !important; cursor: pointer !important; }
+  .v11-user-info { flex: 1 !important; min-width: 0 !important; }
+  .v11-user-name { font-weight: 800 !important; font-size: 13px !important; color: #f0f9ff !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+  .v11-user-sub { font-size: 11px !important; color: #93c5fd !important; margin-top: 2px !important; }
+  .v11-btn-row { display: flex !important; gap: 6px !important; flex-wrap: wrap !important; margin-top: 8px !important; }
+  .v11-btn { flex: 1 !important; min-width: 88px !important; padding: 9px 8px !important; border-radius: 11px !important; border: 1px solid rgba(56,189,248,.3) !important; background: rgba(24,38,66,.92) !important; color: #e0f2fe !important; font-size: 12px !important; font-weight: 700 !important; cursor: pointer !important; text-align: center !important; }
+  .v11-stat-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 8px !important; margin: 10px 0 !important; }
+  .v11-stat { background: rgba(16,26,46,.85) !important; border: 1px solid rgba(56,189,248,.18) !important; border-radius: 12px !important; padding: 8px 10px !important; }
+  .v11-stat-l { font-size: 10px !important; color: #94a3b8 !important; text-transform: uppercase !important; }
+  .v11-stat-v { font-size: 15px !important; font-weight: 800 !important; color: #f0f9ff !important; margin-top: 2px !important; }
+</style>
+<script id="v11-script">
+(function(){
+  var AVATAR = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+CiAgPGRlZnM+CiAgICA8cmFkaWFsR3JhZGllbnQgaWQ9ImJnIiBjeD0iNTAlIiBjeT0iNTAlIiByPSI1MCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMGQzYjY2Ii8+PHN0b3Agb2Zmc2V0PSI2NSUiIHN0b3AtY29sb3I9IiMwNTE3MmIiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMwMDA1MGMiLz4KICAgIDwvcmFkaWFsR3JhZGllbnQ+CiAgICA8ZmlsdGVyIGlkPSJnbG93IiB4PSItNDAlIiB5PSItNDAlIiB3aWR0aD0iMTgwJSIgaGVpZ2h0PSIxODAlIj4KICAgICAgPGZlR2F1c3NpYW5CbHVyIHN0ZERldmlhdGlvbj0iNSIgcmVzdWx0PSJibHVyIi8+PGZlTWVyZ2U+PGZlTWVyZ2VOb2RlIGluPSJibHVyIi8+PGZlTWVyZ2VOb2RlIGluPSJTb3VyY2VHcmFwaGljIi8+PC9mZU1lcmdlPgogICAgPC9maWx0ZXI+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjN2VmMGZmIi8+PHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiMwMGE4ZmYiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMxZDRlZDgiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImhhdCIgeDE9IjAlIiB5MT0iMCUiIHgyPSIwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDZlZmZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGNsaXBQYXRoIGlkPSJjaXJjIj48Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk4Ii8+PC9jbGlwUGF0aD4KICA8L2RlZnM+CiAgPGcgY2xpcC1wYXRoPSJ1cmwoI2NpcmMpIj4KICAgIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTgiIGZpbGw9InVybCgjYmcpIi8+CiAgICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg4IiBmaWxsPSJub25lIiBzdHJva2U9InVybCgjcmluZykiIHN0cm9rZS13aWR0aD0iOSIgZmlsdGVyPSJ1cmwoI2dsb3cpIi8+CiAgICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjgxIiBmaWxsPSJub25lIiBzdHJva2U9IiM2N2U4ZjkiIHN0cm9rZS13aWR0aD0iMS44IiBvcGFjaXR5PSIwLjU1Ii8+CiAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLCA0KSI+CiAgICAgIDxlbGxpcHNlIGN4PSIxMDAiIGN5PSIxMjgiIHJ4PSI2NCIgcnk9IjE4IiBmaWxsPSJ1cmwoI2hhdCkiLz4KICAgICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMyIgcng9IjU2IiByeT0iMTIiIGZpbGw9IiNiN2U0ZmYiIG9wYWNpdHk9IjAuODUiLz4KICAgICAgPHBhdGggZD0iTTY0IDEyNCBMNjkgNzggQzcxIDY3IDgyIDYzIDkwIDY5IEM5NSA3MiAxMDAgNzEgMTA1IDY3IEMxMTMgNjEgMTI2IDY1IDEzMCA3NyBMMTM2IDEyNCBaIiBmaWxsPSJ1cmwoI2hhdCkiLz4KICAgICAgPHBhdGggZD0iTTY1IDExMSBMMTM1IDExMSBMMTM2IDEyNCBMNjQgMTI0IFoiIGZpbGw9IiMwMDk5ZmYiLz4KICAgICAgPHBhdGggZD0iTTcyIDc4IEM3NCA2OCA4MyA2NSA5MCA3MCBDOTUgNzMgMTAwIDcyIDEwNSA2OCBDMTEyIDYzIDEyMyA2NiAxMjcgNzYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSIyIiBvcGFjaXR5PSIwLjkiLz4KICAgIDwvZz4KICA8L2c+Cjwvc3ZnPg==";
+  var SVG_CROWN = '<svg viewBox="0 0 24 24"><path d="M3 18l-1-10 5 4 5-8 5 8 5-4-1 10z" fill="#fde047" stroke="#fef3c7" stroke-width="1.5"/><rect x="2.5" y="18" width="19" height="3" rx="1.2" fill="#f59e0b"/></svg>';
+  var SVG_DIAMOND = '<svg viewBox="0 0 24 24"><path d="M12 2l7 7-7 13-7-13z" fill="#c084fc" stroke="#f5d0fe" stroke-width="1.5"/><path d="M5 9h14" stroke="#fff" stroke-width="1.5"/></svg>';
+  var SVG_SHIELD = '<svg viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z" fill="#34d399" stroke="#d1fae5" stroke-width="1.5"/><path d="M8.5 12l2.5 2.5 4.5-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>';
+  var SVG_BOLT = '<svg viewBox="0 0 24 24"><path d="M13 2L4 14h6l-1 8 9-12h-6z" fill="#7dd3fc" stroke="#e0f2fe" stroke-width="1.2"/></svg>';
+  var ICONS = {
+    chat: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#6366f1"/></linearGradient></defs><path d="M12 14h40a6 6 0 0 1 6 6v22a6 6 0 0 1-6 6H32l-12 10v-10h-8a6 6 0 0 1-6-6V20a6 6 0 0 1 6-6z" fill="url(#c1)" stroke="#bae6fd" stroke-width="3"/><circle cx="22" cy="31" r="3.5" fill="#fff"/><circle cx="32" cy="31" r="3.5" fill="#fff"/><circle cx="42" cy="31" r="3.5" fill="#fff"/></svg>'),
+    global: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#22d3ee"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs><circle cx="32" cy="32" r="24" fill="url(#c2)" stroke="#bae6fd" stroke-width="3"/><ellipse cx="32" cy="32" rx="10" ry="24" fill="none" stroke="#e0f2fe" stroke-width="2.5"/><path d="M10 32h44M14 20h36M14 44h36" fill="none" stroke="#e0f2fe" stroke-width="2.5"/></svg>'),
+    pics: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f472b6"/><stop offset="50%" stop-color="#a855f7"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient></defs><rect x="10" y="14" width="44" height="36" rx="8" fill="url(#c3)" stroke="#fbcfe8" stroke-width="3"/><circle cx="22" cy="26" r="5" fill="#fff"/><path d="M14 44l12-12 8 8 7-7 9 11z" fill="#fff" opacity=".92"/></svg>'),
+    profile: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c4" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a78bfa"/><stop offset="100%" stop-color="#4f46e5"/></linearGradient></defs><circle cx="32" cy="22" r="11" fill="url(#c4)" stroke="#e0e7ff" stroke-width="3"/><path d="M12 52c3-12 12-18 20-18s17 6 20 18" fill="url(#c4)" stroke="#e0e7ff" stroke-width="3"/></svg>'),
+    admin: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c5" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fde047"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient></defs><path d="M10 44L8 20l13 10 11-16 11 16 13-10-2 24z" fill="url(#c5)" stroke="#fef3c7" stroke-width="3"/><rect x="12" y="44" width="40" height="8" rx="3" fill="#fbbf24" stroke="#fef3c7" stroke-width="2"/></svg>'),
+    mod: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c6" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#34d399"/><stop offset="100%" stop-color="#059669"/></linearGradient></defs><path d="M32 8l20 8v14c0 14-9 22-20 26-11-4-20-12-20-26V16z" fill="url(#c6)" stroke="#d1fae5" stroke-width="3"/><path d="M24 32l6 6 12-12" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>'),
+    settings: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c7" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#475569"/></linearGradient></defs><circle cx="32" cy="32" r="10" fill="none" stroke="url(#c7)" stroke-width="6"/><path d="M32 8v8M32 48v8M8 32h8M48 32h8M15 15l6 6M43 43l6 6M49 15l-6 6M21 43l-6 6" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/></svg>')
+  };
+  function getInit(){
+    try { if (window.Telegram && Telegram.WebApp && Telegram.WebApp.initData) return Telegram.WebApp.initData; } catch(e){}
+    if (typeof initData !== 'undefined' && initData) return initData;
+    return '';
+  }
+  async function api(path, body){
+    var h = {'Content-Type': 'application/json'};
+    var idt = getInit();
+    if (idt) h['X-Telegram-Init-Data'] = idt;
+    var r = await fetch(path, {method:'POST', headers:h, body: JSON.stringify(body || {})});
+    var j = await r.json().catch(function(){ return {}; });
+    if (!r.ok || j.ok === false) throw new Error(j.error || ('HTTP ' + r.status));
+    return j;
+  }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];}); }
+
+  function styleAvatar(img){
+    if (!img || !img.dataset) return;
+    if (img.getAttribute('src') !== AVATAR) img.src = AVATAR;
+    img.style.setProperty('border-radius','50%','important');
+    img.style.setProperty('object-fit','cover','important');
+    img.style.setProperty('aspect-ratio','1 / 1','important');
+    img.style.setProperty('overflow','hidden','important');
+    img.style.setProperty('clip-path','circle(50% at 50% 50%)','important');
+    img.style.setProperty('border','1.5px solid #38bdf8','important');
+    img.style.setProperty('box-shadow','0 0 12px rgba(0,190,255,.85)','important');
+    img.style.setProperty('background','#04101f','important');
+    img.style.setProperty('flex-shrink','0','important');
+  }
+
+  function findBrand(){
+    var b = document.querySelector('.brand');
+    if (b) return b;
+    var els = document.querySelectorAll('div, span, h1, a');
+    for (var i=0;i<els.length;i++){
+      var el = els[i];
+      if (el.children.length <= 3 && (el.textContent||'').indexOf('Добрый Дон') >= 0 && el.textContent.trim().length < 25) return el;
+    }
+    return null;
+  }
+
+  var onlineCount = 0;
+  function ensureModal(id){
+    var old = document.getElementById(id);
+    if (old) old.remove();
+    var bd = document.createElement('div');
+    bd.className = 'v11-modal-bg';
+    bd.id = id;
+    bd.addEventListener('click', function(e){ if (e.target === bd) bd.remove(); });
+    document.body.appendChild(bd);
+    return bd;
+  }
+
+  function openOnline(){
+    var bd = ensureModal('v11-online-modal');
+    var sheet = document.createElement('div');
+    sheet.className = 'v11-sheet';
+    sheet.innerHTML = '<div class="v11-sheet-head"><div class="v11-sheet-title">🔵 Кто сейчас онлайн</div><button class="v11-sheet-close">✕</button></div><div id="v11-online-body" style="padding:14px;text-align:center;color:#93c5fd">Загрузка…</div>';
+    bd.appendChild(sheet);
+    sheet.querySelector('.v11-sheet-close').onclick = function(){ bd.remove(); };
+    api('/api/miniapp/online_users', {}).then(function(r){
+      var users = r.online_users || r.users || [];
+      onlineCount = r.online || users.length;
+      var body = document.getElementById('v11-online-body');
+      if (!users.length) { body.innerHTML = '<div style="padding:20px;text-align:center;color:#94a3b8">Сейчас никого нет онлайн</div>'; return; }
+      body.innerHTML = users.map(function(u){
+        var ini = (u.name || 'U').trim().charAt(0).toUpperCase();
+        return '<div class="v11-user-row" data-uid="' + u.uid + '"><div style="width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#7c3aed);display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:15px;flex:0 0 38px">' + esc(ini) + '</div><div class="v11-user-info"><div class="v11-user-name">' + esc(u.name || ('ID ' + u.uid)) + '</div><div class="v11-user-sub">' + (u.username ? '@' + esc(u.username) : 'ID ' + u.uid) + ' · Ур.' + (u.level || 1) + '</div></div><div class="v11-online-dot"></div></div>';
+      }).join('');
+      body.querySelectorAll('.v11-user-row').forEach(function(row){
+        row.onclick = function(){ openUser(parseInt(row.getAttribute('data-uid'), 10)); };
+      });
+    }).catch(function(e){
+      var b = document.getElementById('v11-online-body');
+      if (b) b.innerHTML = '<div style="color:#fca5a5;padding:14px">Ошибка: ' + esc(e.message) + '</div>';
+    });
+  }
+
+  function openUser(uid){
+    var bd = ensureModal('v11-user-modal');
+    var sheet = document.createElement('div');
+    sheet.className = 'v11-sheet';
+    sheet.innerHTML = '<div class="v11-sheet-head"><div class="v11-sheet-title">👤 Профиль</div><button class="v11-sheet-close">✕</button></div><div id="v11-user-body" style="padding:14px;text-align:center;color:#93c5fd">Загрузка…</div>';
+    bd.appendChild(sheet);
+    sheet.querySelector('.v11-sheet-close').onclick = function(){ bd.remove(); };
+    api('/api/miniapp/admin/user', {query: String(uid), uid: uid}).then(function(r){
+      if (!r.user) throw new Error('Не найден');
+      renderUser(r.user, sheet);
+    }).catch(function(e){
+      var b = document.getElementById('v11-user-body');
+      if (b) b.innerHTML = '<div style="color:#fca5a5;padding:14px">' + esc(e.message) + '</div>';
+    });
+  }
+
+  function renderUser(u, sheet){
+    var body = sheet.querySelector('#v11-user-body');
+    if (!body) return;
+    var ini = (u.name || 'U').trim().charAt(0).toUpperCase();
+    body.innerHTML =
+      '<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">' +
+      '<div style="width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#7c3aed);display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:18px;flex:0 0 46px">' + esc(ini) + '</div>' +
+      '<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:16px;color:#f0f9ff">' + esc(u.name || ('ID ' + u.uid)) + '</div>' +
+      '<div style="font-size:12px;color:#93c5fd">' + (u.username ? '@' + esc(u.username) : 'ID ' + u.uid) + ' · Ур.' + (u.level || 1) + ' · ' + esc(u.rank || '') + '</div></div></div>' +
+      '<div class="v11-stat-grid">' +
+      '<div class="v11-stat"><div class="v11-stat-l">XP</div><div class="v11-stat-v">' + (u.xp || 0) + '</div></div>' +
+      '<div class="v11-stat"><div class="v11-stat-l">VIP</div><div class="v11-stat-v">' + (u.vip ? 'Да' : 'Нет') + '</div></div>' +
+      '<div class="v11-stat"><div class="v11-stat-l">Бан</div><div class="v11-stat-v">' + (u.banned ? 'Да' : 'Нет') + '</div></div>' +
+      '<div class="v11-stat"><div class="v11-stat-l">Мут</div><div class="v11-stat-v">' + (u.muted ? 'Да' : 'Нет') + '</div></div>' +
+      '</div>' +
+      '<div style="font-size:12px;font-weight:800;color:#c4b5fd;margin-top:8px">⚙️ Управление</div>' +
+      '<div class="v11-btn-row">' +
+      '<button class="v11-btn" data-act="vip" data-val="7">+7 VIP</button>' +
+      '<button class="v11-btn" data-act="vip" data-val="30">+30 VIP</button>' +
+      '<button class="v11-btn" data-act="delvip">-VIP</button>' +
+      '<button class="v11-btn" data-act="req" data-val="10">+10 ⚡</button>' +
+      '<button class="v11-btn" data-act="req" data-val="50">+50 ⚡</button>' +
+      '<button class="v11-btn" data-act="reset">Сброс лимитов</button>' +
+      '<button class="v11-btn" data-act="resetxp">Сброс XP</button>' +
+      '<button class="v11-btn" data-act="mute" data-val="60">Мут 60м</button>' +
+      '<button class="v11-btn" data-act="unmute">Размут</button>' +
+      '<button class="v11-btn" data-act="ban">' + (u.banned ? 'Разбанить' : 'Забанить') + '</button>' +
+      '<button class="v11-btn" data-act="add_mod">Сделать модером</button>' +
+      '<button class="v11-btn" data-act="del_mod">Снять модера</button>' +
+      '<button class="v11-btn" data-act="del">Удалить</button>' +
+      '</div><div id="v11-user-msg" style="font-size:12px;color:#86efac;margin-top:8px;text-align:center"></div>';
+    body.querySelectorAll('[data-act]').forEach(function(btn){
+      btn.onclick = async function(){
+        var act = btn.getAttribute('data-act');
+        var val = btn.getAttribute('data-val');
+        if (act === 'del' && !confirm('Удалить пользователя ' + u.uid + '?')) return;
+        try {
+          var res = await api('/api/miniapp/admin/user_action', {uid: u.uid, action: act, value: val ? parseInt(val,10) : 0});
+          var m = document.getElementById('v11-user-msg');
+          if (m) m.textContent = '✅ ' + (res.message || 'Готово');
+          if (res.user) renderUser(res.user, sheet);
+        } catch(e) {
+          var m2 = document.getElementById('v11-user-msg');
+          if (m2) { m2.style.color = '#fca5a5'; m2.textContent = 'Ошибка: ' + e.message; }
+        }
+      };
+    });
+  }
+
+  function applyOnlinePill(container){
+    if (!container) return;
+    var candidates = container.querySelectorAll('#online-pill, .online-pill, [id*="online" i], [class*="online" i], span, div, button');
+    var el = null;
+    for (var i=0;i<candidates.length;i++){
+      var c = candidates[i];
+      if (c.classList.contains('v11-online-dot')) continue;
+      if (c.closest('.brand')) continue;
+      var t = (c.textContent||'').trim();
+      var cl = (c.className||'').toString().toLowerCase();
+      var id = (c.id||'').toString().toLowerCase();
+      if ((/^[👥👤🟢•●]?\s*\d+$/.test(t) && t.length <= 8) || cl.indexOf('online')>=0 || id.indexOf('online')>=0) {
+        if (t.indexOf('Ур')>=0 || t.indexOf('VIP')>=0) continue;
+        el = c; break;
+      }
+    }
+    if (!el) {
+      el = container.querySelector('.v11-online');
+      if (!el) {
+        el = document.createElement('div');
+        container.appendChild(el);
+      }
+    }
+    var m = (el.textContent||'').match(/\d+/);
+    if (m) onlineCount = parseInt(m[0], 10) || onlineCount;
+    el.classList.add('v11-online');
+    el.style.setProperty('background','linear-gradient(135deg, rgba(14,165,233,.55), rgba(37,99,235,.65))','important');
+    el.style.setProperty('border','1px solid #38bdf8','important');
+    el.style.setProperty('color','#e0f2fe','important');
+    el.style.setProperty('box-shadow','0 0 12px rgba(56,189,248,.8), inset 0 0 8px rgba(56,189,248,.3)','important');
+    el.style.setProperty('cursor','pointer','important');
+    el.style.setProperty('border-radius','999px','important');
+    el.style.setProperty('padding','0 8px','important');
+    el.style.setProperty('height','23px','important');
+    el.style.setProperty('display','inline-flex','important');
+    el.style.setProperty('align-items','center','important');
+    el.style.setProperty('gap','4px','important');
+    el.style.setProperty('font-weight','800','important');
+    el.style.setProperty('font-size','10.5px','important');
+    el.style.setProperty('line-height','1','important');
+    if (!el.querySelector('.v11-online-dot')) {
+      el.innerHTML = '<span class="v11-online-dot"></span><span class="v11-online-num">' + onlineCount + '</span>';
+    } else {
+      var n = el.querySelector('.v11-online-num');
+      if (n && String(n.textContent) !== String(onlineCount)) n.textContent = onlineCount;
+    }
+    el.onclick = function(ev){ ev.preventDefault(); ev.stopPropagation(); openOnline(); };
+  }
+
+  function runV11(){
+    if (window.__v11Busy) return;
+    window.__v11Busy = true;
+    try {
+      var brand = findBrand();
+      if (brand && !brand.dataset.v11Header) {
+        brand.dataset.v11Header = '1';
+        brand.querySelectorAll('img').forEach(function(im){ if(!im.classList.contains('v11-avatar')) im.remove(); });
+        brand.querySelectorAll('svg').forEach(function(sv){ sv.remove(); });
+        brand.querySelectorAll('span, div').forEach(function(sp){
+          if (sp.children.length === 0) {
+            var t = (sp.textContent||'').trim();
+            if (t && t.length <= 4 && /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/u.test(t)) sp.remove();
+          }
+        });
+        var im = document.createElement('img');
+        im.className = 'v11-avatar';
+        im.alt = 'Добрый Дон';
+        brand.insertBefore(im, brand.firstChild);
+        styleAvatar(im);
+        im.style.setProperty('width','30px','important');
+        im.style.setProperty('height','30px','important');
+      }
+
+      // Находим контейнер шапки вокруг brand
+      var topbar = null;
+      if (brand) {
+        var p = brand.parentElement;
+        for (var lvl=0; lvl<4 && p; lvl++) {
+          var txt = p.textContent || '';
+          if (txt.indexOf('Ур') >= 0 || txt.indexOf('VIP') >= 0 || p.querySelector('#online-pill, .online-pill, [class*="online" i]')) {
+            topbar = p;
+            var r = p.getBoundingClientRect();
+            if (r.height > 140) break;
+          }
+          p = p.parentElement;
+        }
+        if (!topbar) topbar = brand.parentElement;
+      }
+
+      if (topbar) {
+        if (!topbar.dataset.v11Top) {
+          topbar.dataset.v11Top = '1';
+          topbar.classList.add('v11-topbar');
+          topbar.style.setProperty('display','flex','important');
+          topbar.style.setProperty('align-items','center','important');
+          topbar.style.setProperty('justify-content','space-between','important');
+          topbar.style.setProperty('flex-wrap','nowrap','important');
+          topbar.style.setProperty('gap','5px','important');
+          if (brand) brand.classList.add('v11-brand');
+        }
+        // статус-бейджи
+        var all = topbar.querySelectorAll('span, div, button');
+        var cluster = topbar.querySelector('.v11-status');
+        for (var i=0;i<all.length;i++){
+          var c = all[i];
+          if (brand && (c === brand || brand.contains(c) || c.contains(brand))) continue;
+          if (c.children.length > 3) continue;
+          if (c.dataset.v11Badge) continue;
+          var t = (c.textContent||'').trim();
+          if (!t || t.length > 30) continue;
+          var type = '';
+          if (/^Ур\.?\s*\d+/i.test(t)) type = 'level';
+          else if (t.indexOf('👑')>=0 || /создател|owner/i.test(t) || (c.className||'').toString().toLowerCase().indexOf('owner')>=0) type = 'owner';
+          else if (t.indexOf('💎')>=0 || /vip/i.test(t)) type = 'vip';
+          else if (t.indexOf('🛡')>=0 || /модер|mod/i.test(t)) type = 'mod';
+          if (!type) continue;
+          c.dataset.v11Badge = '1';
+          c.classList.add('v11-pill');
+          if (!cluster) {
+            cluster = topbar.querySelector('.v11-status');
+            if (!cluster) {
+              cluster = document.createElement('div');
+              cluster.className = 'v11-status';
+              topbar.appendChild(cluster);
+            }
+          }
+          if (c.parentElement !== cluster) cluster.appendChild(c);
+          if (type === 'level') {
+            c.classList.add('v11-level');
+            var num = (t.match(/\d+/) || ['1'])[0];
+            c.innerHTML = SVG_BOLT + '<span>Ур.' + num + '</span>';
+          } else if (type === 'owner') {
+            c.classList.add('v11-owner');
+            var rest = t.replace(/[👑\s]/gu, '');
+            c.innerHTML = SVG_CROWN + (rest.length > 2 ? '<span>Созд.</span>' : '');
+            c.title = 'Создатель';
+          } else if (type === 'vip') {
+            c.classList.add('v11-vip');
+            c.innerHTML = SVG_DIAMOND + '<span>VIP</span>';
+            c.title = 'VIP';
+          } else if (type === 'mod') {
+            c.classList.add('v11-mod');
+            c.innerHTML = SVG_SHIELD + '<span>Модер</span>';
+          }
+        }
+        if (cluster) {
+          cluster.style.setProperty('display','flex','important');
+          cluster.style.setProperty('align-items','center','important');
+          cluster.style.setProperty('gap','4px','important');
+          cluster.style.setProperty('flex-wrap','nowrap','important');
+          cluster.style.setProperty('flex-shrink','0','important');
+        }
+        applyOnlinePill(topbar);
+      }
+
+      // Синхронизация аватарок бота в чате (только аватарки, не картинки!)
+      document.querySelectorAll('.bot-avatar, .bot_avatar, .bot-ico, .msg-avatar, .message-avatar, .avatar, [class*="bot" i][class*="avatar" i]').forEach(function(el){
+        if (el.closest('#page-pics') || el.closest('#pic-result') || el.closest('#edit-result') || el.closest('.bottom-nav')) return;
+        if (el.dataset && el.dataset.v11ChatAv) return;
+        if (el.dataset) el.dataset.v11ChatAv = '1';
+        if (el.tagName === 'IMG') {
+          el.classList.add('v11-chat-avatar');
+          styleAvatar(el);
+          el.style.setProperty('width','26px','important');
+          el.style.setProperty('height','26px','important');
+        } else {
+          el.innerHTML = '';
+          var im2 = document.createElement('img');
+          im2.className = 'v11-chat-avatar';
+          el.appendChild(im2);
+          styleAvatar(im2);
+          el.style.setProperty('background','transparent','important');
+          el.style.setProperty('border','0','important');
+          el.style.setProperty('padding','0','important');
+          el.style.setProperty('display','inline-flex','important');
+          el.style.setProperty('align-items','center','important');
+          el.style.setProperty('justify-content','center','important');
+        }
+      });
+
+      // Нижние кнопки — неоновые SVG-иконки один раз
+      document.querySelectorAll('.bottom-nav .nav-btn, .bottom-nav button, .nav-bar button, .tabbar button, .nav-item').forEach(function(btn){
+        if (btn.dataset.v11Nav) return;
+        btn.dataset.v11Nav = '1';
+        var t = ((btn.getAttribute('data-tab')||'') + ' ' + (btn.getAttribute('onclick')||'') + ' ' + (btn.textContent||'')).toLowerCase();
+        var key = 'chat';
+        if (t.indexOf('глоб')>=0 || t.indexOf('global')>=0) key = 'global';
+        else if (t.indexOf('картин')>=0 || t.indexOf('pic')>=0 || t.indexOf('image')>=0) key = 'pics';
+        else if (t.indexOf('профил')>=0 || t.indexOf('profile')>=0) key = 'profile';
+        else if (t.indexOf('админ')>=0 || t.indexOf('admin')>=0) key = 'admin';
+        else if (t.indexOf('модер')>=0 || t.indexOf('mod')>=0) key = 'mod';
+        else if (t.indexOf('настрой')>=0 || t.indexOf('ещё')>=0 || t.indexOf('more')>=0) key = 'settings';
+        var src = ICONS[key] || ICONS.chat;
+        var kids = Array.prototype.slice.call(btn.children);
+        var placed = false;
+        for (var k=0;k<kids.length;k++){
+          var ch = kids[k];
+          if (ch.tagName === 'IMG') continue;
+          if (ch.tagName === 'svg' || ch.tagName === 'SVG' || (ch.children.length===0 && /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/u.test(ch.textContent||''))) {
+            var im3 = document.createElement('img');
+            im3.className = 'v11-nav-icon';
+            im3.src = src;
+            ch.replaceWith(im3);
+            placed = true;
+            break;
+          }
+        }
+        if (!placed) {
+          var im4 = document.createElement('img');
+          im4.className = 'v11-nav-icon';
+          im4.src = src;
+          btn.insertBefore(im4, btn.firstChild);
+        }
+        // чистим эмодзи из текстовых узлов
+        try {
+          var w = document.createTreeWalker(btn, NodeFilter.SHOW_TEXT, null, false);
+          var tn;
+          while ((tn = w.nextNode())) {
+            if (tn.nodeValue) {
+              var cl = tn.nodeValue.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu, '').trim();
+              if (cl !== tn.nodeValue.trim()) tn.nodeValue = cl;
+            }
+          }
+        } catch(e){}
+      });
+
+    } catch(e) {
+      console.warn('v11 err', e);
+    } finally {
+      window.__v11Busy = false;
+    }
+  }
+
+  // Обновление счётчика онлайна без рекурсии
+  var origFetch = window.fetch ? window.fetch.bind(window) : null;
+  if (origFetch && !window.__v11FetchWrapped) {
+    window.__v11FetchWrapped = true;
+    window.fetch = async function(input, init){
+      var res = await origFetch(input, init);
+      try {
+        var url = (typeof input === 'string') ? input : (input && input.url) || '';
+        if (/heartbeat|online_users/i.test(url)) {
+          var j = await res.clone().json();
+          if (j && typeof j.online === 'number') {
+            onlineCount = j.online;
+            document.querySelectorAll('.v11-online-num').forEach(function(n){ n.textContent = onlineCount; });
+          }
+        }
+      } catch(e){}
+      return res;
+    };
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', runV11);
+  else runV11();
+  setInterval(runV11, 900);
+  window.openV11Online = openOnline;
+  window.openV11User = openUser;
+})();
+</script>'''
+
+if "HTML_PAGE" in globals() and isinstance(globals().get("HTML_PAGE"), str):
+    _inject = _V11_INJECT.replace("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+CiAgPGRlZnM+CiAgICA8cmFkaWFsR3JhZGllbnQgaWQ9ImJnIiBjeD0iNTAlIiBjeT0iNTAlIiByPSI1MCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMGQzYjY2Ii8+PHN0b3Agb2Zmc2V0PSI2NSUiIHN0b3AtY29sb3I9IiMwNTE3MmIiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMwMDA1MGMiLz4KICAgIDwvcmFkaWFsR3JhZGllbnQ+CiAgICA8ZmlsdGVyIGlkPSJnbG93IiB4PSItNDAlIiB5PSItNDAlIiB3aWR0aD0iMTgwJSIgaGVpZ2h0PSIxODAlIj4KICAgICAgPGZlR2F1c3NpYW5CbHVyIHN0ZERldmlhdGlvbj0iNSIgcmVzdWx0PSJibHVyIi8+PGZlTWVyZ2U+PGZlTWVyZ2VOb2RlIGluPSJibHVyIi8+PGZlTWVyZ2VOb2RlIGluPSJTb3VyY2VHcmFwaGljIi8+PC9mZU1lcmdlPgogICAgPC9maWx0ZXI+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjN2VmMGZmIi8+PHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiMwMGE4ZmYiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMxZDRlZDgiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImhhdCIgeDE9IjAlIiB5MT0iMCUiIHgyPSIwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDZlZmZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGNsaXBQYXRoIGlkPSJjaXJjIj48Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk4Ii8+PC9jbGlwUGF0aD4KICA8L2RlZnM+CiAgPGcgY2xpcC1wYXRoPSJ1cmwoI2NpcmMpIj4KICAgIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTgiIGZpbGw9InVybCgjYmcpIi8+CiAgICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg4IiBmaWxsPSJub25lIiBzdHJva2U9InVybCgjcmluZykiIHN0cm9rZS13aWR0aD0iOSIgZmlsdGVyPSJ1cmwoI2dsb3cpIi8+CiAgICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjgxIiBmaWxsPSJub25lIiBzdHJva2U9IiM2N2U4ZjkiIHN0cm9rZS13aWR0aD0iMS44IiBvcGFjaXR5PSIwLjU1Ii8+CiAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLCA0KSI+CiAgICAgIDxlbGxpcHNlIGN4PSIxMDAiIGN5PSIxMjgiIHJ4PSI2NCIgcnk9IjE4IiBmaWxsPSJ1cmwoI2hhdCkiLz4KICAgICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMyIgcng9IjU2IiByeT0iMTIiIGZpbGw9IiNiN2U0ZmYiIG9wYWNpdHk9IjAuODUiLz4KICAgICAgPHBhdGggZD0iTTY0IDEyNCBMNjkgNzggQzcxIDY3IDgyIDYzIDkwIDY5IEM5NSA3MiAxMDAgNzEgMTA1IDY3IEMxMTMgNjEgMTI2IDY1IDEzMCA3NyBMMTM2IDEyNCBaIiBmaWxsPSJ1cmwoI2hhdCkiLz4KICAgICAgPHBhdGggZD0iTTY1IDExMSBMMTM1IDExMSBMMTM2IDEyNCBMNjQgMTI0IFoiIGZpbGw9IiMwMDk5ZmYiLz4KICAgICAgPHBhdGggZD0iTTcyIDc4IEM3NCA2OCA4MyA2NSA5MCA3MCBDOTUgNzMgMTAwIDcyIDEwNSA2OCBDMTEyIDYzIDEyMyA2NiAxMjcgNzYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSIyIiBvcGFjaXR5PSIwLjkiLz4KICAgIDwvZz4KICA8L2c+Cjwvc3ZnPg==", _V11_AVATAR)
+    if "</body>" in globals()["HTML_PAGE"]:
+        globals()["HTML_PAGE"] = globals()["HTML_PAGE"].replace("</body>", _inject + "\n</body>", 1)
+    else:
+        globals()["HTML_PAGE"] += "\n" + _inject
+
+# 2. Быстрый LLM (Gemini 3.5 Flash Lite stream) — исправленный
+def _v11_clamp_tokens(mt=None, length="long"):
+    mt = int(mt or 800)
+    if mt > 1200: mt = 1000
+    l = str(length or "").lower()
+    if l == "short" and mt > 350: mt = 350
+    elif l == "medium" and mt > 650: mt = 650
+    return max(200, mt)
+
+def _v11_install_llm():
+    try:
+        import llm_router as lr
+    except Exception:
+        return
+    if not hasattr(lr, "router") or getattr(lr.router, "_v11_fast", False):
+        return
+    _orig_chat = getattr(lr.router, "chat")
+    _orig_stream = getattr(lr.router, "chat_stream", None)
+
+    def _settings():
+        mm = globals().get("_ACTIVE_MM")
+        if mm and "_v6_get_user_settings" in globals():
+            try:
+                return _v6_get_user_settings(mm, 0)
+            except Exception:
+                pass
+        return {"mode": "expert", "length": "long", "mat": False}
+
+    def _sys(settings):
+        return (
+            "Ты — умный, глубокий эксперт-наставник. Отвечай на русском языке структурно, по делу. "
+            "На сложные вопросы давай развёрнутый полезный ответ (3–6 абзацев или тезисы с фактами, примерами и выводами). "
+            "На простые вопросы и приветствия отвечай умно, но без лишней воды. Без матов."
+        )
+
+    async def _chat(messages, max_tokens=None, *a, **kw):
+        mt = _v11_clamp_tokens(max_tokens, _settings().get("length", "long"))
+        key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+        msgs = list(messages or [])
+        if not msgs or msgs[0].get("role") != "system":
+            msgs.insert(0, {"role": "system", "content": _sys(_settings())})
+        if key:
+            url = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+            headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+            for model in _V11_FAST_MODELS:
+                try:
+                    payload = {"model": model, "messages": msgs, "max_tokens": mt, "temperature": 0.7, "stream": False}
+                    async with _v11_aiohttp.ClientSession(timeout=_v11_aiohttp.ClientTimeout(total=14, sock_read=10)) as s:
+                        async with s.post(url, json=payload, headers=headers) as r:
+                            if r.status == 200:
+                                j = await r.json()
+                                txt = (j.get("choices", [{}])[0].get("message", {}).get("content") or "").strip()
+                                if txt:
+                                    return txt, f"gemini:{model}"
+                except Exception as e:
+                    logger.warning(f"v11 chat {model}: {e}")
+        try:
+            return await _orig_chat(messages, max_tokens=mt, *a, **kw)
+        except Exception:
+            return "Не смог получить ответ от модели. Попробуй ещё раз.", "fallback"
+
+    async def _stream(messages, max_tokens=None, *a, **kw):
+        mt = _v11_clamp_tokens(max_tokens, _settings().get("length", "long"))
+        key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+        msgs = list(messages or [])
+        if not msgs or msgs[0].get("role") != "system":
+            msgs.insert(0, {"role": "system", "content": _sys(_settings())})
+        if key:
+            url = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+            headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+            for model in _V11_FAST_MODELS:
+                payload = {"model": model, "messages": msgs, "max_tokens": mt, "temperature": 0.7, "stream": True}
+
+                async def _gen(p=payload, u=url, h=headers, m=model):
+                    async with _v11_aiohttp.ClientSession(timeout=_v11_aiohttp.ClientTimeout(total=30, sock_read=18)) as sess:
+                        async with sess.post(u, json=p, headers=h) as resp:
+                            if resp.status != 200:
+                                logger.warning(f"v11 stream {m} status {resp.status}")
+                                raise RuntimeError(f"status {resp.status}")
+                            async for raw in resp.content:
+                                line = raw.decode("utf-8", "ignore").strip()
+                                if not line or not line.startswith("data:"):
+                                    continue
+                                d = line[5:].strip()
+                                if d == "[DONE]":
+                                    break
+                                try:
+                                    ev = json.loads(d)
+                                    delta = (ev.get("choices", [{}])[0].get("delta", {}) or {}).get("content")
+                                    if delta:
+                                        yield delta
+                                except Exception:
+                                    pass
+
+                g = _gen()
+                try:
+                    first = await g.__anext__()
+                except StopAsyncIteration:
+                    continue
+                except Exception as e:
+                    logger.warning(f"v11 stream first {model}: {e}")
+                    continue
+
+                async def _with_first(fc=first, gg=g):
+                    yield fc
+                    async for ch in gg:
+                        yield ch
+
+                return _with_first(), f"gemini:{model}"
+        if _orig_stream:
+            try:
+                return await _orig_stream(messages, max_tokens=mt, *a, **kw)
+            except Exception:
+                pass
+        ans, prov = await _chat(messages, max_tokens=mt, *a, **kw)
+        async def _one(t=ans):
+            yield t or ""
+        return _one(), prov
+
+    lr.router.chat = _chat
+    lr.router.chat_stream = _stream
+    lr.router._v11_fast = True
+
+if "setup_routes" in globals() and not globals().get("_v11_sr_wrapped", False):
+    _orig_sr_v11 = setup_routes
+    def setup_routes(app, bot, mm):
+        global _ACTIVE_BOT, _ACTIVE_MM
+        _ACTIVE_BOT = bot
+        _ACTIVE_MM = mm
+        try:
+            globals()["_ACTIVE_BOT"] = bot
+            globals()["_ACTIVE_MM"] = mm
+        except Exception:
+            pass
+        _v11_install_llm()
+        return _orig_sr_v11(app, bot, mm)
+    globals()["_v11_sr_wrapped"] = True
