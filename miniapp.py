@@ -13150,3 +13150,499 @@ if "HTML_PAGE" in globals() and isinstance(globals().get("HTML_PAGE"), str):
     else:
         _hp22 += "\n" + '<script id="v22-js">\n(function(){\n  var AVATAR = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+CiAgPGRlZnM+CiAgICA8cmFkaWFsR3JhZGllbnQgaWQ9ImJnIiBjeD0iNTAlIiBjeT0iNTAlIiByPSI1MCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMGQzYjY2Ii8+PHN0b3Agb2Zmc2V0PSI2NSUiIHN0b3AtY29sb3I9IiMwNTE3MmIiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMwMDA1MGMiLz4KICAgIDwvcmFkaWFsR3JhZGllbnQ+CiAgICA8ZmlsdGVyIGlkPSJnbG93IiB4PSItNDAlIiB5PSItNDAlIiB3aWR0aD0iMTgwJSIgaGVpZ2h0PSIxODAlIj4KICAgICAgPGZlR2F1c3NpYW5CbHVyIHN0ZERldmlhdGlvbj0iNSIgcmVzdWx0PSJibHVyIi8+PGZlTWVyZ2U+PGZlTWVyZ2VOb2RlIGluPSJibHVyIi8+PGZlTWVyZ2VOb2RlIGluPSJTb3VyY2VHcmFwaGljIi8+PC9mZU1lcmdlPgogICAgPC9maWx0ZXI+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjN2VmMGZmIi8+PHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiMwMGE4ZmYiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMxZDRlZDgiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImhhdCIgeDE9IjAlIiB5MT0iMCUiIHgyPSIwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDZlZmZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGNsaXBQYXRoIGlkPSJjaXJjIj48Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk4Ii8+PC9jbGlwUGF0aD4KICA8L2RlZnM+CiAgPGcgY2xpcC1wYXRoPSJ1cmwoI2NpcmMpIj4KICAgIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTgiIGZpbGw9InVybCgjYmcpIi8+CiAgICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg4IiBmaWxsPSJub25lIiBzdHJva2U9InVybCgjcmluZykiIHN0cm9rZS13aWR0aD0iOSIgZmlsdGVyPSJ1cmwoI2dsb3cpIi8+CiAgICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjgxIiBmaWxsPSJub25lIiBzdHJva2U9IiM2N2U4ZjkiIHN0cm9rZS13aWR0aD0iMS44IiBvcGFjaXR5PSIwLjU1Ii8+CiAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLCA0KSI+CiAgICAgIDxlbGxpcHNlIGN4PSIxMDAiIGN5PSIxMjgiIHJ4PSI2NCIgcnk9IjE4IiBmaWxsPSJ1cmwoI2hhdCkiLz4KICAgICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMyIgcng9IjU2IiByeT0iMTIiIGZpbGw9IiNiN2U0ZmYiIG9wYWNpdHk9IjAuODUiLz4KICAgICAgPHBhdGggZD0iTTY0IDEyNCBMNjkgNzggQzcxIDY3IDgyIDYzIDkwIDY5IEM5NSA3MiAxMDAgNzEgMTA1IDY3IEMxMTMgNjEgMTI2IDY1IDEzMCA3NyBMMTM2IDEyNCBaIiBmaWxsPSJ1cmwoI2hhdCkiLz4KICAgICAgPHBhdGggZD0iTTY1IDExMSBMMTM1IDExMSBMMTM2IDEyNCBMNjQgMTI0IFoiIGZpbGw9IiMwMDk5ZmYiLz4KICAgICAgPHBhdGggZD0iTTcyIDc4IEM3NCA2OCA4MyA2NSA5MCA3MCBDOTUgNzMgMTAwIDcyIDEwNSA2OCBDMTEyIDYzIDEyMyA2NiAxMjcgNzYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSIyIiBvcGFjaXR5PSIwLjkiLz4KICAgIDwvZz4KICA8L2c+Cjwvc3ZnPg==";\n  function getGuestUid(){\n    try {\n      var u = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user) ? Telegram.WebApp.initDataUnsafe.user : null;\n      if (u && u.id) return String(u.id);\n    } catch(e){}\n    try { var g = localStorage.getItem(\'guest_uid\'); if (g) return String(g); } catch(e){}\n    return \'750000001\';\n  }\n  function getInitData(){\n    try {\n      var idt = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initData) ? Telegram.WebApp.initData : \'\';\n      if (idt && idt.indexOf(\'hash=\') !== -1) return idt;\n    } catch(e){}\n    if (window.__FAKE_INIT_DATA) return window.__FAKE_INIT_DATA;\n    return \'\';\n  }\n  function v22Toast(msg){\n    if (typeof window.v20Toast === \'function\') { window.v20Toast(msg); return; }\n    var old = document.querySelector(\'.v20-toast, .v22-toast\');\n    if (old) old.remove();\n    var el = document.createElement(\'div\');\n    el.className = \'v20-toast\';\n    el.textContent = msg;\n    document.body.appendChild(el);\n    setTimeout(function(){ try { el.remove(); } catch(e){} }, 2500);\n  }\n\n  function fixHeaderAvatar(){\n    var b = document.querySelector(\'.brand\');\n    if (!b) return;\n    var imgs = b.querySelectorAll(\'img\');\n    for (var i = 0; i < imgs.length; i++) {\n      if (!imgs[i].classList.contains(\'v22-avatar\')) imgs[i].remove();\n    }\n    b.querySelectorAll(\'svg\').forEach(function(sv){ sv.remove(); });\n    b.querySelectorAll(\'span, div\').forEach(function(sp){\n      if (sp.children.length === 0) {\n        var t = (sp.textContent || \'\').trim();\n        if (t === \'⚡\' || (t.length <= 4 && /[\\u{1F300}-\\u{1FAFF}\\u{2600}-\\u{27BF}\\uFE0F]/u.test(t))) sp.remove();\n      }\n    });\n    var im = b.querySelector(\'img.v22-avatar\');\n    if (!im) {\n      im = document.createElement(\'img\');\n      im.className = \'v22-avatar\';\n      im.alt = \'Добрый Дон\';\n      b.insertBefore(im, b.firstChild);\n    }\n    if (im.getAttribute(\'src\') !== AVATAR) im.src = AVATAR;\n  }\n\n  function fixOnlinePill(){\n    document.querySelectorAll(\'#online-pill, .online-pill\').forEach(function(el){\n      el.style.background = \'linear-gradient(135deg, #0284c7 0%, #1d4ed8 60%, #020617 100%)\';\n      el.style.border = \'1px solid #38bdf8\';\n      el.style.color = \'#f0f9ff\';\n      el.style.boxShadow = \'0 0 14px rgba(56,189,248,.8)\';\n      el.style.cursor = \'pointer\';\n      el.style.borderRadius = \'999px\';\n      el.style.padding = \'3px 9px\';\n      el.style.fontWeight = \'800\';\n      el.style.display = \'inline-flex\';\n      el.style.alignItems = \'center\';\n      el.style.gap = \'4px\';\n      el.style.fontSize = \'11px\';\n      if (!el.dataset.v22Bound) {\n        el.dataset.v22Bound = \'1\';\n        el.onclick = function(ev){\n          ev.preventDefault(); ev.stopPropagation();\n          if (typeof window.openV20Online === \'function\') window.openV20Online();\n        };\n      }\n      var txt = (el.textContent || \'\');\n      var m = txt.match(/\\d+/);\n      var cnt = m ? m[0] : \'0\';\n      if (!el.querySelector(\'.v22-dot\')) {\n        el.innerHTML = \'<span class="v22-dot"></span><span class="v22-online-num">\' + cnt + \'</span>\';\n      } else {\n        var num = el.querySelector(\'.v22-online-num\');\n        if (num && m) num.textContent = cnt;\n      }\n    });\n  }\n\n  function fixNavIconsSize(){\n    document.querySelectorAll(\'.bottom-nav img, .nav-bar img, .tabbar img, .nav-item img\').forEach(function(img){\n      img.style.setProperty(\'width\', \'22px\', \'important\');\n      img.style.setProperty(\'height\', \'22px\', \'important\');\n      img.style.setProperty(\'min-width\', \'22px\', \'important\');\n      img.style.setProperty(\'min-height\', \'22px\', \'important\');\n      img.style.setProperty(\'max-width\', \'22px\', \'important\');\n      img.style.setProperty(\'max-height\', \'22px\', \'important\');\n      img.style.setProperty(\'object-fit\', \'contain\', \'important\');\n      img.style.setProperty(\'display\', \'block\', \'important\');\n      img.style.setProperty(\'margin\', \'0 auto 2px\', \'important\');\n      img.classList.add(\'v22-nav-ico\');\n    });\n  }\n\n  function fixChatAvatars(){\n    document.querySelectorAll(\'#chat-list .msg.bot, #chat-list .bot-msg, .chat-list .msg.bot, .msg.bot\').forEach(function(msg){\n      if (msg.closest(\'#page-pics\') || msg.closest(\'.g-msg\')) return;\n      var existing = msg.querySelector(\'img.v20-chat-av, img.v19-chat-av, img.v17-chat-av\');\n      if (existing) {\n        existing.classList.add(\'v20-chat-av\');\n        existing.classList.remove(\'v19-chat-av\', \'v17-chat-av\');\n        if (existing.getAttribute(\'src\') !== AVATAR) existing.src = AVATAR;\n        return;\n      }\n      var im = document.createElement(\'img\');\n      im.className = \'v20-chat-av\';\n      im.src = AVATAR;\n      im.alt = \'\';\n      msg.insertBefore(im, msg.firstChild);\n    });\n  }\n\n  function sanitizeProviderNames(){\n    var re1 = /gemini[:\\s]*[a-z0-9.\\-]+/ig;\n    var re2 = /groq[:\\s]*[a-z0-9.\\-/]+/ig;\n    var re3 = /ai[_ ]?horde/ig;\n    function clean(s){\n      s = String(s || \'\');\n      s = s.replace(re1, \'Gemini\').replace(re2, \'GROQ\').replace(re3, \'Pollinations\');\n      return s;\n    }\n    document.querySelectorAll(\'.msg-meta\').forEach(function(el){\n      el.childNodes.forEach(function(n){\n        if (n.nodeType === 3) {\n          var c = clean(n.nodeValue);\n          if (c !== n.nodeValue) n.nodeValue = c;\n        }\n      });\n    });\n    var st = document.getElementById(\'pic-status\');\n    if (st) {\n      var c2 = clean(st.textContent);\n      if (c2 !== st.textContent) st.textContent = c2;\n    }\n  }\n\n  function run22(){\n    try { fixHeaderAvatar(); } catch(e){}\n    try { fixOnlinePill(); } catch(e){}\n    try { fixNavIconsSize(); } catch(e){}\n    try { fixChatAvatars(); } catch(e){}\n    try { sanitizeProviderNames(); } catch(e){}\n  }\n\n  if (document.readyState === \'loading\') document.addEventListener(\'DOMContentLoaded\', run22);\n  else run22();\n  setInterval(run22, 700);\n})();\n</script>'
     globals()["HTML_PAGE"] = _hp22
+
+
+# ================= V23 FINAL POLISH =================
+import re as _v23_re
+import json as _v23_json
+import time as _v23_time
+import random as _v23_random
+from aiohttp import web as _v23_web
+
+# 1. Вставляем CSS/JS V23 в HTML_PAGE
+if "HTML_PAGE" in globals() and isinstance(globals().get("HTML_PAGE"), str):
+    _hp23 = globals()["HTML_PAGE"]
+    _hp23 = _v23_re.sub(r'<style id="v23-css">.*?</style>', '', _hp23, flags=_v23_re.S)
+    _hp23 = _v23_re.sub(r'<script id="v23-js">.*?</script>', '', _hp23, flags=_v23_re.S)
+    if "</head>" in _hp23:
+        _hp23 = _hp23.replace("</head>", '<style id="v23-css">\n  @keyframes v23bg {\n    0% { background-position: 0% 50%; }\n    50% { background-position: 100% 50%; }\n    100% { background-position: 0% 50%; }\n  }\n  html, body {\n    background: linear-gradient(-45deg, #020617 0%, #0b2a5b 35%, #061a3a 65%, #000000 100%) !important;\n    background-size: 400% 400% !important;\n    animation: v23bg 18s ease infinite !important;\n    background-attachment: fixed !important;\n    color: #f0f9ff !important;\n  }\n  .card, .stat, .v20-stat, .list-item, .g-msg, .v20-sheet, .v20-sheet *, .prompt-box {\n    transition: background .25s ease, border-color .25s ease, box-shadow .25s ease, transform .15s ease;\n  }\n  .v20-btn, button.primary, .v20-mode-btn, .bottom-nav .nav-btn {\n    transition: transform .12s ease, box-shadow .2s ease, background .2s ease, color .2s ease;\n  }\n  .v20-btn:active, button.primary:active, .bottom-nav .nav-btn:active { transform: scale(.96); }\n\n  /* Ограничение размера сгенерированной картинки */\n  #pic-result img, #edit-result img, img.v23-gen-img {\n    max-width: 100% !important;\n    max-height: 420px !important;\n    width: auto !important;\n    height: auto !important;\n    object-fit: contain !important;\n    display: block !important;\n    margin: 10px auto 0 !important;\n    border-radius: 14px !important;\n    box-shadow: 0 8px 28px rgba(0,140,255,.28) !important;\n  }\n\n  /* Нижняя навигация: скруглённая активная плашка + неон */\n  .bottom-nav, .nav-bar, .tabbar, .tab-bar {\n    background: linear-gradient(180deg, rgba(2,6,18,.98), #000000 100%) !important;\n    border-top: 1px solid rgba(56,189,248,.32) !important;\n    box-shadow: 0 -8px 26px rgba(0,140,255,.18) !important;\n    padding: 5px 6px 7px !important;\n    gap: 3px !important;\n  }\n  .bottom-nav .nav-btn, .bottom-nav button, .nav-bar button, .tabbar button, .nav-item {\n    position: relative !important;\n    border-radius: 14px !important;\n    border: 1px solid transparent !important;\n    background: transparent !important;\n    color: #94a3b8 !important;\n    padding: 5px 2px !important;\n    overflow: hidden !important;\n  }\n  .bottom-nav .nav-btn::before, .bottom-nav .nav-btn::after,\n  .bottom-nav button::before, .bottom-nav button::after { display: none !important; content: none !important; }\n  .bottom-nav .nav-btn.active, .bottom-nav button.active, .nav-item.active {\n    background: linear-gradient(135deg, #0284c7 0%, #1d4ed8 55%, #020617 100%) !important;\n    border: 1px solid rgba(56,189,248,.8) !important;\n    color: #f8fafc !important;\n    box-shadow: 0 0 14px rgba(56,189,248,.45), inset 0 0 8px rgba(56,189,248,.25) !important;\n  }\n  img.v19-nav-ico, img.v20-nav-ico, img.v22-nav-ico, img.v23-nav-ico {\n    width: 22px !important; height: 22px !important;\n    min-width: 22px !important; min-height: 22px !important;\n    max-width: 22px !important; max-height: 22px !important;\n    display: block !important;\n    margin: 0 auto 2px !important;\n    object-fit: contain !important;\n    filter: drop-shadow(0 0 6px rgba(56,189,248,.8)) !important;\n    pointer-events: none !important;\n  }\n\n  /* Шапка / аватар */\n  .brand img.v22-avatar, .brand img.v23-avatar {\n    width: 30px !important; height: 30px !important;\n    min-width: 30px !important; min-height: 30px !important;\n    border-radius: 50% !important; object-fit: cover !important;\n    border: 1.5px solid #38bdf8 !important;\n    box-shadow: 0 0 12px rgba(0,190,255,.85) !important;\n    background: #04101f !important;\n    margin-right: 6px !important; flex-shrink: 0 !important;\n  }\n\n  /* Онлайн-плашка */\n  #online-pill, .online-pill {\n    background: linear-gradient(135deg, #0284c7 0%, #1d4ed8 60%, #020617 100%) !important;\n    border: 1px solid #38bdf8 !important;\n    color: #f0f9ff !important;\n    box-shadow: 0 0 14px rgba(56,189,248,.8) !important;\n    cursor: pointer !important;\n    font-weight: 800 !important;\n    border-radius: 999px !important;\n    padding: 3px 9px !important;\n    display: inline-flex !important;\n    align-items: center !important;\n    gap: 4px !important;\n  }\n</style>' + "\n</head>", 1)
+    else:
+        _hp23 = '<style id="v23-css">\n  @keyframes v23bg {\n    0% { background-position: 0% 50%; }\n    50% { background-position: 100% 50%; }\n    100% { background-position: 0% 50%; }\n  }\n  html, body {\n    background: linear-gradient(-45deg, #020617 0%, #0b2a5b 35%, #061a3a 65%, #000000 100%) !important;\n    background-size: 400% 400% !important;\n    animation: v23bg 18s ease infinite !important;\n    background-attachment: fixed !important;\n    color: #f0f9ff !important;\n  }\n  .card, .stat, .v20-stat, .list-item, .g-msg, .v20-sheet, .v20-sheet *, .prompt-box {\n    transition: background .25s ease, border-color .25s ease, box-shadow .25s ease, transform .15s ease;\n  }\n  .v20-btn, button.primary, .v20-mode-btn, .bottom-nav .nav-btn {\n    transition: transform .12s ease, box-shadow .2s ease, background .2s ease, color .2s ease;\n  }\n  .v20-btn:active, button.primary:active, .bottom-nav .nav-btn:active { transform: scale(.96); }\n\n  /* Ограничение размера сгенерированной картинки */\n  #pic-result img, #edit-result img, img.v23-gen-img {\n    max-width: 100% !important;\n    max-height: 420px !important;\n    width: auto !important;\n    height: auto !important;\n    object-fit: contain !important;\n    display: block !important;\n    margin: 10px auto 0 !important;\n    border-radius: 14px !important;\n    box-shadow: 0 8px 28px rgba(0,140,255,.28) !important;\n  }\n\n  /* Нижняя навигация: скруглённая активная плашка + неон */\n  .bottom-nav, .nav-bar, .tabbar, .tab-bar {\n    background: linear-gradient(180deg, rgba(2,6,18,.98), #000000 100%) !important;\n    border-top: 1px solid rgba(56,189,248,.32) !important;\n    box-shadow: 0 -8px 26px rgba(0,140,255,.18) !important;\n    padding: 5px 6px 7px !important;\n    gap: 3px !important;\n  }\n  .bottom-nav .nav-btn, .bottom-nav button, .nav-bar button, .tabbar button, .nav-item {\n    position: relative !important;\n    border-radius: 14px !important;\n    border: 1px solid transparent !important;\n    background: transparent !important;\n    color: #94a3b8 !important;\n    padding: 5px 2px !important;\n    overflow: hidden !important;\n  }\n  .bottom-nav .nav-btn::before, .bottom-nav .nav-btn::after,\n  .bottom-nav button::before, .bottom-nav button::after { display: none !important; content: none !important; }\n  .bottom-nav .nav-btn.active, .bottom-nav button.active, .nav-item.active {\n    background: linear-gradient(135deg, #0284c7 0%, #1d4ed8 55%, #020617 100%) !important;\n    border: 1px solid rgba(56,189,248,.8) !important;\n    color: #f8fafc !important;\n    box-shadow: 0 0 14px rgba(56,189,248,.45), inset 0 0 8px rgba(56,189,248,.25) !important;\n  }\n  img.v19-nav-ico, img.v20-nav-ico, img.v22-nav-ico, img.v23-nav-ico {\n    width: 22px !important; height: 22px !important;\n    min-width: 22px !important; min-height: 22px !important;\n    max-width: 22px !important; max-height: 22px !important;\n    display: block !important;\n    margin: 0 auto 2px !important;\n    object-fit: contain !important;\n    filter: drop-shadow(0 0 6px rgba(56,189,248,.8)) !important;\n    pointer-events: none !important;\n  }\n\n  /* Шапка / аватар */\n  .brand img.v22-avatar, .brand img.v23-avatar {\n    width: 30px !important; height: 30px !important;\n    min-width: 30px !important; min-height: 30px !important;\n    border-radius: 50% !important; object-fit: cover !important;\n    border: 1.5px solid #38bdf8 !important;\n    box-shadow: 0 0 12px rgba(0,190,255,.85) !important;\n    background: #04101f !important;\n    margin-right: 6px !important; flex-shrink: 0 !important;\n  }\n\n  /* Онлайн-плашка */\n  #online-pill, .online-pill {\n    background: linear-gradient(135deg, #0284c7 0%, #1d4ed8 60%, #020617 100%) !important;\n    border: 1px solid #38bdf8 !important;\n    color: #f0f9ff !important;\n    box-shadow: 0 0 14px rgba(56,189,248,.8) !important;\n    cursor: pointer !important;\n    font-weight: 800 !important;\n    border-radius: 999px !important;\n    padding: 3px 9px !important;\n    display: inline-flex !important;\n    align-items: center !important;\n    gap: 4px !important;\n  }\n</style>' + "\n" + _hp23
+    if "</body>" in _hp23:
+        _hp23 = _hp23.replace("</body>", '<script id="v23-js">\n(function(){\n  var AVATAR = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+CiAgPGRlZnM+CiAgICA8cmFkaWFsR3JhZGllbnQgaWQ9ImJnIiBjeD0iNTAlIiBjeT0iNTAlIiByPSI1MCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMGQzYjY2Ii8+PHN0b3Agb2Zmc2V0PSI2NSUiIHN0b3AtY29sb3I9IiMwNTE3MmIiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMwMDA1MGMiLz4KICAgIDwvcmFkaWFsR3JhZGllbnQ+CiAgICA8ZmlsdGVyIGlkPSJnbG93IiB4PSItNDAlIiB5PSItNDAlIiB3aWR0aD0iMTgwJSIgaGVpZ2h0PSIxODAlIj4KICAgICAgPGZlR2F1c3NpYW5CbHVyIHN0ZERldmlhdGlvbj0iNSIgcmVzdWx0PSJibHVyIi8+PGZlTWVyZ2U+PGZlTWVyZ2VOb2RlIGluPSJibHVyIi8+PGZlTWVyZ2VOb2RlIGluPSJTb3VyY2VHcmFwaGljIi8+PC9mZU1lcmdlPgogICAgPC9maWx0ZXI+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjN2VmMGZmIi8+PHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiMwMGE4ZmYiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMxZDRlZDgiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImhhdCIgeDE9IjAlIiB5MT0iMCUiIHgyPSIwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDZlZmZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGNsaXBQYXRoIGlkPSJjaXJjIj48Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk4Ii8+PC9jbGlwUGF0aD4KICA8L2RlZnM+CiAgPGcgY2xpcC1wYXRoPSJ1cmwoI2NpcmMpIj4KICAgIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTgiIGZpbGw9InVybCgjYmcpIi8+CiAgICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg4IiBmaWxsPSJub25lIiBzdHJva2U9InVybCgjcmluZykiIHN0cm9rZS13aWR0aD0iOSIgZmlsdGVyPSJ1cmwoI2dsb3cpIi8+CiAgICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjgxIiBmaWxsPSJub25lIiBzdHJva2U9IiM2N2U4ZjkiIHN0cm9rZS13aWR0aD0iMS44IiBvcGFjaXR5PSIwLjU1Ii8+CiAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLCA0KSI+CiAgICAgIDxlbGxpcHNlIGN4PSIxMDAiIGN5PSIxMjgiIHJ4PSI2NCIgcnk9IjE4IiBmaWxsPSJ1cmwoI2hhdCkiLz4KICAgICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMyIgcng9IjU2IiByeT0iMTIiIGZpbGw9IiNiN2U0ZmYiIG9wYWNpdHk9IjAuODUiLz4KICAgICAgPHBhdGggZD0iTTY0IDEyNCBMNjkgNzggQzcxIDY3IDgyIDYzIDkwIDY5IEM5NSA3MiAxMDAgNzEgMTA1IDY3IEMxMTMgNjEgMTI2IDY1IDEzMCA3NyBMMTM2IDEyNCBaIiBmaWxsPSJ1cmwoI2hhdCkiLz4KICAgICAgPHBhdGggZD0iTTY1IDExMSBMMTM1IDExMSBMMTM2IDEyNCBMNjQgMTI0IFoiIGZpbGw9IiMwMDk5ZmYiLz4KICAgICAgPHBhdGggZD0iTTcyIDc4IEM3NCA2OCA4MyA2NSA5MCA3MCBDOTUgNzMgMTAwIDcyIDEwNSA2OCBDMTEyIDYzIDEyMyA2NiAxMjcgNzYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSIyIiBvcGFjaXR5PSIwLjkiLz4KICAgIDwvZz4KICA8L2c+Cjwvc3ZnPg==";\n  function getGuestUid(){\n    try {\n      var u = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user) ? Telegram.WebApp.initDataUnsafe.user : null;\n      if (u && u.id) return String(u.id);\n    } catch(e){}\n    try { var g = localStorage.getItem(\'guest_uid\'); if (g) return String(g); } catch(e){}\n    return \'750000001\';\n  }\n  function getInitData(){\n    try {\n      var idt = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initData) ? Telegram.WebApp.initData : \'\';\n      if (idt && idt.indexOf(\'hash=\') !== -1) return idt;\n    } catch(e){}\n    if (window.__FAKE_INIT_DATA) return window.__FAKE_INIT_DATA;\n    return \'\';\n  }\n  function esc(s){ return String(s==null?\'\':s).replace(/[&<>"\']/g,function(c){return({\'&\':\'&amp;\',\'<\':\'&lt;\',\'>\':\'&gt;\',\'"\':\'&quot;\',"\'":\'&#39;\'})[c];}); }\n  function toast(msg){\n    if (typeof window.v20Toast === \'function\') { window.v20Toast(msg); return; }\n    var old = document.querySelector(\'.v20-toast, .v23-toast\');\n    if (old) old.remove();\n    var el = document.createElement(\'div\');\n    el.className = \'v20-toast v23-toast\';\n    el.textContent = msg;\n    document.body.appendChild(el);\n    setTimeout(function(){ try { el.remove(); } catch(e){} }, 2500);\n  }\n  async function api23(path, body){\n    var h = {\'Content-Type\': \'application/json\', \'X-Telegram-Init-Data\': getInitData(), \'X-Init-Data\': getInitData(), \'X-Guest-User-Id\': getGuestUid()};\n    var res = await fetch(path, {method:\'POST\', headers:h, body: JSON.stringify(body || {})});\n    var j = await res.json().catch(function(){ return {}; });\n    if (!res.ok || j.ok === false) throw new Error(j.error || (\'HTTP \' + res.status));\n    return j;\n  }\n  function fmtTime(ts){\n    try {\n      if (!ts) return \'\';\n      return new Date(ts * 1000).toLocaleString([], {day:\'2-digit\', month:\'2-digit\', hour:\'2-digit\', minute:\'2-digit\'});\n    } catch(e){ return \'\'; }\n  }\n\n  // ===== Сохранение картинки в галерею =====\n  async function saveImageToGallery(dataUrl, filename){\n    try {\n      var res = await fetch(dataUrl);\n      var blob = await res.blob();\n      var blobUrl = URL.createObjectURL(blob);\n      try {\n        if (window.Telegram && Telegram.WebApp && typeof Telegram.WebApp.downloadFile === \'function\') {\n          Telegram.WebApp.downloadFile({url: blobUrl, file_name: filename});\n          toast(\'💾 Сохранение в галерею запущено\');\n          setTimeout(function(){ URL.revokeObjectURL(blobUrl); }, 60000);\n          return;\n        }\n      } catch(e){}\n      try {\n        var a = document.createElement(\'a\');\n        a.href = blobUrl; a.download = filename;\n        document.body.appendChild(a);\n        a.click();\n        a.remove();\n        toast(\'💾 Файл сохранён\');\n        setTimeout(function(){ URL.revokeObjectURL(blobUrl); }, 15000);\n        return;\n      } catch(e){}\n      window.open(blobUrl, \'_blank\');\n    } catch(e) {\n      try { window.open(dataUrl, \'_blank\'); } catch(e2){}\n      toast(\'Не удалось сохранить\');\n    }\n  }\n  window.v23SaveImage = saveImageToGallery;\n\n  // ===== Генерация картинки с ограничением размера и кнопкой сохранения =====\n  window.genPicture = async function(){\n    var promptEl = document.getElementById(\'pic-prompt\');\n    var prompt = (promptEl && promptEl.value || \'\').trim();\n    var st = document.getElementById(\'pic-status\');\n    var out = document.getElementById(\'pic-result\');\n    if (!prompt) { if (st) st.textContent = \'Напиши промпт\'; toast(\'Напиши промпт\'); return; }\n    if (window.__v23GenBusy) return;\n    window.__v23GenBusy = true;\n    if (st) st.textContent = \'🎨 Рисую…\';\n    if (out) out.innerHTML = \'\';\n    try {\n      var r = await api23(\'/api/miniapp/generate_image\', {prompt: prompt});\n      var mime = r.image_mime || \'image/jpeg\';\n      var dataUrl = \'data:\' + mime + \';base64,\' + r.image_b64;\n      if (st) st.textContent = \'✨ \' + (r.provider || \'FLUX\') + \' · ⏱ \' + Number(r.elapsed || 0).toFixed(1) + \'с\';\n      if (out) {\n        out.innerHTML = \'\';\n        var wrap = document.createElement(\'div\');\n        wrap.style.cssText = \'display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:10px\';\n        var img = document.createElement(\'img\');\n        img.src = dataUrl;\n        img.className = \'v23-gen-img\';\n        img.style.cssText = \'max-width:100%;max-height:420px;width:auto;height:auto;object-fit:contain;border-radius:14px;display:block\';\n        var btn = document.createElement(\'button\');\n        btn.textContent = \'💾 Сохранить в галерею\';\n        btn.className = \'v20-btn\';\n        btn.style.cssText = \'padding:8px 14px;font-size:12px;font-weight:700;max-width:220px\';\n        btn.onclick = function(){ saveImageToGallery(dataUrl, \'dobrydon_\' + Date.now() + \'.jpg\'); };\n        wrap.appendChild(img);\n        wrap.appendChild(btn);\n        out.appendChild(wrap);\n      }\n    } catch(e) {\n      if (st) st.textContent = \'\';\n      if (out) out.innerHTML = \'<div style="color:#fca5a5;font-size:12px">Ошибка: \' + esc(e.message) + \'</div>\';\n    } finally {\n      window.__v23GenBusy = false;\n    }\n  };\n\n  // ===== Рулетка =====\n  window.spinWheel = async function(){\n    try {\n      var r = await api23(\'/api/miniapp/spin\', {});\n      if (r.bonus === -1) { toast(\'Сегодня уже крутил. Приходи завтра!\'); return; }\n      if (r.bonus > 0) {\n        toast(\'🎉 +\' + r.bonus + \' запросов!\');\n        try { if (typeof loadProfile === \'function\') await loadProfile(); } catch(e){}\n      } else {\n        toast(\'Рулетка: попробуй ещё раз\');\n      }\n    } catch(e) {\n      toast(\'Ошибка: \' + e.message);\n    }\n  };\n\n  // ===== Темы пользователя (для создателя) =====\n  function ensureTopicsModal(){\n    var old = document.getElementById(\'v23-topics-modal\');\n    if (old) old.remove();\n    var bd = document.createElement(\'div\');\n    bd.className = \'v20-modal-bg\';\n    bd.id = \'v23-topics-modal\';\n    bd.addEventListener(\'click\', function(e){ if (e.target === bd) bd.remove(); });\n    var sheet = document.createElement(\'div\');\n    sheet.className = \'v20-sheet\';\n    sheet.innerHTML = \'<div class="v20-sheet-head"><div class="v20-sheet-title">📚 Темы пользователя</div><button class="v20-sheet-close">✕</button></div><div id="v23-topics-body" style="padding:6px;color:#93c5fd;text-align:center">Загрузка…</div>\';\n    bd.appendChild(sheet);\n    sheet.querySelector(\'.v20-sheet-close\').onclick = function(){ bd.remove(); };\n    document.body.appendChild(bd);\n    return bd;\n  }\n\n  async function openUserTopics(uid, name){\n    ensureTopicsModal();\n    var body = document.getElementById(\'v23-topics-body\');\n    try {\n      var r = await api23(\'/api/miniapp/admin/user_topics\', {uid: uid});\n      var topics = r.topics || [];\n      var head = \'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:12px;color:#7dd3fc;padding:0 4px">\' +\n        \'<span>Пользователь: \' + esc(name || (\'ID \' + uid)) + \'</span><span>\' + topics.length + \' тем</span></div>\';\n      if (!topics.length) {\n        body.innerHTML = head + \'<div style="padding:24px;text-align:center;color:#94a3b8">У пользователя пока нет тем</div>\';\n        return;\n      }\n      body.innerHTML = head + topics.map(function(t){\n        var cnt = (t.count != null) ? t.count : (t.messages_count || 0);\n        return \'<div class="v20-user-row" data-tid="\' + esc(t.id) + \'" style="flex-direction:column;align-items:stretch;gap:4px">\' +\n          \'<div style="display:flex;justify-content:space-between;gap:8px;align-items:center">\' +\n          \'<b style="color:#f0f9ff;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">\' + esc(t.title || t.name || \'Новый чат\') + \'</b>\' +\n          \'<span style="font-size:10px;color:#7dd3fc;white-space:nowrap">\' + fmtTime(t.updated) + \'</span></div>\' +\n          \'<div style="display:flex;justify-content:space-between;font-size:11px;color:#93c5fd">\' +\n          \'<span>\' + cnt + \' сообщ.</span><span style="color:#38bdf8;font-weight:700">Открыть →</span></div></div>\';\n      }).join(\'\');\n      body.querySelectorAll(\'[data-tid]\').forEach(function(row){\n        row.onclick = function(){ openTopicMessages(uid, name, row.getAttribute(\'data-tid\')); };\n      });\n    } catch(e) {\n      body.innerHTML = \'<div style="color:#fca5a5;padding:16px;text-align:center">Ошибка: \' + esc(e.message) + \'</div>\';\n    }\n  }\n\n  async function openTopicMessages(uid, name, tid){\n    ensureTopicsModal();\n    var body = document.getElementById(\'v23-topics-body\');\n    body.innerHTML = \'<div style="padding:20px;text-align:center;color:#93c5fd">Загрузка сообщений…</div>\';\n    try {\n      var r = await api23(\'/api/miniapp/admin/user_topics\', {uid: uid, tid: tid});\n      var msgs = r.messages || [];\n      var html = \'<button class="v20-btn" id="v23-back-topics" style="margin:0 0 8px;padding:6px 10px;font-size:12px">← К темам</button>\' +\n        \'<div style="display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow-y:auto;padding-right:2px">\';\n      if (!msgs.length) html += \'<div style="padding:20px;text-align:center;color:#94a3b8">В этой теме нет сообщений</div>\';\n      else msgs.forEach(function(m){\n        var isU = (m.role === \'user\' || m.is_user);\n        var content = m.content || m.text || \'\';\n        html += \'<div class="msg \' + (isU ? \'user\' : \'bot\') + \'" style="max-width:94%;font-size:13px;margin:0 \' + (isU ? \'0 0 auto\' : \'auto 0 0\') + \'">\' + esc(content) + \'</div>\';\n      });\n      html += \'</div>\';\n      body.innerHTML = html;\n      var bk = document.getElementById(\'v23-back-topics\');\n      if (bk) bk.onclick = function(){ openUserTopics(uid, name); };\n    } catch(e) {\n      body.innerHTML = \'<div style="color:#fca5a5;padding:16px;text-align:center">Ошибка: \' + esc(e.message) + \'</div>\';\n    }\n  }\n  window.v23OpenUserTopics = openUserTopics;\n\n  // Запоминаем uid открытого пользователя\n  document.addEventListener(\'click\', function(ev){\n    try {\n      var row = ev.target.closest && ev.target.closest(\'.v20-user-row\');\n      if (row) {\n        var uid = parseInt(row.getAttribute(\'data-uid\'), 10);\n        if (uid) window.__v23OpenUid = uid;\n      }\n    } catch(e){}\n  }, true);\n\n  // Оборачиваем openV20User\n  setTimeout(function(){\n    if (typeof window.openV20User === \'function\' && !window.__v23WrappedOpenUser) {\n      window.__v23WrappedOpenUser = true;\n      var orig = window.openV20User;\n      window.openV20User = function(uid){\n        window.__v23OpenUid = uid;\n        return orig.apply(this, arguments);\n      };\n    }\n  }, 600);\n\n  // Вставляем кнопку "Темы пользователя" в окно профиля V20\n  function injectTopicsButtonIntoUserModal(){\n    try {\n      var body = document.getElementById(\'v20-user-body\');\n      if (!body) return;\n      if (body.querySelector(\'#v23-topics-btn\')) return;\n      var uid = window.__v23OpenUid;\n      if (!uid) return;\n      var row = document.createElement(\'div\');\n      row.id = \'v23-topics-btn\';\n      row.style.cssText = \'margin:10px 0 2px\';\n      row.innerHTML = \'<button class="v20-btn" style="width:100%;padding:10px;font-weight:800">📚 Посмотреть темы пользователя</button>\';\n      row.querySelector(\'button\').onclick = function(){ openUserTopics(uid); };\n      body.insertBefore(row, body.firstChild);\n    } catch(e){}\n  }\n\n  // Вставляем кнопку "Темы" в старые списки админки/модерации\n  function addTopicsBtnToItem(item, uid){\n    if (!item || item.querySelector(\'.v23-adm-topics-btn\')) return;\n    var b = document.createElement(\'button\');\n    b.className = \'sm v23-adm-topics-btn\';\n    b.textContent = \'📚 Темы\';\n    b.style.cssText = \'margin-left:6px;padding:5px 8px;font-size:11px;border-radius:8px;border:1px solid rgba(56,189,248,.4);background:rgba(14,165,233,.18);color:#bae6fd;cursor:pointer\';\n    b.onclick = function(ev){ ev.stopPropagation(); ev.preventDefault(); openUserTopics(uid); };\n    item.appendChild(b);\n  }\n  function injectAdminListTopics(){\n    try {\n      document.querySelectorAll(\'#adm-user-res .list-item, #mod-user-res .list-item\').forEach(function(item){\n        if (item.querySelector(\'.v23-adm-topics-btn\')) return;\n        var uid = 0;\n        var code = item.querySelector(\'code\');\n        if (code && /^\\d+$/.test((code.textContent||\'\').trim())) {\n          uid = parseInt(code.textContent.trim(), 10);\n        }\n        if (!uid) {\n          item.querySelectorAll(\'button\').forEach(function(bt){\n            var oc = bt.getAttribute(\'onclick\') || \'\';\n            var m = oc.match(/(?:admUserAction|modUserAction|openUserModal)\\s*\\(\\s*(\\d+)/);\n            if (m && !uid) uid = parseInt(m[1], 10);\n          });\n        }\n        if (uid) addTopicsBtnToItem(item, uid);\n      });\n    } catch(e){}\n  }\n\n  function run23(){\n    injectTopicsButtonIntoUserModal();\n    injectAdminListTopics();\n  }\n\n  if (document.readyState === \'loading\') document.addEventListener(\'DOMContentLoaded\', run23);\n  else run23();\n  setInterval(run23, 600);\n})();\n</script>' + "\n</body>", 1)
+    else:
+        _hp23 += "\n" + '<script id="v23-js">\n(function(){\n  var AVATAR = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+CiAgPGRlZnM+CiAgICA8cmFkaWFsR3JhZGllbnQgaWQ9ImJnIiBjeD0iNTAlIiBjeT0iNTAlIiByPSI1MCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMGQzYjY2Ii8+PHN0b3Agb2Zmc2V0PSI2NSUiIHN0b3AtY29sb3I9IiMwNTE3MmIiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMwMDA1MGMiLz4KICAgIDwvcmFkaWFsR3JhZGllbnQ+CiAgICA8ZmlsdGVyIGlkPSJnbG93IiB4PSItNDAlIiB5PSItNDAlIiB3aWR0aD0iMTgwJSIgaGVpZ2h0PSIxODAlIj4KICAgICAgPGZlR2F1c3NpYW5CbHVyIHN0ZERldmlhdGlvbj0iNSIgcmVzdWx0PSJibHVyIi8+PGZlTWVyZ2U+PGZlTWVyZ2VOb2RlIGluPSJibHVyIi8+PGZlTWVyZ2VOb2RlIGluPSJTb3VyY2VHcmFwaGljIi8+PC9mZU1lcmdlPgogICAgPC9maWx0ZXI+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjN2VmMGZmIi8+PHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiMwMGE4ZmYiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMxZDRlZDgiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImhhdCIgeDE9IjAlIiB5MT0iMCUiIHgyPSIwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDZlZmZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGNsaXBQYXRoIGlkPSJjaXJjIj48Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk4Ii8+PC9jbGlwUGF0aD4KICA8L2RlZnM+CiAgPGcgY2xpcC1wYXRoPSJ1cmwoI2NpcmMpIj4KICAgIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTgiIGZpbGw9InVybCgjYmcpIi8+CiAgICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg4IiBmaWxsPSJub25lIiBzdHJva2U9InVybCgjcmluZykiIHN0cm9rZS13aWR0aD0iOSIgZmlsdGVyPSJ1cmwoI2dsb3cpIi8+CiAgICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjgxIiBmaWxsPSJub25lIiBzdHJva2U9IiM2N2U4ZjkiIHN0cm9rZS13aWR0aD0iMS44IiBvcGFjaXR5PSIwLjU1Ii8+CiAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLCA0KSI+CiAgICAgIDxlbGxpcHNlIGN4PSIxMDAiIGN5PSIxMjgiIHJ4PSI2NCIgcnk9IjE4IiBmaWxsPSJ1cmwoI2hhdCkiLz4KICAgICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMyIgcng9IjU2IiByeT0iMTIiIGZpbGw9IiNiN2U0ZmYiIG9wYWNpdHk9IjAuODUiLz4KICAgICAgPHBhdGggZD0iTTY0IDEyNCBMNjkgNzggQzcxIDY3IDgyIDYzIDkwIDY5IEM5NSA3MiAxMDAgNzEgMTA1IDY3IEMxMTMgNjEgMTI2IDY1IDEzMCA3NyBMMTM2IDEyNCBaIiBmaWxsPSJ1cmwoI2hhdCkiLz4KICAgICAgPHBhdGggZD0iTTY1IDExMSBMMTM1IDExMSBMMTM2IDEyNCBMNjQgMTI0IFoiIGZpbGw9IiMwMDk5ZmYiLz4KICAgICAgPHBhdGggZD0iTTcyIDc4IEM3NCA2OCA4MyA2NSA5MCA3MCBDOTUgNzMgMTAwIDcyIDEwNSA2OCBDMTEyIDYzIDEyMyA2NiAxMjcgNzYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSIyIiBvcGFjaXR5PSIwLjkiLz4KICAgIDwvZz4KICA8L2c+Cjwvc3ZnPg==";\n  function getGuestUid(){\n    try {\n      var u = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user) ? Telegram.WebApp.initDataUnsafe.user : null;\n      if (u && u.id) return String(u.id);\n    } catch(e){}\n    try { var g = localStorage.getItem(\'guest_uid\'); if (g) return String(g); } catch(e){}\n    return \'750000001\';\n  }\n  function getInitData(){\n    try {\n      var idt = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initData) ? Telegram.WebApp.initData : \'\';\n      if (idt && idt.indexOf(\'hash=\') !== -1) return idt;\n    } catch(e){}\n    if (window.__FAKE_INIT_DATA) return window.__FAKE_INIT_DATA;\n    return \'\';\n  }\n  function esc(s){ return String(s==null?\'\':s).replace(/[&<>"\']/g,function(c){return({\'&\':\'&amp;\',\'<\':\'&lt;\',\'>\':\'&gt;\',\'"\':\'&quot;\',"\'":\'&#39;\'})[c];}); }\n  function toast(msg){\n    if (typeof window.v20Toast === \'function\') { window.v20Toast(msg); return; }\n    var old = document.querySelector(\'.v20-toast, .v23-toast\');\n    if (old) old.remove();\n    var el = document.createElement(\'div\');\n    el.className = \'v20-toast v23-toast\';\n    el.textContent = msg;\n    document.body.appendChild(el);\n    setTimeout(function(){ try { el.remove(); } catch(e){} }, 2500);\n  }\n  async function api23(path, body){\n    var h = {\'Content-Type\': \'application/json\', \'X-Telegram-Init-Data\': getInitData(), \'X-Init-Data\': getInitData(), \'X-Guest-User-Id\': getGuestUid()};\n    var res = await fetch(path, {method:\'POST\', headers:h, body: JSON.stringify(body || {})});\n    var j = await res.json().catch(function(){ return {}; });\n    if (!res.ok || j.ok === false) throw new Error(j.error || (\'HTTP \' + res.status));\n    return j;\n  }\n  function fmtTime(ts){\n    try {\n      if (!ts) return \'\';\n      return new Date(ts * 1000).toLocaleString([], {day:\'2-digit\', month:\'2-digit\', hour:\'2-digit\', minute:\'2-digit\'});\n    } catch(e){ return \'\'; }\n  }\n\n  // ===== Сохранение картинки в галерею =====\n  async function saveImageToGallery(dataUrl, filename){\n    try {\n      var res = await fetch(dataUrl);\n      var blob = await res.blob();\n      var blobUrl = URL.createObjectURL(blob);\n      try {\n        if (window.Telegram && Telegram.WebApp && typeof Telegram.WebApp.downloadFile === \'function\') {\n          Telegram.WebApp.downloadFile({url: blobUrl, file_name: filename});\n          toast(\'💾 Сохранение в галерею запущено\');\n          setTimeout(function(){ URL.revokeObjectURL(blobUrl); }, 60000);\n          return;\n        }\n      } catch(e){}\n      try {\n        var a = document.createElement(\'a\');\n        a.href = blobUrl; a.download = filename;\n        document.body.appendChild(a);\n        a.click();\n        a.remove();\n        toast(\'💾 Файл сохранён\');\n        setTimeout(function(){ URL.revokeObjectURL(blobUrl); }, 15000);\n        return;\n      } catch(e){}\n      window.open(blobUrl, \'_blank\');\n    } catch(e) {\n      try { window.open(dataUrl, \'_blank\'); } catch(e2){}\n      toast(\'Не удалось сохранить\');\n    }\n  }\n  window.v23SaveImage = saveImageToGallery;\n\n  // ===== Генерация картинки с ограничением размера и кнопкой сохранения =====\n  window.genPicture = async function(){\n    var promptEl = document.getElementById(\'pic-prompt\');\n    var prompt = (promptEl && promptEl.value || \'\').trim();\n    var st = document.getElementById(\'pic-status\');\n    var out = document.getElementById(\'pic-result\');\n    if (!prompt) { if (st) st.textContent = \'Напиши промпт\'; toast(\'Напиши промпт\'); return; }\n    if (window.__v23GenBusy) return;\n    window.__v23GenBusy = true;\n    if (st) st.textContent = \'🎨 Рисую…\';\n    if (out) out.innerHTML = \'\';\n    try {\n      var r = await api23(\'/api/miniapp/generate_image\', {prompt: prompt});\n      var mime = r.image_mime || \'image/jpeg\';\n      var dataUrl = \'data:\' + mime + \';base64,\' + r.image_b64;\n      if (st) st.textContent = \'✨ \' + (r.provider || \'FLUX\') + \' · ⏱ \' + Number(r.elapsed || 0).toFixed(1) + \'с\';\n      if (out) {\n        out.innerHTML = \'\';\n        var wrap = document.createElement(\'div\');\n        wrap.style.cssText = \'display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:10px\';\n        var img = document.createElement(\'img\');\n        img.src = dataUrl;\n        img.className = \'v23-gen-img\';\n        img.style.cssText = \'max-width:100%;max-height:420px;width:auto;height:auto;object-fit:contain;border-radius:14px;display:block\';\n        var btn = document.createElement(\'button\');\n        btn.textContent = \'💾 Сохранить в галерею\';\n        btn.className = \'v20-btn\';\n        btn.style.cssText = \'padding:8px 14px;font-size:12px;font-weight:700;max-width:220px\';\n        btn.onclick = function(){ saveImageToGallery(dataUrl, \'dobrydon_\' + Date.now() + \'.jpg\'); };\n        wrap.appendChild(img);\n        wrap.appendChild(btn);\n        out.appendChild(wrap);\n      }\n    } catch(e) {\n      if (st) st.textContent = \'\';\n      if (out) out.innerHTML = \'<div style="color:#fca5a5;font-size:12px">Ошибка: \' + esc(e.message) + \'</div>\';\n    } finally {\n      window.__v23GenBusy = false;\n    }\n  };\n\n  // ===== Рулетка =====\n  window.spinWheel = async function(){\n    try {\n      var r = await api23(\'/api/miniapp/spin\', {});\n      if (r.bonus === -1) { toast(\'Сегодня уже крутил. Приходи завтра!\'); return; }\n      if (r.bonus > 0) {\n        toast(\'🎉 +\' + r.bonus + \' запросов!\');\n        try { if (typeof loadProfile === \'function\') await loadProfile(); } catch(e){}\n      } else {\n        toast(\'Рулетка: попробуй ещё раз\');\n      }\n    } catch(e) {\n      toast(\'Ошибка: \' + e.message);\n    }\n  };\n\n  // ===== Темы пользователя (для создателя) =====\n  function ensureTopicsModal(){\n    var old = document.getElementById(\'v23-topics-modal\');\n    if (old) old.remove();\n    var bd = document.createElement(\'div\');\n    bd.className = \'v20-modal-bg\';\n    bd.id = \'v23-topics-modal\';\n    bd.addEventListener(\'click\', function(e){ if (e.target === bd) bd.remove(); });\n    var sheet = document.createElement(\'div\');\n    sheet.className = \'v20-sheet\';\n    sheet.innerHTML = \'<div class="v20-sheet-head"><div class="v20-sheet-title">📚 Темы пользователя</div><button class="v20-sheet-close">✕</button></div><div id="v23-topics-body" style="padding:6px;color:#93c5fd;text-align:center">Загрузка…</div>\';\n    bd.appendChild(sheet);\n    sheet.querySelector(\'.v20-sheet-close\').onclick = function(){ bd.remove(); };\n    document.body.appendChild(bd);\n    return bd;\n  }\n\n  async function openUserTopics(uid, name){\n    ensureTopicsModal();\n    var body = document.getElementById(\'v23-topics-body\');\n    try {\n      var r = await api23(\'/api/miniapp/admin/user_topics\', {uid: uid});\n      var topics = r.topics || [];\n      var head = \'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:12px;color:#7dd3fc;padding:0 4px">\' +\n        \'<span>Пользователь: \' + esc(name || (\'ID \' + uid)) + \'</span><span>\' + topics.length + \' тем</span></div>\';\n      if (!topics.length) {\n        body.innerHTML = head + \'<div style="padding:24px;text-align:center;color:#94a3b8">У пользователя пока нет тем</div>\';\n        return;\n      }\n      body.innerHTML = head + topics.map(function(t){\n        var cnt = (t.count != null) ? t.count : (t.messages_count || 0);\n        return \'<div class="v20-user-row" data-tid="\' + esc(t.id) + \'" style="flex-direction:column;align-items:stretch;gap:4px">\' +\n          \'<div style="display:flex;justify-content:space-between;gap:8px;align-items:center">\' +\n          \'<b style="color:#f0f9ff;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">\' + esc(t.title || t.name || \'Новый чат\') + \'</b>\' +\n          \'<span style="font-size:10px;color:#7dd3fc;white-space:nowrap">\' + fmtTime(t.updated) + \'</span></div>\' +\n          \'<div style="display:flex;justify-content:space-between;font-size:11px;color:#93c5fd">\' +\n          \'<span>\' + cnt + \' сообщ.</span><span style="color:#38bdf8;font-weight:700">Открыть →</span></div></div>\';\n      }).join(\'\');\n      body.querySelectorAll(\'[data-tid]\').forEach(function(row){\n        row.onclick = function(){ openTopicMessages(uid, name, row.getAttribute(\'data-tid\')); };\n      });\n    } catch(e) {\n      body.innerHTML = \'<div style="color:#fca5a5;padding:16px;text-align:center">Ошибка: \' + esc(e.message) + \'</div>\';\n    }\n  }\n\n  async function openTopicMessages(uid, name, tid){\n    ensureTopicsModal();\n    var body = document.getElementById(\'v23-topics-body\');\n    body.innerHTML = \'<div style="padding:20px;text-align:center;color:#93c5fd">Загрузка сообщений…</div>\';\n    try {\n      var r = await api23(\'/api/miniapp/admin/user_topics\', {uid: uid, tid: tid});\n      var msgs = r.messages || [];\n      var html = \'<button class="v20-btn" id="v23-back-topics" style="margin:0 0 8px;padding:6px 10px;font-size:12px">← К темам</button>\' +\n        \'<div style="display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow-y:auto;padding-right:2px">\';\n      if (!msgs.length) html += \'<div style="padding:20px;text-align:center;color:#94a3b8">В этой теме нет сообщений</div>\';\n      else msgs.forEach(function(m){\n        var isU = (m.role === \'user\' || m.is_user);\n        var content = m.content || m.text || \'\';\n        html += \'<div class="msg \' + (isU ? \'user\' : \'bot\') + \'" style="max-width:94%;font-size:13px;margin:0 \' + (isU ? \'0 0 auto\' : \'auto 0 0\') + \'">\' + esc(content) + \'</div>\';\n      });\n      html += \'</div>\';\n      body.innerHTML = html;\n      var bk = document.getElementById(\'v23-back-topics\');\n      if (bk) bk.onclick = function(){ openUserTopics(uid, name); };\n    } catch(e) {\n      body.innerHTML = \'<div style="color:#fca5a5;padding:16px;text-align:center">Ошибка: \' + esc(e.message) + \'</div>\';\n    }\n  }\n  window.v23OpenUserTopics = openUserTopics;\n\n  // Запоминаем uid открытого пользователя\n  document.addEventListener(\'click\', function(ev){\n    try {\n      var row = ev.target.closest && ev.target.closest(\'.v20-user-row\');\n      if (row) {\n        var uid = parseInt(row.getAttribute(\'data-uid\'), 10);\n        if (uid) window.__v23OpenUid = uid;\n      }\n    } catch(e){}\n  }, true);\n\n  // Оборачиваем openV20User\n  setTimeout(function(){\n    if (typeof window.openV20User === \'function\' && !window.__v23WrappedOpenUser) {\n      window.__v23WrappedOpenUser = true;\n      var orig = window.openV20User;\n      window.openV20User = function(uid){\n        window.__v23OpenUid = uid;\n        return orig.apply(this, arguments);\n      };\n    }\n  }, 600);\n\n  // Вставляем кнопку "Темы пользователя" в окно профиля V20\n  function injectTopicsButtonIntoUserModal(){\n    try {\n      var body = document.getElementById(\'v20-user-body\');\n      if (!body) return;\n      if (body.querySelector(\'#v23-topics-btn\')) return;\n      var uid = window.__v23OpenUid;\n      if (!uid) return;\n      var row = document.createElement(\'div\');\n      row.id = \'v23-topics-btn\';\n      row.style.cssText = \'margin:10px 0 2px\';\n      row.innerHTML = \'<button class="v20-btn" style="width:100%;padding:10px;font-weight:800">📚 Посмотреть темы пользователя</button>\';\n      row.querySelector(\'button\').onclick = function(){ openUserTopics(uid); };\n      body.insertBefore(row, body.firstChild);\n    } catch(e){}\n  }\n\n  // Вставляем кнопку "Темы" в старые списки админки/модерации\n  function addTopicsBtnToItem(item, uid){\n    if (!item || item.querySelector(\'.v23-adm-topics-btn\')) return;\n    var b = document.createElement(\'button\');\n    b.className = \'sm v23-adm-topics-btn\';\n    b.textContent = \'📚 Темы\';\n    b.style.cssText = \'margin-left:6px;padding:5px 8px;font-size:11px;border-radius:8px;border:1px solid rgba(56,189,248,.4);background:rgba(14,165,233,.18);color:#bae6fd;cursor:pointer\';\n    b.onclick = function(ev){ ev.stopPropagation(); ev.preventDefault(); openUserTopics(uid); };\n    item.appendChild(b);\n  }\n  function injectAdminListTopics(){\n    try {\n      document.querySelectorAll(\'#adm-user-res .list-item, #mod-user-res .list-item\').forEach(function(item){\n        if (item.querySelector(\'.v23-adm-topics-btn\')) return;\n        var uid = 0;\n        var code = item.querySelector(\'code\');\n        if (code && /^\\d+$/.test((code.textContent||\'\').trim())) {\n          uid = parseInt(code.textContent.trim(), 10);\n        }\n        if (!uid) {\n          item.querySelectorAll(\'button\').forEach(function(bt){\n            var oc = bt.getAttribute(\'onclick\') || \'\';\n            var m = oc.match(/(?:admUserAction|modUserAction|openUserModal)\\s*\\(\\s*(\\d+)/);\n            if (m && !uid) uid = parseInt(m[1], 10);\n          });\n        }\n        if (uid) addTopicsBtnToItem(item, uid);\n      });\n    } catch(e){}\n  }\n\n  function run23(){\n    injectTopicsButtonIntoUserModal();\n    injectAdminListTopics();\n  }\n\n  if (document.readyState === \'loading\') document.addEventListener(\'DOMContentLoaded\', run23);\n  else run23();\n  setInterval(run23, 600);\n})();\n</script>'
+    globals()["HTML_PAGE"] = _hp23
+
+
+def _v23_get_ud(mm, uid):
+    try:
+        if "_v19_get_ud" in globals():
+            return _v19_get_ud(mm, uid)
+    except Exception:
+        pass
+    uid = int(uid)
+    d = None
+    try:
+        raw = mm.get_user_data(uid)
+        if isinstance(raw, dict):
+            d = dict(raw)
+    except Exception:
+        d = None
+    if d is None:
+        for attr in ("users", "user_data", "memory", "data"):
+            c = getattr(mm, attr, None)
+            if isinstance(c, dict) and isinstance(c.get(uid), dict):
+                d = dict(c[uid])
+                break
+    return d if isinstance(d, dict) else {}
+
+
+def _v23_save_ud(mm, uid, d):
+    try:
+        if "_v19_save_ud" in globals():
+            _v19_save_ud(mm, uid, d)
+            return
+    except Exception:
+        pass
+    uid = int(uid)
+    if not isinstance(d, dict):
+        d = {}
+    for attr in ("users", "user_data", "memory", "data"):
+        c = getattr(mm, attr, None)
+        if isinstance(c, dict):
+            cur = c.get(uid)
+            if isinstance(cur, dict):
+                cur.update(d)
+            else:
+                c[uid] = d
+    if hasattr(mm, "set_user_data"):
+        try:
+            mm.set_user_data(uid, d)
+        except Exception:
+            pass
+    try:
+        mm.save_memory()
+    except Exception:
+        pass
+
+
+def _v23_spin(mm, uid):
+    uid = int(uid)
+    d = _v23_get_ud(mm, uid)
+    today = _v23_time.strftime("%Y-%m-%d")
+    if str(d.get("last_spin_date") or "") == today:
+        return -1
+    bonus = _v23_random.choice([1, 2, 2, 3])
+    d["last_spin_date"] = today
+    d["bonus_requests"] = int(d.get("bonus_requests", 0) or 0) + bonus
+    _v23_save_ud(mm, uid, d)
+    return int(bonus)
+
+
+def _v23_chat_state(mm, uid):
+    uid = int(uid)
+    state = None
+    if "_v18_kv_get" in globals():
+        for key in ("chat_v8_users", "chat_v5_users", "chat_v4_users", "chat_v3_users", "chat_final_users"):
+            try:
+                st = _v18_kv_get(mm, key, None)
+                if isinstance(st, dict) and isinstance(st.get(str(uid)), dict):
+                    state = st[str(uid)]
+                    break
+            except Exception:
+                pass
+    if not state:
+        try:
+            d = mm.get_user_data(uid) or {}
+            if isinstance(d, dict):
+                for k in ("chat_v8", "chat_v5", "chat_v4", "chat_v3", "chat_final"):
+                    if isinstance(d.get(k), dict):
+                        state = d[k]
+                        break
+        except Exception:
+            pass
+    return state if isinstance(state, dict) else {"topics": [], "active": None}
+
+
+def _v23_topics(mm, uid):
+    state = _v23_chat_state(mm, uid)
+    active = state.get("active")
+    out = []
+    for t in state.get("topics") or []:
+        if not isinstance(t, dict):
+            continue
+        msgs = t.get("messages") or []
+        tid = str(t.get("id") or t.get("tid") or t.get("topic_id") or "")
+        title = t.get("title") or t.get("name") or "Новый чат"
+        upd = float(t.get("updated") or t.get("created") or 0)
+        out.append({
+            "id": tid, "tid": tid, "topic_id": tid,
+            "title": title, "name": title,
+            "active": tid == str(active),
+            "count": len(msgs) if isinstance(msgs, list) else 0,
+            "messages_count": len(msgs) if isinstance(msgs, list) else 0,
+            "updated": upd,
+        })
+    out.sort(key=lambda x: (1 if x.get("active") else 0, x.get("updated", 0)), reverse=True)
+    return out
+
+
+def _v23_topic_messages(mm, uid, tid):
+    state = _v23_chat_state(mm, uid)
+    topics = state.get("topics") or []
+    topic = None
+    if tid:
+        for t in topics:
+            if isinstance(t, dict) and str(t.get("id") or t.get("tid") or t.get("topic_id")) == str(tid):
+                topic = t
+                break
+    if not topic and topics:
+        topic = topics[-1]
+    if not topic:
+        return []
+    out = []
+    for m in topic.get("messages") or []:
+        if not isinstance(m, dict):
+            continue
+        c = str(m.get("content") or m.get("text") or "")
+        if not c:
+            continue
+        r = str(m.get("role") or "").lower()
+        is_u = (r == "user" or m.get("is_user") is True)
+        out.append({
+            "role": "user" if is_u else "bot",
+            "is_user": is_u,
+            "content": c,
+            "text": c,
+        })
+    return out
+
+
+def _v23_save_message(mm, uid, role, content, tid):
+    if not content:
+        return
+    try:
+        if "_v8_add_message" in globals():
+            _v8_add_message(mm, uid, role, content, tid=tid)
+            return
+    except Exception:
+        pass
+    try:
+        if "_f_add_msg" in globals():
+            _f_add_msg(mm, uid, role, content, tid=tid)
+            return
+    except Exception:
+        pass
+    # fallback прямо в chat_v8_users
+    if "_v18_kv_get" in globals() and "_v18_kv_set" in globals():
+        try:
+            all_st = _v18_kv_get(mm, "chat_v8_users", {}) or {}
+            if not isinstance(all_st, dict):
+                all_st = {}
+            uid_s = str(int(uid))
+            st = all_st.get(uid_s)
+            if not isinstance(st, dict):
+                st = {"topics": [], "active": None}
+            if not isinstance(st.get("topics"), list):
+                st["topics"] = []
+            if not tid:
+                tid = st.get("active")
+            topic = None
+            for t in st["topics"]:
+                if isinstance(t, dict) and str(t.get("id") or t.get("tid")) == str(tid):
+                    topic = t
+                    break
+            if not topic:
+                if st["topics"]:
+                    topic = st["topics"][-1]
+                    tid = str(topic.get("id") or topic.get("tid") or "")
+                else:
+                    tid = "t_" + str(int(_v23_time.time() * 1000))
+                    topic = {"id": tid, "tid": tid, "title": "Новый чат", "name": "Новый чат", "messages": [], "created": _v23_time.time(), "updated": _v23_time.time()}
+                    st["topics"].append(topic)
+            if role == "user" and str(topic.get("title") or "") in ("", "Новый чат", "Новая тема"):
+                tt = str(content).strip().replace("\n", " ")[:30]
+                topic["title"] = tt or "Новый чат"
+                topic["name"] = topic["title"]
+            msgs = topic.get("messages")
+            if not isinstance(msgs, list):
+                msgs = []
+            msgs.append({"role": "user" if role == "user" else "assistant", "content": str(content), "ts": _v23_time.time()})
+            topic["messages"] = msgs[-150:]
+            topic["updated"] = _v23_time.time()
+            st["active"] = str(topic.get("id") or topic.get("tid"))
+            all_st[uid_s] = st
+            _v18_kv_set(mm, "chat_v8_users", all_st)
+        except Exception as e:
+            logger.warning(f"v23 fallback save msg err: {e}")
+
+
+async def _v23_chat_stream(request, body, bot, mm, uid, user):
+    text = ""
+    if isinstance(body, dict):
+        for k in ("message", "text", "prompt", "q", "content", "msg"):
+            if isinstance(body.get(k), str) and body[k].strip():
+                text = body[k].strip()
+                break
+    img_b64 = str(body.get("image_b64", "") or "").strip() if isinstance(body, dict) else ""
+    if not text and not img_b64:
+        return _v18_json({"ok": False, "error": "пустое сообщение"}, 400)
+
+    try:
+        if "_v18_touch_online" in globals():
+            _v18_touch_online(mm, uid)
+    except Exception:
+        pass
+
+    tid = None
+    try:
+        if "_v8_ensure_topic" in globals():
+            tid = _v8_ensure_topic(mm, uid, first_text=text or "[фото]")
+        elif "_f_ensure_topic" in globals():
+            tid = _f_ensure_topic(mm, uid, first_text=text or "[фото]")
+    except Exception:
+        tid = None
+    if not tid:
+        tid = "default"
+
+    prior = []
+    try:
+        if "_v8_raw_messages" in globals():
+            prior = _v8_raw_messages(mm, uid, tid) or []
+        elif "_f_raw_messages" in globals():
+            prior = _f_raw_messages(mm, uid, tid) or []
+    except Exception:
+        prior = []
+
+    _v23_save_message(mm, uid, "user", text or "[фото]", tid)
+
+    resp = _v23_web.StreamResponse(status=200, reason="OK", headers={
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache",
+        "X-Accel-Buffering": "no",
+        "Access-Control-Allow-Origin": "*",
+    })
+    await resp.prepare(request)
+
+    async def send_ev(obj):
+        try:
+            await resp.write(("data: " + _v23_json.dumps(obj, ensure_ascii=False) + "\n\n").encode("utf-8"))
+        except Exception:
+            pass
+
+    sys_prompt = (
+        "Ты — Добрый Дон, умный и подробный эксперт-наставник. Отвечай на русском языке развёрнуто, структурно и понятно. "
+        "На любой вопрос давай содержательный ответ: объясняй суть, приводи примеры, факты, шаги или рекомендации. "
+        "Если вопрос сложный — разбей ответ на пункты или абзацы (4–8 абзацев). Не отвечай одной фразой и не отшучивайся, если просят объяснить. "
+        "Пиши грамотно, дружелюбно и уверенно, без матов."
+    )
+    if img_b64:
+        sys_prompt += "\n\nПользователь прислал изображение: опиши его подробно, разбери детали и ответь на вопрос."
+
+    messages = [{"role": "system", "content": sys_prompt}]
+    for m in prior[-14:]:
+        if not isinstance(m, dict):
+            continue
+        r = str(m.get("role") or "").lower()
+        c = str(m.get("content") or m.get("text") or "")
+        if not c.strip():
+            continue
+        if r in ("assistant", "bot", "ai", "model"):
+            messages.append({"role": "assistant", "content": c})
+        elif r == "user":
+            messages.append({"role": "user", "content": c})
+
+    if img_b64:
+        b64_clean = img_b64
+        try:
+            if b64_clean.startswith("data:"):
+                b64_clean = b64_clean.split(",", 1)[1]
+        except Exception:
+            pass
+        messages.append({"role": "user", "content": [
+            {"type": "text", "text": text or "Опиши это изображение подробно."},
+            {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + b64_clean}},
+        ]})
+    else:
+        messages.append({"role": "user", "content": text})
+
+    key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    models = [
+        "gemini-3.5-flash-lite",
+        "gemini-2.5-flash-lite",
+        "gemini-2.0-flash-lite",
+        "gemini-2.0-flash",
+        "gemini-2.5-flash",
+    ]
+    full_answer = ""
+    streamed = False
+    max_tokens = 1800
+
+    if key:
+        url = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+        headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+        for model in models:
+            try:
+                payload = {
+                    "model": model,
+                    "messages": messages,
+                    "max_tokens": max_tokens,
+                    "temperature": 0.7,
+                    "stream": True,
+                }
+                async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=50, sock_read=30)) as sess:
+                    async with sess.post(url, json=payload, headers=headers) as r:
+                        if r.status != 200:
+                            logger.warning(f"v23 stream {model} status {r.status}")
+                            continue
+                        got_first = False
+                        async for raw_line in r.content:
+                            line = raw_line.decode("utf-8", "ignore").strip()
+                            if not line or not line.startswith("data:"):
+                                continue
+                            ds = line[5:].strip()
+                            if ds == "[DONE]":
+                                break
+                            try:
+                                ev = _v23_json.loads(ds)
+                                delta = (ev.get("choices", [{}])[0].get("delta", {}) or {}).get("content")
+                                if delta:
+                                    got_first = True
+                                    full_answer += delta
+                                    await send_ev({"type": "chunk", "text": delta})
+                            except Exception:
+                                pass
+                        if got_first:
+                            streamed = True
+                            break
+            except Exception as e:
+                logger.warning(f"v23 stream {model} err: {e}")
+                continue
+
+    if not streamed and key:
+        url = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+        headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+        for model in models:
+            try:
+                payload = {
+                    "model": model,
+                    "messages": messages,
+                    "max_tokens": max_tokens,
+                    "temperature": 0.7,
+                    "stream": False,
+                }
+                async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30, sock_read=20)) as sess:
+                    async with sess.post(url, json=payload, headers=headers) as r:
+                        if r.status == 200:
+                            j = await r.json()
+                            txt = (j.get("choices", [{}])[0].get("message", {}).get("content") or "").strip()
+                            if txt:
+                                full_answer = txt
+                                await send_ev({"type": "chunk", "text": txt})
+                                streamed = True
+                                break
+            except Exception as e:
+                logger.warning(f"v23 nonstream {model} err: {e}")
+
+    if not streamed or not full_answer.strip():
+        await send_ev({"type": "error", "error": "Не удалось получить ответ от модели. Попробуй ещё раз."})
+        try:
+            await resp.write_eof()
+        except Exception:
+            pass
+        return resp
+
+    _v23_save_message(mm, uid, "assistant", full_answer.strip(), tid)
+    try:
+        d = _v23_get_ud(mm, uid)
+        d["xp"] = int(d.get("xp", 0) or 0) + 1
+        _v23_save_ud(mm, uid, d)
+    except Exception:
+        pass
+
+    await send_ev({"type": "done", "meta": "⚡ Gemini"})
+    try:
+        await resp.write_eof()
+    except Exception:
+        pass
+    return resp
+
+
+@_v23_web.middleware
+async def _v23_middleware(request, handler):
+    pl = str(request.path or "").lower()
+    if not pl.startswith("/api/miniapp/"):
+        return await handler(request)
+    if request.method.upper() == "OPTIONS":
+        return _v23_web.Response(status=204, headers={
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Headers": "Content-Type, X-Telegram-Init-Data, X-Init-Data, X-Guest-User-Id",
+            "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+        })
+
+    bot = globals().get("_ACTIVE_BOT")
+    mm = globals().get("_ACTIVE_MM")
+    if not mm:
+        return await handler(request)
+
+    body = await _v18_body(request) if "_v18_body" in globals() else {}
+    uid, user = _v18_auth(request, body, bot) if "_v18_auth" in globals() else (0, {})
+
+    # 1. Рулетка
+    if pl.endswith("/spin"):
+        bonus = _v23_spin(mm, uid)
+        return _v18_json({"ok": True, "bonus": int(bonus)})
+
+    # 2. Просмотр тем пользователя (только создатель)
+    if "user_topics" in pl:
+        if int(uid) != ADMIN_ID:
+            return _v18_json({"ok": False, "error": "Только создатель может просматривать темы пользователей"}, 403)
+        target = 0
+        tid = ""
+        if isinstance(body, dict):
+            for k in ("uid", "user_id", "target", "target_uid"):
+                if body.get(k) is not None:
+                    try:
+                        target = int(body[k])
+                        break
+                    except Exception:
+                        pass
+            for k in ("tid", "topic_id", "topicId"):
+                if body.get(k) is not None and str(body.get(k)).strip():
+                    tid = str(body.get(k)).strip()
+                    break
+        if not target:
+            return _v18_json({"ok": False, "error": "Не указан пользователь"}, 400)
+        topics = _v23_topics(mm, target)
+        if tid:
+            msgs = _v23_topic_messages(mm, target, tid)
+            return _v18_json({"ok": True, "uid": target, "tid": tid, "topics": topics, "messages": msgs})
+        return _v18_json({"ok": True, "uid": target, "topics": topics})
+
+    # 3. Чат-стрим (развёрнутые ответы)
+    if pl.endswith("/chat_stream") or pl.endswith("/chat") or pl.endswith("/chat_message") or pl.endswith("/ask"):
+        return await _v23_chat_stream(request, body, bot, mm, uid, user)
+
+    return await handler(request)
+
+
+if "setup_routes" in globals() and not globals().get("_v23_sr_wrapped", False):
+    _v23_orig_setup = setup_routes
+
+    def setup_routes(app, bot, mm):
+        global _ACTIVE_BOT, _ACTIVE_MM
+        _ACTIVE_BOT = bot
+        _ACTIVE_MM = mm
+        try:
+            globals()["_ACTIVE_BOT"] = bot
+            globals()["_ACTIVE_MM"] = mm
+        except Exception:
+            pass
+        try:
+            app.middlewares.insert(0, _v23_middleware)
+        except Exception:
+            pass
+        return _v23_orig_setup(app, bot, mm)
+
+    globals()["_v23_sr_wrapped"] = True
