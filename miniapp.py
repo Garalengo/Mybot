@@ -13824,6 +13824,9 @@ def _v24_topic_messages_via_v8(mm, target_uid, tid):
     return _v24_norm_msgs(raw)
 
 
+@_v24_web.middleware
+
+
 async def _v24_middleware(request, handler):
     pl = str(request.path or "").lower()
     method = request.method.upper()
