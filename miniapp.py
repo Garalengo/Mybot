@@ -5531,13 +5531,15 @@ except Exception as _v3_fatal:
 # === V3 UI + BACKEND ROUTES END ===
 
 
-# ================= CHAT SYSTEM V4 ULTRA =================
+# ================= CHAT SYSTEM V5 (MIDDLEWARE + TOPICS/HISTORY) =================
+import contextvars
 
 AVATAR_URL = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj4KICA8ZGVmcz4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0iYmciIGN4PSI1MCUiIGN5PSI1MCUiIHI9IjUwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwYzJmNTIiLz48c3RvcCBvZmZzZXQ9IjcwJSIgc3RvcC1jb2xvcj0iIzA1MTQyNiIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzAwMDAwMCIvPgogICAgPC9yYWRpYWxHcmFkaWVudD4KICAgIDxmaWx0ZXIgaWQ9Imdsb3ciIHg9Ii0zMCUiIHk9Ii0zMCUiIHdpZHRoPSIxNjAlIiBoZWlnaHQ9IjE2MCUiPgogICAgICA8ZmVHYXVzc2lhbkJsdXIgc3RkRGV2aWF0aW9uPSI2IiByZXN1bHQ9ImJsdXIiLz4KICAgICAgPGZlTWVyZ2U+PGZlTWVyZ2VOb2RlIGluPSJibHVyIi8+PGZlTWVyZ2VOb2RlIGluPSJTb3VyY2VHcmFwaGljIi8+PC9mZU1lcmdlPgogICAgPC9maWx0ZXI+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMDBlNWZmIi8+PHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiMwMGE4ZmYiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMyOTYyZmYiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImhhdCIgeDE9IjAlIiB5MT0iMCUiIHgyPSIwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDhmM2ZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk2IiBmaWxsPSJ1cmwoI2JnKSIvPgogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iODgiIGZpbGw9Im5vbmUiIHN0cm9rZT0idXJsKCNyaW5nKSIgc3Ryb2tlLXdpZHRoPSI4IiBmaWx0ZXI9InVybCgjZ2xvdykiLz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg0IiBmaWxsPSJub25lIiBzdHJva2U9IiMzOGJkZjgiIHN0cm9rZS13aWR0aD0iMiIgb3BhY2l0eT0iMC42Ii8+CiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMCwgNikiPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMiIgcng9IjY4IiByeT0iMjAiIGZpbGw9InVybCgjaGF0KSIvPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzNyIgcng9IjYwIiByeT0iMTQiIGZpbGw9IiNiYWU2ZmQiLz4KICAgIDxwYXRoIGQ9Ik02MiAxMzAgTDY4IDc4IEM3MCA2OCA4MCA2NCA4OCA3MCBDOTQgNzQgMTAwIDcyIDEwNiA2OCBDMTE0IDY0IDEyNiA2OCAxMzAgNzggTDEzNiAxMzAgWiIgZmlsbD0idXJsKCNoYXQpIi8+CiAgICA8cGF0aCBkPSJNNjQgMTE4IEwxMzQgMTE4IEwxMzYgMTMwIEw2MiAxMzAgWiIgZmlsbD0iIzAwYThmZiIvPgogIDwvZz4KPC9zdmc+"
 _G_KV = {}
 _ACTIVE_BOT = None
 _ACTIVE_MM = None
 _AUTO_TITLES = {"", "новый чат", "новая тема", "новая тема 🧠", "авто", "auto", "без темы"}
+_V5_CTX = contextvars.ContextVar("v5_ctx", default=None)
 
 
 def _kv_get(mm, key, default=None):
@@ -5656,24 +5658,31 @@ def _cs_is_auto_title(title):
 
 def _cs_load(mm, uid):
     uid = int(uid)
-    all_st = _kv_get(mm, "chat_v4_users", None)
+    all_st = _kv_get(mm, "chat_v5_users", None)
     if not isinstance(all_st, dict):
         all_st = {}
-        _G_KV["chat_v4_users"] = all_st
+        _G_KV["chat_v5_users"] = all_st
     state = all_st.get(str(uid))
     if not isinstance(state, dict):
         state = None
         try:
-            all_v3 = _kv_get(mm, "chat_v3_users", None)
-            if isinstance(all_v3, dict) and isinstance(all_v3.get(str(uid)), dict):
-                state = all_v3[str(uid)]
+            all_v4 = _kv_get(mm, "chat_v4_users", None)
+            if isinstance(all_v4, dict) and isinstance(all_v4.get(str(uid)), dict):
+                state = all_v4[str(uid)]
         except Exception:
             pass
         if not state:
             try:
+                all_v3 = _kv_get(mm, "chat_v3_users", None)
+                if isinstance(all_v3, dict) and isinstance(all_v3.get(str(uid)), dict):
+                    state = all_v3[str(uid)]
+            except Exception:
+                pass
+        if not state:
+            try:
                 d = mm.get_user_data(uid) or {}
                 if isinstance(d, dict):
-                    for k in ("chat_v4", "chat_v3"):
+                    for k in ("chat_v5", "chat_v4", "chat_v3"):
                         if isinstance(d.get(k), dict):
                             state = d[k]
                             break
@@ -5690,14 +5699,14 @@ def _cs_load(mm, uid):
 
 def _cs_save(mm, uid, state):
     uid = int(uid)
-    all_st = _kv_get(mm, "chat_v4_users", None)
+    all_st = _kv_get(mm, "chat_v5_users", None)
     if not isinstance(all_st, dict):
         all_st = {}
     all_st[str(uid)] = state
     if len(all_st) > 500:
         ks = list(all_st.keys())[-500:]
         all_st = {k: all_st[k] for k in ks}
-    _kv_set(mm, "chat_v4_users", all_st)
+    _kv_set(mm, "chat_v5_users", all_st)
 
 
 def _cs_find_topic(state, tid):
@@ -5779,6 +5788,18 @@ def _cs_add_message(mm, uid, role, content, tid=None):
     topic["updated"] = now
     state["active"] = str(topic["id"])
     _cs_save(mm, uid, state)
+
+
+def _cs_remove_last_user(mm, uid, tid, text):
+    state = _cs_load(mm, uid)
+    topic = _cs_find_topic(state, tid) or _cs_find_topic(state, state.get("active"))
+    if not topic:
+        return
+    msgs = topic.get("messages") or []
+    if msgs and msgs[-1].get("role") == "user" and str(msgs[-1].get("content")) == str(text):
+        msgs.pop()
+        topic["messages"] = msgs
+        _cs_save(mm, uid, state)
 
 
 def _cs_get_raw_messages(mm, uid, tid=None):
@@ -5891,10 +5912,25 @@ def _get_tid_from_body(body):
     return ""
 
 
-async def v4_api_history(request):
+def _extract_text(body):
+    if not isinstance(body, dict):
+        return ""
+    for k in ("message", "text", "prompt", "q", "content", "msg"):
+        v = body.get(k)
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+    return ""
+
+
+async def v5_api_history(request):
     from aiohttp import web
     bot, mm = _ACTIVE_BOT, _ACTIVE_MM
-    body = await request.json() if request.can_read_body else {}
+    body = request.get("_v5_body")
+    if body is None:
+        try:
+            body = await request.json() if request.can_read_body else {}
+        except Exception:
+            body = {}
     user = _get_auth_user(request, body, bot)
     if not user or not user.get("id"):
         return _cs_err("unauthorized", 401)
@@ -5914,10 +5950,15 @@ async def v4_api_history(request):
     })
 
 
-async def v4_api_topics(request):
+async def v5_api_topics(request):
     from aiohttp import web
     bot, mm = _ACTIVE_BOT, _ACTIVE_MM
-    body = await request.json() if request.can_read_body else {}
+    body = request.get("_v5_body")
+    if body is None:
+        try:
+            body = await request.json() if request.can_read_body else {}
+        except Exception:
+            body = {}
     user = _get_auth_user(request, body, bot)
     if not user or not user.get("id"):
         return _cs_err("unauthorized", 401)
@@ -5925,10 +5966,15 @@ async def v4_api_topics(request):
     return web.json_response({"ok": True, "topics": _cs_list_topics(mm, uid)})
 
 
-async def v4_api_topic_switch(request):
+async def v5_api_topic_switch(request):
     from aiohttp import web
     bot, mm = _ACTIVE_BOT, _ACTIVE_MM
-    body = await request.json() if request.can_read_body else {}
+    body = request.get("_v5_body")
+    if body is None:
+        try:
+            body = await request.json() if request.can_read_body else {}
+        except Exception:
+            body = {}
     user = _get_auth_user(request, body, bot)
     if not user or not user.get("id"):
         return _cs_err("unauthorized", 401)
@@ -5944,10 +5990,15 @@ async def v4_api_topic_switch(request):
     })
 
 
-async def v4_api_topic_del(request):
+async def v5_api_topic_del(request):
     from aiohttp import web
     bot, mm = _ACTIVE_BOT, _ACTIVE_MM
-    body = await request.json() if request.can_read_body else {}
+    body = request.get("_v5_body")
+    if body is None:
+        try:
+            body = await request.json() if request.can_read_body else {}
+        except Exception:
+            body = {}
     user = _get_auth_user(request, body, bot)
     if not user or not user.get("id"):
         return _cs_err("unauthorized", 401)
@@ -5964,19 +6015,25 @@ async def v4_api_topic_del(request):
     })
 
 
-async def v4_api_topic_new(request):
+async def v5_api_topic_new(request):
     from aiohttp import web
     bot, mm = _ACTIVE_BOT, _ACTIVE_MM
-    body = await request.json() if request.can_read_body else {}
+    body = request.get("_v5_body")
+    if body is None:
+        try:
+            body = await request.json() if request.can_read_body else {}
+        except Exception:
+            body = {}
     user = _get_auth_user(request, body, bot)
     if not user or not user.get("id"):
         return _cs_err("unauthorized", 401)
     uid = int(user["id"])
     title = ""
-    for k in ("title", "name", "topic_name", "topicName"):
-        if body.get(k):
-            title = str(body.get(k))
-            break
+    if isinstance(body, dict):
+        for k in ("title", "name", "topic_name", "topicName"):
+            if body.get(k):
+                title = str(body.get(k))
+                break
     tid = _cs_new_topic(mm, uid, title=title)
     return web.json_response({
         "ok": True,
@@ -5988,10 +6045,15 @@ async def v4_api_topic_new(request):
     })
 
 
-async def v4_api_clear_topic(request):
+async def v5_api_clear_topic(request):
     from aiohttp import web
     bot, mm = _ACTIVE_BOT, _ACTIVE_MM
-    body = await request.json() if request.can_read_body else {}
+    body = request.get("_v5_body")
+    if body is None:
+        try:
+            body = await request.json() if request.can_read_body else {}
+        except Exception:
+            body = {}
     user = _get_auth_user(request, body, bot)
     if not user or not user.get("id"):
         return _cs_err("unauthorized", 401)
@@ -6000,10 +6062,15 @@ async def v4_api_clear_topic(request):
     return web.json_response({"ok": True, "topics": _cs_list_topics(mm, uid)})
 
 
-async def v4_api_global_chat(request):
+async def v5_api_global_chat(request):
     from aiohttp import web
     bot, mm = _ACTIVE_BOT, _ACTIVE_MM
-    body = await request.json() if request.can_read_body else {}
+    body = request.get("_v5_body")
+    if body is None:
+        try:
+            body = await request.json() if request.can_read_body else {}
+        except Exception:
+            body = {}
     user = _get_auth_user(request, body, bot)
     if not user or not user.get("id"):
         return _cs_err("unauthorized", 401)
@@ -6074,113 +6141,53 @@ async def v4_api_global_chat(request):
     })
 
 
-def _extract_text(body):
-    if not isinstance(body, dict):
+def _v5_parse_sse(st, data):
+    if not data or not st:
+        return
+    try:
+        s = data.decode("utf-8", errors="ignore") if isinstance(data, (bytes, bytearray)) else str(data)
+        for line in s.split("\n"):
+            if line.startswith("data:"):
+                payload = line[5:].strip()
+                if not payload:
+                    continue
+                ev = json.loads(payload)
+                tp = ev.get("type")
+                if tp == "chunk" and ev.get("text"):
+                    st["chunks"].append(ev["text"])
+                elif tp == "image" and ev.get("image_b64"):
+                    st["has_img"] = True
+    except Exception:
+        pass
+
+
+def _v5_extract_resp_text(resp):
+    if not resp:
         return ""
-    for k in ("message", "text", "prompt", "q", "content", "msg"):
-        v = body.get(k)
-        if isinstance(v, str) and v.strip():
-            return v.strip()
+    try:
+        raw = getattr(resp, "body", None)
+        if isinstance(raw, (bytes, bytearray)) and raw:
+            txt = raw.decode("utf-8", errors="ignore")
+            try:
+                j = json.loads(txt)
+                if isinstance(j, dict):
+                    for k in ("text", "answer", "reply", "message", "content", "response", "result"):
+                        v = j.get(k)
+                        if isinstance(v, str) and v.strip():
+                            return v
+                        if isinstance(v, dict):
+                            for kk in ("content", "text"):
+                                if isinstance(v.get(kk), str) and v.get(kk).strip():
+                                    return v[kk]
+            except Exception:
+                pass
+            return txt if len(txt) < 4000 else ""
+    except Exception:
+        pass
     return ""
 
 
-def _make_chat_stream_wrapper_v4(orig_handler, bot, mm):
-    from aiohttp import web
-
-    async def wrapped(request):
-        body = {}
-        try:
-            if request.can_read_body:
-                body = await request.json()
-                if not isinstance(body, dict):
-                    body = {}
-        except Exception:
-            body = {}
-        user = None
-        try:
-            user = _get_auth_user(request, body, bot)
-        except Exception:
-            user = None
-        uid = int(user["id"]) if (user and user.get("id")) else None
-        text = _extract_text(body)
-        img_b64 = str(body.get("image_b64", "") or "").strip()
-
-        st = {"uid": uid, "tid": None, "chunks": [], "has_img": False}
-
-        # Сохраняем сообщение пользователя и создаём тему ДО вызова LLM
-        if st["uid"]:
-            st["tid"] = _cs_ensure_topic(mm, st["uid"], first_text=text or "[фото]")
-            if text or img_b64:
-                _cs_add_message(mm, st["uid"], "user", text or "[фото]", tid=st["tid"])
-
-        orig_prepare = web.StreamResponse.prepare
-        orig_write = web.StreamResponse.write
-
-        def _parse_sse(data):
-            if not data:
-                return
-            try:
-                s = data.decode("utf-8", errors="ignore") if isinstance(data, (bytes, bytearray)) else str(data)
-                for line in s.split("\n"):
-                    if line.startswith("data:"):
-                        payload = line[5:].strip()
-                        if not payload:
-                            continue
-                        ev = json.loads(payload)
-                        tp = ev.get("type")
-                        if tp == "chunk" and ev.get("text"):
-                            st["chunks"].append(ev["text"])
-                        elif tp == "image" and ev.get("image_b64"):
-                            st["has_img"] = True
-            except Exception:
-                pass
-
-        async def patched_write(self, data, *a, **kw):
-            _parse_sse(data)
-            return await orig_write(self, data, *a, **kw)
-
-        try:
-            web.StreamResponse.prepare = orig_prepare
-            web.StreamResponse.write = patched_write
-            res = await orig_handler(request)
-            # Если ответ не StreamResponse, а JSON Response — пытаемся вытащить ответ
-            if isinstance(res, web.Response) and not st["chunks"]:
-                try:
-                    raw = res.body or b""
-                    if isinstance(raw, (bytes, bytearray)):
-                        txt = raw.decode("utf-8", errors="ignore")
-                        try:
-                            j = json.loads(txt)
-                            for k in ("text", "answer", "reply", "message", "content", "response"):
-                                if isinstance(j.get(k), str) and j.get(k):
-                                    st["chunks"].append(j[k])
-                                    break
-                            if isinstance(j.get("message"), dict):
-                                for k in ("content", "text"):
-                                    if j["message"].get(k):
-                                        st["chunks"].append(str(j["message"][k]))
-                                        break
-                        except Exception:
-                            pass
-                except Exception:
-                    pass
-            return res
-        finally:
-            web.StreamResponse.prepare = orig_prepare
-            web.StreamResponse.write = orig_write
-            if st["uid"]:
-                if not st["tid"]:
-                    st["tid"] = _cs_ensure_topic(mm, st["uid"], first_text=text or "[фото]")
-                full = "".join(st["chunks"]).strip()
-                if not full and st["has_img"]:
-                    full = "🖼 [картинка]"
-                if full:
-                    _cs_add_message(mm, st["uid"], "assistant", full, tid=st["tid"])
-
-    return wrapped
-
-
-def _patch_mm_methods_v4(mm):
+def _patch_mm_methods_v5(mm):
     def get_topics_p(uid, *a, **kw):
         return _cs_list_topics(mm, uid)
 
@@ -6243,109 +6250,141 @@ def _patch_mm_methods_v4(mm):
             pass
 
 
+_EXCLUDED_PARTS = (
+    "/admin", "/mod", "/profile", "/settings", "toggle_", "/spin", "/promo",
+    "/my_images", "generate_image", "edit_photo", "heartbeat", "chat_mod",
+    "/history", "topic", "global", "clear_topic", "/app", "image",
+)
+
+
+def _make_v5_middleware(bot, mm):
+    from aiohttp import web
+
+    @web.middleware
+    async def v5_middleware(request, handler):
+        path = str(request.path or "")
+        pl = path.lower()
+        method = request.method.upper()
+
+        # 1. Перехват тем / истории / глобального чата
+        if method in ("POST", "GET"):
+            body_cache = None
+            if request.can_read_body:
+                try:
+                    body_cache = await request.json()
+                    if not isinstance(body_cache, dict):
+                        body_cache = {}
+                except Exception:
+                    body_cache = {}
+            else:
+                body_cache = {}
+            if body_cache is not None:
+                request["_v5_body"] = body_cache
+
+            if "global" in pl and "/api/" in pl:
+                return await v5_api_global_chat(request)
+            if "history" in pl and "/api/" in pl:
+                return await v5_api_history(request)
+            if "topic" in pl and "/api/" in pl:
+                if any(x in pl for x in ("switch", "select", "set_active", "active", "open")):
+                    return await v5_api_topic_switch(request)
+                if any(x in pl for x in ("del", "remove", "rm")):
+                    return await v5_api_topic_del(request)
+                if any(x in pl for x in ("new", "create", "add")):
+                    return await v5_api_topic_new(request)
+                if "clear" in pl:
+                    return await v5_api_clear_topic(request)
+                if any(x in pl for x in ("message", "msg")):
+                    return await v5_api_history(request)
+                return await v5_api_topics(request)
+
+            # 2. Перехват любого чат-запроса к AI
+            if method == "POST" and "/api/" in pl and not any(ex in pl for ex in _EXCLUDED_PARTS):
+                text = _extract_text(body_cache)
+                img_b64 = str(body_cache.get("image_b64", "") or "").strip() if isinstance(body_cache, dict) else ""
+                if text or img_b64:
+                    user = None
+                    try:
+                        user = _get_auth_user(request, body_cache, bot)
+                    except Exception:
+                        user = None
+                    if user and user.get("id"):
+                        uid = int(user["id"])
+                        st = {"uid": uid, "tid": None, "text": text, "img": img_b64,
+                              "chunks": [], "has_img": False, "prepared": False, "user_saved": False}
+                        token = _V5_CTX.set(st)
+                        try:
+                            resp = await handler(request)
+                        finally:
+                            _V5_CTX.reset(token)
+                        status = getattr(resp, "status", 200)
+                        if status >= 400:
+                            if st["user_saved"]:
+                                _cs_remove_last_user(mm, uid, st["tid"], text or "[фото]")
+                            return resp
+                        if not st["user_saved"]:
+                            st["tid"] = _cs_ensure_topic(mm, uid, first_text=text or "[фото]")
+                            _cs_add_message(mm, uid, "user", text or "[фото]", tid=st["tid"])
+                            st["user_saved"] = True
+                        full = "".join(st["chunks"]).strip()
+                        if not full:
+                            full = _v5_extract_resp_text(resp).strip()
+                        if not full and st["has_img"]:
+                            full = "🖼 [картинка]"
+                        if full:
+                            _cs_add_message(mm, uid, "assistant", full, tid=st["tid"])
+                        return resp
+
+        return await handler(request)
+
+    return v5_middleware
+
+
 if "setup_routes" in globals():
-    _orig_setup_routes_v4 = setup_routes
+    _orig_setup_routes_v5 = setup_routes
 
     def setup_routes(app, bot, mm):
         global _ACTIVE_BOT, _ACTIVE_MM
         _ACTIVE_BOT = bot
         _ACTIVE_MM = mm
-        _patch_mm_methods_v4(mm)
+        _patch_mm_methods_v5(mm)
 
-        router = app.router
-        orig_add_route = getattr(router, "add_route", None)
-        orig_add_post = getattr(router, "add_post", None)
-        orig_add_get = getattr(router, "add_get", None)
-        seen = set()
+        # Глобально патчим StreamResponse для сбора SSE-чанков по контексту
+        from aiohttp import web
+        if not getattr(web.StreamResponse, "_v5_patched", False):
+            _orig_prepare = web.StreamResponse.prepare
+            _orig_write = web.StreamResponse.write
 
-        def replace_handler(method, path, handler):
-            m = str(method or "").upper()
-            p = str(path or "")
-            pl = p.lower()
-            seen.add((m, p))
+            async def _v5_prepare(self, request, *a, **kw):
+                st = _V5_CTX.get()
+                if st and not st.get("prepared"):
+                    if getattr(self, "status", 200) == 200 and st.get("uid"):
+                        mm_x = _ACTIVE_MM
+                        uid_x = int(st["uid"])
+                        if not st.get("tid"):
+                            st["tid"] = _cs_ensure_topic(mm_x, uid_x, first_text=st.get("text") or "[фото]")
+                        if not st.get("user_saved"):
+                            if st.get("text") or st.get("img"):
+                                _cs_add_message(mm_x, uid_x, "user", st.get("text") or "[фото]", tid=st["tid"])
+                            st["user_saved"] = True
+                        st["prepared"] = True
+                return await _orig_prepare(self, request, *a, **kw)
 
-            # исключаем служебные, не относящиеся к чату/темам
-            if any(x in pl for x in ("/admin", "/mod", "/profile", "/settings",
-                                     "toggle_", "/spin", "/promo", "/my_images",
-                                     "generate_image", "edit_photo", "heartbeat",
-                                     "chat_mod", "/app")):
-                return handler
+            async def _v5_write(self, data, *a, **kw):
+                st = _V5_CTX.get()
+                if st:
+                    _v5_parse_sse(st, data)
+                return await _orig_write(self, data, *a, **kw)
 
-            if "global" in pl:
-                return v4_api_global_chat
+            web.StreamResponse.prepare = _v5_prepare
+            web.StreamResponse.write = _v5_write
+            web.StreamResponse._v5_patched = True
 
-            if "history" in pl:
-                return v4_api_history
+        mw = _make_v5_middleware(bot, mm)
+        if mw not in app.middlewares:
+            app.middlewares.append(mw)
 
-            if "topic" in pl or "тема" in pl:
-                if any(x in pl for x in ("switch", "select", "set_active", "active", "open")):
-                    return v4_api_topic_switch
-                if any(x in pl for x in ("del", "remove", "rm")):
-                    return v4_api_topic_del
-                if any(x in pl for x in ("new", "create", "add")):
-                    return v4_api_topic_new
-                if "clear" in pl:
-                    return v4_api_clear_topic
-                if any(x in pl for x in ("message", "msg", "history")):
-                    return v4_api_history
-                return v4_api_topics
-
-            if "chat" in pl:
-                if any(x in pl for x in ("stream", "send", "message", "ask", "reply")):
-                    if not getattr(handler, "_v4_wrapped", False):
-                        w = _make_chat_stream_wrapper_v4(handler, bot, mm)
-                        try:
-                            w._v4_wrapped = True
-                        except Exception:
-                            pass
-                        return w
-                return handler
-
-            return handler
-
-        if orig_add_route:
-            def _wrap_add_route(method, path, handler, *a, **kw):
-                handler = replace_handler(method, path, handler)
-                return orig_add_route(method, path, handler, *a, **kw)
-            router.add_route = _wrap_add_route
-
-        if orig_add_post:
-            def _wrap_add_post(path, handler, *a, **kw):
-                handler = replace_handler("POST", path, handler)
-                return orig_add_post(path, handler, *a, **kw)
-            router.add_post = _wrap_add_post
-
-        if orig_add_get:
-            def _wrap_add_get(path, handler, *a, **kw):
-                handler = replace_handler("GET", path, handler)
-                return orig_add_get(path, handler, *a, **kw)
-            router.add_get = _wrap_add_get
-
-        try:
-            res = _orig_setup_routes_v4(app, bot, mm)
-        finally:
-            if orig_add_route:
-                router.add_route = orig_add_route
-            if orig_add_post:
-                router.add_post = orig_add_post
-            if orig_add_get:
-                router.add_get = orig_add_get
-
-        # Fallback для стандартных путей, если вообще не зарегистрировались
-        fallbacks = [
-            ("/api/miniapp/history", v4_api_history),
-            ("/api/miniapp/topics", v4_api_topics),
-            ("/api/miniapp/topic_switch", v4_api_topic_switch),
-            ("/api/miniapp/topic_del", v4_api_topic_del),
-            ("/api/miniapp/topic_new", v4_api_topic_new),
-            ("/api/miniapp/clear_topic", v4_api_clear_topic),
-            ("/api/miniapp/global_chat", v4_api_global_chat),
-        ]
-        for p, h in fallbacks:
-            if ("POST", p) not in seen and orig_add_post:
-                orig_add_post(p, h)
-
-        return res
+        return _orig_setup_routes_v5(app, bot, mm)
 
 
 if "register_miniapp" not in globals():
