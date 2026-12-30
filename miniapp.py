@@ -55,7 +55,7 @@ def get_public_url() -> str:
     return base
 
 def get_miniapp_url() -> str:
-    return get_public_url() + "/app?v=33"
+    return get_public_url() + "/app?v=35"
 
 def get_rank(level: int) -> str:
     rank = RANKS[0][1]
@@ -553,7 +553,7 @@ pre{white-space:pre-wrap;font-size:11px;max-height:260px;overflow:auto;backgroun
 
 <div class="topbar">
   <div class="brand">
-    <img class="brand-avatar" src="/api/miniapp/bot_avatar" alt="">
+    <img class="brand-avatar" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGRlZnM+PHJhZGlhbEdyYWRpZW50IGlkPSJiZyIgY3g9IjUwJSIgY3k9IjUwJSIgcj0iNTAlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMGQzYjY2Ii8+PHN0b3Agb2Zmc2V0PSI2NSUiIHN0b3AtY29sb3I9IiMwNTE3MmIiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMwMDA1MGMiLz48L3JhZGlhbEdyYWRpZW50PjxmaWx0ZXIgaWQ9Imdsb3ciIHg9Ii00MCUiIHk9Ii00MCUiIHdpZHRoPSIxODAlIiBoZWlnaHQ9IjE4MCUiPjxmZUdhdXNzaWFuQmx1ciBzdGREZXZpYXRpb249IjUiIHJlc3VsdD0iYmx1ciIvPjxmZU1lcmdlPjxmZU1lcmdlTm9kZSBpbj0iYmx1ciIvPjxmZU1lcmdlTm9kZSBpbj0iU291cmNlR3JhcGhpYyIvPjwvZmVNZXJnZT48L2ZpbHRlcj48bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPjxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiM3ZWYwZmYiLz48c3RvcCBvZmZzZXQ9IjUwJSIgc3RvcC1jb2xvcj0iIzAwYThmZiIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzFkNGVkOCIvPjwvbGluZWFyR3JhZGllbnQ+PGxpbmVhckdyYWRpZW50IGlkPSJoYXQiIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMCUiIHkyPSIxMDAlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDZlZmZmIi8+PC9saW5lYXJHcmFkaWVudD48Y2xpcFBhdGggaWQ9ImNpcmMiPjxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTgiLz48L2NsaXBQYXRoPjwvZGVmcz48ZyBjbGlwLXBhdGg9InVybCgjY2lyYykiPjxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTgiIGZpbGw9InVybCgjYmcpIi8+PGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSI4OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI3JpbmcpIiBzdHJva2Utd2lkdGg9IjkiIGZpbHRlcj0idXJsKCNnbG93KSIvPjxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iODEiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzY3ZThmOSIgc3Ryb2tlLXdpZHRoPSIxLjgiIG9wYWNpdHk9IjAuNTUiLz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLDQpIj48ZWxsaXBzZSBjeD0iMTAwIiBjeT0iMTI4IiByeD0iNjQiIHJ5PSIxOCIgZmlsbD0idXJsKCNoYXQpIi8+PGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMyIgcng9IjU2IiByeT0iMTIiIGZpbGw9IiNiN2U0ZmYiIG9wYWNpdHk9IjAuODUiLz48cGF0aCBkPSJNNjQgMTI0IEw2OSA3OCBDNzEgNjcgODIgNjMgOTAgNjkgQzk1IDcyIDEwMCA3MSAxMDUgNjcgQzExMyA2MSAxMjYgNjUgMTMwIDc3IEwxMzYgMTI0IFoiIGZpbGw9InVybCgjaGF0KSIvPjxwYXRoIGQ9Ik02NSAxMTEgTDEzNSAxMTEgTDEzNiAxMjQgTDY0IDEyNCBaIiBmaWxsPSIjMDA5OWZmIi8+PHBhdGggZD0iTTcyIDc4IEM3NCA2OCA4MyA2NSA5MCA3MCBDOTUgNzMgMTAwIDcyIDEwNSA2OCBDMTEyIDYzIDEyMyA2NiAxMjcgNzYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSIyIiBvcGFjaXR5PSIwLjkiLz48L2c+PC9nPjwvc3ZnPg==" alt="">
     <span class="brand-text">⚡ Добрый <b>Дон</b></span>
   </div>
   <div class="pills">
@@ -694,7 +694,7 @@ pre{white-space:pre-wrap;font-size:11px;max-height:260px;overflow:auto;backgroun
 <script>
 const tg=window.Telegram&&window.Telegram.WebApp?window.Telegram.WebApp:null;
 try{if(tg){tg.ready();tg.expand();}}catch(e){}
-const BOT_AVATAR='/api/miniapp/bot_avatar';
+const BOT_AVATAR='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGRlZnM+PHJhZGlhbEdyYWRpZW50IGlkPSJiZyIgY3g9IjUwJSIgY3k9IjUwJSIgcj0iNTAlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMGQzYjY2Ii8+PHN0b3Agb2Zmc2V0PSI2NSUiIHN0b3AtY29sb3I9IiMwNTE3MmIiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMwMDA1MGMiLz48L3JhZGlhbEdyYWRpZW50PjxmaWx0ZXIgaWQ9Imdsb3ciIHg9Ii00MCUiIHk9Ii00MCUiIHdpZHRoPSIxODAlIiBoZWlnaHQ9IjE4MCUiPjxmZUdhdXNzaWFuQmx1ciBzdGREZXZpYXRpb249IjUiIHJlc3VsdD0iYmx1ciIvPjxmZU1lcmdlPjxmZU1lcmdlTm9kZSBpbj0iYmx1ciIvPjxmZU1lcmdlTm9kZSBpbj0iU291cmNlR3JhcGhpYyIvPjwvZmVNZXJnZT48L2ZpbHRlcj48bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPjxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiM3ZWYwZmYiLz48c3RvcCBvZmZzZXQ9IjUwJSIgc3RvcC1jb2xvcj0iIzAwYThmZiIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzFkNGVkOCIvPjwvbGluZWFyR3JhZGllbnQ+PGxpbmVhckdyYWRpZW50IGlkPSJoYXQiIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMCUiIHkyPSIxMDAlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDZlZmZmIi8+PC9saW5lYXJHcmFkaWVudD48Y2xpcFBhdGggaWQ9ImNpcmMiPjxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTgiLz48L2NsaXBQYXRoPjwvZGVmcz48ZyBjbGlwLXBhdGg9InVybCgjY2lyYykiPjxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTgiIGZpbGw9InVybCgjYmcpIi8+PGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSI4OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI3JpbmcpIiBzdHJva2Utd2lkdGg9IjkiIGZpbHRlcj0idXJsKCNnbG93KSIvPjxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iODEiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzY3ZThmOSIgc3Ryb2tlLXdpZHRoPSIxLjgiIG9wYWNpdHk9IjAuNTUiLz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLDQpIj48ZWxsaXBzZSBjeD0iMTAwIiBjeT0iMTI4IiByeD0iNjQiIHJ5PSIxOCIgZmlsbD0idXJsKCNoYXQpIi8+PGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMyIgcng9IjU2IiByeT0iMTIiIGZpbGw9IiNiN2U0ZmYiIG9wYWNpdHk9IjAuODUiLz48cGF0aCBkPSJNNjQgMTI0IEw2OSA3OCBDNzEgNjcgODIgNjMgOTAgNjkgQzk1IDcyIDEwMCA3MSAxMDUgNjcgQzExMyA2MSAxMjYgNjUgMTMwIDc3IEwxMzYgMTI0IFoiIGZpbGw9InVybCgjaGF0KSIvPjxwYXRoIGQ9Ik02NSAxMTEgTDEzNSAxMTEgTDEzNiAxMjQgTDY0IDEyNCBaIiBmaWxsPSIjMDA5OWZmIi8+PHBhdGggZD0iTTcyIDc4IEM3NCA2OCA4MyA2NSA5MCA3MCBDOTUgNzMgMTAwIDcyIDEwNSA2OCBDMTEyIDYzIDEyMyA2NiAxMjcgNzYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSIyIiBvcGFjaXR5PSIwLjkiLz48L2c+PC9nPjwvc3ZnPg==';
 let initData='',currentProfile=null,chatPhotoB64=null,chatPhotoMime='image/jpeg';
 let adminTab='overview',activeTopicId=null,topicsCache=[],globalTimer=null,globalLastCount=-1;
 let typingTimer=null,typingState={el:null,target:'',shown:''},editFileB64=null;
@@ -1111,6 +1111,7 @@ async function renderAdminLogs(body){
 }
 async function admTailLog(){const pre=$('adm-tail');pre.textContent='⏳…';try{const r=await api('/api/miniapp/admin/logs');pre.textContent=r.logs||'пусто'}catch(e){pre.textContent='Ошибка: '+e.message}}
 
+
 async function fetchOnlineSafe(){
   const paths=['/api/miniapp/online_users','/api/miniapp/online','/api/miniapp/heartbeat'];
   let best=null;
@@ -1118,7 +1119,7 @@ async function fetchOnlineSafe(){
     try{
       const r=await api(pth,{});
       if(r&&r.ok!==false){
-        const list=r.online_users||r.users||[];
+        const list=(r.online_users||r.users||[]);
         if(list.length) return r;
         if(!best) best=r;
       }
@@ -1128,7 +1129,7 @@ async function fetchOnlineSafe(){
 }
 async function refreshOnline(){
   const r=await fetchOnlineSafe(); if(!r) return null;
-  let users=r.online_users||r.users||[];
+  let users=(r.online_users||r.users||[]);
   if(!users.length && Array.isArray(r.online_ids) && r.online_ids.length){
     users=r.online_ids.map(id=>({uid:id,name:'ID '+id,username:'',level:1}));
   }
@@ -1189,6 +1190,111 @@ def _online_payload(mm, ids):
         except Exception:
             continue
     return out
+
+
+
+_AVATAR_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200"><defs><radialGradient id="bg" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#0d3b66"/><stop offset="65%" stop-color="#05172b"/><stop offset="100%" stop-color="#00050c"/></radialGradient><filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="ring" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#7ef0ff"/><stop offset="50%" stop-color="#00a8ff"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient><linearGradient id="hat" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#d6efff"/></linearGradient><clipPath id="circ"><circle cx="100" cy="100" r="98"/></clipPath></defs><g clip-path="url(#circ)"><circle cx="100" cy="100" r="98" fill="url(#bg)"/><circle cx="100" cy="100" r="88" fill="none" stroke="url(#ring)" stroke-width="9" filter="url(#glow)"/><circle cx="100" cy="100" r="81" fill="none" stroke="#67e8f9" stroke-width="1.8" opacity="0.55"/><g transform="translate(0,4)"><ellipse cx="100" cy="128" rx="64" ry="18" fill="url(#hat)"/><ellipse cx="100" cy="133" rx="56" ry="12" fill="#b7e4ff" opacity="0.85"/><path d="M64 124 L69 78 C71 67 82 63 90 69 C95 72 100 71 105 67 C113 61 126 65 130 77 L136 124 Z" fill="url(#hat)"/><path d="M65 111 L135 111 L136 124 L64 124 Z" fill="#0099ff"/><path d="M72 78 C74 68 83 65 90 70 C95 73 100 72 105 68 C112 63 123 66 127 76" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.9"/></g></g></svg>'
+_AVATAR_DATA_URL = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGRlZnM+PHJhZGlhbEdyYWRpZW50IGlkPSJiZyIgY3g9IjUwJSIgY3k9IjUwJSIgcj0iNTAlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMGQzYjY2Ii8+PHN0b3Agb2Zmc2V0PSI2NSUiIHN0b3AtY29sb3I9IiMwNTE3MmIiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMwMDA1MGMiLz48L3JhZGlhbEdyYWRpZW50PjxmaWx0ZXIgaWQ9Imdsb3ciIHg9Ii00MCUiIHk9Ii00MCUiIHdpZHRoPSIxODAlIiBoZWlnaHQ9IjE4MCUiPjxmZUdhdXNzaWFuQmx1ciBzdGREZXZpYXRpb249IjUiIHJlc3VsdD0iYmx1ciIvPjxmZU1lcmdlPjxmZU1lcmdlTm9kZSBpbj0iYmx1ciIvPjxmZU1lcmdlTm9kZSBpbj0iU291cmNlR3JhcGhpYyIvPjwvZmVNZXJnZT48L2ZpbHRlcj48bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPjxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiM3ZWYwZmYiLz48c3RvcCBvZmZzZXQ9IjUwJSIgc3RvcC1jb2xvcj0iIzAwYThmZiIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzFkNGVkOCIvPjwvbGluZWFyR3JhZGllbnQ+PGxpbmVhckdyYWRpZW50IGlkPSJoYXQiIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMCUiIHkyPSIxMDAlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDZlZmZmIi8+PC9saW5lYXJHcmFkaWVudD48Y2xpcFBhdGggaWQ9ImNpcmMiPjxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTgiLz48L2NsaXBQYXRoPjwvZGVmcz48ZyBjbGlwLXBhdGg9InVybCgjY2lyYykiPjxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTgiIGZpbGw9InVybCgjYmcpIi8+PGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSI4OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI3JpbmcpIiBzdHJva2Utd2lkdGg9IjkiIGZpbHRlcj0idXJsKCNnbG93KSIvPjxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iODEiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzY3ZThmOSIgc3Ryb2tlLXdpZHRoPSIxLjgiIG9wYWNpdHk9IjAuNTUiLz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLDQpIj48ZWxsaXBzZSBjeD0iMTAwIiBjeT0iMTI4IiByeD0iNjQiIHJ5PSIxOCIgZmlsbD0idXJsKCNoYXQpIi8+PGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMyIgcng9IjU2IiByeT0iMTIiIGZpbGw9IiNiN2U0ZmYiIG9wYWNpdHk9IjAuODUiLz48cGF0aCBkPSJNNjQgMTI0IEw2OSA3OCBDNzEgNjcgODIgNjMgOTAgNjkgQzk1IDcyIDEwMCA3MSAxMDUgNjcgQzExMyA2MSAxMjYgNjUgMTMwIDc3IEwxMzYgMTI0IFoiIGZpbGw9InVybCgjaGF0KSIvPjxwYXRoIGQ9Ik02NSAxMTEgTDEzNSAxMTEgTDEzNiAxMjQgTDY0IDEyNCBaIiBmaWxsPSIjMDA5OWZmIi8+PHBhdGggZD0iTTcyIDc4IEM3NCA2OCA4MyA2NSA5MCA3MCBDOTUgNzMgMTAwIDcyIDEwNSA2OCBDMTEyIDYzIDEyMyA2NiAxMjcgNzYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSIyIiBvcGFjaXR5PSIwLjkiLz48L2c+PC9nPjwvc3ZnPg=='
+
+async def _body_safe(request):
+    try:
+        if request.can_read_body:
+            j = await request.json()
+            if isinstance(j, dict):
+                return j
+    except Exception:
+        pass
+    return {}
+
+def _normalize_premium_dates(mm):
+    try:
+        mem = getattr(mm, "memory", None)
+        if not isinstance(mem, dict):
+            return
+        for uid_k, d in mem.items():
+            if not isinstance(d, dict):
+                continue
+            pu = d.get("premium_until")
+            if not pu:
+                continue
+            s = str(pu).strip()
+            if len(s) == 16 and s[4] == "-" and s[7] == "-" and s[10] == " ":
+                d["premium_until"] = s + ":00"
+            elif len(s) == 10 and s[4] == "-" and s[7] == "-":
+                d["premium_until"] = s + " 23:59:59"
+    except Exception:
+        pass
+
+def _patch_mm_premium(mm):
+    _normalize_premium_dates(mm)
+
+    orig_is = getattr(mm, "is_premium", None)
+    if orig_is and not getattr(orig_is, "_v35_safe", False):
+        def safe_is_premium(uid, *a, **kw):
+            _normalize_premium_dates(mm)
+            try:
+                return bool(orig_is(uid, *a, **kw))
+            except Exception as e:
+                if "time data" in str(e) or "does not match format" in str(e):
+                    from datetime import datetime
+                    d = _ud(mm, uid)
+                    pu = d.get("premium_until")
+                    if not pu:
+                        return False
+                    s = str(pu).strip()
+                    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+                        try:
+                            dt = datetime.strptime(s, fmt)
+                            if fmt == "%Y-%m-%d":
+                                dt = dt.replace(hour=23, minute=59, second=59)
+                            return dt > datetime.now()
+                        except Exception:
+                            pass
+                    return False
+                raise
+        safe_is_premium._v35_safe = True
+        mm.is_premium = safe_is_premium
+
+    orig_set = getattr(mm, "set_premium", None)
+    if orig_set and not getattr(orig_set, "_v35_safe", False):
+        def safe_set_premium(uid, days, *a, **kw):
+            _normalize_premium_dates(mm)
+            try:
+                res = orig_set(uid, int(days), *a, **kw)
+            except Exception as e:
+                if "time data" in str(e) or "does not match format" in str(e):
+                    from datetime import datetime, timedelta
+                    d = _ud(mm, uid)
+                    d["premium_until"] = (datetime.now() + timedelta(days=int(days))).strftime("%Y-%m-%d %H:%M:%S")
+                    _save_mm(mm)
+                    res = True
+                else:
+                    raise
+            _normalize_premium_dates(mm)
+            try:
+                mm.save_memory()
+            except Exception:
+                pass
+            return res
+        safe_set_premium._v35_safe = True
+        mm.set_premium = safe_set_premium
+
+    orig_use = getattr(mm, "use_promo", None)
+    if orig_use and not getattr(orig_use, "_v35_safe", False):
+        def safe_use_promo(uid, code, *a, **kw):
+            _normalize_premium_dates(mm)
+            try:
+                return orig_use(uid, code, *a, **kw)
+            except Exception as e:
+                if "time data" in str(e) or "does not match format" in str(e):
+                    _normalize_premium_dates(mm)
+                    try:
+                        return orig_use(uid, code, *a, **kw)
+                    except Exception:
+                        return False, "Ошибка даты VIP. Попробуй ещё раз."
+                raise
+        safe_use_promo._v35_safe = True
+        mm.use_promo = safe_use_promo
 
 
 def setup_routes(app, bot, mm):
@@ -1319,6 +1425,65 @@ def setup_routes(app, bot, mm):
     def _err(msg, code=400):
         return web.json_response({"ok": False, "error": msg}, status=code)
 
+    async def api_online_users_v35(request):
+        body = await _body_safe(request)
+        user = _get_auth_user(request, body, bot)
+        if not user or not user.get("id"):
+            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+        uid = int(user["id"])
+        _touch_online(mm, uid)
+        ids = _online_ids(mm)
+        out = []
+        for oid in ids[:50]:
+            try:
+                oid = int(oid)
+                d = _ud(mm, oid)
+                xp = int(d.get("xp", 0) or 0)
+                try:
+                    lvl = get_level_progress(xp)[0]
+                except Exception:
+                    lvl = 1
+                out.append({
+                    "uid": oid,
+                    "name": str(d.get("name") or d.get("username") or f"ID {oid}"),
+                    "username": str(d.get("username") or "").lstrip("@"),
+                    "level": lvl,
+                })
+            except Exception:
+                pass
+        return web.json_response({"ok": True, "online": len(ids), "online_ids": ids, "online_users": out, "users": out})
+
+    async def api_heartbeat_v35(request):
+        body = await _body_safe(request)
+        user = _get_auth_user(request, body, bot)
+        if not user or not user.get("id"):
+            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+        uid = int(user["id"])
+        _touch_online(mm, uid)
+        ids = _online_ids(mm)
+        out = []
+        for oid in ids[:50]:
+            try:
+                oid = int(oid)
+                d = _ud(mm, oid)
+                out.append({
+                    "uid": oid,
+                    "name": str(d.get("name") or d.get("username") or f"ID {oid}"),
+                    "username": str(d.get("username") or "").lstrip("@"),
+                    "level": 1,
+                })
+            except Exception:
+                pass
+        return web.json_response({"ok": True, "online": len(ids), "online_ids": ids, "online_users": out, "users": out})
+
+    async def api_bot_avatar_v35(request):
+        return web.Response(
+            text=_AVATAR_SVG,
+            content_type="image/svg+xml",
+            charset="utf-8",
+            headers={"Cache-Control": "public, max-age=3600"}
+        )
+
     async def page_app(request):
         return web.Response(text=HTML_PAGE, content_type="text/html", charset="utf-8", headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"})
 
@@ -1330,7 +1495,8 @@ def setup_routes(app, bot, mm):
         uid = int(user["id"])
         _touch_online(mm, uid)
         _prof = _build_profile(mm, uid, user)
-        _prof["online"] = len(_online_ids(mm))
+        _ids_p = _online_ids(mm)
+        prof["online"] = len(ids_p)
         return web.json_response({"ok": True, "profile": _prof})
 
     async def api_history(request):
@@ -1473,17 +1639,23 @@ def setup_routes(app, bot, mm):
         return web.json_response({"ok": True, "voice_reply": bool(new_val)})
 
     async def api_toggle_vipmode(request):
-        body = await request.json() if request.can_read_body else {}
+        body = await _body_safe(request)
         user = _get_auth_user(request, body, bot)
         if not user or not user.get("id"):
-            return _err("unauthorized", 401)
+            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
         uid = int(user["id"])
+        try:
+            is_vip = bool(mm.is_premium(uid)) if hasattr(mm, "is_premium") else False
+        except Exception:
+            is_vip = False
+        if not is_vip:
+            return web.json_response({"ok": False, "error": "VIP-режим доступен только при активном VIP"}, status=403)
         try:
             us = mm.get_user_settings(uid) or {}
             new_val = not bool(us.get("vip_mode"))
             mm.set_user_setting(uid, "vip_mode", new_val)
         except Exception as e:
-            return _err(str(e), 500)
+            return web.json_response({"ok": False, "error": str(e)}, status=500)
         return web.json_response({"ok": True, "vip_mode": bool(new_val)})
 
     async def api_clear_topic(request):
@@ -2523,6 +2695,13 @@ def setup_routes(app, bot, mm):
             return web.json_response({"ok": True, "logs": f"лог недоступен: {e}"})
 
     app.router.add_get("/app", page_app)
+    app.router.add_get("/api/miniapp/bot_avatar", api_bot_avatar_v35)
+    app.router.add_post("/api/miniapp/online_users", api_online_users_v35)
+    app.router.add_get("/api/miniapp/online_users", api_online_users_v35)
+    app.router.add_post("/api/miniapp/online", api_online_users_v35)
+    app.router.add_get("/api/miniapp/online", api_online_users_v35)
+    app.router.add_post("/api/miniapp/heartbeat", api_heartbeat_v35)
+    app.router.add_get("/api/miniapp/heartbeat", api_heartbeat_v35)
     app.router.add_post("/api/miniapp/profile", api_profile)
     app.router.add_get("/api/miniapp/profile", api_profile)
     app.router.add_post("/api/miniapp/history", api_history)
