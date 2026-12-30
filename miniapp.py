@@ -1007,8 +1007,8 @@ async function openOnlineModal(){
   const body = $("online-modal-body");
   body.innerHTML = '<div class="muted">Загрузка…</div>';
   try {
-    const r = await api("/api/miniapp/online");
-    const users = r.users || [];
+    const r = await api("/api/miniapp/online_users");
+    const users = r.online_users || [];
     if (!users.length){ body.innerHTML = '<div class="muted">Сейчас никого нет.</div>'; return; }
     body.innerHTML = users.map(u =>
       '<div class="list-item"><b>'+esc(u.name||("ID "+u.uid))+'</b>'+(u.username?' <span class="muted">@'+esc(u.username)+'</span>':'')+'</div>'
