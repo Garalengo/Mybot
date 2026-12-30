@@ -5529,3 +5529,162 @@ except Exception as _v3_fatal:
     import logging as _v3_log
     _v3_log.getLogger(__name__).exception(f"V3 patch fatal: {_v3_fatal}")
 # === V3 UI + BACKEND ROUTES END ===
+
+# === AUTO-PATCH HELPERS ===
+def _get_setting(mm, key, default=None):
+    try:
+        return mm.get_setting(key, default)
+    except Exception:
+        try:
+            return mm.get(key, default)
+        except Exception:
+            return default
+
+def _mm_get_active_tid(mm, uid):
+    try:
+        for mname in ("get_active_topic", "get_active_topic_id"):
+            fn = getattr(mm, mname, None)
+            if callable(fn):
+                tid = fn(uid)
+                if tid:
+                    return str(tid)
+    except Exception:
+        pass
+    try:
+        topics = mm.get_topics(uid) or []
+        for t in topics:
+            if isinstance(t, dict) and t.get("active"):
+                return str(t.get("id") or "")
+        if topics and isinstance(topics[0], dict):
+            return str(topics[0].get("id") or "")
+    except Exception:
+        pass
+    return ""
+
+def _mm_save_topic_message(mm, uid, role, content):
+    if not content:
+        return
+    try:
+        if hasattr(mm, "ensure_active_topic"):
+            mm.ensure_active_topic(uid, first_text=content if role == "user" else "Диалог")
+    except Exception:
+        pass
+    tid = _mm_get_active_tid(mm, uid)
+    for mname in ("add_topic_message", "append_topic_message", "save_topic_message",
+                  "add_message_to_topic", "add_message", "append_message"):
+        fn = getattr(mm, mname, None)
+        if callable(fn):
+            try:
+                try:
+                    if tid:
+                        fn(uid, tid, role, content)
+                    else:
+                        fn(uid, role, content)
+                    break
+                except TypeError:
+                    pass
+                try:
+                    fn(uid, tid or "", {"role": role, "content": content})
+                    break
+                except TypeError:
+                    pass
+                try:
+                    fn(role, content)
+                    break
+                except TypeError:
+                    pass
+            except Exception:
+                pass
+    try:
+        keys = [f"topic_msgs_{uid}_{tid}" if tid else None, f"topic_msgs_{uid}"]
+        for key in keys:
+            if not key:
+                continue
+            arr = mm.get_setting(key, []) or []
+            if not isinstance(arr, list):
+                arr = []
+            arr.append({"role": role, "content": content})
+            mm.set_setting(key, arr[-100:])
+    except Exception:
+        pass
+    try:
+        mm.save_memory()
+    except Exception:
+        pass
+
+if "_normalize_topic_messages" in globals():
+    _orig_norm_tm = _normalize_topic_messages
+    def _normalize_topic_messages(mm, uid, tid):
+        msgs = []
+        try:
+            msgs = _orig_norm_tm(mm, uid, tid) or []
+        except Exception:
+            msgs = []
+        if not msgs:
+            try:
+                k1 = f"topic_msgs_{uid}_{tid}" if tid else None
+                k2 = f"topic_msgs_{uid}"
+                raw = (mm.get_setting(k1, []) if k1 else []) or mm.get_setting(k2, []) or []
+                if raw:
+                    out = []
+                    for m in raw:
+                        if isinstance(m, dict) and m.get("content"):
+                            r = m.get("role") or "assistant"
+                            out.append({"role": "user" if r == "user" else "bot",
+                                        "content": str(m.get("content"))})
+                    msgs = out
+            except Exception:
+                pass
+        return msgs
+
+if "setup_routes" in globals():
+    _orig_setup_routes = setup_routes
+    def setup_routes(app, bot, mm):
+        try:
+            cls = mm.__class__
+            if cls and not getattr(cls, "_auto_save_patched", False):
+                _orig_set = cls.set_setting
+                def _patched_set(self, k, v):
+                    res = _orig_set(self, k, v)
+                    try:
+                        self.save_memory()
+                    except Exception:
+                        pass
+                    return res
+                cls.set_setting = _patched_set
+                cls._auto_save_patched = True
+        except Exception:
+            pass
+        try:
+            _orig_get_topics = mm.get_topics
+            def _patched_get_topics(uid):
+                topics = _orig_get_topics(uid) or []
+                fallback_all = []
+                try:
+                    fallback_all = mm.get_setting(f"topic_msgs_{uid}", []) or []
+                except Exception:
+                    pass
+                for t in topics:
+                    if isinstance(t, dict):
+                        tid = str(t.get("id") or "")
+                        fb = []
+                        try:
+                            fb = mm.get_setting(f"topic_msgs_{uid}_{tid}", []) or []
+                        except Exception:
+                            pass
+                        cnt = t.get("count", 0) or 0
+                        if not cnt and (fb or fallback_all):
+                            t["count"] = len(fb) if fb else len(fallback_all)
+                return topics
+            mm.get_topics = _patched_get_topics
+        except Exception:
+            pass
+        return _orig_setup_routes(app, bot, mm)
+
+if "register_miniapp" not in globals():
+    def register_miniapp(dp, bot, mm):
+        from aiohttp import web
+        app = web.Application()
+        setup_routes(app, bot, mm)
+        globals()["app"] = app
+        return app
