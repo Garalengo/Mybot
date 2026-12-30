@@ -6465,3 +6465,625 @@ _AVATAR_SCRIPT = """<script>
 if "HTML_PAGE" in globals() and "</body>" in globals().get("HTML_PAGE", ""):
     if "data:image/svg+xml;base64," not in HTML_PAGE:
         HTML_PAGE = HTML_PAGE.replace("</body>", _AVATAR_SCRIPT.replace("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj4KICA8ZGVmcz4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0iYmciIGN4PSI1MCUiIGN5PSI1MCUiIHI9IjUwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwYzJmNTIiLz48c3RvcCBvZmZzZXQ9IjcwJSIgc3RvcC1jb2xvcj0iIzA1MTQyNiIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzAwMDAwMCIvPgogICAgPC9yYWRpYWxHcmFkaWVudD4KICAgIDxmaWx0ZXIgaWQ9Imdsb3ciIHg9Ii0zMCUiIHk9Ii0zMCUiIHdpZHRoPSIxNjAlIiBoZWlnaHQ9IjE2MCUiPgogICAgICA8ZmVHYXVzc2lhbkJsdXIgc3RkRGV2aWF0aW9uPSI2IiByZXN1bHQ9ImJsdXIiLz4KICAgICAgPGZlTWVyZ2U+PGZlTWVyZ2VOb2RlIGluPSJibHVyIi8+PGZlTWVyZ2VOb2RlIGluPSJTb3VyY2VHcmFwaGljIi8+PC9mZU1lcmdlPgogICAgPC9maWx0ZXI+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMDBlNWZmIi8+PHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiMwMGE4ZmYiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMyOTYyZmYiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImhhdCIgeDE9IjAlIiB5MT0iMCUiIHgyPSIwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDhmM2ZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk2IiBmaWxsPSJ1cmwoI2JnKSIvPgogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iODgiIGZpbGw9Im5vbmUiIHN0cm9rZT0idXJsKCNyaW5nKSIgc3Ryb2tlLXdpZHRoPSI4IiBmaWx0ZXI9InVybCgjZ2xvdykiLz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg0IiBmaWxsPSJub25lIiBzdHJva2U9IiMzOGJkZjgiIHN0cm9rZS13aWR0aD0iMiIgb3BhY2l0eT0iMC42Ii8+CiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMCwgNikiPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMiIgcng9IjY4IiByeT0iMjAiIGZpbGw9InVybCgjaGF0KSIvPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzNyIgcng9IjYwIiByeT0iMTQiIGZpbGw9IiNiYWU2ZmQiLz4KICAgIDxwYXRoIGQ9Ik02MiAxMzAgTDY4IDc4IEM3MCA2OCA4MCA2NCA4OCA3MCBDOTQgNzQgMTAwIDcyIDEwNiA2OCBDMTE0IDY0IDEyNiA2OCAxMzAgNzggTDEzNiAxMzAgWiIgZmlsbD0idXJsKCNoYXQpIi8+CiAgICA8cGF0aCBkPSJNNjQgMTE4IEwxMzQgMTE4IEwxMzYgMTMwIEw2MiAxMzAgWiIgZmlsbD0iIzAwYThmZiIvPgogIDwvZz4KPC9zdmc+", AVATAR_URL) + "\n</body>", 1)
+
+# ================= CHAT SYSTEM V6 (EXPERT + SETTINGS + IMAGE GEN FIX + NAV ICONS) =================
+import contextvars
+
+AVATAR_URL = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj4KICA8ZGVmcz4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0iYmciIGN4PSI1MCUiIGN5PSI1MCUiIHI9IjUwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwYzJmNTIiLz48c3RvcCBvZmZzZXQ9IjcwJSIgc3RvcC1jb2xvcj0iIzA1MTQyNiIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzAwMDAwMCIvPgogICAgPC9yYWRpYWxHcmFkaWVudD4KICAgIDxmaWx0ZXIgaWQ9Imdsb3ciIHg9Ii0zMCUiIHk9Ii0zMCUiIHdpZHRoPSIxNjAlIiBoZWlnaHQ9IjE2MCUiPgogICAgICA8ZmVHYXVzc2lhbkJsdXIgc3RkRGV2aWF0aW9uPSI2IiByZXN1bHQ9ImJsdXIiLz4KICAgICAgPGZlTWVyZ2U+PGZlTWVyZ2VOb2RlIGluPSJibHVyIi8+PGZlTWVyZ2VOb2RlIGluPSJTb3VyY2VHcmFwaGljIi8+PC9mZU1lcmdlPgogICAgPC9maWx0ZXI+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMDBlNWZmIi8+PHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiMwMGE4ZmYiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMyOTYyZmYiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImhhdCIgeDE9IjAlIiB5MT0iMCUiIHgyPSIwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDhmM2ZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk2IiBmaWxsPSJ1cmwoI2JnKSIvPgogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iODgiIGZpbGw9Im5vbmUiIHN0cm9rZT0idXJsKCNyaW5nKSIgc3Ryb2tlLXdpZHRoPSI4IiBmaWx0ZXI9InVybCgjZ2xvdykiLz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg0IiBmaWxsPSJub25lIiBzdHJva2U9IiMzOGJkZjgiIHN0cm9rZS13aWR0aD0iMiIgb3BhY2l0eT0iMC42Ii8+CiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMCwgNikiPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMiIgcng9IjY4IiByeT0iMjAiIGZpbGw9InVybCgjaGF0KSIvPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzNyIgcng9IjYwIiByeT0iMTQiIGZpbGw9IiNiYWU2ZmQiLz4KICAgIDxwYXRoIGQ9Ik02MiAxMzAgTDY4IDc4IEM3MCA2OCA4MCA2NCA4OCA3MCBDOTQgNzQgMTAwIDcyIDEwNiA2OCBDMTE0IDY0IDEyNiA2OCAxMzAgNzggTDEzNiAxMzAgWiIgZmlsbD0idXJsKCNoYXQpIi8+CiAgICA8cGF0aCBkPSJNNjQgMTE4IEwxMzQgMTE4IEwxMzYgMTMwIEw2MiAxMzAgWiIgZmlsbD0iIzAwYThmZiIvPgogIDwvZz4KPC9zdmc+"
+_V6_CTX = contextvars.ContextVar("v6_ctx", default=None)
+
+_DEFAULT_BOT_SETTINGS = {
+    "mode": "expert",
+    "style": "expert",
+    "length": "long",
+    "mat": False,
+    "expert_mode": True,
+    "voice_reply": False,
+}
+
+
+def _v6_get_user_settings(mm, uid):
+    uid = int(uid)
+    res = dict(_DEFAULT_BOT_SETTINGS)
+    try:
+        d = mm.get_user_data(uid) or {}
+        if isinstance(d, dict):
+            bs = d.get("bot_settings")
+            if isinstance(bs, dict):
+                for k, v in bs.items():
+                    if k in res:
+                        res[k] = v
+            for k in ("mode", "style", "length"):
+                if isinstance(d.get(k), str):
+                    res[k] = d[k]
+            for k in ("expert_mode", "mat", "voice_reply"):
+                if k in d:
+                    res[k] = bool(d.get(k))
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "get_user_settings"):
+            us = mm.get_user_settings(uid) or {}
+            if isinstance(us, dict):
+                for k in _DEFAULT_BOT_SETTINGS:
+                    if k in us and us[k] is not None:
+                        res[k] = us[k]
+                if us.get("len"):
+                    res["length"] = us["len"]
+    except Exception:
+        pass
+    if res.get("mode") == "expert":
+        res["expert_mode"] = True
+    if res.get("length") == "long":
+        if res.get("mode") == "expert":
+            res["mat"] = False
+    return res
+
+
+def _v6_save_user_settings(mm, uid, updates):
+    uid = int(uid)
+    cur = _v6_get_user_settings(mm, uid)
+    if not isinstance(updates, dict):
+        return cur
+    for k, v in updates.items():
+        if k == "len":
+            k = "length"
+        if k in cur:
+            if k in ("mat", "expert_mode", "voice_reply"):
+                if isinstance(v, str):
+                    v = v.lower() in ("1", "true", "on", "yes", "да", "вкл")
+                else:
+                    v = bool(v)
+            elif k in ("mode", "style", "length"):
+                v = str(v)
+            cur[k] = v
+    if cur.get("mode") == "expert":
+        cur["expert_mode"] = True
+    if cur.get("style") == "expert":
+        cur["mat"] = False
+    try:
+        d = mm.get_user_data(uid)
+        if not isinstance(d, dict):
+            d = {}
+        d["bot_settings"] = cur
+        d["mode"] = cur.get("mode")
+        d["style"] = cur.get("style")
+        d["length"] = cur.get("length")
+        d["expert_mode"] = cur.get("expert_mode")
+        d["mat"] = cur.get("mat")
+        d["voice_reply"] = cur.get("voice_reply")
+        for attr in ("users", "user_data", "memory", "data"):
+            container = getattr(mm, attr, None)
+            if isinstance(container, dict):
+                if uid not in container or not isinstance(container[uid], dict):
+                    container[uid] = d
+                else:
+                    container[uid].update({"bot_settings": cur})
+        if hasattr(mm, "set_user_data"):
+            try:
+                mm.set_user_data(uid, d)
+            except Exception:
+                pass
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "set_user_setting"):
+            for k, v in cur.items():
+                try:
+                    mm.set_user_setting(uid, k, v)
+                except Exception:
+                    pass
+    except Exception:
+        pass
+    try:
+        mm.save_memory()
+    except Exception:
+        pass
+    return cur
+
+
+def _v6_expert_system_prompt(settings=None):
+    s = settings or _DEFAULT_BOT_SETTINGS
+    mode = str(s.get("mode") or "expert").lower()
+    length = str(s.get("length") or "long").lower()
+    allow_mat = bool(s.get("mat"))
+    if mode == "expert" or bool(s.get("expert_mode", True)):
+        base = (
+            "Ты — высококлассный эксперт, интеллектуальный аналитик и наставник. "
+            "Отвечай УМНО, ГЛУБОКО, СТРУКТУРИРОВАННО и ПОДРОБНО (как эксперт в своей области). "
+            "Разбирай суть вопроса по шагам, приводи факты, примеры, аргументы, практические рекомендации и выводы. "
+            "Если вопрос требует объяснения — дай развёрнутый ответ на 5–10 абзацев или структурированные пункты. "
+            "Не используй пустые фразы, не уходи от темы и не отвечай одной строкой. "
+            "Пиши на русском языке, грамотно, по делу, с уважением к собеседнику."
+        )
+        if allow_mat:
+            base += " Допускается лёгкая эмоциональная окраска, но без грубых оскорблений."
+        else:
+            base += " Строго без матов и грубостей."
+        return base
+    if mode == "toxic":
+        return (
+            "Ты — Добрый Дон, дерзкий, ироничный и саркастичный эксперт. "
+            "Отвечай умно, но с юмором и колкостями, развёрнуто по сути вопроса."
+            + (" Можно использовать маты." if allow_mat else " Без матов.")
+        )
+    if mode == "friend":
+        return "Ты — дружелюбный и умный помощник. Отвечай тепло, понятно, развёрнуто и по делу на русском языке."
+    if mode == "brief" or length == "short":
+        return "Ты — умный эксперт. Отвечай кратко, чётко и по существу, но без глупостей."
+    return "Ты — умный и полезный эксперт-ассистент. Отвечай подробно и по делу на русском языке."
+
+
+def _v6_apply_settings_to_prompt(prompt, settings):
+    s = settings or {}
+    base = _v6_expert_system_prompt(s)
+    length = str(s.get("length") or "long").lower()
+    if length == "long":
+        base += "\n\nТРЕБОВАНИЕ ПО ДЛИНЕ: дай максимально полный, развёрнутый и глубокий ответ (не менее 1500–3000 символов, если вопрос этого требует)."
+    elif length == "medium":
+        base += "\n\nТРЕБОВАНИЕ ПО ДЛИНЕ: дай подробный, но умеренный по объёму ответ (3–5 абзацев)."
+    elif length == "short":
+        base += "\n\nТРЕБОВАНИЕ ПО ДЛИНЕ: отвечай коротко и лаконично."
+    if prompt:
+        return base + "\n\n" + str(prompt)
+    return base
+
+
+async def _v6_api_generate_image(request):
+    from aiohttp import web
+    bot, mm = _ACTIVE_BOT, _ACTIVE_MM
+    body = await request.json() if request.can_read_body else {}
+    user = _get_auth_user(request, body, bot)
+    if not user or not user.get("id"):
+        return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+    uid = int(user["id"])
+    prompt = ""
+    for k in ("prompt", "text", "message", "q"):
+        if isinstance(body.get(k), str) and body[k].strip():
+            prompt = body[k].strip()
+            break
+    if not prompt:
+        return web.json_response({"ok": False, "error": "Пустой промпт"}, status=400)
+    try:
+        if hasattr(mm, "check_and_increment_limit"):
+            if not mm.check_and_increment_limit(uid, amount=2):
+                return web.json_response({"ok": False, "error": "Нужно 2 запроса на картинку"}, status=403)
+    except Exception:
+        pass
+    try:
+        import image_gen
+        img_bytes, provider, elapsed = await image_gen.generate_image_meta(prompt, width=1024, height=1024)
+    except Exception as e:
+        logger.exception(f"image_gen error: {e}")
+        return web.json_response({"ok": False, "error": str(e)}, status=500)
+    if not img_bytes:
+        return web.json_response({"ok": False, "error": "Не удалось сгенерировать картинку"}, status=500)
+    try:
+        d = mm.get_user_data(uid)
+        d["xp"] = int(d.get("xp", 0)) + 1
+        if hasattr(mm, "add_my_image"):
+            mm.add_my_image(uid, prompt)
+        mm.save_memory()
+    except Exception:
+        pass
+    b64 = base64.b64encode(img_bytes).decode("ascii")
+    return web.json_response({
+        "ok": True,
+        "image_b64": b64,
+        "image": "data:image/jpeg;base64," + b64,
+        "provider": str(provider or "AI"),
+        "elapsed": float(elapsed or 0),
+    })
+
+
+async def _v6_api_settings(request):
+    from aiohttp import web
+    bot, mm = _ACTIVE_BOT, _ACTIVE_MM
+    body = {}
+    try:
+        if request.can_read_body:
+            body = await request.json()
+            if not isinstance(body, dict):
+                body = {}
+    except Exception:
+        body = {}
+    user = _get_auth_user(request, body, bot)
+    if not user or not user.get("id"):
+        return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+    uid = int(user["id"])
+    updates = {}
+    if "key" in body and "value" in body:
+        updates[str(body["key"])] = body["value"]
+    for k in ("mode", "style", "length", "len", "mat", "expert_mode", "expert", "voice_reply", "bot_settings"):
+        if k in body:
+            if k == "bot_settings" and isinstance(body[k], dict):
+                updates.update(body[k])
+            else:
+                updates[k] = body[k]
+    cur = _v6_save_user_settings(mm, uid, updates) if updates else _v6_get_user_settings(mm, uid)
+    return web.json_response({"ok": True, "settings": cur, "voice_reply": bool(cur.get("voice_reply"))})
+
+
+def _v6_make_middleware(bot, mm):
+    from aiohttp import web
+
+    @web.middleware
+    async def v6_middleware(request, handler):
+        path = str(request.path or "")
+        pl = path.lower()
+        method = request.method.upper()
+
+        if method == "POST" and "/api/" in pl and ("generate_image" in pl or pl.endswith("/image") or "/draw" in pl or "picture" in pl):
+            if not any(x in pl for x in ("/admin", "/mod", "my_images", "edit_photo")):
+                return await _v6_api_generate_image(request)
+
+        if method == "POST" and "/api/" in pl and ("settings" in pl or "toggle_voice" in pl or "toggle_vipmode" in pl):
+            return await _v6_api_settings(request)
+
+        if method == "POST" and "/api/" in pl and not any(x in pl for x in (
+            "/admin", "/mod", "/profile", "/settings", "/spin", "/promo", "/my_images",
+            "generate_image", "edit_photo", "heartbeat", "chat_mod", "/history", "topic", "global", "/app",
+            "toggle_", "image",
+        )):
+            body = {}
+            try:
+                if request.can_read_body:
+                    body = await request.json()
+                    if not isinstance(body, dict):
+                        body = {}
+            except Exception:
+                body = {}
+            text = ""
+            for k in ("message", "text", "prompt", "q", "content", "msg"):
+                if isinstance(body.get(k), str) and body[k].strip():
+                    text = body[k].strip()
+                    break
+            img_b64 = str(body.get("image_b64", "") or "").strip() if isinstance(body, dict) else ""
+            if text or img_b64:
+                user = None
+                try:
+                    user = _get_auth_user(request, body, bot)
+                except Exception:
+                    pass
+                if user and user.get("id"):
+                    uid = int(user["id"])
+                    settings = _v6_get_user_settings(mm, uid)
+                    st = {"uid": uid, "settings": settings, "text": text, "chunks": [], "has_img": False, "prepared": False, "user_saved": False}
+                    v5_st = _V5_CTX.get() if "_V5_CTX" in globals() else None
+                    if v5_st:
+                        st["tid"] = v5_st.get("tid")
+                        st["user_saved"] = v5_st.get("user_saved", False)
+                    token = _V6_CTX.set(st)
+                    try:
+                        resp = await handler(request)
+                    finally:
+                        _V6_CTX.reset(token)
+                    if v5_st is not None:
+                        if st.get("tid") and not v5_st.get("tid"):
+                            v5_st["tid"] = st["tid"]
+                        if st.get("user_saved"):
+                            v5_st["user_saved"] = True
+                        if st.get("chunks"):
+                            v5_st.setdefault("chunks", []).extend(st["chunks"])
+                        if st.get("has_img"):
+                            v5_st["has_img"] = True
+                    if not st["user_saved"] and st["uid"]:
+                        try:
+                            tid = _cs_ensure_topic(mm, st["uid"], first_text=text or "[фото]")
+                            _cs_add_message(mm, st["uid"], "user", text or "[фото]", tid=tid)
+                            st["tid"] = tid
+                            st["user_saved"] = True
+                            full = "".join(st["chunks"]).strip()
+                            if not full:
+                                full = _v5_extract_resp_text(resp).strip() if "_v5_extract_resp_text" in globals() else ""
+                            if full:
+                                _cs_add_message(mm, st["uid"], "assistant", full, tid=tid)
+                        except Exception:
+                            pass
+                    return resp
+
+        return await handler(request)
+
+    return v6_middleware
+
+
+if "setup_routes" in globals():
+    _orig_setup_routes_v6 = setup_routes
+
+    def setup_routes(app, bot, mm):
+        global _ACTIVE_BOT, _ACTIVE_MM
+        _ACTIVE_BOT = bot
+        _ACTIVE_MM = mm
+
+        from aiohttp import web
+        if not getattr(web.StreamResponse, "_v6_patched", False):
+            _orig_v6_prepare = web.StreamResponse.prepare
+            _orig_v6_write = web.StreamResponse.write
+
+            async def _v6_prepare(self, request, *a, **kw):
+                return await _orig_v6_prepare(self, request, *a, **kw)
+
+            async def _v6_write(self, data, *a, **kw):
+                st6 = _V6_CTX.get()
+                if st6 and data:
+                    try:
+                        s = data.decode("utf-8", errors="ignore") if isinstance(data, (bytes, bytearray)) else str(data)
+                        for line in s.split("\n"):
+                            if line.startswith("data:"):
+                                payload = line[5:].strip()
+                                if not payload:
+                                    continue
+                                ev = json.loads(payload)
+                                tp = ev.get("type")
+                                if tp == "chunk" and ev.get("text"):
+                                    st6["chunks"].append(ev["text"])
+                                elif tp == "image" and ev.get("image_b64"):
+                                    st6["has_img"] = True
+                    except Exception:
+                        pass
+                return await _orig_v6_write(self, data, *a, **kw)
+
+            web.StreamResponse.prepare = _v6_prepare
+            web.StreamResponse.write = _v6_write
+            web.StreamResponse._v6_patched = True
+
+        mw = _v6_make_middleware(bot, mm)
+        if mw not in app.middlewares:
+            app.middlewares.append(mw)
+
+        return _orig_setup_routes_v6(app, bot, mm)
+
+
+if "build_system_prompt" in globals():
+    _orig_build_system_prompt = build_system_prompt
+    def build_system_prompt(uid, text=None, *a, **kw):
+        mm = globals().get("_ACTIVE_MM")
+        settings = _v6_get_user_settings(mm, uid) if mm else _DEFAULT_BOT_SETTINGS
+        try:
+            base = _orig_build_system_prompt(uid, text, *a, **kw)
+        except Exception:
+            base = ""
+        return _v6_apply_settings_to_prompt(base, settings)
+
+if "get_toxic_prompt" in globals():
+    _orig_get_toxic_prompt = get_toxic_prompt
+    def get_toxic_prompt(uid, *a, **kw):
+        mm = globals().get("_ACTIVE_MM")
+        settings = _v6_get_user_settings(mm, uid) if mm else _DEFAULT_BOT_SETTINGS
+        return _v6_expert_system_prompt(settings)
+
+try:
+    import llm_router as _lr6
+    if hasattr(_lr6, "router") and not getattr(_lr6.router, "_v6_expert_patched", False):
+        _orig_chat = _lr6.router.chat
+        _orig_chat_stream = getattr(_lr6.router, "chat_stream", None)
+        async def _v6_chat(messages, max_tokens=None, *a, **kw):
+            st6 = _V6_CTX.get()
+            settings = st6.get("settings") if st6 else _DEFAULT_BOT_SETTINGS
+            if max_tokens is None or max_tokens < 1500:
+                max_tokens = 3000 if settings.get("length") == "long" else 1800
+            if isinstance(messages, list) and messages:
+                sp = _v6_expert_system_prompt(settings)
+                if messages[0].get("role") == "system":
+                    messages[0]["content"] = _v6_apply_settings_to_prompt(messages[0].get("content", ""), settings)
+                else:
+                    messages.insert(0, {"role": "system", "content": sp})
+            return await _orig_chat(messages, max_tokens=max_tokens, *a, **kw)
+        if _orig_chat_stream:
+            async def _v6_chat_stream(messages, max_tokens=None, *a, **kw):
+                st6 = _V6_CTX.get()
+                settings = st6.get("settings") if st6 else _DEFAULT_BOT_SETTINGS
+                if max_tokens is None or max_tokens < 1500:
+                    max_tokens = 3000 if settings.get("length") == "long" else 1800
+                if isinstance(messages, list) and messages:
+                    sp = _v6_expert_system_prompt(settings)
+                    if messages[0].get("role") == "system":
+                        messages[0]["content"] = _v6_apply_settings_to_prompt(messages[0].get("content", ""), settings)
+                    else:
+                        messages.insert(0, {"role": "system", "content": sp})
+                return await _orig_chat_stream(messages, max_tokens=max_tokens, *a, **kw)
+            _lr6.router.chat_stream = _v6_chat_stream
+        _lr6.router.chat = _v6_chat
+        _lr6.router._v6_expert_patched = True
+except Exception as e:
+    logger.warning(f"llm_router patch err: {e}")
+
+_V6_AVATAR_URL = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj4KICA8ZGVmcz4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0iYmciIGN4PSI1MCUiIGN5PSI1MCUiIHI9IjUwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwYzJmNTIiLz48c3RvcCBvZmZzZXQ9IjcwJSIgc3RvcC1jb2xvcj0iIzA1MTQyNiIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzAwMDAwMCIvPgogICAgPC9yYWRpYWxHcmFkaWVudD4KICAgIDxmaWx0ZXIgaWQ9Imdsb3ciIHg9Ii0zMCUiIHk9Ii0zMCUiIHdpZHRoPSIxNjAlIiBoZWlnaHQ9IjE2MCUiPgogICAgICA8ZmVHYXVzc2lhbkJsdXIgc3RkRGV2aWF0aW9uPSI2IiByZXN1bHQ9ImJsdXIiLz4KICAgICAgPGZlTWVyZ2U+PGZlTWVyZ2VOb2RlIGluPSJibHVyIi8+PGZlTWVyZ2VOb2RlIGluPSJTb3VyY2VHcmFwaGljIi8+PC9mZU1lcmdlPgogICAgPC9maWx0ZXI+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMDBlNWZmIi8+PHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiMwMGE4ZmYiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMyOTYyZmYiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImhhdCIgeDE9IjAlIiB5MT0iMCUiIHgyPSIwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDhmM2ZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk2IiBmaWxsPSJ1cmwoI2JnKSIvPgogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iODgiIGZpbGw9Im5vbmUiIHN0cm9rZT0idXJsKCNyaW5nKSIgc3Ryb2tlLXdpZHRoPSI4IiBmaWx0ZXI9InVybCgjZ2xvdykiLz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg0IiBmaWxsPSJub25lIiBzdHJva2U9IiMzOGJkZjgiIHN0cm9rZS13aWR0aD0iMiIgb3BhY2l0eT0iMC42Ii8+CiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMCwgNikiPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMiIgcng9IjY4IiByeT0iMjAiIGZpbGw9InVybCgjaGF0KSIvPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzNyIgcng9IjYwIiByeT0iMTQiIGZpbGw9IiNiYWU2ZmQiLz4KICAgIDxwYXRoIGQ9Ik02MiAxMzAgTDY4IDc4IEM3MCA2OCA4MCA2NCA4OCA3MCBDOTQgNzQgMTAwIDcyIDEwNiA2OCBDMTE0IDY0IDEyNiA2OCAxMzAgNzggTDEzNiAxMzAgWiIgZmlsbD0idXJsKCNoYXQpIi8+CiAgICA8cGF0aCBkPSJNNjQgMTE4IEwxMzQgMTE4IEwxMzYgMTMwIEw2MiAxMzAgWiIgZmlsbD0iIzAwYThmZiIvPgogIDwvZz4KPC9zdmc+"
+
+_V6_INJECT = r'''<style>
+  .brand img, .topbar img.brand-avatar { border-radius:50% !important; object-fit:cover !important; }
+  .bottom-nav .nav-btn img.nav-svg-ico, .bottom-nav img.nav-svg-ico {
+    width: 22px !important; height: 22px !important; display:block !important;
+    margin: 0 auto 2px !important; object-fit:contain !important;
+    filter: drop-shadow(0 0 6px rgba(0, 190, 255, .75));
+  }
+  .v6-settings-card { background: rgba(25,25,38,.92); border: 1px solid rgba(124,77,255,.28);
+    border-radius: 18px; padding: 14px; margin-bottom: 12px; }
+  .v6-settings-title { font-size: 13px; font-weight: 800; color: #c4b5fd; margin-bottom: 10px; letter-spacing: .03em; }
+  .v6-mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .v6-mode-btn { border: 1px solid rgba(255,255,255,.12); background: rgba(30,30,48,.9);
+    color: #e5e7eb; border-radius: 12px; padding: 10px 8px; font-size: 12px; font-weight: 700;
+    cursor: pointer; text-align: center; transition: .15s; }
+  .v6-mode-btn.active { background: linear-gradient(135deg,#4f46e5,#9333ea); border-color: #a855f7;
+    color: #fff; box-shadow: 0 0 14px rgba(124,77,255,.5); }
+  .v6-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .v6-row button { flex: 1; min-width: 90px; border-radius: 11px; padding: 9px 10px; font-size: 12px; font-weight: 700;
+    border: 1px solid rgba(255,255,255,.12); background: rgba(32,32,52,.95); color: #e5e7eb; cursor: pointer; }
+  .v6-row button.active { background: linear-gradient(135deg,#0ea5e9,#2563eb); border-color: #38bdf8; color: #fff;
+    box-shadow: 0 0 12px rgba(14,165,233,.45); }
+  .v6-hint { font-size: 11px; color: #9ca3af; margin-top: 8px; line-height: 1.35; }
+</style>
+<script>
+(function(){
+  var AVATAR = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj4KICA8ZGVmcz4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0iYmciIGN4PSI1MCUiIGN5PSI1MCUiIHI9IjUwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwYzJmNTIiLz48c3RvcCBvZmZzZXQ9IjcwJSIgc3RvcC1jb2xvcj0iIzA1MTQyNiIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzAwMDAwMCIvPgogICAgPC9yYWRpYWxHcmFkaWVudD4KICAgIDxmaWx0ZXIgaWQ9Imdsb3ciIHg9Ii0zMCUiIHk9Ii0zMCUiIHdpZHRoPSIxNjAlIiBoZWlnaHQ9IjE2MCUiPgogICAgICA8ZmVHYXVzc2lhbkJsdXIgc3RkRGV2aWF0aW9uPSI2IiByZXN1bHQ9ImJsdXIiLz4KICAgICAgPGZlTWVyZ2U+PGZlTWVyZ2VOb2RlIGluPSJibHVyIi8+PGZlTWVyZ2VOb2RlIGluPSJTb3VyY2VHcmFwaGljIi8+PC9mZU1lcmdlPgogICAgPC9maWx0ZXI+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMDBlNWZmIi8+PHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiMwMGE4ZmYiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMyOTYyZmYiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImhhdCIgeDE9IjAlIiB5MT0iMCUiIHgyPSIwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDhmM2ZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk2IiBmaWxsPSJ1cmwoI2JnKSIvPgogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iODgiIGZpbGw9Im5vbmUiIHN0cm9rZT0idXJsKCNyaW5nKSIgc3Ryb2tlLXdpZHRoPSI4IiBmaWx0ZXI9InVybCgjZ2xvdykiLz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg0IiBmaWxsPSJub25lIiBzdHJva2U9IiMzOGJkZjgiIHN0cm9rZS13aWR0aD0iMiIgb3BhY2l0eT0iMC42Ii8+CiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMCwgNikiPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMiIgcng9IjY4IiByeT0iMjAiIGZpbGw9InVybCgjaGF0KSIvPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzNyIgcng9IjYwIiByeT0iMTQiIGZpbGw9IiNiYWU2ZmQiLz4KICAgIDxwYXRoIGQ9Ik02MiAxMzAgTDY4IDc4IEM3MCA2OCA4MCA2NCA4OCA3MCBDOTQgNzQgMTAwIDcyIDEwNiA2OCBDMTE0IDY0IDEyNiA2OCAxMzAgNzggTDEzNiAxMzAgWiIgZmlsbD0idXJsKCNoYXQpIi8+CiAgICA8cGF0aCBkPSJNNjQgMTE4IEwxMzQgMTE4IEwxMzYgMTMwIEw2MiAxMzAgWiIgZmlsbD0iIzAwYThmZiIvPgogIDwvZz4KPC9zdmc+";
+  var ICONS = {
+    chat: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#6366f1"/></linearGradient></defs><path d="M12 14h40a6 6 0 0 1 6 6v22a6 6 0 0 1-6 6H32l-12 10v-10h-8a6 6 0 0 1-6-6V20a6 6 0 0 1 6-6z" fill="url(#g1)" stroke="#bae6fd" stroke-width="3"/><circle cx="22" cy="31" r="3.5" fill="#fff"/><circle cx="32" cy="31" r="3.5" fill="#fff"/><circle cx="42" cy="31" r="3.5" fill="#fff"/></svg>'),
+    global: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#22d3ee"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs><circle cx="32" cy="32" r="24" fill="url(#g2)" stroke="#bae6fd" stroke-width="3"/><ellipse cx="32" cy="32" rx="10" ry="24" fill="none" stroke="#e0f2fe" stroke-width="2.5"/><path d="M10 32h44M14 20h36M14 44h36" fill="none" stroke="#e0f2fe" stroke-width="2.5"/></svg>'),
+    pics: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f472b6"/><stop offset="50%" stop-color="#a855f7"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient></defs><rect x="10" y="14" width="44" height="36" rx="8" fill="url(#g3)" stroke="#fbcfe8" stroke-width="3"/><circle cx="22" cy="26" r="5" fill="#fff"/><path d="M14 44l12-12 8 8 7-7 9 11z" fill="#fff" opacity=".9"/></svg>'),
+    profile: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g4" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a78bfa"/><stop offset="100%" stop-color="#4f46e5"/></linearGradient></defs><circle cx="32" cy="22" r="11" fill="url(#g4)" stroke="#e0e7ff" stroke-width="3"/><path d="M12 52c3-12 12-18 20-18s17 6 20 18" fill="url(#g4)" stroke="#e0e7ff" stroke-width="3"/></svg>'),
+    admin: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g5" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fde047"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient></defs><path d="M10 44L8 20l13 10 11-16 11 16 13-10-2 24z" fill="url(#g5)" stroke="#fef3c7" stroke-width="3"/><rect x="12" y="44" width="40" height="8" rx="3" fill="#fbbf24" stroke="#fef3c7" stroke-width="2"/></svg>'),
+    mod: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g6" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#34d399"/><stop offset="100%" stop-color="#059669"/></linearGradient></defs><path d="M32 8l20 8v14c0 14-9 22-20 26-11-4-20-12-20-26V16z" fill="url(#g6)" stroke="#d1fae5" stroke-width="3"/><path d="M24 32l6 6 12-12" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>'),
+    settings: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g7" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#94a3b8"/><stop offset="100%" stop-color="#475569"/></linearGradient></defs><circle cx="32" cy="32" r="10" fill="none" stroke="url(#g7)" stroke-width="6"/><path d="M32 8v8M32 48v8M8 32h8M48 32h8M15 15l6 6M43 43l6 6M49 15l-6 6M21 43l-6 6" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/></svg>')
+  };
+  function detectIconKey(el){
+    var t = ((el.getAttribute('data-tab')||'') + ' ' + (el.textContent||'')).toLowerCase();
+    if(t.indexOf('глоб')>=0 || t.indexOf('global')>=0) return 'global';
+    if(t.indexOf('картин')>=0 || t.indexOf('pic')>=0 || t.indexOf('image')>=0) return 'pics';
+    if(t.indexOf('профил')>=0 || t.indexOf('profile')>=0) return 'profile';
+    if(t.indexOf('админ')>=0 || t.indexOf('admin')>=0) return 'admin';
+    if(t.indexOf('модер')>=0 || t.indexOf('mod')>=0) return 'mod';
+    if(t.indexOf('настрой')>=0 || t.indexOf('settings')>=0 || t.indexOf('ещё')>=0 || t.indexOf('more')>=0) return 'settings';
+    return 'chat';
+  }
+  function patchNav(){
+    document.querySelectorAll('.bottom-nav .nav-btn, .bottom-nav button, nav button, .tab-btn').forEach(function(btn){
+      if(btn.dataset.v6NavPatched) return;
+      btn.dataset.v6NavPatched = '1';
+      var key = detectIconKey(btn);
+      var icon = ICONS[key] || ICONS.chat;
+      var old = btn.querySelector('.ico, .nav-ico, span.ico, img');
+      if(old && old.tagName === 'IMG'){
+        old.src = icon; old.classList.add('nav-svg-ico');
+        return;
+      }
+      var target = btn.querySelector('.ico') || btn.firstElementChild;
+      if(target && target.tagName !== 'IMG'){
+        var img = document.createElement('img');
+        img.src = icon;
+        img.className = 'nav-svg-ico';
+        img.alt = key;
+        target.replaceWith(img);
+      } else if(!btn.querySelector('img.nav-svg-ico')){
+        var img2 = document.createElement('img');
+        img2.src = icon;
+        img2.className = 'nav-svg-ico';
+        btn.insertBefore(img2, btn.firstChild);
+      }
+    });
+  }
+  function safePatchBrandAvatar(){
+    document.querySelectorAll('.brand, .topbar .brand').forEach(function(b){
+      if(b.dataset.v6BrandAv) return;
+      b.dataset.v6BrandAv = '1';
+      var im = document.createElement('img');
+      im.src = AVATAR;
+      im.alt = 'Добрый Дон';
+      im.style.cssText = 'width:30px;height:30px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px;box-shadow:0 0 12px rgba(0,200,255,.7)';
+      b.insertBefore(im, b.firstChild);
+    });
+  }
+  function settingsCardHtml(s){
+    s = s || {};
+    var mode = s.mode || 'expert';
+    var length = s.length || 'long';
+    var mat = !!s.mat;
+    var voice = !!s.voice_reply;
+    function active(cond){ return cond ? ' active' : ''; }
+    return '' +
+      '<div class="v6-settings-card" id="v6-bot-settings">' +
+        '<div class="v6-settings-title">⚙️ РЕЖИМЫ БОТА И НАСТРОЙКИ</div>' +
+        '<div class="v6-mode-grid">' +
+          '<button class="v6-mode-btn' + active(mode==='expert') + '" data-mode="expert">🧠 Эксперт (умно)</button>' +
+          '<button class="v6-mode-btn' + active(mode==='toxic') + '" data-mode="toxic">😈 Токсичный Дон</button>' +
+          '<button class="v6-mode-btn' + active(mode==='friend') + '" data-mode="friend">🤝 Дружелюбный</button>' +
+          '<button class="v6-mode-btn' + active(mode==='brief') + '" data-mode="brief">⚡ Кратко</button>' +
+        '</div>' +
+        '<div class="v6-row">' +
+          '<button class="' + active(length==='long') + '" data-len="long">📚 Подробно</button>' +
+          '<button class="' + active(length==='medium') + '" data-len="medium">📄 Средне</button>' +
+          '<button class="' + active(length==='short') + '" data-len="short">⚡ Коротко</button>' +
+        '</div>' +
+        '<div class="v6-row">' +
+          '<button class="' + active(mat) + '" data-mat="1">🤬 Мат ВКЛ</button>' +
+          '<button class="' + active(!mat) + '" data-mat="0">🧼 Без матов</button>' +
+          '<button class="' + active(voice) + '" data-voice="' + (voice ? '1' : '0') + '">🔊 Голос: ' + (voice ? 'ВКЛ' : 'ВЫКЛ') + '</button>' +
+        '</div>' +
+        '<div class="v6-hint">По умолчанию включён <b>🧠 Эксперт</b> — бот отвечает длинными, умными и структурированными ответами.</div>' +
+      '</div>';
+  }
+  async function apiPost(path, body){
+    var hdr = {'Content-Type':'application/json'};
+    try {
+      if(window.Telegram && Telegram.WebApp && Telegram.WebApp.initData){
+        hdr['X-Telegram-Init-Data'] = Telegram.WebApp.initData;
+      }
+    } catch(e){}
+    if(!hdr['X-Telegram-Init-Data'] && typeof initData !== 'undefined' && initData){
+      hdr['X-Telegram-Init-Data'] = initData;
+    }
+    var r = await fetch(path, {method:'POST', headers:hdr, body: JSON.stringify(body||{})});
+    return await r.json().catch(function(){ return {}; });
+  }
+  async function saveBotSetting(key, value){
+    await apiPost('/api/miniapp/settings', {key: key, value: value});
+    await loadBotSettings(true);
+  }
+  async function loadBotSettings(force){
+    var host = document.querySelector('#page-profile, #profile-root, .tab-page.active');
+    if(!host) return;
+    if(!force && document.getElementById('v6-bot-settings')) return;
+    var s = null;
+    try {
+      var hdr = {};
+      if(typeof initData !== 'undefined' && initData) hdr['X-Telegram-Init-Data'] = initData;
+      var r = await fetch('/api/miniapp/settings', {method:'POST', headers: Object.assign({'Content-Type':'application/json'}, hdr), body: '{}'});
+      var j = await r.json();
+      if(j && j.settings) s = j.settings;
+    } catch(e){}
+    var old = document.getElementById('v6-bot-settings');
+    if(old) old.outerHTML = settingsCardHtml(s);
+    else {
+      var target = document.querySelector('#page-profile') || host;
+      target.insertAdjacentHTML('afterbegin', settingsCardHtml(s));
+    }
+    bindSettingsEvents();
+  }
+  function bindSettingsEvents(){
+    var card = document.getElementById('v6-bot-settings');
+    if(!card) return;
+    card.querySelectorAll('[data-mode]').forEach(function(b){
+      b.onclick = function(){ saveBotSetting('mode', b.getAttribute('data-mode')); };
+    });
+    card.querySelectorAll('[data-len]').forEach(function(b){
+      b.onclick = function(){ saveBotSetting('length', b.getAttribute('data-len')); };
+    });
+    card.querySelectorAll('[data-mat]').forEach(function(b){
+      b.onclick = function(){ saveBotSetting('mat', b.getAttribute('data-mat') === '1'); };
+    });
+    card.querySelectorAll('[data-voice]').forEach(function(b){
+      b.onclick = function(){ saveBotSetting('voice_reply', b.getAttribute('data-voice') !== '1'); };
+    });
+  }
+  function run(){
+    safePatchBrandAvatar();
+    patchNav();
+    var prof = document.querySelector('#page-profile');
+    if(prof && prof.classList.contains('active')) loadBotSettings(false);
+    var pid = document.getElementById('profile-root');
+    if(pid) {
+      var obs = new MutationObserver(function(){
+        if(!document.getElementById('v6-bot-settings')){
+          loadBotSettings(false);
+        }
+      });
+      obs.observe(pid, {childList:true, subtree:false});
+    }
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
+  else run();
+  setInterval(function(){ patchNav(); safePatchBrandAvatar(); }, 1500);
+})();
+</script>'''
+
+_V6_INJECT = _V6_INJECT.replace("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj4KICA8ZGVmcz4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0iYmciIGN4PSI1MCUiIGN5PSI1MCUiIHI9IjUwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwYzJmNTIiLz48c3RvcCBvZmZzZXQ9IjcwJSIgc3RvcC1jb2xvcj0iIzA1MTQyNiIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzAwMDAwMCIvPgogICAgPC9yYWRpYWxHcmFkaWVudD4KICAgIDxmaWx0ZXIgaWQ9Imdsb3ciIHg9Ii0zMCUiIHk9Ii0zMCUiIHdpZHRoPSIxNjAlIiBoZWlnaHQ9IjE2MCUiPgogICAgICA8ZmVHYXVzc2lhbkJsdXIgc3RkRGV2aWF0aW9uPSI2IiByZXN1bHQ9ImJsdXIiLz4KICAgICAgPGZlTWVyZ2U+PGZlTWVyZ2VOb2RlIGluPSJibHVyIi8+PGZlTWVyZ2VOb2RlIGluPSJTb3VyY2VHcmFwaGljIi8+PC9mZU1lcmdlPgogICAgPC9maWx0ZXI+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMDBlNWZmIi8+PHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiMwMGE4ZmYiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMyOTYyZmYiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImhhdCIgeDE9IjAlIiB5MT0iMCUiIHgyPSIwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDhmM2ZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk2IiBmaWxsPSJ1cmwoI2JnKSIvPgogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iODgiIGZpbGw9Im5vbmUiIHN0cm9rZT0idXJsKCNyaW5nKSIgc3Ryb2tlLXdpZHRoPSI4IiBmaWx0ZXI9InVybCgjZ2xvdykiLz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg0IiBmaWxsPSJub25lIiBzdHJva2U9IiMzOGJkZjgiIHN0cm9rZS13aWR0aD0iMiIgb3BhY2l0eT0iMC42Ii8+CiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMCwgNikiPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMiIgcng9IjY4IiByeT0iMjAiIGZpbGw9InVybCgjaGF0KSIvPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzNyIgcng9IjYwIiByeT0iMTQiIGZpbGw9IiNiYWU2ZmQiLz4KICAgIDxwYXRoIGQ9Ik02MiAxMzAgTDY4IDc4IEM3MCA2OCA4MCA2NCA4OCA3MCBDOTQgNzQgMTAwIDcyIDEwNiA2OCBDMTE0IDY0IDEyNiA2OCAxMzAgNzggTDEzNiAxMzAgWiIgZmlsbD0idXJsKCNoYXQpIi8+CiAgICA8cGF0aCBkPSJNNjQgMTE4IEwxMzQgMTE4IEwxMzYgMTMwIEw2MiAxMzAgWiIgZmlsbD0iIzAwYThmZiIvPgogIDwvZz4KPC9zdmc+", _V6_AVATAR_URL)
+
+if "HTML_PAGE" in globals() and isinstance(globals().get("HTML_PAGE"), str):
+    HTML_PAGE = re.sub(
+        r"<script>\s*\(function\(\)\{\s*var NEW_AV.*?</script>",
+        "",
+        HTML_PAGE,
+        flags=re.S
+    )
+    if "v6-bot-settings" not in HTML_PAGE:
+        if "</body>" in HTML_PAGE:
+            HTML_PAGE = HTML_PAGE.replace("</body>", _V6_INJECT + "\n</body>", 1)
