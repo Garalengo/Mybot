@@ -74,11 +74,7 @@ def get_public_url() -> str:
     return base
 
 def get_miniapp_url() -> str:
-<<<<<<< HEAD
-    return get_public_url() + "/app?v=39"
-=======
     return get_public_url() + "/app?v=40"
->>>>>>> 87c4fcd (Fix V39: move routes to setup_routes, cleanup dead code, fix profile/promo/topics)
 
 def get_rank(level: int) -> str:
     rank = RANKS[0][1]
@@ -1344,21 +1340,7 @@ def _online_payload(mm, ids):
 
 
 _AVATAR_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200"><defs><radialGradient id="bg" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#0d3b66"/><stop offset="65%" stop-color="#05172b"/><stop offset="100%" stop-color="#00050c"/></radialGradient><filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="ring" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#7ef0ff"/><stop offset="50%" stop-color="#00a8ff"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient><linearGradient id="hat" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#d6efff"/></linearGradient><clipPath id="circ"><circle cx="100" cy="100" r="98"/></clipPath></defs><g clip-path="url(#circ)"><circle cx="100" cy="100" r="98" fill="url(#bg)"/><circle cx="100" cy="100" r="88" fill="none" stroke="url(#ring)" stroke-width="9" filter="url(#glow)"/><circle cx="100" cy="100" r="81" fill="none" stroke="#67e8f9" stroke-width="1.8" opacity="0.55"/><g transform="translate(0,4)"><ellipse cx="100" cy="128" rx="64" ry="18" fill="url(#hat)"/><ellipse cx="100" cy="133" rx="56" ry="12" fill="#b7e4ff" opacity="0.85"/><path d="M64 124 L69 78 C71 67 82 63 90 69 C95 72 100 71 105 67 C113 61 126 65 130 77 L136 124 Z" fill="url(#hat)"/><path d="M65 111 L135 111 L136 124 L64 124 Z" fill="#0099ff"/><path d="M72 78 C74 68 83 65 90 70 C95 73 100 72 105 68 C112 63 123 66 127 76" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.9"/></g></g></svg>'
-<<<<<<< HEAD
-_AVATAR_DATA_URL = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+PGRlZnM+PHJhZGlhbEdyYWRpZW50IGlkPSJiZyIgY3g9IjUwJSIgY3k9IjUwJSIgcj0iNTAlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMGQzYjY2Ii8+PHN0b3Agb2Zmc2V0PSI2NSUiIHN0b3AtY29sb3I9IiMwNTE3MmIiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMwMDA1MGMiLz48L3JhZGlhbEdyYWRpZW50PjxmaWx0ZXIgaWQ9Imdsb3ciIHg9Ii00MCUiIHk9Ii00MCUiIHdpZHRoPSIxODAlIiBoZWlnaHQ9IjE4MCUiPjxmZUdhdXNzaWFuQmx1ciBzdGREZXZpYXRpb249IjUiIHJlc3VsdD0iYmx1ciIvPjxmZU1lcmdlPjxmZU1lcmdlTm9kZSBpbj0iYmx1ciIvPjxmZU1lcmdlTm9kZSBpbj0iU291cmNlR3JhcGhpYyIvPjwvZmVNZXJnZT48L2ZpbHRlcj48bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPjxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiM3ZWYwZmYiLz48c3RvcCBvZmZzZXQ9IjUwJSIgc3RvcC1jb2xvcj0iIzAwYThmZiIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzFkNGVkOCIvPjwvbGluZWFyR3JhZGllbnQ+PGxpbmVhckdyYWRpZW50IGlkPSJoYXQiIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMCUiIHkyPSIxMDAlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDZlZmZmIi8+PC9saW5lYXJHcmFkaWVudD48Y2xpcFBhdGggaWQ9ImNpcmMiPjxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTgiLz48L2NsaXBQYXRoPjwvZGVmcz48ZyBjbGlwLXBhdGg9InVybCgjY2lyYykiPjxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTgiIGZpbGw9InVybCgjYmcpIi8+PGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSI4OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI3JpbmcpIiBzdHJva2Utd2lkdGg9IjkiIGZpbHRlcj0idXJsKCNnbG93KSIvPjxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iODEiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzY3ZThmOSIgc3Ryb2tlLXdpZHRoPSIxLjgiIG9wYWNpdHk9IjAuNTUiLz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLDQpIj48ZWxsaXBzZSBjeD0iMTAwIiBjeT0iMTI4IiByeD0iNjQiIHJ5PSIxOCIgZmlsbD0idXJsKCNoYXQpIi8+PGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMyIgcng9IjU2IiByeT0iMTIiIGZpbGw9IiNiN2U0ZmYiIG9wYWNpdHk9IjAuODUiLz48cGF0aCBkPSJNNjQgMTI0IEw2OSA3OCBDNzEgNjcgODIgNjMgOTAgNjkgQzk1IDcyIDEwMCA3MSAxMDUgNjcgQzExMyA2MSAxMjYgNjUgMTMwIDc3IEwxMzYgMTI0IFoiIGZpbGw9InVybCgjaGF0KSIvPjxwYXRoIGQ9Ik02NSAxMTEgTDEzNSAxMTEgTDEzNiAxMjQgTDY0IDEyNCBaIiBmaWxsPSIjMDA5OWZmIi8+PHBhdGggZD0iTTcyIDc4IEM3NCA2OCA4MyA2NSA5MCA3MCBDOTUgNzMgMTAwIDcyIDEwNSA2OCBDMTEyIDYzIDEyMyA2NiAxMjcgNzYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSIyIiBvcGFjaXR5PSIwLjkiLz48L2c+PC9nPjwvc3ZnPg=='
 
-async def _body_safe(request):
-    try:
-        if request.can_read_body:
-            j = await request.json()
-            if isinstance(j, dict):
-                return j
-    except Exception:
-        pass
-    return {}
-=======
-
->>>>>>> 87c4fcd (Fix V39: move routes to setup_routes, cleanup dead code, fix profile/promo/topics)
 
 def _normalize_premium_dates(mm):
     try:
@@ -1939,20 +1921,6 @@ def setup_routes(app, bot, mm):
     if cors_middleware not in app.middlewares:
         app.middlewares.append(cors_middleware)
 
-<<<<<<< HEAD
-    async def api_heartbeat(request):
-        body = await _body(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return _err("unauthorized", 401)
-        uid = int(user["id"])
-        _touch_online(mm, uid)
-        online = _online_ids(mm)
-        out = _online_payload(mm, online)
-        return web.json_response({"ok": True, "online": len(online), "online_ids": online, "online_users": out, "users": out})
-    
-=======
->>>>>>> 87c4fcd (Fix V39: move routes to setup_routes, cleanup dead code, fix profile/promo/topics)
     async def api_chat_mod(request):
         body = await request.json() if request.can_read_body else {}
         user = _get_auth_user(request, body, bot)
@@ -2049,311 +2017,6 @@ def setup_routes(app, bot, mm):
     def _err(msg, code=400):
         return web.json_response({"ok": False, "error": msg}, status=code)
 
-<<<<<<< HEAD
-    async def api_online_users_v35(request):
-        body = await _body_safe(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
-        uid = int(user["id"])
-        _touch_online(mm, uid)
-        ids = _online_ids(mm)
-        out = []
-        for oid in ids[:50]:
-            try:
-                oid = int(oid)
-                d = _ud(mm, oid)
-                xp = int(d.get("xp", 0) or 0)
-                try:
-                    lvl = get_level_progress(xp)[0]
-                except Exception:
-                    lvl = 1
-                out.append({
-                    "uid": oid,
-                    "name": str(d.get("name") or d.get("username") or f"ID {oid}"),
-                    "username": str(d.get("username") or "").lstrip("@"),
-                    "level": lvl,
-                })
-            except Exception:
-                pass
-        return web.json_response({"ok": True, "online": len(ids), "online_ids": ids, "online_users": out, "users": out})
-
-    async def api_heartbeat_v35(request):
-        body = await _body_safe(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
-        uid = int(user["id"])
-        _touch_online(mm, uid)
-        ids = _online_ids(mm)
-        out = []
-        for oid in ids[:50]:
-            try:
-                oid = int(oid)
-                d = _ud(mm, oid)
-                out.append({
-                    "uid": oid,
-                    "name": str(d.get("name") or d.get("username") or f"ID {oid}"),
-                    "username": str(d.get("username") or "").lstrip("@"),
-                    "level": 1,
-                })
-            except Exception:
-                pass
-        return web.json_response({"ok": True, "online": len(ids), "online_ids": ids, "online_users": out, "users": out})
-
-    async def api_bot_avatar_v35(request):
-        return web.Response(
-            text=_AVATAR_SVG,
-            content_type="image/svg+xml",
-            charset="utf-8",
-            headers={"Cache-Control": "public, max-age=3600"}
-        )
-
-    # ===== V36 HANDLERS START =====
-    async def api_online_users_v36(request):
-        body = await _body_safe(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
-        uid = int(user["id"])
-        _touch_online(mm, uid)
-        ids = _online_ids(mm)
-        out = []
-        for oid in ids[:50]:
-            try:
-                oid = int(oid)
-                d = _ud(mm, oid)
-                xp = int(d.get("xp", 0) or 0)
-                try:
-                    lvl = get_level_progress(xp)[0]
-                except Exception:
-                    lvl = 1
-                out.append({
-                    "uid": oid,
-                    "name": str(d.get("name") or d.get("username") or f"ID {oid}"),
-                    "username": str(d.get("username") or "").lstrip("@"),
-                    "level": lvl,
-                })
-            except Exception:
-                pass
-        return web.json_response({"ok": True, "online": len(ids), "online_ids": ids, "online_users": out, "users": out})
-
-    async def api_heartbeat_v36(request):
-        body = await _body_safe(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
-        uid = int(user["id"])
-        _touch_online(mm, uid)
-        ids = _online_ids(mm)
-        out = []
-        for oid in ids[:50]:
-            try:
-                oid = int(oid)
-                d = _ud(mm, oid)
-                out.append({
-                    "uid": oid,
-                    "name": str(d.get("name") or d.get("username") or f"ID {oid}"),
-                    "username": str(d.get("username") or "").lstrip("@"),
-                    "level": 1,
-                })
-            except Exception:
-                pass
-        return web.json_response({"ok": True, "online": len(ids), "online_ids": ids, "online_users": out, "users": out})
-
-    async def api_profile_v36(request):
-        body = await _body_safe(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
-        uid = int(user["id"])
-        try:
-            _touch_online(mm, uid)
-        except Exception:
-            pass
-        prof = _build_profile_safe_v36(mm, uid, user)
-        return web.json_response({"ok": True, "profile": prof})
-
-    async def api_user_card_v36(request):
-        body = await _body_safe(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
-        actor = int(user["id"])
-        if not (actor == ADMIN_ID or _is_moderator(mm, actor)):
-            return web.json_response({"ok": False, "error": "forbidden"}, status=403)
-        target = int(body.get("uid", 0) or 0)
-        if not target:
-            return web.json_response({"ok": False, "error": "не выбран пользователь"}, status=400)
-        d = _ud(mm, target)
-        prof = _build_profile_safe_v36(mm, target, {"first_name": d.get("name") or "", "username": d.get("username") or ""})
-        banned = False
-        muted = False
-        try:
-            banned = bool(mm.is_banned(target)) if hasattr(mm, "is_banned") else bool(d.get("banned"))
-        except Exception:
-            banned = bool(d.get("banned"))
-        try:
-            muted = bool(mm.is_muted(target)) if hasattr(mm, "is_muted") else bool(d.get("muted_until"))
-        except Exception:
-            muted = bool(d.get("muted_until"))
-        try:
-            topics = _cs_list_topics(mm, target)
-        except Exception:
-            topics = []
-        out = dict(prof)
-        out["banned"] = banned
-        out["muted"] = muted
-        out["topics_list"] = topics
-        return web.json_response({"ok": True, "user": out})
-
-    async def api_user_topics_v36(request):
-        body = await _body_safe(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
-        actor = int(user["id"])
-        if not (actor == ADMIN_ID or _is_moderator(mm, actor)):
-            return web.json_response({"ok": False, "error": "forbidden"}, status=403)
-        target = int(body.get("uid", 0) or 0)
-        if not target:
-            return web.json_response({"ok": False, "error": "не выбран пользователь"}, status=400)
-        try:
-            topics = _cs_list_topics(mm, target)
-        except Exception:
-            topics = []
-        return web.json_response({"ok": True, "topics": topics})
-
-    async def api_staff_action_v36(request):
-        body = await _body_safe(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
-        actor = int(user["id"])
-        if not (actor == ADMIN_ID or _is_moderator(mm, actor)):
-            return web.json_response({"ok": False, "error": "forbidden"}, status=403)
-        target = int(body.get("uid", 0) or 0)
-        action = str(body.get("action", "") or "")
-        value = body.get("value", 0)
-        if not target:
-            return web.json_response({"ok": False, "error": "не выбран пользователь"}, status=400)
-        d = _ud(mm, target)
-        msg = "Готово"
-        try:
-            if action == "ban":
-                try:
-                    is_b = bool(mm.is_banned(target)) if hasattr(mm, "is_banned") else bool(d.get("banned"))
-                except Exception:
-                    is_b = bool(d.get("banned"))
-                if is_b:
-                    if hasattr(mm, "unban_user"):
-                        mm.unban_user(target)
-                    else:
-                        d["banned"] = False
-                        _save_mm(mm)
-                    msg = "Разбанен"
-                else:
-                    if hasattr(mm, "ban_user"):
-                        mm.ban_user(target, "staff")
-                    else:
-                        d["banned"] = True
-                        d["ban_reason"] = "staff"
-                        _save_mm(mm)
-                    msg = "Забанен"
-            elif action == "mute":
-                mins = int(value or 60)
-                if hasattr(mm, "mute_user"):
-                    mm.mute_user(target, mins)
-                else:
-                    d["muted_until"] = mins
-                    _save_mm(mm)
-                msg = f"Мут {mins} мин"
-            elif action == "unmute":
-                if hasattr(mm, "unmute_user"):
-                    mm.unmute_user(target)
-                else:
-                    d.pop("muted_until", None)
-                    _save_mm(mm)
-                msg = "Мут снят"
-            elif action == "reset":
-                if hasattr(mm, "reset_limits"):
-                    mm.reset_limits(target)
-                d["daily_requests"] = 0
-                d["bonus_requests"] = 0
-                _save_mm(mm)
-                msg = "Лимиты сброшены"
-            elif action == "resetxp":
-                if hasattr(mm, "reset_xp"):
-                    mm.reset_xp(target)
-                else:
-                    d["xp"] = 0
-                    _save_mm(mm)
-                msg = "XP сброшен"
-            elif action == "vip":
-                days = int(value or 7)
-                try:
-                    if hasattr(mm, "set_premium"):
-                        mm.set_premium(target, days)
-                    else:
-                        from datetime import datetime, timedelta
-                        d["premium_until"] = (datetime.now() + timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
-                        _save_mm(mm)
-                except Exception:
-                    from datetime import datetime, timedelta
-                    d["premium_until"] = (datetime.now() + timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
-                    _save_mm(mm)
-                msg = f"VIP на {days} дн."
-            elif action == "delvip":
-                if hasattr(mm, "remove_vip"):
-                    mm.remove_vip(target)
-                else:
-                    d["premium_until"] = ""
-                    d["premium"] = False
-                    _save_mm(mm)
-                msg = "VIP снят"
-            elif action == "req_add":
-                n = int(value or 10)
-                if hasattr(mm, "add_extra_requests"):
-                    mm.add_extra_requests(target, n)
-                else:
-                    d["bonus_requests"] = int(d.get("bonus_requests", 0) or 0) + n
-                    _save_mm(mm)
-                msg = f"+{n} запросов"
-            elif action == "req_take":
-                if hasattr(mm, "reset_limits"):
-                    mm.reset_limits(target)
-                d["bonus_requests"] = 0
-                d["extra_requests"] = 0
-                d["daily_requests"] = 0
-                _save_mm(mm)
-                msg = "Запросы забраны"
-            elif action == "topic_del":
-                tid = str(body.get("tid") or body.get("id") or "")
-                try:
-                    _cs_del_topic(mm, target, tid)
-                except Exception:
-                    pass
-                msg = "Тема удалена"
-            elif action == "topic_clear":
-                try:
-                    _cs_clear_active_topic(mm, target)
-                except Exception:
-                    pass
-                msg = "Тема очищена"
-            else:
-                return web.json_response({"ok": False, "error": "unknown action"}, status=400)
-        except Exception as e:
-            return web.json_response({"ok": False, "error": str(e)}, status=500)
-        return web.json_response({"ok": True, "message": msg})
-
-    async def api_bot_avatar_v36(request):
-        try:
-            svg = _AVATAR_SVG
-        except Exception:
-            svg = "<svg xmlns='http://www.w3.org/2000/svg'></svg>"
-        return web.Response(text=svg, content_type="image/svg+xml", charset="utf-8", headers={"Cache-Control": "public, max-age=3600"})
-    # ===== V36 HANDLERS END =====
-
     # ===== V39 HANDLERS START =====
     async def api_online_users_v39(request):
         body = await _body_safe(request)
@@ -2362,265 +2025,6 @@ def setup_routes(app, bot, mm):
             return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
         uid = int(user["id"])
         _touch_online(mm, uid)
-        ids = _online_ids(mm)
-        out = []
-        for oid in ids[:50]:
-            try:
-                oid = int(oid)
-                d = _ud(mm, oid)
-                xp = int(d.get("xp", 0) or 0)
-                try:
-                    lvl = get_level_progress(xp)[0]
-                except Exception:
-                    lvl = 1
-                out.append({
-                    "uid": oid,
-                    "name": str(d.get("name") or d.get("username") or f"ID {oid}"),
-                    "username": str(d.get("username") or "").lstrip("@"),
-                    "level": lvl,
-                })
-            except Exception:
-                pass
-        return web.json_response({"ok": True, "online": len(ids), "online_ids": ids, "online_users": out, "users": out})
-
-    async def api_heartbeat_v39(request):
-        body = await _body_safe(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
-        uid = int(user["id"])
-        _touch_online(mm, uid)
-        ids = _online_ids(mm)
-        return web.json_response({"ok": True, "online": len(ids), "online_ids": ids})
-
-    async def api_profile_v39(request):
-        body = await _body_safe(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
-        uid = int(user["id"])
-        _touch_online(mm, uid)
-        _v39_fix_all_dates(mm)
-        try:
-            prof = _build_profile_safe_v36(mm, uid, user)
-        except Exception:
-            prof = {}
-        prof = prof or {}
-        prof["uid"] = uid
-        prof["is_admin"] = (uid == ADMIN_ID)
-        try:
-            prof["is_mod"] = bool(_is_moderator(mm, uid) and uid != ADMIN_ID)
-        except Exception:
-            prof["is_mod"] = False
-        prof["vip"] = _v39_is_vip(mm, uid)
-        prof["online"] = len(_online_ids(mm))
-        prof["topics_count"] = len(_v39_get_topics(mm, uid))
-        try:
-            prof["badges"] = _role_badges(mm, uid, vip=prof["vip"])
-        except Exception:
-            prof["badges"] = [{"text": "👑 Создатель" if uid == ADMIN_ID else "🎫 Участник", "cls": "owner" if uid == ADMIN_ID else "free"}]
-        return web.json_response({"ok": True, "profile": prof})
-
-    async def api_user_card_v39(request):
-        body = await _body_safe(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
-        actor = int(user["id"])
-        if not (actor == ADMIN_ID or _is_moderator(mm, actor)):
-            return web.json_response({"ok": False, "error": "forbidden"}, status=403)
-        target = int(body.get("uid", 0) or 0)
-        if not target:
-            return web.json_response({"ok": False, "error": "не выбран пользователь"}, status=400)
-        _v39_fix_all_dates(mm)
-        d = _ud(mm, target)
-        try:
-            prof = _build_profile_safe_v36(mm, target, {"first_name": d.get("name") or "", "username": d.get("username") or ""})
-        except Exception:
-            prof = {}
-        prof = prof or {}
-        prof["uid"] = target
-        prof["vip"] = _v39_is_vip(mm, target)
-        banned = bool(d.get("banned"))
-        try:
-            if hasattr(mm, "is_banned"): banned = bool(mm.is_banned(target))
-        except Exception:
-            pass
-        muted = bool(d.get("muted_until"))
-        try:
-            if hasattr(mm, "is_muted"): muted = bool(mm.is_muted(target))
-        except Exception:
-            pass
-        topics = _v39_get_topics(mm, target)
-        out = dict(prof)
-        out["banned"] = banned
-        out["muted"] = muted
-        out["topics_count"] = len(topics)
-        out["topics_list"] = topics
-        return web.json_response({"ok": True, "user": out})
-
-    async def api_user_topics_v39(request):
-        body = await _body_safe(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
-        actor = int(user["id"])
-        if not (actor == ADMIN_ID or _is_moderator(mm, actor)):
-            return web.json_response({"ok": False, "error": "forbidden"}, status=403)
-        target = int(body.get("uid", 0) or 0)
-        if not target:
-            return web.json_response({"ok": False, "error": "не выбран пользователь"}, status=400)
-        topics = _v39_get_topics(mm, target)
-        return web.json_response({"ok": True, "topics": topics})
-
-    async def api_user_topic_view_v39(request):
-        body = await _body_safe(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
-        actor = int(user["id"])
-        if not (actor == ADMIN_ID or _is_moderator(mm, actor)):
-            return web.json_response({"ok": False, "error": "forbidden"}, status=403)
-        target = int(body.get("uid", 0) or 0)
-        tid = str(body.get("tid", "") or "")
-        if not target or not tid:
-            return web.json_response({"ok": False, "error": "нет uid/tid"}, status=400)
-        msgs = _v39_get_topic_messages(mm, target, tid)
-        return web.json_response({"ok": True, "messages": msgs[-80:]})
-
-    async def api_staff_action_v39(request):
-        body = await _body_safe(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
-        actor = int(user["id"])
-        if not (actor == ADMIN_ID or _is_moderator(mm, actor)):
-            return web.json_response({"ok": False, "error": "forbidden"}, status=403)
-        target = int(body.get("uid", 0) or 0)
-        action = str(body.get("action", "") or "")
-        value = body.get("value", 0)
-        if not target:
-            return web.json_response({"ok": False, "error": "не выбран пользователь"}, status=400)
-        _v39_fix_all_dates(mm)
-        d = _ud(mm, target)
-        msg = "Готово"
-        try:
-            if action == "ban":
-                is_b = False
-                try:
-                    is_b = bool(mm.is_banned(target)) if hasattr(mm, "is_banned") else bool(d.get("banned"))
-                except Exception:
-                    is_b = bool(d.get("banned"))
-                if is_b:
-                    if hasattr(mm, "unban_user"): mm.unban_user(target)
-                    d["banned"] = False; _save_mm(mm)
-                    msg = "Разбанен"
-                else:
-                    if hasattr(mm, "ban_user"): mm.ban_user(target, "staff")
-                    d["banned"] = True; _save_mm(mm)
-                    msg = "Забанен"
-            elif action == "mute":
-                mins = int(value or 60)
-                if hasattr(mm, "mute_user"): mm.mute_user(target, mins)
-                else:
-                    d["muted_until"] = mins; _save_mm(mm)
-                msg = f"Мут {mins} мин"
-            elif action == "unmute":
-                if hasattr(mm, "unmute_user"): mm.unmute_user(target)
-                d.pop("muted_until", None); _save_mm(mm)
-                msg = "Мут снят"
-            elif action == "reset":
-                if hasattr(mm, "reset_limits"): mm.reset_limits(target)
-                d["daily_requests"] = 0; d["bonus_requests"] = 0; _save_mm(mm)
-                msg = "Лимиты сброшены"
-            elif action == "resetxp":
-                if hasattr(mm, "reset_xp"): mm.reset_xp(target)
-                else: d["xp"] = 0; _save_mm(mm)
-                msg = "XP сброшен"
-            elif action == "vip":
-                days = int(value or 7)
-                _v39_set_vip(mm, target, days)
-                msg = f"VIP на {days} дн."
-            elif action == "delvip":
-                _v39_remove_vip(mm, target)
-                msg = "VIP снят"
-            elif action == "req_add":
-                n = int(value or 10)
-                if hasattr(mm, "add_extra_requests"): mm.add_extra_requests(target, n)
-                d["bonus_requests"] = int(d.get("bonus_requests", 0) or 0) + n
-                _save_mm(mm)
-                msg = f"+{n} запросов"
-            elif action == "req_take":
-                if hasattr(mm, "reset_limits"): mm.reset_limits(target)
-                d["bonus_requests"] = 0; d["extra_requests"] = 0; d["daily_requests"] = 0
-                _save_mm(mm)
-                msg = "Запросы забраны"
-            elif action == "topic_del":
-                tid = str(body.get("tid") or body.get("id") or "")
-                try: _cs_del_topic(mm, target, tid)
-                except Exception: pass
-                msg = "Тема удалена"
-            else:
-                return web.json_response({"ok": False, "error": "unknown action"}, status=400)
-        except Exception as e:
-            return web.json_response({"ok": False, "error": str(e)}, status=500)
-        return web.json_response({"ok": True, "message": msg})
-
-    async def api_promo_v39(request):
-        body = await _body_safe(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
-        uid = int(user["id"])
-        code = str(body.get("code", "") or "").strip().upper()
-        if not code:
-            return web.json_response({"ok": False, "error": "Введи промокод"}, status=400)
-        _v39_fix_all_dates(mm)
-        ok, msg = False, "Промокод не подошёл"
-        try:
-            if hasattr(mm, "use_promo"):
-                ok, msg = mm.use_promo(uid, code)
-        except Exception:
-            ok, msg = False, "Ошибка даты VIP"
-        if not ok:
-            ok2, msg2 = _v39_manual_promo(mm, uid, code)
-            if ok2:
-                ok, msg = ok2, msg2
-            elif not msg or "time data" in str(msg) or "Ошибка даты" in str(msg):
-                msg = msg2
-        if not ok:
-            return web.json_response({"ok": False, "error": str(msg)}, status=400)
-        return web.json_response({"ok": True, "message": str(msg)})
-
-    async def api_bot_avatar_v39(request):
-        try:
-            svg = _AVATAR_SVG
-        except Exception:
-            svg = "<svg xmlns='http://www.w3.org/2000/svg'></svg>"
-        return web.Response(text=svg, content_type="image/svg+xml", charset="utf-8", headers={"Cache-Control": "public, max-age=3600"})
-    # ===== V39 HANDLERS END =====
-
-    async def page_app(request):
-        return web.Response(text=HTML_PAGE, content_type="text/html", charset="utf-8", headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"})
-
-    async def api_profile(request):
-        body = await request.json() if request.can_read_body else {}
-=======
-    # ===== V39 HANDLERS START =====
-    async def api_online_users_v39(request):
-        body = await _body_safe(request)
->>>>>>> 87c4fcd (Fix V39: move routes to setup_routes, cleanup dead code, fix profile/promo/topics)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
-        uid = int(user["id"])
-        _touch_online(mm, uid)
-<<<<<<< HEAD
-        _prof = _build_profile(mm, uid, user)
-        _ids_p = _online_ids(mm)
-        prof["online"] = len(ids_p)
-        return web.json_response({"ok": True, "profile": _prof})
-=======
         ids = _online_ids(mm)
         out = []
         for oid in ids[:50]:
@@ -2864,7 +2268,6 @@ def setup_routes(app, bot, mm):
 
     async def page_app(request):
         return web.Response(text=HTML_PAGE, content_type="text/html", charset="utf-8", headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"})
->>>>>>> 87c4fcd (Fix V39: move routes to setup_routes, cleanup dead code, fix profile/promo/topics)
 
     async def api_history(request):
         body = await request.json() if request.can_read_body else {}
@@ -4057,10 +3460,6 @@ def setup_routes(app, bot, mm):
             return web.json_response({"ok": True, "logs": f"лог недоступен: {e}"})
 
     app.router.add_get("/app", page_app)
-<<<<<<< HEAD
-    app.router.add_post("/api/miniapp/history", api_history)
-=======
->>>>>>> 87c4fcd (Fix V39: move routes to setup_routes, cleanup dead code, fix profile/promo/topics)
     app.router.add_get("/api/miniapp/history", api_history)
     app.router.add_post("/api/miniapp/history", api_history)
     app.router.add_get("/api/miniapp/global_chat", api_global_chat)
@@ -4122,10 +3521,6 @@ def setup_routes(app, bot, mm):
     ):
         app.router.add_post(route, handler)
 
-<<<<<<< HEAD
-    logger.info("✅ Full Mini App routes registered (user + global chat + mod + admin)")
-    app.router.add_get("/api/miniapp/bot_avatar", api_bot_avatar_v36)
-=======
     # V39 user + foreign topics + staff + promo + avatar
     for route, handler in (
         ("/api/miniapp/online_users", api_online_users_v39),
@@ -4141,7 +3536,6 @@ def setup_routes(app, bot, mm):
         app.router.add_get(route, handler)
         app.router.add_post(route, handler)
     app.router.add_get("/api/miniapp/bot_avatar", api_bot_avatar_v39)
->>>>>>> 87c4fcd (Fix V39: move routes to setup_routes, cleanup dead code, fix profile/promo/topics)
 
 def register_miniapp(dp, bot, mm):
     @dp.message(Command("app"), StateFilter("*"))
@@ -4157,28 +3551,6 @@ def register_miniapp(dp, bot, mm):
             parse_mode="HTML"
         )
 
-<<<<<<< HEAD
-        app.router.add_get("/api/miniapp/online_users", api_online_users_v39)
-    app.router.add_post("/api/miniapp/online_users", api_online_users_v39)
-    app.router.add_get("/api/miniapp/online", api_online_users_v39)
-    app.router.add_post("/api/miniapp/online", api_online_users_v39)
-    app.router.add_get("/api/miniapp/heartbeat", api_heartbeat_v39)
-    app.router.add_post("/api/miniapp/heartbeat", api_heartbeat_v39)
-    app.router.add_get("/api/miniapp/profile", api_profile_v39)
-    app.router.add_post("/api/miniapp/profile", api_profile_v39)
-    app.router.add_get("/api/miniapp/user_card", api_user_card_v39)
-    app.router.add_post("/api/miniapp/user_card", api_user_card_v39)
-    app.router.add_get("/api/miniapp/user_topics", api_user_topics_v39)
-    app.router.add_post("/api/miniapp/user_topics", api_user_topics_v39)
-    app.router.add_get("/api/miniapp/user_topic_view", api_user_topic_view_v39)
-    app.router.add_post("/api/miniapp/user_topic_view", api_user_topic_view_v39)
-    app.router.add_get("/api/miniapp/staff_action", api_staff_action_v39)
-    app.router.add_post("/api/miniapp/staff_action", api_staff_action_v39)
-    app.router.add_get("/api/miniapp/promo", api_promo_v39)
-    app.router.add_post("/api/miniapp/promo", api_promo_v39)
-    app.router.add_get("/api/miniapp/bot_avatar", api_bot_avatar_v39)
-=======
->>>>>>> 87c4fcd (Fix V39: move routes to setup_routes, cleanup dead code, fix profile/promo/topics)
 
     logger.info("✅ Mini App /app command registered")
 
