@@ -35,6 +35,13 @@ RANKS = [
     (15, "Легенда Доброго 🔥"),
 ]
 
+
+def _save_mm(mm):
+    try:
+        mm.save_memory()
+    except Exception:
+        pass
+
 def get_public_url() -> str:
     base = (
         os.getenv("RENDER_EXTERNAL_URL")
