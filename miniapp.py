@@ -2969,12 +2969,83 @@ def setup_routes(app, bot, mm):
     app.router.add_post("/api/miniapp/admin/settings", settings_api)
     app.router.add_post("/api/miniapp/admin/panel_settings", settings_api)
 
+# === RESTORED HTML_PAGE (from bak2) ===
+HTML_PAGE = r"""<!DOCTYPE html>
+<html lang="ru">
+<head>
+<script>
+(function(){
+  try {
+    var tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+    if (!tg) { window.Telegram = window.Telegram || {}; tg = window.Telegram.WebApp = {}; }
+    function poly(n, f){ if (typeof tg[n] !== 'function') { try { tg[n] = f; } catch(e){} } }
+    poly('ready', function(){});
+    poly('expand', function(){});
+    poly('close', function(){ window.close(); });
+    poly('showAlert', function(m){ console.log('TG:', m); });
+    if (!tg.BackButton) tg.BackButton = { show: function(){}, hide: function(){} };
+    if (!tg.MainButton) tg.MainButton = { show: function(){}, hide: function(){}, setText: function(){}, onClick: function(){} };
+    var raw = tg.initData || '';
+    var hasReal = raw && raw.indexOf('hash=') !== -1 && raw.indexOf('hash=guest') === -1 && raw.indexOf('query_id=') !== -1;
+    if (!hasReal) {
+      var gid = null;
+      try { gid = localStorage.getItem('guest_uid'); } catch(e){}
+      if (!gid) {
+        var q = new URLSearchParams(location.search);
+        gid = q.get('user_id') || q.get('uid') || String(750000000 + Math.floor(Math.random()*9999999));
+        try { localStorage.setItem('guest_uid', gid); } catch(e){}
+      }
+      var uidNum = parseInt(gid, 10) || 750000001;
+      var userObj = { id: uidNum, first_name: 'Гость', username: 'guest', language_code: 'ru' };
+      var authDate = Math.floor(Date.now()/1000);
+      var fakeInit = 'query_id=guest&user=' + encodeURIComponent(JSON.stringify(userObj)) + '&auth_date=' + authDate + '&hash=guest';
+      try { Object.defineProperty(tg, 'initData', { value: fakeInit, writable: true, configurable: true }); } catch(e){ try { tg.initData = fakeInit; } catch(e2){} }
+      try { Object.defineProperty(tg, 'initDataUnsafe', { value: { query_id: 'guest', user: userObj, auth_date: authDate, hash: 'guest' }, writable: true, configurable: true }); } catch(e){ try { tg.initDataUnsafe = { query_id: 'guest', user: userObj, auth_date: authDate, hash: 'guest' }; } catch(e2){} }
+      window.__GUEST_UID = uidNum;
+      window.__FAKE_INIT_DATA = fakeInit;
+      if (typeof window.fetch === 'function' && !window.__guestFetchPatched) {
+        window.__guestFetchPatched = true;
+        var origFetch = window.fetch.bind(window);
+        window.fetch = function(input, init){
+          try {
+            init = init || {};
+            var headers = new Headers(init.headers || (input && input.headers) || {});
+            if (!headers.has('X-Guest-User-Id')) headers.set('X-Guest-User-Id', String(uidNum));
+            if (!headers.has('X-Telegram-Init-Data')) headers.set('X-Telegram-Init-Data', fakeInit);
+            if (!headers.has('X-Init-Data')) headers.set('X-Init-Data', fakeInit);
+            init.headers = headers;
+          } catch(e){}
+          return origFetch(input, init);
+        };
+      }
+      try {
+        if (!XMLHttpRequest.prototype.__guestPatched) {
+          XMLHttpRequest.prototype.__guestPatched = true;
+          var xo = XMLHttpRequest.prototype.open;
+          var xs = XMLHttpRequest.prototype.send;
+          XMLHttpRequest.prototype.open = function(){ return xo.apply(this, arguments); };
+          XMLHttpRequest.prototype.send = function(body){
+            try {
+              this.setRequestHeader('X-Guest-User-Id', String(uidNum));
+              this.setRequestHeader('X-Telegram-Init-Data', fakeInit);
+              this.setRequestHeader('X-Init-Data', fakeInit);
+            } catch(e){}
+            return xs.call(this, body);
+          };
+        }
+      } catch(e){}
+    }
+  } catch(e) { console.error('guest patch error', e); }
+})();
+</script>
 
-# === UI_CSS_PATCH_START ===
-try:
-    import re as _ui_re
-    import logging as _ui_log
-    _UI_CSS = r""":root{
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="icon" href="data:,">
+<title>Добрый Дон · Mini App</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
   --bg:#000008;
   --bg2:#040818;
   --card:#0a1020;
@@ -3263,65 +3334,1204 @@ textarea{min-height:64px;resize:vertical}
 }
 .toast.show{display:block}
 
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}"""
-    def _ui_inject(_h):
-        if not isinstance(_h, str) or len(_h) < 50:
-            return _h
-        m = _ui_re.search(r'<style[^>]*>', _h, _ui_re.I)
-        if m:
-            end = _h.lower().find('</style>', m.end())
-            if end != -1:
-                return _h[:m.end()] + '\n' + _UI_CSS + '\n' + _h[end:]
-        idx = _h.lower().find('</head>')
-        if idx != -1:
-            return _h[:idx] + '\n<style>\n' + _UI_CSS + '\n</style>\n' + _h[idx:]
-        mb = _ui_re.search(r'<body[^>]*>', _h, _ui_re.I)
-        if mb:
-            return _h[:mb.start()] + '<style>\n' + _UI_CSS + '\n</style>\n' + _h[mb.start():]
-        return '<style>\n' + _UI_CSS + '\n</style>\n' + _h
-
-    _ui_done = False
-    if 'HTML_PAGE' in globals() and isinstance(globals()['HTML_PAGE'], str):
-        globals()['HTML_PAGE'] = _ui_inject(globals()['HTML_PAGE'])
-        _ui_done = True
-
-    for _k, _v in list(globals().items()):
-        if _k == 'HTML_PAGE':
-            continue
-        if isinstance(_v, str) and len(_v) > 300:
-            low = _v.lower()
-            if '<html' in low or '<body' in low or '<!doctype' in low or ('<script' in low and '</script>' in low):
-                globals()[_k] = _ui_inject(_v)
-                if not _ui_done:
-                    globals()['HTML_PAGE'] = globals()[_k]
-                    _ui_done = True
-
-    if not _ui_done:
-        _ui_log.getLogger(__name__).warning('UI_CSS_PATCH: HTML_PAGE not found in miniapp globals')
-except Exception as _ui_e:
-    import logging as _ui_log
-    _ui_log.getLogger(__name__).warning(f'UI_CSS_PATCH error: {_ui_e}')
-# === UI_CSS_PATCH_END ===
-HTML_PAGE = """<!DOCTYPE html>
-<html lang="ru">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Добрый Дон</title>
-<style>
-body{margin:0;background:#000008;color:#f6f6fd;font-family:-apple-system,Segoe UI,Roboto,sans-serif;
-     display:flex;align-items:center;justify-content:center;height:100vh;text-align:center}
-.card{background:#0a1020;border:1px solid rgba(100,180,255,.15);border-radius:16px;
-      padding:24px 32px;box-shadow:0 8px 32px rgba(0,0,0,.4)}
-h1{font-size:22px;margin:0 0 8px}
-p{color:#7a8ba8;font-size:14px;margin:0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
-<div class="card">
-  <h1>⚡ Добрый Дон</h1>
-  <p>Mini App скоро откроется. Если нет — обнови страницу.</p>
-</div>
-</body>
-</html>"""
 
+<div class="topbar">
+  <div class="brand">⚡ Добрый <span>Дон</span></div>
+  <div style="display:flex;gap:6px;align-items:center">
+    <div class="pill online-pill" id="online-pill" title="Онлайн в приложении">👥 0</div>
+    <div class="pill" id="status-pill">загрузка…</div>
+  </div>
+</div>
+
+<div class="content" id="content">
+
+  <div class="tab-page active" id="page-chat">
+    <div class="chips">
+      <div class="chip" onclick="quickAsk('Погода в Минске')">🌤 Погода</div>
+      <div class="chip" onclick="quickAsk('Курс биткоина')">🪙 Биткоин</div>
+      <div class="chip" onclick="quickAsk('Что нового в мире?')">📰 Новости</div>
+      <div class="chip" onclick="clearChatUi()">🧹 Очистить экран</div>
+    </div>
+    <div class="topic-bar" id="chat-topics"></div>
+    <div class="chat-list" id="chat-list"></div>
+  </div>
+
+  <div class="tab-page" id="page-global">
+    <div class="card" style="padding:10px 12px">
+      <div class="flex" style="align-items:center;justify-content:space-between">
+        <div>
+          <div style="font-weight:800;font-size:14px">🌍 Глобальный чат</div>
+          <div class="muted">Общайся со всеми участниками бота</div>
+        </div>
+        <button class="sm" onclick="loadGlobalChat(true)">🔄</button>
+      </div>
+    </div>
+    <div id="global-list"></div>
+  </div>
+
+  <div class="tab-page" id="page-pics">
+    <div class="card">
+      <div class="card-title">🎨 Нарисовать картинку</div>
+      <textarea id="pic-prompt" placeholder="Например: дом на закате с 3 водопадами"></textarea>
+      <button class="primary" style="width:100%;margin-top:10px" onclick="genPicture()">Нарисовать</button>
+      <div id="pic-status" class="muted" style="margin-top:8px"></div>
+      <div id="pic-result" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">🪄 Изменить фото</div>
+      <input type="file" id="edit-file" accept="image/*" onchange="onEditFile(event)">
+      <textarea id="edit-instruction" style="margin-top:8px" placeholder="Например: добавь рыжего кота на колени"></textarea>
+      <button class="primary" style="width:100%;margin-top:10px" onclick="editPhoto()">Изменить фото</button>
+      <div id="edit-status" class="muted" style="margin-top:8px"></div>
+      <div id="edit-result" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">📸 Мои картинки</div>
+      <button style="width:100%" onclick="loadMyImages()">Показать последние</button>
+      <div id="my-images" style="margin-top:8px"></div>
+    </div>
+  </div>
+
+  <div class="tab-page" id="page-profile">
+    <div id="profile-root"><div class="card muted">Загрузка профиля…</div></div>
+    <div class="card">
+      <div class="card-title">🧠 Мои темы</div>
+      <div id="topics-root" style="margin-top:4px"></div>
+    </div>
+  </div>
+
+  <div class="tab-page" id="page-settings">
+    <div id="settings-root"><div class="card muted">Загрузка настроек…</div></div>
+  </div>
+
+  <div class="tab-page" id="page-mod">
+    <div id="mod-root"><div class="card muted">Панель модератора</div></div>
+  </div>
+
+  <div class="tab-page" id="page-admin">
+    <div id="admin-root"><div class="card muted">Доступно только создателю.</div></div>
+  </div>
+
+</div>
+
+<div class="chat-input-bar" id="chat-bar">
+  <input type="file" id="chat-photo" accept="image/*" style="display:none" onchange="onChatPhoto(event)">
+  <button class="sm" onclick="document.getElementById('chat-photo').click()">📷</button>
+  <textarea id="chat-input" placeholder="Напиши сообщение…" rows="1"></textarea>
+  <button class="primary sm" onclick="sendChat()">➤</button>
+</div>
+
+<div class="global-input-bar" id="global-bar">
+  <textarea id="global-input" placeholder="Сообщение в глобальный чат…" rows="1"></textarea>
+  <button class="primary sm" onclick="sendGlobalChat()">➤</button>
+</div>
+
+<div class="bottom-nav">
+  <button class="nav-btn active" data-tab="chat" onclick="switchTab('chat')"><span class="ico">💬</span>Чат</button>
+  <button class="nav-btn" data-tab="global" onclick="switchTab('global')"><span class="ico">🌍</span>Глобал</button>
+  <button class="nav-btn" data-tab="pics" onclick="switchTab('pics')"><span class="ico">🎨</span>Картинки</button>
+  <button class="nav-btn" data-tab="profile" onclick="switchTab('profile')"><span class="ico">👤</span>Профиль</button>
+  <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')"><span class="ico">⚙️</span>Настройки</button>
+  <button class="nav-btn" data-tab="mod" id="nav-mod" style="display:none" onclick="switchTab('mod')"><span class="ico">🛡</span>Модер</button>
+  <button class="nav-btn" data-tab="admin" id="nav-admin" style="display:none" onclick="switchTab('admin')"><span class="ico">👑</span>Админка</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+try { if (tg) { tg.ready(); tg.expand(); } } catch (e) {}
+let initData = "";
+let currentProfile = null;
+let chatPhotoB64 = null;
+let chatPhotoMime = "image/jpeg";
+let adminTab = "overview";
+let activeTopicId = null;
+let topicsCache = [];
+let globalTimer = null;
+let globalLastCount = -1;
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 2400);
+}
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function mdLite(s) {
+  let raw = String(s || "").trim();
+  raw = raw.replace(/^\s*#{1,6}\s*/gm, "");
+  const lines = raw.split("\n");
+  let out = [];
+  let inQuote = false;
+  for (let line of lines) {
+    if (/^\s*>\s?/.test(line)) {
+      if (!inQuote) { out.push("<blockquote>"); inQuote = true; }
+      out.push(esc(line.replace(/^\s*>\s?/, "")));
+    } else {
+      if (inQuote) { out.push("</blockquote>"); inQuote = false; }
+      out.push(esc(line));
+    }
+  }
+  if (inQuote) out.push("</blockquote>");
+  let t = out.join("\n");
+  t = t.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+  t = t.replace(/\*(.+?)\*/g, "<i>$1</i>");
+  t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
+  t = t.replace(/\n/g, "<br>");
+  t = t.replace(/<br><blockquote>/g, "<blockquote>").replace(/<\/blockquote><br>/g, "</blockquote>");
+  return t;
+}
+
+let typingTimer = null;
+let typingState = { el: null, target: "", shown: "" };
+function startTyping(el, initial) {
+  stopTyping();
+  typingState = { el, target: initial || "", shown: "" };
+  typingTimer = setInterval(() => {
+    const st = typingState;
+    if (!st.el) return;
+    if (st.shown.length < st.target.length) {
+      const remain = st.target.length - st.shown.length;
+      const step = remain > 140 ? 4 : (remain > 50 ? 2 : 1);
+      st.shown = st.target.slice(0, st.shown.length + step);
+      st.el.innerHTML = mdLite(st.shown) + '<span class="cursor">▍</span>';
+      const c = document.getElementById("content");
+      if (c) c.scrollTop = c.scrollHeight;
+    } else {
+      st.el.innerHTML = mdLite(st.shown);
+    }
+  }, 14);
+}
+function stopTyping() {
+  if (typingTimer) { clearInterval(typingTimer); typingTimer = null; }
+}
+
+async function api(path, body) {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": initData },
+    body: JSON.stringify(body || {})
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) throw new Error(data.error || ("HTTP " + res.status));
+  return data;
+}
+
+function switchTab(name) {
+  document.querySelectorAll(".tab-page").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+  const page = document.getElementById("page-" + name);
+  if (page) page.classList.add("active");
+  const btn = document.querySelector('.nav-btn[data-tab="' + name + '"]');
+  if (btn) btn.classList.add("active");
+  const chatBar = document.getElementById("chat-bar");
+  const globalBar = document.getElementById("global-bar");
+  if (chatBar) chatBar.style.display = (name === "chat") ? "flex" : "none";
+  if (globalBar) globalBar.style.display = (name === "global") ? "flex" : "none";
+  if (globalTimer) { clearInterval(globalTimer); globalTimer = null; }
+  if (name === "chat") { loadChatHistory(); }
+  if (name === "global") { loadGlobalChat(true); globalTimer = setInterval(() => loadGlobalChat(false), 4000); }
+  if (name === "profile") { loadProfile(); loadTopics(); }
+  if (name === "settings") { renderSettings(); }
+  if (name === "admin") { loadAdmin(); }
+  if (name === "mod") { loadMod(); }
+}
+
+function appendMsg(role, text, meta, imageB64) {
+  const list = document.getElementById("chat-list");
+  const div = document.createElement("div");
+  div.className = "msg " + role;
+  let h = mdLite(text || "");
+  if (imageB64) h += '<img src="data:image/jpeg;base64,' + imageB64 + '">';
+  if (meta) h += '<div class="msg-meta">' + esc(meta) + ' <button class="msg-copy" onclick="copyMsg(this)">копировать</button></div>';
+  div.innerHTML = h;
+  list.appendChild(div);
+  const c = document.getElementById("content");
+  c.scrollTop = c.scrollHeight;
+  return div;
+}
+function clearChatUi() { document.getElementById("chat-list").innerHTML = ""; }
+function quickAsk(t) {
+  document.getElementById("chat-input").value = t;
+  sendChat();
+}
+function onChatPhoto(e) {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const res = String(reader.result || "");
+    chatPhotoB64 = res.split(",")[1] || "";
+    chatPhotoMime = f.type || "image/jpeg";
+    toast("📷 Фото прикреплено");
+  };
+  reader.readAsDataURL(f);
+}
+
+async function sendChat() {
+  const input = document.getElementById("chat-input");
+  const text = (input.value || "").trim();
+  if (!text && !chatPhotoB64) return;
+  input.value = "";
+  const b64 = chatPhotoB64;
+  chatPhotoB64 = null;
+  stopTyping();
+  appendMsg("user", text || "[фото]", "", b64);
+  const botDiv = appendMsg("bot", "⏳ Думаю…");
+  const payload = { message: text, image_b64: b64, image_mime: chatPhotoMime };
+  try {
+    const res = await fetch("/api/miniapp/chat_stream", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": initData },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok || !res.body) {
+      const err = await res.text().catch(() => "");
+      throw new Error(err || ("HTTP " + res.status));
+    }
+    const reader = res.body.getReader();
+    const dec = new TextDecoder("utf-8");
+    let buf = "";
+    let full = "";
+    let meta = "";
+    let imageOut = null;
+    let firstChunk = true;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let idx;
+      while ((idx = buf.indexOf("\n\n")) !== -1) {
+        const rawEvent = buf.slice(0, idx);
+        buf = buf.slice(idx + 2);
+        for (const line of rawEvent.split("\n")) {
+          if (!line.startsWith("data:")) continue;
+          const jsonStr = line.slice(5).trim();
+          if (!jsonStr) continue;
+          let ev;
+          try { ev = JSON.parse(jsonStr); } catch { continue; }
+          if (ev.type === "chunk") {
+            if (firstChunk && ev.text) { firstChunk = false; botDiv.innerHTML = ""; }
+            full += ev.text || "";
+            typingState.target = full;
+            if (!typingTimer) startTyping(botDiv, full);
+          } else if (ev.type === "image") {
+            imageOut = ev.image_b64;
+          } else if (ev.type === "done") {
+            meta = ev.meta || "";
+          } else if (ev.type === "error") {
+            throw new Error(ev.error || "ошибка");
+          }
+        }
+      }
+    }
+    stopTyping();
+    typingState.shown = full;
+    let htmlOut = mdLite(full || "…");
+    if (imageOut) htmlOut += '<img src="data:image/jpeg;base64,' + imageOut + '">';
+    if (meta) htmlOut += '<div class="msg-meta">' + esc(meta) + ' <button class="msg-copy" onclick="copyMsg(this)">копировать</button></div>';
+    else htmlOut += '<div class="msg-meta"><button class="msg-copy" onclick="copyMsg(this)">копировать</button></div>';
+    botDiv.innerHTML = htmlOut;
+    const c = document.getElementById("content");
+    c.scrollTop = c.scrollHeight;
+    loadChatHistory(true);
+  } catch (e) {
+    stopTyping();
+    botDiv.innerHTML = '<span class="err-txt">Ошибка: ' + esc(e.message) + '</span>';
+  }
+}
+function copyMsg(btn) {
+  try {
+    const box = btn.closest(".msg");
+    const txt = box ? box.innerText.replace(/\nкопировать$/, "") : "";
+    navigator.clipboard.writeText(txt);
+    toast("Скопировано");
+  } catch (e) {}
+}
+
+/* ================= HISTORY & TOPICS ================= */
+async function loadChatHistory(silent) {
+  try {
+    const r = await api("/api/miniapp/history");
+    activeTopicId = r.active_topic || null;
+    topicsCache = r.topics || [];
+    renderChatTopics(topicsCache, activeTopicId);
+    const list = document.getElementById("chat-list");
+    if (!silent) {
+      list.innerHTML = "";
+      const msgs = r.messages || [];
+      if (!msgs.length) {
+        const hint = document.createElement("div");
+        hint.className = "card muted";
+        hint.style.textAlign = "center";
+        hint.textContent = "Напиши первое сообщение — история сохранится.";
+        list.appendChild(hint);
+      } else {
+        msgs.forEach(m => {
+          appendMsg(m.role === "user" ? "user" : "bot", m.content || "");
+        });
+      }
+    }
+  } catch (e) {
+    console.warn("history err", e);
+  }
+}
+function renderChatTopics(topics, activeId) {
+  const bar = document.getElementById("chat-topics");
+  if (!bar) return;
+  if (!topics || !topics.length) { bar.innerHTML = ""; return; }
+  bar.innerHTML = topics.slice(0, 12).map(t =>
+    '<div class="chip ' + (t.id === activeId ? "active" : "") + '" onclick="switchTopicFromChat(\'' + esc(t.id) + '\')">' +
+      (t.active ? "🟢 " : "🧠 ") + esc((t.title || "Тема").slice(0, 24)) +
+    '</div>'
+  ).join("") + '<div class="chip" onclick="createTopicFromChat()">➕ Новая</div>';
+}
+async function switchTopicFromChat(tid) {
+  try {
+    await api("/api/miniapp/topic_switch", { tid });
+    await loadChatHistory();
+    toast("🧠 Тема загружена");
+  } catch (e) { toast("Ошибка: " + e.message); }
+}
+async function createTopicFromChat() {
+  try {
+    await api("/api/miniapp/topic_new");
+    await loadChatHistory();
+    toast("🆕 Новая тема создана");
+  } catch (e) { toast("Ошибка: " + e.message); }
+}
+
+async function loadTopics() {
+  const root = document.getElementById("topics-root");
+  root.innerHTML = "⏳…";
+  try {
+    const r = await api("/api/miniapp/topics");
+    const items = r.topics || [];
+    if (!items.length) {
+      root.innerHTML = '<div class="muted">Тем пока нет. Напиши сообщение в чат — создам автоматически.</div>';
+      return;
+    }
+    root.innerHTML = items.map(t =>
+      '<div class="list-item"><b>' + (t.active ? "🟢 " : "🧠 ") + esc(t.title) + '</b> · ' + t.count + ' сообщ.' +
+      '<div class="row-btns">' +
+        '<button class="ok sm" onclick="openTopicAndChat(\'' + esc(t.id) + '\')">Открыть чат</button>' +
+        '<button class="danger sm" onclick="topicDel(\'' + esc(t.id) + '\')">Удалить</button>' +
+      '</div></div>'
+    ).join("") + '<button class="primary" style="width:100%;margin-top:8px" onclick="topicNew()">➕ Новая тема</button>';
+  } catch (e) { root.innerHTML = '<div class="err-txt">' + esc(e.message) + '</div>'; }
+}
+async function openTopicAndChat(tid) {
+  try {
+    await api("/api/miniapp/topic_switch", { tid });
+    switchTab("chat");
+    await loadChatHistory();
+    toast("🧠 Переписка темы загружена");
+  } catch (e) { toast("Ошибка: " + e.message); }
+}
+async function topicDel(tid) {
+  try { await api("/api/miniapp/topic_del", { tid }); toast("Удалено"); loadTopics(); loadChatHistory(true); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+async function topicNew() {
+  try { await api("/api/miniapp/topic_new"); toast("Новая тема создана"); loadTopics(); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+
+/* ================= GLOBAL CHAT ================= */
+async function loadGlobalChat(forceScroll) {
+  const list = document.getElementById("global-list");
+  if (!list) return;
+  try {
+    const r = await api("/api/miniapp/global_chat", { action: "list" });
+    const msgs = r.messages || [];
+    if (!forceScroll && msgs.length === globalLastCount) return;
+    globalLastCount = msgs.length;
+    const myUid = currentProfile ? currentProfile.uid : 0;
+    if (!msgs.length) {
+      list.innerHTML = '<div class="card muted" style="text-align:center">Пока никто ничего не написал. Будь первым!</div>';
+      return;
+    }
+    const c = document.getElementById("content");
+    const nearBottom = (c.scrollHeight - c.scrollTop - c.clientHeight) < 180;
+    const canMod = currentProfile && (currentProfile.is_admin || currentProfile.is_mod);
+    list.innerHTML = msgs.map(m => {
+      const isMe = m.uid === myUid;
+      const ts = new Date((m.ts || 0) * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
+      const badges = (m.badges || []).map(b => '<span class="badge ' + esc(b.cls || "free") + '">' + esc(b.text) + '</span>').join("");
+      const lvlBadge = '<span class="badge lvl">Lv.' + (m.level || 1) + ' · ' + esc(m.rank || "") + '</span>';
+      let modBar = "";
+      if (canMod && !isMe) {
+        modBar =
+          '<div class="g-mod">' +
+            '<button class="g-mod-btn mute" onclick="chatMod(' + m.uid + ',\'mute\',60)">🔇 Мут 60м</button>' +
+            '<button class="g-mod-btn ban" onclick="chatMod(' + m.uid + ',\'ban\',0)">🚫 Бан / Разбан</button>' +
+            '<button class="g-mod-btn del" onclick="chatMod(' + m.uid + ',\'del_msg\',0)">🗑 Удалить</button>' +
+            '<button class="g-mod-btn wipe" onclick="chatMod(' + m.uid + ',\'wipe\',0)">🧹 Очистить всё</button>' +
+            '<button class="g-mod-btn vip" onclick="chatMod(' + m.uid + ',\'vip\',7)">💎 +7 VIP</button>' +
+            '<button class="g-mod-btn req" onclick="chatMod(' + m.uid + ',\'req\',10)">⚡ +10</button>' +
+          '</div>';
+      }
+      return '<div class="g-msg ' + (isMe ? "me" : "") + '">' +
+        '<div class="g-head"><div class="g-name">' + esc(m.name || ("ID " + m.uid)) + ' ' + lvlBadge + ' ' + badges + '</div><div class="g-time">' + ts + '</div></div>' +
+        '<div class="g-text">' + esc(m.text || "") + '</div>' +
+        modBar +
+      '</div>';
+    }).join("");
+    if (typeof r.online === "number") {
+      const op = document.getElementById("online-pill");
+      if (op) op.textContent = "👥 " + r.online;
+    }
+    if (forceScroll || nearBottom) c.scrollTop = c.scrollHeight;
+  } catch (e) {
+    if (forceScroll) list.innerHTML = '<div class="card err-txt">Ошибка: ' + esc(e.message) + '</div>';
+  }
+}
+async function sendGlobalChat() {
+  const input = document.getElementById("global-input");
+  const text = (input.value || "").trim();
+  if (!text) return;
+  input.value = "";
+  try {
+    await api("/api/miniapp/global_chat", { action: "send", text });
+    await loadGlobalChat(true);
+  } catch (e) { toast("Ошибка: " + e.message); }
+}
+
+/* ================= PICS ================= */
+async function genPicture() {
+  const prompt = (document.getElementById("pic-prompt").value || "").trim();
+  if (!prompt) return toast("Напиши промпт");
+  const st = document.getElementById("pic-status");
+  const out = document.getElementById("pic-result");
+  st.textContent = "🎨 Рисую…";
+  out.innerHTML = "";
+  try {
+    const r = await api("/api/miniapp/generate_image", { prompt });
+    st.textContent = "✨ " + r.provider + " · ⏱ " + Number(r.elapsed || 0).toFixed(1) + "с";
+    out.innerHTML = '<img style="width:100%;border-radius:14px" src="data:image/jpeg;base64,' + r.image_b64 + '">';
+  } catch (e) {
+    st.textContent = "";
+    out.innerHTML = '<div class="err-txt">Ошибка: ' + esc(e.message) + '</div>';
+  }
+}
+let editFileB64 = null;
+function onEditFile(e) {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    editFileB64 = String(reader.result || "").split(",")[1] || "";
+    toast("🖼 Фото выбрано");
+  };
+  reader.readAsDataURL(f);
+}
+async function editPhoto() {
+  if (!editFileB64) return toast("Выбери фото");
+  const instruction = (document.getElementById("edit-instruction").value || "").trim();
+  if (!instruction) return toast("Напиши, что изменить");
+  const st = document.getElementById("edit-status");
+  const out = document.getElementById("edit-result");
+  st.textContent = "🪄 Колдую над фото…";
+  out.innerHTML = "";
+  try {
+    const r = await api("/api/miniapp/edit_photo", { image_b64: editFileB64, instruction });
+    st.textContent = "✨ " + r.provider + " · ⏱ " + Number(r.elapsed || 0).toFixed(1) + "с";
+    out.innerHTML = '<img style="width:100%;border-radius:14px" src="data:image/jpeg;base64,' + r.image_b64 + '">';
+  } catch (e) {
+    st.textContent = "";
+    out.innerHTML = '<div class="err-txt">Ошибка: ' + esc(e.message) + '</div>';
+  }
+}
+async function loadMyImages() {
+  const root = document.getElementById("my-images");
+  root.innerHTML = "⏳…";
+  try {
+    const r = await api("/api/miniapp/my_images");
+    const items = r.images || [];
+    if (!items.length) { root.innerHTML = '<div class="muted">Ты ещё ничего не генерировал</div>'; return; }
+    root.innerHTML = items.map(p => '<div class="list-item">🖼 ' + esc(p) + '</div>').join("");
+  } catch (e) { root.innerHTML = '<div class="err-txt">' + esc(e.message) + '</div>'; }
+}
+
+/* ================= PROFILE ================= */
+function renderProfile(p) {
+  const root = document.getElementById("profile-root");
+  const initial = (p.name || "Д").charAt(0).toUpperCase();
+  const badgesHtml = (p.badges || []).map(b =>
+    '<span class="badge ' + esc(b.cls || "free") + '">' + esc(b.text) + '</span>'
+  ).join("");
+  const vipDate = p.vip && p.premium_until ? ' до ' + esc(String(p.premium_until).slice(0, 16)) : "";
+  root.innerHTML =
+    '<div class="card flex" style="align-items:center;gap:12px">' +
+      '<div style="width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#7c4dff,#a855f7);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;flex:0 0 52px">' + esc(initial) + '</div>' +
+      '<div style="flex:1;min-width:0">' +
+        '<div style="font-weight:800;font-size:16px">' + esc(p.name) + '</div>' +
+        '<div class="muted">' + (p.username ? "@" + esc(p.username) : "ID " + p.uid) + '</div>' +
+        '<div style="margin-top:4px">' + badgesHtml + '</div>' +
+        (p.vip ? '<div class="muted" style="margin-top:3px">💎 VIP' + vipDate + '</div>' : '') +
+      '</div>' +
+    '</div>' +
+    '<div class="card" style="padding:10px 14px;display:flex;justify-content:space-between;align-items:center"><div class="muted">👥 Сейчас в приложении</div><b style="font-size:15px;color:#bbf7d0" id="prof-online">' + (p.online || 0) + '</b></div>' +
+    '<div class="card"><div class="card-title">Ранг и XP</div>' +
+      '<div style="font-size:18px;font-weight:800">' + esc(p.rank) + '</div>' +
+      '<div class="bar-wrap"><div class="bar-fill" style="width:' + p.xp_pct + '%"></div></div>' +
+      '<div class="row"><span>Ур. ' + p.level + ' · ' + p.xp_prog + '/' + p.xp_need + ' XP</span><span>до ' + (p.level + 1) + ': ' + p.xp_next + ' XP</span></div>' +
+    '</div>' +
+    '<div class="card"><div class="card-title">Активность</div><div class="grid2">' +
+      '<div class="stat"><div class="stat-label">Осталось ⚡</div><div class="stat-val">' + p.requests_total + '</div><div class="stat-sub">дн: ' + p.requests_daily + ' · доп: ' + p.requests_extra + '</div></div>' +
+      '<div class="stat"><div class="stat-label">Сегодня</div><div class="stat-val">' + p.used_today + '/' + p.limit_val + '</div><div class="stat-sub">запросов</div></div>' +
+      '<div class="stat"><div class="stat-label">Стрик</div><div class="stat-val">' + p.streak + ' 🔥</div><div class="stat-sub">дней подряд</div></div>' +
+      '<div class="stat"><div class="stat-label">Рефералы</div><div class="stat-val">' + p.referrals + ' 👥</div><div class="stat-sub">+' + (p.referrals * 5) + '/день</div></div>' +
+      '<div class="stat"><div class="stat-label">Ачивки</div><div class="stat-val">' + p.achievements + '/6 🎖</div><div class="stat-sub">открыто</div></div>' +
+      '<div class="stat"><div class="stat-label">Рулетка</div><div class="stat-val">' + p.bonus_requests + ' 🎁</div><div class="stat-sub">бонус</div></div>' +
+    '</div>' +
+    '<button class="primary" style="width:100%;margin-top:10px" onclick="spinWheel()">🎰 Крутить рулетку</button></div>' +
+    '<div class="card"><div class="card-title">🎟 Промокод</div>' +
+      '<input id="promo-code" placeholder="Введи промокод">' +
+      '<button class="primary" style="width:100%;margin-top:8px" onclick="applyPromo()">Активировать</button>' +
+      '<div id="promo-res" class="muted" style="margin-top:6px"></div>' +
+    '</div>' +
+    '<div class="card"><div class="card-title">Реф-ссылка</div><div class="muted" style="word-break:break-all">' + esc(p.ref_link) + '</div></div>';
+}
+async function loadProfile() {
+  try {
+    const r = await api("/api/miniapp/profile");
+    currentProfile = r.profile;
+    renderProfile(r.profile);
+    const pill = document.getElementById("status-pill");
+    if (pill) {
+      const mainBadge = (r.profile.badges || [])[0];
+      pill.textContent = mainBadge ? mainBadge.text + (r.profile.vip && mainBadge.cls !== "vip" ? " · 💎" : "") : "🎫 Free";
+    }
+    const adm = document.getElementById("nav-admin");
+    const mod = document.getElementById("nav-mod");
+    if (adm) adm.style.display = r.profile.is_admin ? "flex" : "none";
+    if (mod) mod.style.display = r.profile.is_mod ? "flex" : "none";
+    if (!r.profile.is_admin && adminTab) { /* keep */ }
+  } catch (e) {
+    const pill = document.getElementById("status-pill");
+    if (pill) pill.textContent = "ошибка";
+    document.getElementById("profile-root").innerHTML = '<div class="card err-txt">Не удалось загрузить: ' + esc(e.message) + '</div>';
+  }
+}
+async function spinWheel() {
+  try {
+    const r = await api("/api/miniapp/spin");
+    if (r.bonus === -1) toast("Сегодня уже крутил. Приходи завтра!");
+    else toast("🎉 +" + r.bonus + " запросов!");
+    loadProfile();
+  } catch (e) { toast("Ошибка: " + e.message); }
+}
+async function applyPromo() {
+  const code = (document.getElementById("promo-code").value || "").trim().toUpperCase();
+  if (!code) return toast("Введи код");
+  const res = document.getElementById("promo-res");
+  res.textContent = "⏳…";
+  try {
+    const r = await api("/api/miniapp/promo", { code });
+    res.innerHTML = '<span class="ok-txt">✅ ' + esc(r.message || "Активирован") + '</span>';
+    toast("✅ Промокод активирован");
+    loadProfile();
+  } catch (e) {
+    res.innerHTML = '<span class="err-txt">' + esc(e.message) + '</span>';
+  }
+}
+
+/* ================= SETTINGS ================= */
+function renderSettings() {
+  const p = currentProfile;
+  const root = document.getElementById("settings-root");
+  if (!p) { root.innerHTML = '<div class="card muted">Загрузка…</div>'; return; }
+  root.innerHTML =
+    '<div class="card"><div class="card-title">Стиль общения</div><div class="flex">' +
+      '<button class="' + (p.style === "toxic" ? "primary" : "") + '" onclick="setOpt(\'style\',\'toxic\')">😈 Токсичный</button>' +
+      '<button class="' + (p.style === "neutral" ? "primary" : "") + '" onclick="setOpt(\'style\',\'neutral\')">🙂 Нейтральный</button>' +
+    '</div></div>' +
+    '<div class="card"><div class="card-title">Мат</div><div class="flex">' +
+      '<button class="' + (p.mat ? "primary" : "") + '" onclick="setOpt(\'mat\',\'on\')">Мат ВКЛ</button>' +
+      '<button class="' + (!p.mat ? "primary" : "") + '" onclick="setOpt(\'mat\',\'off\')">Мат ВЫКЛ</button>' +
+    '</div></div>' +
+    '<div class="card"><div class="card-title">Длина ответов</div><div class="flex">' +
+      '<button class="' + (p.length === "short" ? "primary" : "") + '" onclick="setOpt(\'len\',\'short\')">Коротко</button>' +
+      '<button class="' + (p.length === "long" ? "primary" : "") + '" onclick="setOpt(\'len\',\'long\')">Подробно</button>' +
+    '</div></div>' +
+    '<div class="card"><div class="card-title">Голосовые ответы</div>' +
+      '<button class="' + (p.voice_reply ? "primary" : "") + '" style="width:100%" onclick="toggleVoice()">' + (p.voice_reply ? "🔊 Включены" : "🔇 Выключены") + '</button>' +
+    '</div>' +
+    '<div class="card"><div class="card-title">VIP-режим (Эксперт)</div>' +
+      '<button class="' + (p.vip_mode ? "primary" : "") + '" style="width:100%" onclick="toggleVipMode()">' + (p.vip_mode ? "🎩 Включён" : "🎩 Выключен") + '</button>' +
+      '<div class="muted" style="margin-top:6px">Доступно только при активном VIP</div>' +
+    '</div>' +
+    '<div class="card"><div class="card-title">Текущая тема</div>' +
+      '<button class="danger" style="width:100%" onclick="clearTopic()">🧹 Очистить текущую тему</button>' +
+    '</div>';
+}
+async function setOpt(key, val) {
+  try { await api("/api/miniapp/settings", { key, value: val }); await loadProfile(); renderSettings(); toast("Сохранено"); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+async function toggleVoice() {
+  try { const r = await api("/api/miniapp/toggle_voice"); await loadProfile(); renderSettings(); toast(r.voice_reply ? "🔊 Голос включён" : "🔇 Голос выключен"); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+async function toggleVipMode() {
+  try { await api("/api/miniapp/toggle_vipmode"); await loadProfile(); renderSettings(); toast("Режим переключён"); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+async function clearTopic() {
+  try { await api("/api/miniapp/clear_topic"); toast("🧹 Тема очищена"); loadChatHistory(true); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+
+/* ================= MOD PANEL ================= */
+async function loadMod() {
+  const root = document.getElementById("mod-root");
+  root.innerHTML = '<div class="card muted">Загрузка панели модератора…</div>';
+  try {
+    const r = await api("/api/miniapp/mod/moderation");
+    const banned = (r.banned || []).map(u => '<div class="list-item"><code>' + u.uid + '</code> — ' + esc(u.reason || "—") + '</div>').join("") || '<div class="muted">никого</div>';
+    const muted = (r.muted || []).map(u => '<div class="list-item"><code>' + u.uid + '</code> — до ' + esc(u.until || "—") + '</div>').join("") || '<div class="muted">никого</div>';
+    const online = (r.online || []).map(uid => '<code>' + uid + '</code>').join(", ") || "никого";
+    const reports = (r.reports || []).map(x => '<div class="list-item"><code>' + x.from + '</code> → <code>' + x.target + '</code>: ' + esc(x.text || "") + '</div>').join("") || '<div class="muted">жалоб нет</div>';
+    root.innerHTML =
+      '<div class="card"><div class="card-title">🛡 Панель модератора</div>' +
+        '<div class="muted">Управление жалобами, мутами и банами</div>' +
+      '</div>' +
+      '<div class="card"><div class="card-title">🔎 Найти пользователя</div>' +
+        '<input id="mod-user-q" placeholder="ID или @username">' +
+        '<button class="primary" style="width:100%;margin-top:8px" onclick="modFindUser()">Найти</button>' +
+        '<div id="mod-user-res" style="margin-top:8px"></div>' +
+      '</div>' +
+      '<div class="card"><div class="card-title">🚨 Жалобы (' + (r.reports || []).length + ')</div>' + reports + '</div>' +
+      '<div class="card"><div class="card-title">🚫 Забаненные (' + (r.banned || []).length + ')</div>' + banned + '</div>' +
+      '<div class="card"><div class="card-title">🔇 Муты (' + (r.muted || []).length + ')</div>' + muted + '</div>' +
+      '<div class="card"><div class="card-title">🟢 Онлайн сегодня (' + (r.online || []).length + ')</div><div class="muted" style="word-break:break-word">' + online + '</div></div>';
+  } catch (e) {
+    root.innerHTML = '<div class="card err-txt">Ошибка: ' + esc(e.message) + '</div>';
+  }
+}
+async function modFindUser() {
+  const q = (document.getElementById("mod-user-q").value || "").trim();
+  const out = document.getElementById("mod-user-res");
+  out.innerHTML = "⏳…";
+  try {
+    const r = await api("/api/miniapp/mod/user", { query: q });
+    const u = r.user;
+    if (!u) { out.innerHTML = '<div class="err-txt">Не найден</div>'; return; }
+    out.innerHTML =
+      '<div class="list-item"><b>' + esc(u.name || ("ID " + u.uid)) + '</b> · <code>' + u.uid + '</code>' +
+      '<div class="muted">XP: ' + u.xp + ' · VIP: ' + (u.vip ? "да" : "нет") + ' · бан: ' + (u.banned ? "да" : "нет") + ' · мут: ' + (u.muted ? "да" : "нет") + '</div>' +
+      '<div class="row-btns">' +
+        '<button class="sm" onclick="modUserAction(' + u.uid + ',\'mute\',60)">Мут 60м</button>' +
+        '<button class="sm" onclick="modUserAction(' + u.uid + ',\'reset\',0)">Сброс лимитов</button>' +
+        '<button class="danger sm" onclick="modUserAction(' + u.uid + ',\'ban\',0)">Бан/Разбан</button>' +
+      '</div></div>';
+  } catch (e) { out.innerHTML = '<div class="err-txt">' + esc(e.message) + '</div>'; }
+}
+async function modUserAction(uid, action, value) {
+  try {
+    const r = await api("/api/miniapp/mod/user_action", { uid, action, value });
+    toast("✅ " + (r.message || "Готово"));
+    modFindUser();
+    loadMod();
+  } catch (e) { toast("Ошибка: " + e.message); }
+}
+
+/* ================= ADMIN ================= */
+const ADMIN_TABS = [
+  ["overview", "📊 Обзор"], ["users", "👥 Юзеры"], ["promos", "🎟 Промокоды"],
+  ["broadcast", "📢 Рассылка"], ["moderation", "🛡 Модерация"], ["roles", "👮 Роли"],
+  ["ai", "🧠 AI"], ["diag", "🧪 Диагностика"], ["backups", "💾 Бэкапы"],
+  ["stopwords", "🚫 Стоп-слова"], ["economy", "💰 Экономика"], ["content", "🎨 Контент"],
+  ["reports", "📈 Отчёты"], ["logs", "📋 Логи"],
+];
+function admSection(name) {
+  adminTab = name;
+  loadAdmin();
+}
+async function loadAdmin() {
+  const root = document.getElementById("admin-root");
+  const tabsHtml = '<div class="admin-scroll">' + ADMIN_TABS.map(t =>
+    '<div class="chip ' + (adminTab === t[0] ? "active" : "") + '" onclick="admSection(\'' + t[0] + '\')">' + t[1] + '</div>'
+  ).join("") + '</div>';
+  root.innerHTML = tabsHtml + '<div id="admin-body"><div class="card muted">Загрузка…</div></div>';
+  const body = document.getElementById("admin-body");
+  try {
+    if (adminTab === "overview") await renderAdminOverview(body);
+    else if (adminTab === "users") await renderAdminUsers(body);
+    else if (adminTab === "promos") await renderAdminPromos(body);
+    else if (adminTab === "broadcast") renderAdminBroadcast(body);
+    else if (adminTab === "moderation") await renderAdminModeration(body);
+    else if (adminTab === "roles") await renderAdminRoles(body);
+    else if (adminTab === "ai") await renderAdminAI(body);
+    else if (adminTab === "diag") renderAdminDiag(body);
+    else if (adminTab === "backups") await renderAdminBackups(body);
+    else if (adminTab === "stopwords") await renderAdminStopwords(body);
+    else if (adminTab === "economy") await renderAdminEconomy(body);
+    else if (adminTab === "content") await renderAdminContent(body);
+    else if (adminTab === "reports") await renderAdminReports(body);
+    else if (adminTab === "logs") await renderAdminLogs(body);
+  } catch (e) {
+    body.innerHTML = '<div class="card err-txt">Ошибка: ' + esc(e.message) + '</div>';
+  }
+}
+
+async function renderAdminOverview(body) {
+  const r = await api("/api/miniapp/admin/overview");
+  const s = r.stats || {};
+  const providers = (s.providers || []).map(p =>
+    '<div class="list-item"><b>' + esc(p.name) + '</b> — ' + (p.available ? "🟢" : "🟡") +
+    ' · OK: ' + p.ok + ' · ERR: ' + p.err +
+    ' · ср. ' + (p.avg_ms ? (p.avg_ms / 1000).toFixed(2) + "с" : "—") +
+    '<div class="muted">токены: ' + (p.tokens_in || 0) + ' вх / ' + (p.tokens_out || 0) + ' исх · сегодня: ' + (p.day_calls || 0) + '</div></div>'
+  ).join("");
+  const totals = s.totals || {};
+  body.innerHTML =
+    '<div class="card"><div class="card-title">👑 Обзор</div><div class="grid3">' +
+      '<div class="stat"><div class="stat-label">Юзеров</div><div class="stat-val">' + r.users_total + '</div></div>' +
+      '<div class="stat"><div class="stat-label">VIP</div><div class="stat-val">' + r.vip_active + '</div></div>' +
+      '<div class="stat"><div class="stat-label">Сегодня</div><div class="stat-val">' + r.active_today + '</div></div>' +
+      '<div class="stat"><div class="stat-label">Запросов</div><div class="stat-val">' + r.requests_today + '</div></div>' +
+      '<div class="stat"><div class="stat-label">Рефералы</div><div class="stat-val">' + r.total_referrals + '</div></div>' +
+      '<div class="stat"><div class="stat-label">Модеры</div><div class="stat-val">' + r.mods + '</div></div>' +
+      '<div class="stat"><div class="stat-label">Бан</div><div class="stat-val">' + r.banned + '</div></div>' +
+      '<div class="stat"><div class="stat-label">Мут</div><div class="stat-val">' + r.muted + '</div></div>' +
+      '<div class="stat"><div class="stat-label">Токены</div><div class="stat-val">' + ((totals.tokens_in||0)+(totals.tokens_out||0)) + '</div></div>' +
+    '</div></div>' +
+    '<div class="card"><div class="card-title">📡 Провайдеры</div>' + (providers || '<div class="muted">нет данных</div>') + '</div>' +
+    '<div class="card"><div class="card-title">⚙️ Лимит по умолчанию</div>' +
+      '<div class="muted">Сейчас: <b>' + r.default_limit + '</b></div>' +
+      '<input id="adm-limit" type="number" value="' + r.default_limit + '" style="margin-top:8px">' +
+      '<button class="primary" style="width:100%;margin-top:8px" onclick="admSaveLimit()">Сохранить</button>' +
+    '</div>';
+}
+async function admSaveLimit() {
+  const val = parseInt(document.getElementById("adm-limit").value || "10", 10);
+  try { await api("/api/miniapp/admin/ai_set_limit", { value: val }); toast("✅ Лимит сохранён"); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+
+async function renderAdminUsers(body) {
+  body.innerHTML =
+    '<div class="card"><div class="card-title">👥 Поиск пользователя</div>' +
+      '<input id="adm-user-q" placeholder="ID или @username">' +
+      '<button class="primary" style="width:100%;margin-top:8px" onclick="admFindUser()">Найти</button>' +
+      '<div id="adm-user-res" style="margin-top:8px"></div>' +
+    '</div>';
+}
+async function admFindUser() {
+  const q = (document.getElementById("adm-user-q").value || "").trim();
+  const out = document.getElementById("adm-user-res");
+  out.innerHTML = "⏳…";
+  try {
+    const r = await api("/api/miniapp/admin/user", { query: q });
+    const u = r.user;
+    if (!u) { out.innerHTML = '<div class="err-txt">Не найден</div>'; return; }
+    out.innerHTML =
+      '<div class="list-item"><b>' + esc(u.name || ("ID " + u.uid)) + '</b> · <code>' + u.uid + '</code>' +
+      '<div class="muted">XP: ' + u.xp + ' · VIP: ' + (u.vip ? "да" : "нет") + ' · бан: ' + (u.banned ? "да" : "нет") + ' · мут: ' + (u.muted ? "да" : "нет") +
+      ' · тем: ' + (u.topics || 0) + ' · реф: ' + (u.referrals || 0) + '</div>' +
+      '<div class="row-btns">' +
+        '<button class="ok sm" onclick="admUserAction(' + u.uid + ',\'vip\',7)">+7 VIP</button>' +
+        '<button class="sm" onclick="admUserAction(' + u.uid + ',\'delvip\',0)">-VIP</button>' +
+        '<button class="sm" onclick="admUserAction(' + u.uid + ',\'req\',10)">+10 ⚡</button>' +
+        '<button class="sm" onclick="admUserAction(' + u.uid + ',\'reset\',0)">Сброс лимитов</button>' +
+        '<button class="sm" onclick="admUserAction(' + u.uid + ',\'resetxp\',0)">Сброс XP</button>' +
+        '<button class="sm" onclick="admUserAction(' + u.uid + ',\'mute\',60)">Мут 60м</button>' +
+        '<button class="danger sm" onclick="admUserAction(' + u.uid + ',\'ban\',0)">Бан/Разбан</button>' +
+        '<button class="danger sm" onclick="admUserAction(' + u.uid + ',\'del\',0)">Удалить</button>' +
+      '</div></div>';
+  } catch (e) { out.innerHTML = '<div class="err-txt">' + esc(e.message) + '</div>'; }
+}
+async function admUserAction(uid, action, value) {
+  try {
+    const r = await api("/api/miniapp/admin/user_action", { uid, action, value });
+    toast("✅ " + (r.message || "Готово"));
+    admFindUser();
+  } catch (e) { toast("Ошибка: " + e.message); }
+}
+
+async function renderAdminPromos(body) {
+  const r = await api("/api/miniapp/admin/promos");
+  const promos = r.promos || [];
+  const listHtml = promos.length ? promos.map(p =>
+    '<div class="list-item"><b>' + esc(p.code) + '</b> — ' + (p.type === "vip" ? "VIP" : "Запросы") + ' ' + p.value + ' (осталось ' + p.uses_left + '/' + p.total_uses + ')' +
+    '<div class="row-btns"><button class="danger sm" onclick="admPromoDel(\'' + esc(p.code) + '\')">Удалить</button></div></div>'
+  ).join("") : '<div class="muted">Промокодов нет</div>';
+  body.innerHTML =
+    '<div class="card"><div class="card-title">🎟 Промокоды</div>' + listHtml + '</div>' +
+    '<div class="card"><div class="card-title">➕ Создать</div>' +
+      '<input id="adm-promo-code" placeholder="CODE (латиницей)" style="margin-bottom:6px">' +
+      '<div class="flex" style="margin-bottom:6px">' +
+        '<select id="adm-promo-type"><option value="vip">VIP (дни)</option><option value="req">Запросы</option></select>' +
+        '<input id="adm-promo-value" type="number" placeholder="Значение" value="7">' +
+      '</div>' +
+      '<div class="flex">' +
+        '<input id="adm-promo-uses" type="number" placeholder="Использований" value="10">' +
+        '<input id="adm-promo-channel" placeholder="@channel (опц.)">' +
+      '</div>' +
+      '<button class="primary" style="width:100%;margin-top:8px" onclick="admPromoAdd()">Создать</button>' +
+    '</div>';
+}
+async function admPromoAdd() {
+  const code = (document.getElementById("adm-promo-code").value || "").trim().toUpperCase();
+  const type = document.getElementById("adm-promo-type").value;
+  const value = parseInt(document.getElementById("adm-promo-value").value || "0", 10);
+  const uses = parseInt(document.getElementById("adm-promo-uses").value || "0", 10);
+  const channel = (document.getElementById("adm-promo-channel").value || "").trim() || null;
+  if (!code || !value || !uses) return toast("Заполни поля");
+  try { await api("/api/miniapp/admin/promo_add", { code, type, value, uses, channel }); toast("✅ Создан"); loadAdmin(); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+async function admPromoDel(code) {
+  if (!confirm("Удалить промокод " + code + "?")) return;
+  try { await api("/api/miniapp/admin/promo_del", { code }); toast("Удалён"); loadAdmin(); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+
+function renderAdminBroadcast(body) {
+  body.innerHTML =
+    '<div class="card"><div class="card-title">📢 Рассылка</div>' +
+      '<textarea id="adm-bc-text" placeholder="Текст рассылки (HTML можно)"></textarea>' +
+      '<div class="grid2" style="margin-top:8px">' +
+        '<button onclick="admBroadcast(\'all\')">Всем</button>' +
+        '<button onclick="admBroadcast(\'vip\')">VIP</button>' +
+        '<button onclick="admBroadcast(\'active\')">Активные сегодня</button>' +
+        '<button onclick="admBroadcast(\'sleep\')">Спящие</button>' +
+      '</div>' +
+      '<div id="adm-bc-res" class="muted" style="margin-top:8px"></div>' +
+    '</div>';
+}
+async function admBroadcast(seg) {
+  const text = (document.getElementById("adm-bc-text").value || "").trim();
+  if (!text) return toast("Напиши текст");
+  const out = document.getElementById("adm-bc-res");
+  out.textContent = "⏳ отправляю…";
+  try {
+    const r = await api("/api/miniapp/admin/broadcast", { text, seg });
+    out.textContent = "✅ Отправлено: " + r.sent + " из " + r.total;
+  } catch (e) { out.textContent = "Ошибка: " + e.message; }
+}
+
+async function renderAdminModeration(body) {
+  const r = await api("/api/miniapp/admin/moderation");
+  const banned = (r.banned || []).map(u => '<div class="list-item"><code>' + u.uid + '</code> — ' + esc(u.reason || "—") + '</div>').join("") || '<div class="muted">никого</div>';
+  const muted = (r.muted || []).map(u => '<div class="list-item"><code>' + u.uid + '</code> — до ' + esc(u.until || "—") + '</div>').join("") || '<div class="muted">никого</div>';
+  const online = (r.online || []).map(uid => '<code>' + uid + '</code>').join(", ") || "никого";
+  body.innerHTML =
+    '<div class="card"><div class="card-title">🚫 Забаненные (' + (r.banned || []).length + ')</div>' + banned + '</div>' +
+    '<div class="card"><div class="card-title">🔇 Муты (' + (r.muted || []).length + ')</div>' + muted + '</div>' +
+    '<div class="card"><div class="card-title">🟢 Онлайн сегодня (' + (r.online || []).length + ')</div><div class="muted" style="word-break:break-word">' + online + '</div></div>' +
+    '<div class="card"><div class="card-title">🚨 Жалобы (' + (r.reports || []).length + ')</div>' +
+      ((r.reports || []).map(x => '<div class="list-item"><code>' + x.from + '</code> → <code>' + x.target + '</code>: ' + esc(x.text || "") + '</div>').join("") || '<div class="muted">жалоб нет</div>') +
+    '</div>';
+}
+
+async function renderAdminRoles(body) {
+  const r = await api("/api/miniapp/admin/mods");
+  const mods = (r.mods || []).map(uid => '<div class="list-item"><code>' + uid + '</code><div class="row-btns"><button class="danger sm" onclick="admModDel(' + uid + ')">Убрать</button></div></div>').join("") || '<div class="muted">модеров нет</div>';
+  body.innerHTML =
+    '<div class="card"><div class="card-title">👮 Модераторы</div>' + mods + '</div>' +
+    '<div class="card"><div class="card-title">➕ Добавить</div>' +
+      '<input id="adm-mod-id" type="number" placeholder="ID пользователя">' +
+      '<button class="primary" style="width:100%;margin-top:8px" onclick="admModAdd()">Добавить</button>' +
+    '</div>';
+}
+async function admModAdd() {
+  const uid = parseInt(document.getElementById("adm-mod-id").value || "0", 10);
+  if (!uid) return toast("Введи ID");
+  try { await api("/api/miniapp/admin/mod_add", { uid }); toast("✅ Добавлен"); loadAdmin(); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+async function admModDel(uid) {
+  try { await api("/api/miniapp/admin/mod_del", { uid }); toast("Убран"); loadAdmin(); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+
+async function renderAdminAI(body) {
+  const r = await api("/api/miniapp/admin/ai_settings");
+  body.innerHTML =
+    '<div class="card"><div class="card-title">🧠 Модель</div>' +
+      '<div class="muted">Текущая: <code>' + esc(r.model || "—") + '</code></div>' +
+      '<input id="adm-model" placeholder="Например gemini-3.5-flash-lite" value="' + esc(r.model || "") + '" style="margin-top:8px">' +
+      '<button class="primary" style="width:100%;margin-top:8px" onclick="admSaveModel()">Сохранить модель</button>' +
+    '</div>' +
+    '<div class="card"><div class="card-title">📊 Дневной лимит</div>' +
+      '<input id="adm-ai-limit" type="number" value="' + r.limit + '">' +
+      '<button class="primary" style="width:100%;margin-top:8px" onclick="admSaveLimit2()">Сохранить лимит</button>' +
+    '</div>' +
+    '<div class="card"><div class="card-title">📝 Системный промпт</div>' +
+      '<div class="prompt-box">' + esc(r.prompt || "(по умолчанию)") + '</div>' +
+      '<textarea id="adm-prompt" placeholder="Новый системный промпт…"></textarea>' +
+      '<div class="flex" style="margin-top:8px">' +
+        '<button class="primary" onclick="admSavePrompt()">Сохранить</button>' +
+        '<button class="danger" onclick="admResetPrompt()">Сбросить</button>' +
+      '</div>' +
+    '</div>';
+}
+async function admSaveModel() {
+  const m = (document.getElementById("adm-model").value || "").trim();
+  try { await api("/api/miniapp/admin/ai_set_model", { model: m }); toast("✅ Модель сохранена"); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+async function admSaveLimit2() {
+  const v = parseInt(document.getElementById("adm-ai-limit").value || "10", 10);
+  try { await api("/api/miniapp/admin/ai_set_limit", { value: v }); toast("✅ Лимит сохранён"); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+async function admSavePrompt() {
+  const t = (document.getElementById("adm-prompt").value || "").trim();
+  if (!t) return toast("Пусто");
+  try { await api("/api/miniapp/admin/ai_set_prompt", { text: t }); toast("✅ Промпт сохранён"); loadAdmin(); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+async function admResetPrompt() {
+  try { await api("/api/miniapp/admin/ai_reset_prompt"); toast("Промпт сброшен"); loadAdmin(); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+
+function renderAdminDiag(body) {
+  body.innerHTML =
+    '<div class="card"><div class="card-title">🧪 Тесты</div>' +
+      '<div class="flex"><button class="primary" onclick="admDiagLLM()">Тест LLM</button>' +
+      '<button onclick="admDiagReset()">Сброс кулдаунов</button>' +
+      '<button onclick="admDiagDB()">Тест БД</button></div>' +
+      '<div id="adm-diag-res" class="muted" style="margin-top:8px"></div>' +
+    '</div>';
+}
+async function admDiagLLM() {
+  const out = document.getElementById("adm-diag-res");
+  out.textContent = "⏳…";
+  try {
+    const r = await api("/api/miniapp/admin/diag_llm");
+    out.innerHTML = '<span class="ok-txt">✅ ' + esc(r.provider) + ' · ' + r.ms + 'мс:</span> ' + esc(r.text || "");
+  } catch (e) { out.innerHTML = '<span class="err-txt">' + esc(e.message) + '</span>'; }
+}
+async function admDiagReset() {
+  const out = document.getElementById("adm-diag-res");
+  out.textContent = "⏳…";
+  try { await api("/api/miniapp/admin/diag_reset"); out.innerHTML = '<span class="ok-txt">✅ Кулдауны сброшены</span>'; }
+  catch (e) { out.innerHTML = '<span class="err-txt">' + esc(e.message) + '</span>'; }
+}
+async function admDiagDB() {
+  const out = document.getElementById("adm-diag-res");
+  out.textContent = "⏳…";
+  try { const r = await api("/api/miniapp/admin/diag_db"); out.innerHTML = '<span class="ok-txt">✅ БД: ' + esc(r.redis ? "Upstash OK" : "память") + '</span>'; }
+  catch (e) { out.innerHTML = '<span class="err-txt">' + esc(e.message) + '</span>'; }
+}
+
+async function renderAdminBackups(body) {
+  const r = await api("/api/miniapp/admin/backups");
+  const items = (r.backups || []).map(ts =>
+    '<div class="list-item"><code>' + esc(ts) + '</code>' +
+    '<div class="row-btns"><button class="ok sm" onclick="admBackupRestore(\'' + esc(ts) + '\')">Восстановить</button></div></div>'
+  ).join("") || '<div class="muted">Бэкапов нет</div>';
+  body.innerHTML =
+    '<div class="card"><div class="card-title">💾 Бэкапы</div>' +
+      '<button class="primary" style="width:100%;margin-bottom:8px" onclick="admBackupCreate()">Создать бэкап</button>' +
+      items +
+    '</div>';
+}
+async function admBackupCreate() {
+  try { await api("/api/miniapp/admin/backup_create"); toast("✅ Создан"); loadAdmin(); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+async function admBackupRestore(ts) {
+  if (!confirm("Восстановить бэкап " + ts + "? Текущая база будет заменена.")) return;
+  try { await api("/api/miniapp/admin/backup_restore", { ts }); toast("✅ Восстановлено"); loadAdmin(); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+
+async function renderAdminStopwords(body) {
+  const r = await api("/api/miniapp/admin/stopwords");
+  const words = (r.words || []).map(w =>
+    '<div class="list-item">' + esc(w) + '<div class="row-btns"><button class="danger sm" onclick="admSwDel(\'' + esc(w) + '\')">Удалить</button></div></div>'
+  ).join("") || '<div class="muted">Список пуст</div>';
+  body.innerHTML =
+    '<div class="card"><div class="card-title">🚫 Стоп-слова</div>' + words + '</div>' +
+    '<div class="card"><div class="card-title">➕ Добавить</div>' +
+      '<input id="adm-sw-new" placeholder="слово">' +
+      '<button class="primary" style="width:100%;margin-top:8px" onclick="admSwAdd()">Добавить</button>' +
+    '</div>';
+}
+async function admSwAdd() {
+  const w = (document.getElementById("adm-sw-new").value || "").trim();
+  if (!w) return toast("Введи слово");
+  try { await api("/api/miniapp/admin/stopword_add", { word: w }); toast("✅ Добавлено"); loadAdmin(); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+async function admSwDel(w) {
+  try { await api("/api/miniapp/admin/stopword_del", { word: w }); toast("Удалено"); loadAdmin(); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+
+async function renderAdminEconomy(body) {
+  const r = await api("/api/miniapp/admin/economy");
+  const e = r.economy || {};
+  body.innerHTML =
+    '<div class="card"><div class="card-title">💰 Экономика</div>' +
+      '<div class="grid2">' +
+        '<div class="stat"><div class="stat-label">Скидка VIP</div><div class="stat-val">' + (e.discount || 0) + '%</div><div class="stat-sub">до ' + esc(e.discount_until || "—") + '</div></div>' +
+        '<div class="stat"><div class="stat-label">Партнёрка</div><div class="stat-val">' + (e.partner_percent || 0) + '%</div></div>' +
+        '<div class="stat"><div class="stat-label">Цена запроса</div><div class="stat-val">' + esc(e.req_price || "0.50") + ' ₽</div></div>' +
+      '</div>' +
+      '<div class="flex" style="margin-top:10px">' +
+        '<input id="adm-eco-disc" type="number" placeholder="Скидка %" value="' + (e.discount || 0) + '">' +
+        '<button onclick="admEcoSet(\'discount\', \'adm-eco-disc\', true)">Скидка</button>' +
+      '</div>' +
+      '<div class="flex" style="margin-top:6px">' +
+        '<input id="adm-eco-until" placeholder="YYYY-MM-DD" value="' + esc(e.discount_until || "") + '">' +
+        '<button onclick="admEcoSet(\'discount_until\', \'adm-eco-until\', false)">Срок</button>' +
+      '</div>' +
+      '<div class="flex" style="margin-top:6px">' +
+        '<input id="adm-eco-partner" type="number" placeholder="Партнёрка %" value="' + (e.partner_percent || 0) + '">' +
+        '<button onclick="admEcoSet(\'partner_percent\', \'adm-eco-partner\', true)">Партнёрка</button>' +
+      '</div>' +
+      '<div class="flex" style="margin-top:6px">' +
+        '<input id="adm-eco-price" placeholder="Цена" value="' + esc(e.req_price || "0.50") + '">' +
+        '<button onclick="admEcoSet(\'req_price\', \'adm-eco-price\', false)">Цена</button>' +
+      '</div>' +
+    '</div>';
+}
+async function admEcoSet(key, inputId, isInt) {
+  let v = (document.getElementById(inputId).value || "").trim();
+  if (isInt) { const n = parseInt(v, 10); if (isNaN(n)) return toast("Введи число"); v = n; }
+  try { await api("/api/miniapp/admin/economy_set", { key, value: v }); toast("✅ Сохранено"); loadAdmin(); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+
+async function renderAdminContent(body) {
+  const r = await api("/api/miniapp/admin/content");
+  const c = r.content || {};
+  body.innerHTML =
+    '<div class="card"><div class="card-title">🎨 Баннер на /start</div>' +
+      '<input id="adm-banner-url" placeholder="URL картинки (опц.)" value="' + esc(c.banner_url || "") + '" style="margin-bottom:6px">' +
+      '<textarea id="adm-banner-text" placeholder="Текст баннера">' + esc(c.banner_text || "") + '</textarea>' +
+      '<button class="primary" style="width:100%;margin-top:8px" onclick="admBannerSet()">Сохранить</button>' +
+    '</div>' +
+    '<div class="card"><div class="card-title">📝 Цитата дня</div>' +
+      '<div class="flex" style="margin-bottom:6px">' +
+        '<input id="adm-quote-hour" type="number" min="0" max="23" placeholder="Час (0-23)" value="' + (c.quote_hour || 10) + '" style="max-width:120px">' +
+      '</div>' +
+      '<textarea id="adm-quote-text" placeholder="Текст цитаты">' + esc(c.quote_text || "") + '</textarea>' +
+      '<button class="primary" style="width:100%;margin-top:8px" onclick="admQuoteSet()">Сохранить</button>' +
+    '</div>';
+}
+async function admBannerSet() {
+  const url = (document.getElementById("adm-banner-url").value || "").trim();
+  const text = (document.getElementById("adm-banner-text").value || "").trim();
+  try { await api("/api/miniapp/admin/banner_set", { url, text }); toast("✅ Сохранено"); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+async function admQuoteSet() {
+  const hour = parseInt(document.getElementById("adm-quote-hour").value || "10", 10);
+  const text = (document.getElementById("adm-quote-text").value || "").trim();
+  if (!text) return toast("Введи текст");
+  try { await api("/api/miniapp/admin/quote_set", { text, hour }); toast("✅ Сохранено"); }
+  catch (e) { toast("Ошибка: " + e.message); }
+}
+
+async function renderAdminReports(body) {
+  const r = await api("/api/miniapp/admin/reports");
+  const funnel = r.funnel || {};
+  const funnelTxt = Object.keys(funnel).map(k => k + ": " + funnel[k]).join(" · ") || "—";
+  const ret = r.retention || {};
+  const hours = r.hours || {};
+  const topHours = Object.keys(hours).map(h => [h, hours[h]]).sort((a,b) => b[1]-a[1]).slice(0, 5).map(p => p[0] + "ч: " + p[1]).join(" · ") || "—";
+  body.innerHTML =
+    '<div class="card"><div class="card-title">📈 Отчёты</div>' +
+      '<div class="list-item"><b>Воронка сегодня:</b> ' + esc(funnelTxt) + '</div>' +
+      '<div class="list-item"><b>Retention:</b> D1 = ' + (ret.d1 || 0) + ' · D7 = ' + (ret.d7 || 0) + ' · всего ' + (ret.total || 0) + '</div>' +
+      '<div class="list-item"><b>VIP выдано сегодня:</b> ' + (r.vip_grants || 0) + '</div>' +
+      '<div class="list-item"><b>Топ часов активности:</b> ' + esc(topHours) + '</div>' +
+    '</div>';
+}
+
+async function renderAdminLogs(body) {
+  const r = await api("/api/miniapp/admin/action_log");
+  const logs = (r.logs || []).map(x =>
+    '<div class="list-item"><i>' + esc(x.ts) + '</i> — ' + esc(x.text) + '</div>'
+  ).join("") || '<div class="muted">логов нет</div>';
+  body.innerHTML =
+    '<div class="card"><div class="card-title">📋 Действия админа</div>' + logs + '</div>' +
+    '<div class="card"><div class="card-title">📄 bot.log</div>' +
+      '<button style="width:100%" onclick="admTailLog()">Показать последние 80 строк</button>' +
+      '<pre id="adm-tail"></pre>' +
+    '</div>';
+}
+async function admTailLog() {
+  const pre = document.getElementById("adm-tail");
+  pre.textContent = "⏳…";
+  try { const r = await api("/api/miniapp/admin/logs"); pre.textContent = r.logs || "пусто"; }
+  catch (e) { pre.textContent = "Ошибка: " + e.message; }
+}
+
+let heartbeatTimer = null;
+async function sendHeartbeat() {
+  try {
+    const r = await api("/api/miniapp/heartbeat");
+    const op = document.getElementById("online-pill");
+    if (op) op.textContent = "👥 " + (r.online || 0);
+  } catch (e) {}
+}
+function startHeartbeat() {
+  sendHeartbeat();
+  if (heartbeatTimer) clearInterval(heartbeatTimer);
+  heartbeatTimer = setInterval(sendHeartbeat, 20000);
+}
+async function chatMod(uid, action, value) {
+  if (action === "ban" || action === "wipe") {
+    if (!confirm("Подтвердить действие?")) return;
+  }
+  try {
+    const r = await api("/api/miniapp/chat_mod", { uid, action, value });
+    toast("✅ " + (r.message || "Готово"));
+    await loadGlobalChat(true);
+  } catch (e) {
+    toast("Ошибка: " + e.message);
+  }
+}
+function getOrCreateGuestInit() {
+  let gid = null;
+  try { gid = localStorage.getItem('guest_uid'); } catch(e) {}
+  if (!gid) {
+    const q = new URLSearchParams(location.search);
+    gid = q.get('user_id') || q.get('uid') || '750000001';
+    try { localStorage.setItem('guest_uid', gid); } catch(e) {}
+  }
+  const uidNum = parseInt(gid, 10) || 750000001;
+  const userObj = { id: uidNum, first_name: 'Гость', username: 'guest', language_code: 'ru' };
+  const authDate = Math.floor(Date.now() / 1000);
+  return 'query_id=guest&user=' + encodeURIComponent(JSON.stringify(userObj)) + '&auth_date=' + authDate + '&hash=guest';
+}
+
+function startMiniApp() {
+  if (tg && tg.initData) {
+    initData = tg.initData;
+    loadProfile().then(() => {
+      switchTab("chat");
+      loadChatHistory();
+      startHeartbeat();
+    });
+    return;
+  }
+  initData = getOrCreateGuestInit();
+  loadProfile().then(() => {
+    switchTab("chat");
+    loadChatHistory();
+    startHeartbeat();
+  });
+}
+startMiniApp();
+</script>
+</body>
+</html>
+"""
