@@ -55,7 +55,7 @@ def get_public_url() -> str:
     return base
 
 def get_miniapp_url() -> str:
-    return get_public_url() + "/app"
+    return get_public_url() + "/app?v=30"
 
 def get_rank(level: int) -> str:
     rank = RANKS[0][1]
@@ -565,6 +565,51 @@ HTML_PAGE = r"""<!DOCTYPE html>
   .overlay.show{display:flex}
   .sheet{background:#070d1c;border:1px solid var(--border2);border-radius:24px 24px 0 0;width:100%;max-width:600px;max-height:85vh;overflow-y:auto;padding:14px 14px calc(24px + var(--safe-b))}
   .sheet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:16px;font-weight:900}
+
+/* === V30 FLEX LAYOUT FIX (no overlap) === */
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100dvh !important;
+  min-height: 0 !important;
+}
+body > .app { height: 100dvh; display: flex; flex-direction: column; min-height: 0; }
+.topbar {
+  position: relative !important;
+  top: auto !important; left: auto !important; right: auto !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  z-index: 40 !important;
+}
+.content {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  padding-top: 12px !important;
+  padding-bottom: 156px !important;
+}
+.chat-input-bar, .global-input-bar {
+  position: fixed !important;
+  left: 8px !important; right: 8px !important;
+  bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 45 !important;
+}
+.bottom-nav {
+  position: fixed !important;
+  left: 8px !important; right: 8px !important;
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+  height: 58px !important;
+  z-index: 50 !important;
+}
+.overlay .sheet {
+  max-height: 82vh !important;
+  overflow-y: auto !important;
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
 </style>
 </head>
 <body>
@@ -1681,6 +1726,89 @@ async function renderAdminLogs(body){
       '</div>'
     ).join("");
   };
+  refreshOnline();
+  setInterval(refreshOnline, 20000);
+})();
+</script>
+
+
+<script>
+/* === V30 ONLINE MODAL FIX === */
+(function(){
+  if (window.__v30OnlineFix) return;
+  window.__v30OnlineFix = true;
+
+  function tgInit(){
+    try { return (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) || ""; }
+    catch(e){ return ""; }
+  }
+  function escH(s){
+    return String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  }
+  async function post(path, body){
+    const res = await fetch(path, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Telegram-Init-Data": tgInit(),
+        "X-Init-Data": tgInit()
+      },
+      body: JSON.stringify(body || {})
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return await res.json();
+  }
+  async function fetchOnline(){
+    const paths = ["/api/miniapp/online_users", "/api/miniapp/online", "/api/miniapp/heartbeat"];
+    for (const p of paths) {
+      try {
+        const r = await post(p, {});
+        if (r && r.ok !== false) return r;
+      } catch(e){}
+    }
+    return null;
+  }
+  function setOnlineCount(n){
+    document.querySelectorAll("#online-count").forEach(el => el.textContent = String(n));
+  }
+  async function refreshOnline(){
+    const r = await fetchOnline();
+    if (!r) return null;
+    const users = r.online_users || r.users || [];
+    const n = (typeof r.online === "number") ? r.online : users.length;
+    setOnlineCount(n);
+    return { r, users, n };
+  }
+  window.__refreshOnlineV30 = refreshOnline;
+
+  window.openOnlineModal = async function(){
+    try { if (typeof openModal === "function") openModal("online-modal"); } catch(e){}
+    const body = document.getElementById("online-modal-body");
+    if (body) body.innerHTML = '<div class="muted" style="text-align:center">Загрузка…</div>';
+    const res = await refreshOnline();
+    if (!body) return;
+    if (!res) {
+      body.innerHTML = '<div class="err-txt" style="text-align:center">Не удалось загрузить онлайн</div>';
+      return;
+    }
+    const users = res.users;
+    if (!users.length) {
+      body.innerHTML = '<div class="muted" style="text-align:center">Сейчас никого нет</div>';
+      return;
+    }
+    body.innerHTML = users.map(u =>
+      '<div class="v11-user-row">'+
+        '<div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#06b6d4);display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;flex:0 0 36px">'+
+          escH((u.name||"U").charAt(0).toUpperCase())+
+        '</div>'+
+        '<div style="flex:1;min-width:0">'+
+          '<div style="font-weight:800;font-size:13px">'+escH(u.name||("ID "+u.uid))+'</div>'+
+          '<div class="muted">'+(u.username ? "@"+escH(u.username) : "ID "+escH(u.uid))+' · Ур.'+(u.level||1)+'</div>'+
+        '</div>'+
+      '</div>'
+    ).join("");
+  };
+
   refreshOnline();
   setInterval(refreshOnline, 20000);
 })();
