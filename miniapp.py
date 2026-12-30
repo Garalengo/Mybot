@@ -5531,11 +5531,9 @@ except Exception as _v3_fatal:
 # === V3 UI + BACKEND ROUTES END ===
 
 
-# ================= CHAT SYSTEM V4 FIXED =================
-import base64 as _cs_b64
+# ================= CHAT SYSTEM V4 ULTRA =================
 
-AVATAR_URL = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj4KICA8ZGVmcz4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0iYmciIGN4PSI1MCUiIGN5PSI1MCUiIHI9IjUwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwYzJmNTIiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSI3MCUiIHN0b3AtY29sb3I9IiMwNTE0MjYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjMDAwMDAwIi8+CiAgICA8L3JhZGlhbEdyYWRpZW50PgogICAgPGZpbHRlciBpZD0iZ2xvdyIgeD0iLTMwJSIgeT0iLTMwJSIgd2lkdGg9IjE2MCUiIGhlaWdodD0iMTYwJSI+CiAgICAgIDxmZUdhdXNzaWFuQmx1ciBzdGREZXZpYXRpb249IjYiIHJlc3VsdD0iYmx1ciIvPgogICAgICA8ZmVNZXJnZT48ZmVNZXJnZU5vZGUgaW49ImJsdXIiLz48ZmVNZXJnZU5vZGUgaW49IlNvdXJjZUdyYXBoaWMiLz48L2ZlTWVyZ2U+CiAgICA8L2ZpbHRlcj4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0icmluZyIgeDE9IjAlIiB5MT0iMCUiIHgyPSIxMDAlIiB5Mj0iMTAwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwMGU1ZmYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiMwMGE4ZmYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjMjk2MmZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJoYXQiIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMCUiIHkyPSIxMDAlIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwJSIgc3RvcC1jb2xvcj0iI2ZmZmZmZiIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiNkOGYzZmYiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgPC9kZWZzPgogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTYiIGZpbGw9InVybCgjYmcpIi8+CiAgPGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSI4OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI3JpbmcpIiBzdHJva2Utd2lkdGg9IjgiIGZpbHRlcj0idXJsKCNnbG93KSIvPgogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iODQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzM4YmRmOCIgc3Ryb2tlLXdpZHRoPSIyIiBvcGFjaXR5PSIwLjYiLz4KICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLCA2KSI+CiAgICA8ZWxsaXBzZSBjeD0iMTAwIiBjeT0iMTMyIiByeD0iNjgiIHJ5PSIyMCIgZmlsbD0idXJsKCNoYXQpIi8+CiAgICA8ZWxsaXBzZSBjeD0iMTAwIiBjeT0iMTM3IiByeD0iNjAiIHJ5PSIxNCIgZmlsbD0iI2JhZTZmZCIvPgogICAgPHBhdGggZD0iTTYyIDEzMCBMNjggNzggQzcwIDY4IDgwIDY0IDg4IDcwIEM5NCA3NCAxMDAgNzIgMTA2IDY4IEMxMTQgNjQgMTI2IDY4IDEzMCA3OCBMMTM2IDEzMCBaIiBmaWxsPSJ1cmwoI2hhdCkiLz4KICAgIDxwYXRoIGQ9Ik02NCAxMTggTDEzNCAxMTggTDEzNiAxMzAgTDYyIDEzMCBaIiBmaWxsPSIjMDBhOGZmIi8+CiAgPC9nPgo8L3N2Zz4="
-
+AVATAR_URL = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj4KICA8ZGVmcz4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0iYmciIGN4PSI1MCUiIGN5PSI1MCUiIHI9IjUwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwYzJmNTIiLz48c3RvcCBvZmZzZXQ9IjcwJSIgc3RvcC1jb2xvcj0iIzA1MTQyNiIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzAwMDAwMCIvPgogICAgPC9yYWRpYWxHcmFkaWVudD4KICAgIDxmaWx0ZXIgaWQ9Imdsb3ciIHg9Ii0zMCUiIHk9Ii0zMCUiIHdpZHRoPSIxNjAlIiBoZWlnaHQ9IjE2MCUiPgogICAgICA8ZmVHYXVzc2lhbkJsdXIgc3RkRGV2aWF0aW9uPSI2IiByZXN1bHQ9ImJsdXIiLz4KICAgICAgPGZlTWVyZ2U+PGZlTWVyZ2VOb2RlIGluPSJibHVyIi8+PGZlTWVyZ2VOb2RlIGluPSJTb3VyY2VHcmFwaGljIi8+PC9mZU1lcmdlPgogICAgPC9maWx0ZXI+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMDBlNWZmIi8+PHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiMwMGE4ZmYiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMyOTYyZmYiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImhhdCIgeDE9IjAlIiB5MT0iMCUiIHgyPSIwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDhmM2ZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk2IiBmaWxsPSJ1cmwoI2JnKSIvPgogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iODgiIGZpbGw9Im5vbmUiIHN0cm9rZT0idXJsKCNyaW5nKSIgc3Ryb2tlLXdpZHRoPSI4IiBmaWx0ZXI9InVybCgjZ2xvdykiLz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg0IiBmaWxsPSJub25lIiBzdHJva2U9IiMzOGJkZjgiIHN0cm9rZS13aWR0aD0iMiIgb3BhY2l0eT0iMC42Ii8+CiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMCwgNikiPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMiIgcng9IjY4IiByeT0iMjAiIGZpbGw9InVybCgjaGF0KSIvPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzNyIgcng9IjYwIiByeT0iMTQiIGZpbGw9IiNiYWU2ZmQiLz4KICAgIDxwYXRoIGQ9Ik02MiAxMzAgTDY4IDc4IEM3MCA2OCA4MCA2NCA4OCA3MCBDOTQgNzQgMTAwIDcyIDEwNiA2OCBDMTE0IDY0IDEyNiA2OCAxMzAgNzggTDEzNiAxMzAgWiIgZmlsbD0idXJsKCNoYXQpIi8+CiAgICA8cGF0aCBkPSJNNjQgMTE4IEwxMzQgMTE4IEwxMzYgMTMwIEw2MiAxMzAgWiIgZmlsbD0iIzAwYThmZiIvPgogIDwvZz4KPC9zdmc+"
 _G_KV = {}
 _ACTIVE_BOT = None
 _ACTIVE_MM = None
@@ -5664,7 +5662,6 @@ def _cs_load(mm, uid):
         _G_KV["chat_v4_users"] = all_st
     state = all_st.get(str(uid))
     if not isinstance(state, dict):
-        # Пытаемся мигрировать из старых хранилищ chat_v3 / user_data
         state = None
         try:
             all_v3 = _kv_get(mm, "chat_v3_users", None)
@@ -5676,10 +5673,10 @@ def _cs_load(mm, uid):
             try:
                 d = mm.get_user_data(uid) or {}
                 if isinstance(d, dict):
-                    if isinstance(d.get("chat_v4"), dict):
-                        state = d["chat_v4"]
-                    elif isinstance(d.get("chat_v3"), dict):
-                        state = d["chat_v3"]
+                    for k in ("chat_v4", "chat_v3"):
+                        if isinstance(d.get(k), dict):
+                            state = d[k]
+                            break
             except Exception:
                 pass
         if not isinstance(state, dict):
@@ -5884,6 +5881,16 @@ def _cs_err(msg, code=400):
     return web.json_response({"ok": False, "error": msg}, status=code)
 
 
+def _get_tid_from_body(body):
+    if not isinstance(body, dict):
+        return ""
+    for k in ("tid", "id", "topic_id", "topicId", "active_topic", "activeTopic", "topic"):
+        v = body.get(k)
+        if v:
+            return str(v)
+    return ""
+
+
 async def v4_api_history(request):
     from aiohttp import web
     bot, mm = _ACTIVE_BOT, _ACTIVE_MM
@@ -5926,7 +5933,7 @@ async def v4_api_topic_switch(request):
     if not user or not user.get("id"):
         return _cs_err("unauthorized", 401)
     uid = int(user["id"])
-    tid = str(body.get("tid") or body.get("id") or "")
+    tid = _get_tid_from_body(body)
     ok = _cs_switch_topic(mm, uid, tid)
     return web.json_response({
         "ok": bool(ok),
@@ -5945,7 +5952,7 @@ async def v4_api_topic_del(request):
     if not user or not user.get("id"):
         return _cs_err("unauthorized", 401)
     uid = int(user["id"])
-    tid = str(body.get("tid") or body.get("id") or "")
+    tid = _get_tid_from_body(body)
     _cs_del_topic(mm, uid, tid)
     state = _cs_load(mm, uid)
     active = state.get("active")
@@ -5965,7 +5972,11 @@ async def v4_api_topic_new(request):
     if not user or not user.get("id"):
         return _cs_err("unauthorized", 401)
     uid = int(user["id"])
-    title = body.get("title") or body.get("name") or ""
+    title = ""
+    for k in ("title", "name", "topic_name", "topicName"):
+        if body.get(k):
+            title = str(body.get(k))
+            break
     tid = _cs_new_topic(mm, uid, title=title)
     return web.json_response({
         "ok": True,
@@ -6063,6 +6074,16 @@ async def v4_api_global_chat(request):
     })
 
 
+def _extract_text(body):
+    if not isinstance(body, dict):
+        return ""
+    for k in ("message", "text", "prompt", "q", "content", "msg"):
+        v = body.get(k)
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+    return ""
+
+
 def _make_chat_stream_wrapper_v4(orig_handler, bot, mm):
     from aiohttp import web
 
@@ -6081,23 +6102,22 @@ def _make_chat_stream_wrapper_v4(orig_handler, bot, mm):
         except Exception:
             user = None
         uid = int(user["id"]) if (user and user.get("id")) else None
-        text = str(body.get("message", "") or body.get("text", "") or "").strip()
+        text = _extract_text(body)
         img_b64 = str(body.get("image_b64", "") or "").strip()
 
-        st = {"uid": uid, "tid": None, "prepared": False, "chunks": [], "has_img": False}
+        st = {"uid": uid, "tid": None, "chunks": [], "has_img": False}
+
+        # Сохраняем сообщение пользователя и создаём тему ДО вызова LLM
+        if st["uid"]:
+            st["tid"] = _cs_ensure_topic(mm, st["uid"], first_text=text or "[фото]")
+            if text or img_b64:
+                _cs_add_message(mm, st["uid"], "user", text or "[фото]", tid=st["tid"])
 
         orig_prepare = web.StreamResponse.prepare
         orig_write = web.StreamResponse.write
-        orig_write_eof = web.StreamResponse.write_eof
-
-        async def patched_prepare(self, req, *a, **kw):
-            if not st["prepared"] and st["uid"]:
-                st["tid"] = _cs_ensure_topic(mm, st["uid"], first_text=text or "[фото]")
-                st["prepared"] = True
-            return await orig_prepare(self, req, *a, **kw)
 
         def _parse_sse(data):
-            if not data or not st["uid"]:
+            if not data:
                 return
             try:
                 s = data.decode("utf-8", errors="ignore") if isinstance(data, (bytes, bytearray)) else str(data)
@@ -6119,27 +6139,38 @@ def _make_chat_stream_wrapper_v4(orig_handler, bot, mm):
             _parse_sse(data)
             return await orig_write(self, data, *a, **kw)
 
-        async def patched_write_eof(self, *a, **kw):
-            try:
-                return await orig_write_eof(self, *a, **kw)
-            except TypeError:
-                return await orig_write_eof(self)
-
         try:
-            web.StreamResponse.prepare = patched_prepare
+            web.StreamResponse.prepare = orig_prepare
             web.StreamResponse.write = patched_write
-            web.StreamResponse.write_eof = patched_write_eof
             res = await orig_handler(request)
+            # Если ответ не StreamResponse, а JSON Response — пытаемся вытащить ответ
+            if isinstance(res, web.Response) and not st["chunks"]:
+                try:
+                    raw = res.body or b""
+                    if isinstance(raw, (bytes, bytearray)):
+                        txt = raw.decode("utf-8", errors="ignore")
+                        try:
+                            j = json.loads(txt)
+                            for k in ("text", "answer", "reply", "message", "content", "response"):
+                                if isinstance(j.get(k), str) and j.get(k):
+                                    st["chunks"].append(j[k])
+                                    break
+                            if isinstance(j.get("message"), dict):
+                                for k in ("content", "text"):
+                                    if j["message"].get(k):
+                                        st["chunks"].append(str(j["message"][k]))
+                                        break
+                        except Exception:
+                            pass
+                except Exception:
+                    pass
             return res
         finally:
             web.StreamResponse.prepare = orig_prepare
             web.StreamResponse.write = orig_write
-            web.StreamResponse.write_eof = orig_write_eof
             if st["uid"]:
                 if not st["tid"]:
                     st["tid"] = _cs_ensure_topic(mm, st["uid"], first_text=text or "[фото]")
-                if text or img_b64:
-                    _cs_add_message(mm, st["uid"], "user", text or "[фото]", tid=st["tid"])
                 full = "".join(st["chunks"]).strip()
                 if not full and st["has_img"]:
                     full = "🖼 [картинка]"
@@ -6230,53 +6261,57 @@ if "setup_routes" in globals():
         def replace_handler(method, path, handler):
             m = str(method or "").upper()
             p = str(path or "")
+            pl = p.lower()
             seen.add((m, p))
-            if p == "/api/miniapp/history" and m == "POST":
-                return v4_api_history
-            if p == "/api/miniapp/topics" and m == "POST":
-                return v4_api_topics
-            if p == "/api/miniapp/topic_switch" and m == "POST":
-                return v4_api_topic_switch
-            if p == "/api/miniapp/topic_del" and m == "POST":
-                return v4_api_topic_del
-            if p == "/api/miniapp/topic_new" and m == "POST":
-                return v4_api_topic_new
-            if p == "/api/miniapp/clear_topic" and m == "POST":
-                return v4_api_clear_topic
-            if p == "/api/miniapp/global_chat" and m == "POST":
+
+            # исключаем служебные, не относящиеся к чату/темам
+            if any(x in pl for x in ("/admin", "/mod", "/profile", "/settings",
+                                     "toggle_", "/spin", "/promo", "/my_images",
+                                     "generate_image", "edit_photo", "heartbeat",
+                                     "chat_mod", "/app")):
+                return handler
+
+            if "global" in pl:
                 return v4_api_global_chat
-            if p in ("/api/miniapp/chat_stream", "/api/miniapp/chat") and m == "POST":
-                return _make_chat_stream_wrapper_v4(handler, bot, mm)
+
+            if "history" in pl:
+                return v4_api_history
+
+            if "topic" in pl or "тема" in pl:
+                if any(x in pl for x in ("switch", "select", "set_active", "active", "open")):
+                    return v4_api_topic_switch
+                if any(x in pl for x in ("del", "remove", "rm")):
+                    return v4_api_topic_del
+                if any(x in pl for x in ("new", "create", "add")):
+                    return v4_api_topic_new
+                if "clear" in pl:
+                    return v4_api_clear_topic
+                if any(x in pl for x in ("message", "msg", "history")):
+                    return v4_api_history
+                return v4_api_topics
+
+            if "chat" in pl:
+                if any(x in pl for x in ("stream", "send", "message", "ask", "reply")):
+                    if not getattr(handler, "_v4_wrapped", False):
+                        w = _make_chat_stream_wrapper_v4(handler, bot, mm)
+                        try:
+                            w._v4_wrapped = True
+                        except Exception:
+                            pass
+                        return w
+                return handler
+
             return handler
 
         if orig_add_route:
             def _wrap_add_route(method, path, handler, *a, **kw):
-                if path in ("/api/miniapp/chat_stream", "/api/miniapp/chat"):
-                    # чтобы не обернуть дважды, проверяем атрибут
-                    if not getattr(handler, "_v4_wrapped", False):
-                        wrapped = _make_chat_stream_wrapper_v4(handler, bot, mm)
-                        try:
-                            wrapped._v4_wrapped = True
-                        except Exception:
-                            pass
-                        handler = wrapped
-                else:
-                    handler = replace_handler(method, path, handler)
+                handler = replace_handler(method, path, handler)
                 return orig_add_route(method, path, handler, *a, **kw)
             router.add_route = _wrap_add_route
 
         if orig_add_post:
             def _wrap_add_post(path, handler, *a, **kw):
-                if path in ("/api/miniapp/chat_stream", "/api/miniapp/chat"):
-                    if not getattr(handler, "_v4_wrapped", False):
-                        wrapped = _make_chat_stream_wrapper_v4(handler, bot, mm)
-                        try:
-                            wrapped._v4_wrapped = True
-                        except Exception:
-                            pass
-                        handler = wrapped
-                else:
-                    handler = replace_handler("POST", path, handler)
+                handler = replace_handler("POST", path, handler)
                 return orig_add_post(path, handler, *a, **kw)
             router.add_post = _wrap_add_post
 
@@ -6296,6 +6331,7 @@ if "setup_routes" in globals():
             if orig_add_get:
                 router.add_get = orig_add_get
 
+        # Fallback для стандартных путей, если вообще не зарегистрировались
         fallbacks = [
             ("/api/miniapp/history", v4_api_history),
             ("/api/miniapp/topics", v4_api_topics),
@@ -6308,8 +6344,6 @@ if "setup_routes" in globals():
         for p, h in fallbacks:
             if ("POST", p) not in seen and orig_add_post:
                 orig_add_post(p, h)
-        if ("POST", "/api/miniapp/chat_stream") not in seen and orig_add_post and "api_chat_stream" in globals():
-            orig_add_post("/api/miniapp/chat_stream", _make_chat_stream_wrapper_v4(api_chat_stream, bot, mm))
 
         return res
 
@@ -6325,7 +6359,7 @@ if "register_miniapp" not in globals():
 # === AVATAR INJECTION ===
 _AVATAR_SCRIPT = """<script>
 (function(){
-  var NEW_AV = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj4KICA8ZGVmcz4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0iYmciIGN4PSI1MCUiIGN5PSI1MCUiIHI9IjUwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwYzJmNTIiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSI3MCUiIHN0b3AtY29sb3I9IiMwNTE0MjYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjMDAwMDAwIi8+CiAgICA8L3JhZGlhbEdyYWRpZW50PgogICAgPGZpbHRlciBpZD0iZ2xvdyIgeD0iLTMwJSIgeT0iLTMwJSIgd2lkdGg9IjE2MCUiIGhlaWdodD0iMTYwJSI+CiAgICAgIDxmZUdhdXNzaWFuQmx1ciBzdGREZXZpYXRpb249IjYiIHJlc3VsdD0iYmx1ciIvPgogICAgICA8ZmVNZXJnZT48ZmVNZXJnZU5vZGUgaW49ImJsdXIiLz48ZmVNZXJnZU5vZGUgaW49IlNvdXJjZUdyYXBoaWMiLz48L2ZlTWVyZ2U+CiAgICA8L2ZpbHRlcj4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0icmluZyIgeDE9IjAlIiB5MT0iMCUiIHgyPSIxMDAlIiB5Mj0iMTAwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwMGU1ZmYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiMwMGE4ZmYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjMjk2MmZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJoYXQiIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMCUiIHkyPSIxMDAlIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwJSIgc3RvcC1jb2xvcj0iI2ZmZmZmZiIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiNkOGYzZmYiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgPC9kZWZzPgogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTYiIGZpbGw9InVybCgjYmcpIi8+CiAgPGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSI4OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI3JpbmcpIiBzdHJva2Utd2lkdGg9IjgiIGZpbHRlcj0idXJsKCNnbG93KSIvPgogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iODQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzM4YmRmOCIgc3Ryb2tlLXdpZHRoPSIyIiBvcGFjaXR5PSIwLjYiLz4KICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLCA2KSI+CiAgICA8ZWxsaXBzZSBjeD0iMTAwIiBjeT0iMTMyIiByeD0iNjgiIHJ5PSIyMCIgZmlsbD0idXJsKCNoYXQpIi8+CiAgICA8ZWxsaXBzZSBjeD0iMTAwIiBjeT0iMTM3IiByeD0iNjAiIHJ5PSIxNCIgZmlsbD0iI2JhZTZmZCIvPgogICAgPHBhdGggZD0iTTYyIDEzMCBMNjggNzggQzcwIDY4IDgwIDY0IDg4IDcwIEM5NCA3NCAxMDAgNzIgMTA2IDY4IEMxMTQgNjQgMTI2IDY4IDEzMCA3OCBMMTM2IDEzMCBaIiBmaWxsPSJ1cmwoI2hhdCkiLz4KICAgIDxwYXRoIGQ9Ik02NCAxMTggTDEzNCAxMTggTDEzNiAxMzAgTDYyIDEzMCBaIiBmaWxsPSIjMDBhOGZmIi8+CiAgPC9nPgo8L3N2Zz4=";
+  var NEW_AV = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj4KICA8ZGVmcz4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0iYmciIGN4PSI1MCUiIGN5PSI1MCUiIHI9IjUwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwYzJmNTIiLz48c3RvcCBvZmZzZXQ9IjcwJSIgc3RvcC1jb2xvcj0iIzA1MTQyNiIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzAwMDAwMCIvPgogICAgPC9yYWRpYWxHcmFkaWVudD4KICAgIDxmaWx0ZXIgaWQ9Imdsb3ciIHg9Ii0zMCUiIHk9Ii0zMCUiIHdpZHRoPSIxNjAlIiBoZWlnaHQ9IjE2MCUiPgogICAgICA8ZmVHYXVzc2lhbkJsdXIgc3RkRGV2aWF0aW9uPSI2IiByZXN1bHQ9ImJsdXIiLz4KICAgICAgPGZlTWVyZ2U+PGZlTWVyZ2VOb2RlIGluPSJibHVyIi8+PGZlTWVyZ2VOb2RlIGluPSJTb3VyY2VHcmFwaGljIi8+PC9mZU1lcmdlPgogICAgPC9maWx0ZXI+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMDBlNWZmIi8+PHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiMwMGE4ZmYiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMyOTYyZmYiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImhhdCIgeDE9IjAlIiB5MT0iMCUiIHgyPSIwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDhmM2ZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk2IiBmaWxsPSJ1cmwoI2JnKSIvPgogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iODgiIGZpbGw9Im5vbmUiIHN0cm9rZT0idXJsKCNyaW5nKSIgc3Ryb2tlLXdpZHRoPSI4IiBmaWx0ZXI9InVybCgjZ2xvdykiLz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg0IiBmaWxsPSJub25lIiBzdHJva2U9IiMzOGJkZjgiIHN0cm9rZS13aWR0aD0iMiIgb3BhY2l0eT0iMC42Ii8+CiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMCwgNikiPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMiIgcng9IjY4IiByeT0iMjAiIGZpbGw9InVybCgjaGF0KSIvPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzNyIgcng9IjYwIiByeT0iMTQiIGZpbGw9IiNiYWU2ZmQiLz4KICAgIDxwYXRoIGQ9Ik02MiAxMzAgTDY4IDc4IEM3MCA2OCA4MCA2NCA4OCA3MCBDOTQgNzQgMTAwIDcyIDEwNiA2OCBDMTE0IDY0IDEyNiA2OCAxMzAgNzggTDEzNiAxMzAgWiIgZmlsbD0idXJsKCNoYXQpIi8+CiAgICA8cGF0aCBkPSJNNjQgMTE4IEwxMzQgMTE4IEwxMzYgMTMwIEw2MiAxMzAgWiIgZmlsbD0iIzAwYThmZiIvPgogIDwvZz4KPC9zdmc+";
   function applyAvatar(root){
     if(!root || !root.querySelectorAll) return;
     root.querySelectorAll('img').forEach(function(img){
@@ -6391,4 +6425,4 @@ _AVATAR_SCRIPT = """<script>
 
 if "HTML_PAGE" in globals() and "</body>" in globals().get("HTML_PAGE", ""):
     if "data:image/svg+xml;base64," not in HTML_PAGE:
-        HTML_PAGE = HTML_PAGE.replace("</body>", _AVATAR_SCRIPT + "\n</body>", 1)
+        HTML_PAGE = HTML_PAGE.replace("</body>", _AVATAR_SCRIPT.replace("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj4KICA8ZGVmcz4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0iYmciIGN4PSI1MCUiIGN5PSI1MCUiIHI9IjUwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwYzJmNTIiLz48c3RvcCBvZmZzZXQ9IjcwJSIgc3RvcC1jb2xvcj0iIzA1MTQyNiIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzAwMDAwMCIvPgogICAgPC9yYWRpYWxHcmFkaWVudD4KICAgIDxmaWx0ZXIgaWQ9Imdsb3ciIHg9Ii0zMCUiIHk9Ii0zMCUiIHdpZHRoPSIxNjAlIiBoZWlnaHQ9IjE2MCUiPgogICAgICA8ZmVHYXVzc2lhbkJsdXIgc3RkRGV2aWF0aW9uPSI2IiByZXN1bHQ9ImJsdXIiLz4KICAgICAgPGZlTWVyZ2U+PGZlTWVyZ2VOb2RlIGluPSJibHVyIi8+PGZlTWVyZ2VOb2RlIGluPSJTb3VyY2VHcmFwaGljIi8+PC9mZU1lcmdlPgogICAgPC9maWx0ZXI+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMDBlNWZmIi8+PHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiMwMGE4ZmYiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMyOTYyZmYiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImhhdCIgeDE9IjAlIiB5MT0iMCUiIHgyPSIwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDhmM2ZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk2IiBmaWxsPSJ1cmwoI2JnKSIvPgogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iODgiIGZpbGw9Im5vbmUiIHN0cm9rZT0idXJsKCNyaW5nKSIgc3Ryb2tlLXdpZHRoPSI4IiBmaWx0ZXI9InVybCgjZ2xvdykiLz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg0IiBmaWxsPSJub25lIiBzdHJva2U9IiMzOGJkZjgiIHN0cm9rZS13aWR0aD0iMiIgb3BhY2l0eT0iMC42Ii8+CiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMCwgNikiPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMiIgcng9IjY4IiByeT0iMjAiIGZpbGw9InVybCgjaGF0KSIvPgogICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzNyIgcng9IjYwIiByeT0iMTQiIGZpbGw9IiNiYWU2ZmQiLz4KICAgIDxwYXRoIGQ9Ik02MiAxMzAgTDY4IDc4IEM3MCA2OCA4MCA2NCA4OCA3MCBDOTQgNzQgMTAwIDcyIDEwNiA2OCBDMTE0IDY0IDEyNiA2OCAxMzAgNzggTDEzNiAxMzAgWiIgZmlsbD0idXJsKCNoYXQpIi8+CiAgICA8cGF0aCBkPSJNNjQgMTE4IEwxMzQgMTE4IEwxMzYgMTMwIEw2MiAxMzAgWiIgZmlsbD0iIzAwYThmZiIvPgogIDwvZz4KPC9zdmc+", AVATAR_URL) + "\n</body>", 1)
