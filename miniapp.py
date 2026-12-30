@@ -3408,7 +3408,7 @@ try:
             gkey = globals().get('GLOBAL_KEY', 'global_chat_messages')
             arr = []
             try:
-                arr = _get_setting(mm, gkey, []) or []
+                arr = mm.get_setting(gkey, []) or []
                 if not isinstance(arr, list):
                     arr = []
             except Exception:
@@ -3578,7 +3578,7 @@ try:
             except Exception:
                 pass
             pkey = 'miniapp_promos_v2'
-            plist = _get_setting(mm, pkey, []) or []
+            plist = mm.get_setting(pkey, []) or []
             found = None
             for p in plist:
                 if str(p.get('code', '')).upper() == code:
@@ -3788,7 +3788,7 @@ try:
 
             if ap in ('promos', 'panel_promos'):
                 pkey = 'miniapp_promos_v2'
-                plist = _get_setting(mm, pkey, []) or []
+                plist = mm.get_setting(pkey, []) or []
                 action = body.get('action') or 'list'
                 if action == 'create':
                     code = str(body.get('code') or '').strip().upper()
@@ -4180,7 +4180,7 @@ try:
             gkey = globals().get('GLOBAL_KEY', 'global_chat_messages')
             arr = []
             try:
-                arr = _get_setting(mm, gkey, []) or []
+                arr = mm.get_setting(gkey, []) or []
                 if not isinstance(arr, list):
                     arr = []
             except Exception:
@@ -4350,7 +4350,7 @@ try:
             except Exception:
                 pass
             pkey = 'miniapp_promos_v2'
-            plist = _get_setting(mm, pkey, []) or []
+            plist = mm.get_setting(pkey, []) or []
             found = None
             for p in plist:
                 if str(p.get('code', '')).upper() == code:
@@ -4560,7 +4560,7 @@ try:
 
             if ap in ('promos', 'panel_promos'):
                 pkey = 'miniapp_promos_v2'
-                plist = _get_setting(mm, pkey, []) or []
+                plist = mm.get_setting(pkey, []) or []
                 action = body.get('action') or 'list'
                 if action == 'create':
                     code = str(body.get('code') or '').strip().upper()
@@ -4952,7 +4952,7 @@ try:
             gkey = globals().get('GLOBAL_KEY', 'global_chat_messages')
             arr = []
             try:
-                arr = _get_setting(mm, gkey, []) or []
+                arr = mm.get_setting(gkey, []) or []
                 if not isinstance(arr, list):
                     arr = []
             except Exception:
@@ -5122,7 +5122,7 @@ try:
             except Exception:
                 pass
             pkey = 'miniapp_promos_v2'
-            plist = _get_setting(mm, pkey, []) or []
+            plist = mm.get_setting(pkey, []) or []
             found = None
             for p in plist:
                 if str(p.get('code', '')).upper() == code:
@@ -5332,7 +5332,7 @@ try:
 
             if ap in ('promos', 'panel_promos'):
                 pkey = 'miniapp_promos_v2'
-                plist = _get_setting(mm, pkey, []) or []
+                plist = mm.get_setting(pkey, []) or []
                 action = body.get('action') or 'list'
                 if action == 'create':
                     code = str(body.get('code') or '').strip().upper()
