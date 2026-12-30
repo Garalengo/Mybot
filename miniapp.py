@@ -381,1611 +381,153 @@ def _normalize_topic_messages(mm, uid, tid):
         out.append({"role": "user" if role == "user" else "bot", "content": str(content)})
     return out
 
-HTML_PAGE = r"""<!DOCTYPE html>
-<html lang="ru">
-<head>
-<script>
-(function(){
-  try {
-    var tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
-    if (!tg) { window.Telegram = window.Telegram || {}; tg = window.Telegram.WebApp = {}; }
-    function poly(n, f){ if (typeof tg[n] !== 'function') { try { tg[n] = f; } catch(e){} } }
-    poly('ready', function(){});
-    poly('expand', function(){});
-    poly('close', function(){ window.close(); });
-    poly('showAlert', function(m){ console.log('TG:', m); });
-    if (!tg.BackButton) tg.BackButton = { show: function(){}, hide: function(){} };
-    if (!tg.MainButton) tg.MainButton = { show: function(){}, hide: function(){}, setText: function(){}, onClick: function(){} };
-    var raw = tg.initData || '';
-    var hasReal = raw && raw.indexOf('hash=') !== -1 && raw.indexOf('hash=guest') === -1 && raw.indexOf('query_id=') !== -1;
-    if (!hasReal) {
-      var gid = null;
-      try { gid = localStorage.getItem('guest_uid'); } catch(e){}
-      if (!gid) {
-        var q = new URLSearchParams(location.search);
-        gid = q.get('user_id') || q.get('uid') || String(750000000 + Math.floor(Math.random()*9999999));
-        try { localStorage.setItem('guest_uid', gid); } catch(e){}
-      }
-      var uidNum = parseInt(gid, 10) || 750000001;
-      var userObj = { id: uidNum, first_name: 'Гость', username: 'guest', language_code: 'ru' };
-      var authDate = Math.floor(Date.now()/1000);
-      var fakeInit = 'query_id=guest&user=' + encodeURIComponent(JSON.stringify(userObj)) + '&auth_date=' + authDate + '&hash=guest';
-      try { Object.defineProperty(tg, 'initData', { value: fakeInit, writable: true, configurable: true }); } catch(e){ try { tg.initData = fakeInit; } catch(e2){} }
-      try { Object.defineProperty(tg, 'initDataUnsafe', { value: { query_id: 'guest', user: userObj, auth_date: authDate, hash: 'guest' }, writable: true, configurable: true }); } catch(e){ try { tg.initDataUnsafe = { query_id: 'guest', user: userObj, auth_date: authDate, hash: 'guest' }; } catch(e2){} }
-      window.__GUEST_UID = uidNum;
-      window.__FAKE_INIT_DATA = fakeInit;
-      if (typeof window.fetch === 'function' && !window.__guestFetchPatched) {
-        window.__guestFetchPatched = true;
-        var origFetch = window.fetch.bind(window);
-        window.fetch = function(input, init){
-          try {
-            init = init || {};
-            var headers = new Headers(init.headers || (input && input.headers) || {});
-            if (!headers.has('X-Guest-User-Id')) headers.set('X-Guest-User-Id', String(uidNum));
-            if (!headers.has('X-Telegram-Init-Data')) headers.set('X-Telegram-Init-Data', fakeInit);
-            if (!headers.has('X-Init-Data')) headers.set('X-Init-Data', fakeInit);
-            init.headers = headers;
-          } catch(e){}
-          return origFetch(input, init);
-        };
-      }
-      try {
-        if (!XMLHttpRequest.prototype.__guestPatched) {
-          XMLHttpRequest.prototype.__guestPatched = true;
-          var xo = XMLHttpRequest.prototype.open;
-          var xs = XMLHttpRequest.prototype.send;
-          XMLHttpRequest.prototype.open = function(){ return xo.apply(this, arguments); };
-          XMLHttpRequest.prototype.send = function(body){
-            try {
-              this.setRequestHeader('X-Guest-User-Id', String(uidNum));
-              this.setRequestHeader('X-Telegram-Init-Data', fakeInit);
-              this.setRequestHeader('X-Init-Data', fakeInit);
-            } catch(e){}
-            return xs.call(this, body);
-          };
-        }
-      } catch(e){}
-    }
-  } catch(e) { console.error('guest patch error', e); }
-})();
-</script>
-
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<link rel="icon" href="data:,">
-<title>Добрый Дон · Mini App</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
-<style>
+HTML_PAGE = r"""<style id="v15-css">
   :root {
-    --bg: #0c0c13; --card: rgba(25,25,38,.9); --card2: rgba(36,36,56,.92);
-    --accent: #7c4dff; --accent2: #a855f7; --gold: #ffd166;
-    --text: #f3f4f8; --muted: #9ca3af; --ok: #22c55e; --warn: #f59e0b; --err: #ef4444;
+    --tg-theme-bg-color: #0c0c13 !important;
+    --tg-theme-secondary-bg-color: #121624 !important;
+    --tg-theme-header-bg-color: #0c0c13 !important;
+    --tg-theme-bottom-bar-bg-color: #0b0f19 !important;
+    --tg-theme-text-color: #f3f4f8 !important;
+    --tg-theme-hint-color: #9ca3af !important;
+    --tg-theme-button-color: #38bdf8 !important;
+    --tg-theme-button-text-color: #06121f !important;
+    --bg: #0c0c13;
+    --card: rgba(20, 24, 38, .94);
+    --card2: rgba(28, 33, 52, .96);
+    --accent: #38bdf8;
+    --text: #f3f4f8;
+    --muted: #9ca3af;
   }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; padding: 0; height: 100%; }
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #0c0c13 !important;
+    color: #f3f4f8 !important;
+    overflow-x: hidden !important;
+    min-height: 100vh !important;
+  }
   body {
-    background: radial-gradient(circle at top, #1b1530 0%, var(--bg) 55%);
-    color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+    padding-top: calc(14px + env(safe-area-inset-top, 0px)) !important;
+    padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
   }
-  .topbar {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 9px 12px; background: rgba(15,15,24,.85); backdrop-filter: blur(12px);
-    border-bottom: 1px solid rgba(255,255,255,.07); flex-shrink: 0; gap: 8px;
+  /* Убираем фиолетовый дефолтный бар/заголовок, если он в DOM */
+  .tg-header, #tg-header, .top-handle, .drag-handle, .sheet-handle,
+  .v-top-glow, .top-glow, .purple-bar, .diamond-handle {
+    display: none !important;
   }
-  .brand { font-weight: 800; font-size: 15px; white-space: nowrap; }
-  .brand span { color: var(--accent2); }
-  .pill { font-size: 10px; padding: 3px 8px; border-radius: 999px; background: rgba(124,77,255,.2); border: 1px solid rgba(124,77,255,.4); color: #d8b4fe; white-space: nowrap; }
-  .content { flex: 1; overflow-y: auto; padding: 12px 12px 132px; }
-  .tab-page { display: none; max-width: 560px; margin: 0 auto; }
-  .tab-page.active { display: block; }
-  .card {
-    background: var(--card); border: 1px solid rgba(255,255,255,.07);
-    border-radius: 18px; padding: 14px; margin-bottom: 12px;
+  /* Верхняя карточка/шапка не должна обрезаться */
+  .topbar, header, .app-header, .head-card, .top-card {
+    margin-top: 0 !important;
+    background: #0c0c13 !important;
+    border-bottom: 1px solid rgba(56, 189, 248, .22) !important;
+    box-shadow: none !important;
+    border-radius: 0 0 18px 18px !important;
   }
-  .card-title { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; margin-bottom: 10px; font-weight: 700; }
-  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
-  .grid3 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
-  .stat { background: var(--card2); border-radius: 14px; padding: 10px 12px; border: 1px solid rgba(255,255,255,.05); min-width: 0; overflow: hidden; }
-  .stat-label { font-size: 11px; color: var(--muted); }
-  .stat-val { font-size: 18px; font-weight: 800; margin-top: 3px; overflow-wrap: anywhere; word-break: break-word; }
-  .stat-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
-  .bar-wrap { height: 9px; background: rgba(255,255,255,.08); border-radius: 999px; overflow: hidden; margin: 8px 0 6px; }
-  .bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 999px; }
-  .row { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
-  button {
-    border: 0; border-radius: 13px; padding: 11px 12px; font-size: 13px; font-weight: 700;
-    color: #fff; background: linear-gradient(135deg, #2c2c46, #1e1e32);
-    border: 1px solid rgba(255,255,255,.08); cursor: pointer;
+  /* Контент и чат — светлый текст на тёмном фоне, не чёрная дыра */
+  .content, #content, .tab-page, #page-chat, .chat-list, #chat-list {
+    background: transparent !important;
+    color: #f3f4f8 !important;
   }
-  button:active { transform: scale(.98); }
-  button.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); border: 0; box-shadow: 0 5px 16px rgba(124,77,255,.35); }
-  button.danger { background: linear-gradient(135deg, #7f1d1d, #450a0a); border: 1px solid rgba(239,68,68,.4); }
-  button.ok { background: linear-gradient(135deg, #14532d, #052e16); border: 1px solid rgba(34,197,94,.4); }
-  button.sm { padding: 7px 10px; font-size: 12px; border-radius: 10px; }
-  input, textarea, select {
-    width: 100%; background: rgba(18,18,28,.95); color: var(--text);
-    border: 1px solid rgba(255,255,255,.12); border-radius: 12px;
-    padding: 10px 12px; font-size: 14px; outline: none;
-  }
-  textarea { resize: vertical; min-height: 70px; }
-  .chat-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
-  .msg {
-    max-width: 92%; padding: 10px 12px; border-radius: 16px; font-size: 14px; line-height: 1.42;
-    white-space: pre-wrap; word-break: break-word; position: relative; animation: fadeIn .16s ease;
-  }
-  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-  .msg.user { align-self: flex-end; background: linear-gradient(135deg, #4f46e5, #7c3aed); border-bottom-right-radius: 5px; }
-  .msg.bot { align-self: flex-start; background: var(--card2); border: 1px solid rgba(255,255,255,.07); border-bottom-left-radius: 5px; }
-  .msg.bot img, .msg.user img { max-width: 100%; border-radius: 12px; margin-top: 8px; display: block; }
-  .msg-meta { font-size: 10px; color: var(--muted); margin-top: 6px; display: flex; align-items: center; gap: 8px; }
-  .msg-copy { background: none; border: 1px solid rgba(255,255,255,.15); color: var(--muted); font-size: 10px; padding: 2px 6px; border-radius: 6px; cursor: pointer; }
-  .cursor { display: inline-block; color: var(--accent2); animation: blink 1s infinite; }
-  @keyframes blink { 50% { opacity: 0; } }
-  .msg blockquote {
-    border-left: 3px solid var(--accent);
-    padding-left: 8px; margin: 6px 0; color: #e5e7eb;
-    background: rgba(124,77,255,.08); border-radius: 6px;
-  }
-  .chat-input-bar, .global-input-bar {
-    position: fixed; bottom: 60px; left: 0; right: 0;
-    background: rgba(15,15,24,.94); backdrop-filter: blur(12px);
-    border-top: 1px solid rgba(255,255,255,.08);
-    padding: 7px 10px; display: none; gap: 8px; align-items: flex-end; z-index: 20;
-  }
-  .chat-input-bar textarea, .global-input-bar textarea { min-height: 38px; max-height: 100px; padding: 8px 11px; border-radius: 14px; }
-  .bottom-nav {
-    position: fixed; bottom: 0; left: 0; right: 0; height: 60px;
-    background: rgba(13,13,21,.97); border-top: 1px solid rgba(255,255,255,.08);
-    display: flex; z-index: 30;
-  }
-  .nav-btn {
-    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 1px; background: none; border: 0; color: var(--muted); font-size: 9px; font-weight: 700;
-    border-radius: 0; padding: 0; min-width: 0;
-  }
-  .nav-btn .ico { font-size: 17px; line-height: 1; }
-  .nav-btn.active { color: #c4b5fd; background: rgba(124,77,255,.1); }
-  .toast {
-    display: none; position: fixed; left: 50%; bottom: 128px; transform: translateX(-50%);
-    background: #1f1f33; color: #fff; padding: 9px 14px; border-radius: 13px;
-    font-size: 12px; font-weight: 600; border: 1px solid rgba(255,255,255,.14);
-    z-index: 99; max-width: 90%; text-align: center;
-  }
-  .toast.show { display: block; }
-  .chips { display: flex; gap: 6px; flex-wrap: nowrap; overflow-x: auto; margin-bottom: 8px; padding-bottom: 2px; scrollbar-width: none; }
-  .chips::-webkit-scrollbar { display: none; }
-  .chip {
-    font-size: 11px; padding: 5px 9px; border-radius: 999px;
-    background: rgba(124,77,255,.15); border: 1px solid rgba(124,77,255,.3);
-    color: #d8b4fe; cursor: pointer; white-space: nowrap; flex-shrink: 0;
-  }
-  .chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
-  .topic-bar { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 10px; scrollbar-width: none; }
-  .topic-bar::-webkit-scrollbar { display: none; }
-  .muted { color: var(--muted); font-size: 12px; }
-  .err-txt { color: #fca5a5; font-size: 12px; }
-  .ok-txt { color: #86efac; font-size: 12px; }
-  .list-item {
-    background: var(--card2); border: 1px solid rgba(255,255,255,.06);
-    border-radius: 12px; padding: 9px 11px; margin-bottom: 7px; font-size: 12px;
-  }
-  .flex { display: flex; gap: 8px; align-items: center; }
-  .flex > * { flex: 1; }
-  .row-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
-  pre { white-space: pre-wrap; font-size: 10px; max-height: 260px; overflow: auto; background: rgba(0,0,0,.3); padding: 8px; border-radius: 10px; }
-  .admin-scroll { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 10px; scrollbar-width: none; }
-  .admin-scroll::-webkit-scrollbar { display: none; }
-  .prompt-box { font-family: monospace; font-size: 11px; line-height: 1.35; max-height: 120px; overflow: auto; background: rgba(0,0,0,.3); padding: 8px; border-radius: 10px; margin-bottom: 8px; }
-  .badge {
-    display: inline-block; font-size: 10px; font-weight: 700;
-    padding: 2px 7px; border-radius: 999px; margin-right: 4px; margin-top: 4px;
-    border: 1px solid rgba(255,255,255,.14);
-  }
-  .badge.owner { background: rgba(255,209,102,.18); color: #fde68a; border-color: rgba(255,209,102,.45); }
-  .badge.mod { background: rgba(34,197,94,.18); color: #86efac; border-color: rgba(34,197,94,.45); }
-  .badge.vip { background: rgba(168,85,247,.2); color: #e9d5ff; border-color: rgba(168,85,247,.45); }
-  .badge.free { background: rgba(148,163,184,.15); color: #cbd5e1; border-color: rgba(148,163,184,.3); }
-  .g-msg { background: var(--card2); border: 1px solid rgba(255,255,255,.06); border-radius: 14px; padding: 9px 11px; margin-bottom: 8px; animation: fadeIn .15s ease; }
-  .g-msg.me { border-color: rgba(124,77,255,.5); background: rgba(124,77,255,.12); }
-  .g-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; font-size: 11px; }
-  .g-name { font-weight: 800; color: #e9d5ff; }
-  .g-time { color: var(--muted); font-size: 10px; }
-  .g-text { font-size: 13px; line-height: 1.4; white-space: pre-wrap; word-break: break-word; }
-
-  .online-pill { background: rgba(34,197,94,.18); border-color: rgba(34,197,94,.45); color: #86efac; }
-  .online-pill b { color: #bbf7d0; }
-  .badge.lvl { background: rgba(124,77,255,.22); color: #d8b4fe; border-color: rgba(124,77,255,.45); font-family: monospace; letter-spacing: .02em; }
-  .g-mod { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 8px; }
-  .g-mod-btn {
-    font-size: 10px; font-weight: 700; padding: 5px 8px; border-radius: 8px;
-    border: 1px solid rgba(255,255,255,.1); background: rgba(30,30,48,.9);
-    color: #e5e7eb; cursor: pointer; line-height: 1;
-  }
-  .g-mod-btn.mute { border-color: rgba(245,158,11,.4); color: #fcd34d; }
-  .g-mod-btn.ban { border-color: rgba(239,68,68,.4); color: #fca5a5; }
-  .g-mod-btn.del { border-color: rgba(148,163,184,.4); color: #cbd5e1; }
-  .g-mod-btn.wipe { border-color: rgba(168,85,247,.4); color: #e9d5ff; }
-  .g-mod-btn.vip { border-color: rgba(255,209,102,.4); color: #fde68a; }
-  .g-mod-btn.req { border-color: rgba(34,197,94,.4); color: #86efac; }
-</style>
-<style id="final-css">
-  html, body { background: #0c0c13 !important; }
-  /* Шапка */
-  .topbar, header, .app-header {
-    background: rgba(12,16,28,.92) !important;
-    border-bottom: 1px solid rgba(56,189,248,.22) !important;
-    box-shadow: 0 2px 14px rgba(0,170,255,.12) !important;
-    backdrop-filter: blur(14px) !important;
-    padding: 8px 10px !important;
-  }
-  .brand, .topbar .brand {
-    display: flex !important; align-items: center !important; gap: 6px !important;
-    font-weight: 800 !important; white-space: nowrap !important; overflow: hidden !important;
-  }
-  .brand img, img.f-avatar {
-    width: 30px !important; height: 30px !important; min-width: 30px !important; min-height: 30px !important;
-    border-radius: 50% !important; object-fit: cover !important; aspect-ratio: 1/1 !important;
-    border: 1.5px solid #38bdf8 !important;
-    box-shadow: 0 0 12px rgba(0,190,255,.85) !important;
-    background: #04101f !important;
-    clip-path: circle(50% at 50% 50%) !important;
-    flex-shrink: 0 !important; margin-right: 6px !important;
-  }
-  .f-topbar-inner {
-    display: flex !important; align-items: center !important; justify-content: space-between !important;
-    gap: 5px !important; flex-wrap: nowrap !important; width: 100% !important;
-  }
-  .f-status {
-    display: flex !important; align-items: center !important; gap: 4px !important;
-    flex-wrap: nowrap !important; flex-shrink: 0 !important;
-  }
-  .f-pill {
-    display: inline-flex !important; align-items: center !important; justify-content: center !important;
-    gap: 3px !important; padding: 0 7px !important; height: 23px !important;
-    box-sizing: border-box !important; border-radius: 999px !important;
-    font-size: 10.5px !important; font-weight: 800 !important; line-height: 1 !important;
-    white-space: nowrap !important; border: 1px solid rgba(255,255,255,.2) !important;
-    color: #e0f2fe !important;
-  }
-  .f-pill svg { width: 13px !important; height: 13px !important; display: block !important; flex: 0 0 13px !important; }
-  .f-level { background: linear-gradient(135deg, rgba(37,99,235,.65), rgba(79,70,229,.75)) !important; border-color: #60a5fa !important; box-shadow: 0 0 9px rgba(56,189,248,.4) !important; }
-  .f-owner { background: linear-gradient(135deg, rgba(245,158,11,.6), rgba(180,83,9,.8)) !important; border-color: #fbbf24 !important; color: #fef3c7 !important; padding: 0 6px !important; }
-  .f-vip { background: linear-gradient(135deg, rgba(147,51,234,.65), rgba(37,99,235,.55)) !important; border-color: #c084fc !important; color: #f3e8ff !important; }
-  .f-mod { background: linear-gradient(135deg, rgba(5,150,105,.65), rgba(6,95,70,.75)) !important; border-color: #34d399 !important; color: #d1fae5 !important; }
-  .f-online {
-    display: inline-flex !important; align-items: center !important; gap: 4px !important;
-    padding: 0 8px !important; height: 23px !important; box-sizing: border-box !important;
-    border-radius: 999px !important; cursor: pointer !important; font-weight: 800 !important;
-    font-size: 10.5px !important; line-height: 1 !important; white-space: nowrap !important;
-    background: linear-gradient(135deg, rgba(14,165,233,.55), rgba(37,99,235,.65)) !important;
-    border: 1px solid #38bdf8 !important; color: #e0f2fe !important;
-    box-shadow: 0 0 12px rgba(56,189,248,.8), inset 0 0 8px rgba(56,189,248,.3) !important;
-    user-select: none !important;
-  }
-  .f-online-dot { width: 7px !important; height: 7px !important; border-radius: 50% !important; background: #38bdf8 !important; box-shadow: 0 0 8px #38bdf8 !important; display: inline-block !important; }
-
-  /* Чат: нормальные пузыри */
   .chat-list, #chat-list {
-    display: flex !important; flex-direction: column !important; gap: 10px !important;
-    padding: 8px 4px !important;
+    min-height: 45vh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    padding: 10px 6px !important;
   }
-  .chat-list .msg, #chat-list .msg, .msg {
-    max-width: 86% !important; padding: 10px 13px !important; border-radius: 16px !important;
-    font-size: 14px !important; line-height: 1.45 !important;
-    white-space: pre-wrap !important; word-break: break-word !important;
-    box-sizing: border-box !important;
+  .chat-hint, .empty-hint {
+    color: #9ca3af !important;
+    text-align: center !important;
+    padding: 24px 12px !important;
+    font-size: 13px !important;
   }
-  .msg.user, .msg.right {
+  /* Пузыри сообщений */
+  .msg {
+    max-width: 86% !important;
+    padding: 10px 13px !important;
+    border-radius: 16px !important;
+    font-size: 14px !important;
+    line-height: 1.45 !important;
+    white-space: pre-wrap !important;
+    word-break: break-word !important;
+  }
+  .msg.user {
     align-self: flex-end !important;
     background: linear-gradient(135deg, #2563eb, #7c3aed) !important;
-    color: #fff !important; border: 0 !important;
+    color: #fff !important;
+    border: 0 !important;
     border-bottom-right-radius: 4px !important;
   }
-  .msg.bot, .msg.left {
+  .msg.bot {
     align-self: flex-start !important;
-    background: rgba(28,32,52,.95) !important;
+    background: #1c2134 !important;
     color: #f3f4f8 !important;
-    border: 1px solid rgba(124,77,255,.28) !important;
+    border: 1px solid rgba(124, 77, 255, .28) !important;
     border-bottom-left-radius: 4px !important;
   }
-  .msg.bot img:not(.f-chat-avatar), .msg.user img:not(.f-chat-avatar) {
-    max-width: 100% !important; border-radius: 12px !important; margin-top: 8px !important; display: block !important;
+  /* Нижняя панель: убираем фиолетовые полукруги/свечения снизу и дубли */
+  .bottom-nav, .nav-bar, .tabbar, .tab-bar, .nav-container, .bottom-bar {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    height: auto !important;
+    min-height: 58px !important;
+    background: #0b0f19 !important;
+    border-top: 1px solid rgba(56, 189, 248, .25) !important;
+    box-shadow: 0 -4px 18px rgba(0, 0, 0, .45) !important;
+    border-radius: 18px 18px 0 0 !important;
+    overflow: hidden !important;
+    padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px)) !important;
+    z-index: 999 !important;
   }
-  img.f-chat-avatar {
-    width: 24px !important; height: 24px !important; min-width: 24px !important; min-height: 24px !important;
-    border-radius: 50% !important; object-fit: cover !important; aspect-ratio: 1/1 !important;
-    border: 1px solid #38bdf8 !important; box-shadow: 0 0 8px rgba(0,190,255,.8) !important;
-    margin: 0 7px 4px 0 !important; float: left !important; background: #04101f !important;
+  .bottom-nav *, .nav-bar *, .tabbar *, .tab-bar *, .nav-container *, .bottom-bar * {
+    box-shadow: none !important;
+    background-image: none !important;
   }
-  .msg-meta { font-size: 10px !important; color: #9ca3af !important; margin-top: 6px !important; }
-
-  /* Глобальный чат */
-  .g-msg {
-    background: rgba(28,32,52,.92) !important; border: 1px solid rgba(56,189,248,.16) !important;
-    border-radius: 14px !important; padding: 9px 11px !important; margin-bottom: 8px !important;
-    color: #f3f4f8 !important;
-  }
-  .g-msg.me { border-color: rgba(124,77,255,.55) !important; background: rgba(124,77,255,.14) !important; }
-  .g-text { font-size: 13px !important; line-height: 1.4 !important; white-space: pre-wrap !important; word-break: break-word !important; }
-
-  /* Нижняя навигация */
-  .bottom-nav, .nav-bar, .tabbar, .tab-bar {
-    background: linear-gradient(180deg, rgba(12,16,28,.96), rgba(6,10,20,.99)) !important;
-    border-top: 1px solid rgba(56,189,248,.28) !important;
-    box-shadow: 0 -6px 22px rgba(0,170,255,.14) !important;
-    backdrop-filter: blur(18px) !important;
-    padding: 5px 6px 7px !important;
+  .bottom-nav *::before, .bottom-nav *::after,
+  .nav-bar *::before, .nav-bar *::after,
+  .tabbar *::before, .tabbar *::after,
+  .tab-bar *::before, .tab-bar *::after,
+  .nav-container *::before, .nav-container *::after,
+  .bottom-bar *::before, .bottom-bar *::after {
+    display: none !important;
+    content: none !important;
+    background: none !important;
+    box-shadow: none !important;
   }
   .bottom-nav button, .bottom-nav .nav-btn, .nav-bar button, .tabbar button, .nav-item {
-    position: relative !important; border-radius: 14px !important;
-    border: 1px solid transparent !important; background: transparent !important;
-    color: #94a3b8 !important; padding: 6px 3px !important; overflow: visible !important;
-  }
-  .bottom-nav button::before, .bottom-nav button::after,
-  .bottom-nav .nav-btn::before, .bottom-nav .nav-btn::after,
-  .nav-bar button::before, .nav-bar button::after,
-  .nav-item::before, .nav-item::after,
-  .tabbar button::before, .tabbar button::after {
-    display: none !important; content: none !important; border: 0 !important;
+    background: transparent !important;
+    border: 1px solid transparent !important;
+    color: #94a3b8 !important;
+    box-shadow: none !important;
+    border-radius: 12px !important;
+    padding: 5px 2px !important;
   }
   .bottom-nav button.active, .bottom-nav .nav-btn.active, .nav-item.active {
-    background: linear-gradient(180deg, rgba(56,189,248,.22), rgba(99,102,241,.16)) !important;
-    border: 1px solid rgba(56,189,248,.5) !important;
+    background: rgba(56, 189, 248, .16) !important;
+    border: 1px solid rgba(56, 189, 248, .45) !important;
     color: #e0f2fe !important;
-    box-shadow: 0 0 14px rgba(56,189,248,.32) !important;
   }
   img.f-nav-ico {
-    width: 23px !important; height: 23px !important; display: block !important;
-    margin: 0 auto 2px !important; object-fit: contain !important;
-    filter: drop-shadow(0 0 6px rgba(0,200,255,.75)) !important; pointer-events: none !important;
+    width: 22px !important;
+    height: 22px !important;
+    display: block !important;
+    margin: 0 auto 2px !important;
+    object-fit: contain !important;
+    pointer-events: none !important;
   }
-
-  /* Модалки */
-  .f-modal-bg {
-    position: fixed !important; inset: 0 !important; background: rgba(0,5,15,.72) !important;
-    backdrop-filter: blur(8px) !important; z-index: 9999 !important;
-    display: flex !important; align-items: flex-end !important; justify-content: center !important;
+  /* Если остался старый фиолетовый градиент/полоса внизу — режем */
+  .bottom-glow, .nav-glow, .glow-line, .v11-online, .v10-pill {
+    display: none !important;
   }
-  .f-sheet {
-    width: 100% !important; max-width: 560px !important; max-height: 82vh !important;
-    background: linear-gradient(180deg,#0e1628,#070d18) !important;
-    border: 1px solid rgba(56,189,248,.35) !important; border-bottom: 0 !important;
-    border-radius: 22px 22px 0 0 !important; padding: 14px 14px 22px !important;
-    overflow-y: auto !important; color: #e0f2fe !important;
-  }
-  .f-sheet-head { display: flex !important; align-items: center !important; justify-content: space-between !important; margin-bottom: 10px !important; }
-  .f-sheet-title { font-size: 15px !important; font-weight: 800 !important; color: #e0f2fe !important; }
-  .f-sheet-close { width: 34px !important; height: 34px !important; border-radius: 50% !important; background: rgba(30,41,59,.9) !important; border: 1px solid rgba(148,163,184,.25) !important; color: #e2e8f0 !important; font-size: 18px !important; font-weight: 700 !important; cursor: pointer !important; }
-  .f-user-row { display: flex !important; align-items: center !important; gap: 10px !important; background: rgba(20,30,52,.78) !important; border: 1px solid rgba(56,189,248,.2) !important; border-radius: 14px !important; padding: 10px 12px !important; margin-bottom: 8px !important; cursor: pointer !important; }
-  .f-user-info { flex: 1 !important; min-width: 0 !important; }
-  .f-user-name { font-weight: 800 !important; font-size: 13px !important; color: #f0f9ff !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
-  .f-user-sub { font-size: 11px !important; color: #93c5fd !important; margin-top: 2px !important; }
-  .f-btn-row { display: flex !important; gap: 6px !important; flex-wrap: wrap !important; margin-top: 8px !important; }
-  .f-btn { flex: 1 !important; min-width: 88px !important; padding: 9px 8px !important; border-radius: 11px !important; border: 1px solid rgba(56,189,248,.3) !important; background: rgba(24,38,66,.92) !important; color: #e0f2fe !important; font-size: 12px !important; font-weight: 700 !important; cursor: pointer !important; text-align: center !important; }
-  .f-stat-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 8px !important; margin: 10px 0 !important; }
-  .f-stat { background: rgba(16,26,46,.85) !important; border: 1px solid rgba(56,189,248,.18) !important; border-radius: 12px !important; padding: 8px 10px !important; }
-  .f-stat-l { font-size: 10px !important; color: #94a3b8 !important; text-transform: uppercase !important; }
-  .f-stat-v { font-size: 15px !important; font-weight: 800 !important; color: #f0f9ff !important; margin-top: 2px !important; }
-  .f-settings-card { background: rgba(25,25,38,.92) !important; border: 1px solid rgba(124,77,255,.28) !important; border-radius: 18px !important; padding: 14px !important; margin-bottom: 12px !important; color: #f3f4f8 !important; }
-  .f-mode-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 8px !important; margin-bottom: 8px !important; }
-  .f-mode-btn { border: 1px solid rgba(255,255,255,.12) !important; background: rgba(30,30,48,.9) !important; color: #e5e7eb !important; border-radius: 12px !important; padding: 9px 8px !important; font-size: 12px !important; font-weight: 700 !important; cursor: pointer !important; }
-  .f-mode-btn.active { background: linear-gradient(135deg,#4f46e5,#9333ea) !important; border-color: #a855f7 !important; color: #fff !important; }
 </style>
-</head>
-<body>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
 
-<div class="topbar">
-  <div class="brand">⚡ Добрый <span>Дон</span></div>
-  <div style="display:flex;gap:6px;align-items:center">
-    <div class="pill online-pill" id="online-pill" title="Онлайн в приложении">👥 0</div>
-    <div class="pill" id="status-pill">загрузка…</div>
-  </div>
-</div>
-
-<div class="content" id="content">
-
-  <div class="tab-page active" id="page-chat">
-    <div class="chips">
-      <div class="chip" onclick="quickAsk('Погода в Минске')">🌤 Погода</div>
-      <div class="chip" onclick="quickAsk('Курс биткоина')">🪙 Биткоин</div>
-      <div class="chip" onclick="quickAsk('Что нового в мире?')">📰 Новости</div>
-      <div class="chip" onclick="clearChatUi()">🧹 Очистить экран</div>
-    </div>
-    <div class="topic-bar" id="chat-topics"></div>
-    <div class="chat-list" id="chat-list"></div>
-  </div>
-
-  <div class="tab-page" id="page-global">
-    <div class="card" style="padding:10px 12px">
-      <div class="flex" style="align-items:center;justify-content:space-between">
-        <div>
-          <div style="font-weight:800;font-size:14px">🌍 Глобальный чат</div>
-          <div class="muted">Общайся со всеми участниками бота</div>
-        </div>
-        <button class="sm" onclick="loadGlobalChat(true)">🔄</button>
-      </div>
-    </div>
-    <div id="global-list"></div>
-  </div>
-
-  <div class="tab-page" id="page-pics">
-    <div class="card">
-      <div class="card-title">🎨 Нарисовать картинку</div>
-      <textarea id="pic-prompt" placeholder="Например: дом на закате с 3 водопадами"></textarea>
-      <button class="primary" style="width:100%;margin-top:10px" onclick="genPicture()">Нарисовать</button>
-      <div id="pic-status" class="muted" style="margin-top:8px"></div>
-      <div id="pic-result" style="margin-top:10px"></div>
-    </div>
-    <div class="card">
-      <div class="card-title">🪄 Изменить фото</div>
-      <input type="file" id="edit-file" accept="image/*" onchange="onEditFile(event)">
-      <textarea id="edit-instruction" style="margin-top:8px" placeholder="Например: добавь рыжего кота на колени"></textarea>
-      <button class="primary" style="width:100%;margin-top:10px" onclick="editPhoto()">Изменить фото</button>
-      <div id="edit-status" class="muted" style="margin-top:8px"></div>
-      <div id="edit-result" style="margin-top:10px"></div>
-    </div>
-    <div class="card">
-      <div class="card-title">📸 Мои картинки</div>
-      <button style="width:100%" onclick="loadMyImages()">Показать последние</button>
-      <div id="my-images" style="margin-top:8px"></div>
-    </div>
-  </div>
-
-  <div class="tab-page" id="page-profile">
-    <div id="profile-root"><div class="card muted">Загрузка профиля…</div></div>
-    <div class="card">
-      <div class="card-title">🧠 Мои темы</div>
-      <div id="topics-root" style="margin-top:4px"></div>
-    </div>
-  </div>
-
-  <div class="tab-page" id="page-settings">
-    <div id="settings-root"><div class="card muted">Загрузка настроек…</div></div>
-  </div>
-
-  <div class="tab-page" id="page-mod">
-    <div id="mod-root"><div class="card muted">Панель модератора</div></div>
-  </div>
-
-  <div class="tab-page" id="page-admin">
-    <div id="admin-root"><div class="card muted">Доступно только создателю.</div></div>
-  </div>
-
-</div>
-
-<div class="chat-input-bar" id="chat-bar">
-  <input type="file" id="chat-photo" accept="image/*" style="display:none" onchange="onChatPhoto(event)">
-  <button class="sm" onclick="document.getElementById('chat-photo').click()">📷</button>
-  <textarea id="chat-input" placeholder="Напиши сообщение…" rows="1"></textarea>
-  <button class="primary sm" onclick="sendChat()">➤</button>
-</div>
-
-<div class="global-input-bar" id="global-bar">
-  <textarea id="global-input" placeholder="Сообщение в глобальный чат…" rows="1"></textarea>
-  <button class="primary sm" onclick="sendGlobalChat()">➤</button>
-</div>
-
-<div class="bottom-nav">
-  <button class="nav-btn active" data-tab="chat" onclick="switchTab('chat')"><span class="ico">💬</span>Чат</button>
-  <button class="nav-btn" data-tab="global" onclick="switchTab('global')"><span class="ico">🌍</span>Глобал</button>
-  <button class="nav-btn" data-tab="pics" onclick="switchTab('pics')"><span class="ico">🎨</span>Картинки</button>
-  <button class="nav-btn" data-tab="profile" onclick="switchTab('profile')"><span class="ico">👤</span>Профиль</button>
-  <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')"><span class="ico">⚙️</span>Настройки</button>
-  <button class="nav-btn" data-tab="mod" id="nav-mod" style="display:none" onclick="switchTab('mod')"><span class="ico">🛡</span>Модер</button>
-  <button class="nav-btn" data-tab="admin" id="nav-admin" style="display:none" onclick="switchTab('admin')"><span class="ico">👑</span>Админка</button>
-</div>
-
-<div class="toast" id="toast"></div>
-
-<script>
-const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
-try { if (tg) { tg.ready(); tg.expand(); } } catch (e) {}
-let initData = "";
-let currentProfile = null;
-let chatPhotoB64 = null;
-let chatPhotoMime = "image/jpeg";
-let adminTab = "overview";
-let activeTopicId = null;
-let topicsCache = [];
-let globalTimer = null;
-let globalLastCount = -1;
-
-function toast(msg) {
-  const el = document.getElementById("toast");
-  if (!el) return;
-  el.textContent = msg;
-  el.classList.add("show");
-  setTimeout(() => el.classList.remove("show"), 2400);
-}
-function esc(s) {
-  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-}
-function mdLite(s) {
-  let raw = String(s || "").trim();
-  raw = raw.replace(/^\s*#{1,6}\s*/gm, "");
-  const lines = raw.split("\n");
-  let out = [];
-  let inQuote = false;
-  for (let line of lines) {
-    if (/^\s*>\s?/.test(line)) {
-      if (!inQuote) { out.push("<blockquote>"); inQuote = true; }
-      out.push(esc(line.replace(/^\s*>\s?/, "")));
-    } else {
-      if (inQuote) { out.push("</blockquote>"); inQuote = false; }
-      out.push(esc(line));
-    }
-  }
-  if (inQuote) out.push("</blockquote>");
-  let t = out.join("\n");
-  t = t.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
-  t = t.replace(/\*(.+?)\*/g, "<i>$1</i>");
-  t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
-  t = t.replace(/\n/g, "<br>");
-  t = t.replace(/<br><blockquote>/g, "<blockquote>").replace(/<\/blockquote><br>/g, "</blockquote>");
-  return t;
-}
-
-let typingTimer = null;
-let typingState = { el: null, target: "", shown: "" };
-function startTyping(el, initial) {
-  stopTyping();
-  typingState = { el, target: initial || "", shown: "" };
-  typingTimer = setInterval(() => {
-    const st = typingState;
-    if (!st.el) return;
-    if (st.shown.length < st.target.length) {
-      const remain = st.target.length - st.shown.length;
-      const step = remain > 140 ? 4 : (remain > 50 ? 2 : 1);
-      st.shown = st.target.slice(0, st.shown.length + step);
-      st.el.innerHTML = mdLite(st.shown) + '<span class="cursor">▍</span>';
-      const c = document.getElementById("content");
-      if (c) c.scrollTop = c.scrollHeight;
-    } else {
-      st.el.innerHTML = mdLite(st.shown);
-    }
-  }, 14);
-}
-function stopTyping() {
-  if (typingTimer) { clearInterval(typingTimer); typingTimer = null; }
-}
-
-async function api(path, body) {
-  const res = await fetch(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": initData },
-    body: JSON.stringify(body || {})
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.ok === false) throw new Error(data.error || ("HTTP " + res.status));
-  return data;
-}
-
-function switchTab(name) {
-  document.querySelectorAll(".tab-page").forEach(p => p.classList.remove("active"));
-  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
-  const page = document.getElementById("page-" + name);
-  if (page) page.classList.add("active");
-  const btn = document.querySelector('.nav-btn[data-tab="' + name + '"]');
-  if (btn) btn.classList.add("active");
-  const chatBar = document.getElementById("chat-bar");
-  const globalBar = document.getElementById("global-bar");
-  if (chatBar) chatBar.style.display = (name === "chat") ? "flex" : "none";
-  if (globalBar) globalBar.style.display = (name === "global") ? "flex" : "none";
-  if (globalTimer) { clearInterval(globalTimer); globalTimer = null; }
-  if (name === "chat") { var _cl = document.getElementById("chat-list"); loadChatHistory(!!(_cl && _cl.querySelector(".msg"))); }
-  if (name === "global") { loadGlobalChat(true); globalTimer = setInterval(() => loadGlobalChat(false), 4000); }
-  if (name === "profile") { loadProfile(); loadTopics(); }
-  if (name === "settings") { renderSettings(); }
-  if (name === "admin") { loadAdmin(); }
-  if (name === "mod") { loadMod(); }
-}
-
-function appendMsg(role, text, meta, imageB64) {
-  const list = document.getElementById("chat-list");
-  const div = document.createElement("div");
-  div.className = "msg " + role;
-  let h = mdLite(text || "");
-  if (imageB64) h += '<img src="data:image/jpeg;base64,' + imageB64 + '">';
-  if (meta) h += '<div class="msg-meta">' + esc(meta) + ' <button class="msg-copy" onclick="copyMsg(this)">копировать</button></div>';
-  div.innerHTML = h;
-  list.appendChild(div);
-  const c = document.getElementById("content");
-  c.scrollTop = c.scrollHeight;
-  return div;
-}
-function clearChatUi() { document.getElementById("chat-list").innerHTML = ""; }
-function quickAsk(t) {
-  document.getElementById("chat-input").value = t;
-  sendChat();
-}
-function onChatPhoto(e) {
-  const f = e.target.files && e.target.files[0];
-  if (!f) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    const res = String(reader.result || "");
-    chatPhotoB64 = res.split(",")[1] || "";
-    chatPhotoMime = f.type || "image/jpeg";
-    toast("📷 Фото прикреплено");
-  };
-  reader.readAsDataURL(f);
-}
-
-async function sendChat() {
-  const input = document.getElementById("chat-input");
-  const text = (input.value || "").trim();
-  if (!text && !chatPhotoB64) return;
-  input.value = "";
-  const b64 = chatPhotoB64;
-  chatPhotoB64 = null;
-  stopTyping();
-  appendMsg("user", text || "[фото]", "", b64);
-  const botDiv = appendMsg("bot", "⏳ Думаю…");
-  const payload = { message: text, image_b64: b64, image_mime: chatPhotoMime };
-  try {
-    const res = await fetch("/api/miniapp/chat_stream", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": initData },
-      body: JSON.stringify(payload)
-    });
-    if (!res.ok || !res.body) {
-      const err = await res.text().catch(() => "");
-      throw new Error(err || ("HTTP " + res.status));
-    }
-    const reader = res.body.getReader();
-    const dec = new TextDecoder("utf-8");
-    let buf = "";
-    let full = "";
-    let meta = "";
-    let imageOut = null;
-    let firstChunk = true;
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buf += dec.decode(value, { stream: true });
-      let idx;
-      while ((idx = buf.indexOf("\n\n")) !== -1) {
-        const rawEvent = buf.slice(0, idx);
-        buf = buf.slice(idx + 2);
-        for (const line of rawEvent.split("\n")) {
-          if (!line.startsWith("data:")) continue;
-          const jsonStr = line.slice(5).trim();
-          if (!jsonStr) continue;
-          let ev;
-          try { ev = JSON.parse(jsonStr); } catch { continue; }
-          if (ev.type === "chunk") {
-            if (firstChunk && ev.text) { firstChunk = false; botDiv.innerHTML = ""; }
-            full += ev.text || "";
-            typingState.target = full;
-            if (!typingTimer) startTyping(botDiv, full);
-          } else if (ev.type === "image") {
-            imageOut = ev.image_b64;
-          } else if (ev.type === "done") {
-            meta = ev.meta || "";
-          } else if (ev.type === "error") {
-            throw new Error(ev.error || "ошибка");
-          }
-        }
-      }
-    }
-    stopTyping();
-    typingState.shown = full;
-    let htmlOut = mdLite(full || "…");
-    if (imageOut) htmlOut += '<img src="data:image/jpeg;base64,' + imageOut + '">';
-    if (meta) htmlOut += '<div class="msg-meta">' + esc(meta) + ' <button class="msg-copy" onclick="copyMsg(this)">копировать</button></div>';
-    else htmlOut += '<div class="msg-meta"><button class="msg-copy" onclick="copyMsg(this)">копировать</button></div>';
-    botDiv.innerHTML = htmlOut;
-    const c = document.getElementById("content");
-    c.scrollTop = c.scrollHeight;
-    loadChatHistory(true);
-  } catch (e) {
-    stopTyping();
-    botDiv.innerHTML = '<span class="err-txt">Ошибка: ' + esc(e.message) + '</span>';
-  }
-}
-function copyMsg(btn) {
-  try {
-    const box = btn.closest(".msg");
-    const txt = box ? box.innerText.replace(/\nкопировать$/, "") : "";
-    navigator.clipboard.writeText(txt);
-    toast("Скопировано");
-  } catch (e) {}
-}
-
-/* ================= HISTORY & TOPICS ================= */
-async function loadChatHistory(silent) {
-  try {
-    const r = await api("/api/miniapp/history");
-    activeTopicId = r.active_topic || null;
-    topicsCache = r.topics || [];
-    renderChatTopics(topicsCache, activeTopicId);
-    const list = document.getElementById("chat-list");
-    if (!silent) {
-      list.innerHTML = "";
-      const msgs = r.messages || [];
-      if (!msgs.length) {
-        const hint = document.createElement("div");
-        hint.className = "card muted";
-        hint.style.textAlign = "center";
-        hint.textContent = "Напиши первое сообщение — история сохранится.";
-        list.appendChild(hint);
-      } else {
-        msgs.forEach(m => {
-          appendMsg(m.role === "user" ? "user" : "bot", m.content || "");
-        });
-      }
-    }
-  } catch (e) {
-    console.warn("history err", e);
-  }
-}
-function renderChatTopics(topics, activeId) {
-  const bar = document.getElementById("chat-topics");
-  if (!bar) return;
-  if (!topics || !topics.length) { bar.innerHTML = ""; return; }
-  bar.innerHTML = topics.slice(0, 12).map(t =>
-    '<div class="chip ' + (t.id === activeId ? "active" : "") + '" onclick="switchTopicFromChat(\'' + esc(t.id) + '\')">' +
-      (t.active ? "🟢 " : "🧠 ") + esc((t.title || "Тема").slice(0, 24)) +
-    '</div>'
-  ).join("") + '<div class="chip" onclick="createTopicFromChat()">➕ Новая</div>';
-}
-async function switchTopicFromChat(tid) {
-  try {
-    await api("/api/miniapp/topic_switch", { tid });
-    await loadChatHistory();
-    toast("🧠 Тема загружена");
-  } catch (e) { toast("Ошибка: " + e.message); }
-}
-async function createTopicFromChat() {
-  try {
-    await api("/api/miniapp/topic_new");
-    await loadChatHistory();
-    toast("🆕 Новая тема создана");
-  } catch (e) { toast("Ошибка: " + e.message); }
-}
-
-async function loadTopics() {
-  const root = document.getElementById("topics-root");
-  root.innerHTML = "⏳…";
-  try {
-    const r = await api("/api/miniapp/topics");
-    const items = r.topics || [];
-    if (!items.length) {
-      root.innerHTML = '<div class="muted">Тем пока нет. Напиши сообщение в чат — создам автоматически.</div>';
-      return;
-    }
-    root.innerHTML = items.map(t =>
-      '<div class="list-item"><b>' + (t.active ? "🟢 " : "🧠 ") + esc(t.title) + '</b> · ' + t.count + ' сообщ.' +
-      '<div class="row-btns">' +
-        '<button class="ok sm" onclick="openTopicAndChat(\'' + esc(t.id) + '\')">Открыть чат</button>' +
-        '<button class="danger sm" onclick="topicDel(\'' + esc(t.id) + '\')">Удалить</button>' +
-      '</div></div>'
-    ).join("") + '<button class="primary" style="width:100%;margin-top:8px" onclick="topicNew()">➕ Новая тема</button>';
-  } catch (e) { root.innerHTML = '<div class="err-txt">' + esc(e.message) + '</div>'; }
-}
-async function openTopicAndChat(tid) {
-  try {
-    await api("/api/miniapp/topic_switch", { tid });
-    switchTab("chat");
-    await loadChatHistory();
-    toast("🧠 Переписка темы загружена");
-  } catch (e) { toast("Ошибка: " + e.message); }
-}
-async function topicDel(tid) {
-  try { await api("/api/miniapp/topic_del", { tid }); toast("Удалено"); loadTopics(); loadChatHistory(true); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-async function topicNew() {
-  try { await api("/api/miniapp/topic_new"); toast("Новая тема создана"); loadTopics(); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-
-/* ================= GLOBAL CHAT ================= */
-async function loadGlobalChat(forceScroll) {
-  const list = document.getElementById("global-list");
-  if (!list) return;
-  try {
-    const r = await api("/api/miniapp/global_chat", { action: "list" });
-    const msgs = r.messages || [];
-    if (!forceScroll && msgs.length === globalLastCount) return;
-    globalLastCount = msgs.length;
-    const myUid = currentProfile ? currentProfile.uid : 0;
-    if (!msgs.length) {
-      list.innerHTML = '<div class="card muted" style="text-align:center">Пока никто ничего не написал. Будь первым!</div>';
-      return;
-    }
-    const c = document.getElementById("content");
-    const nearBottom = (c.scrollHeight - c.scrollTop - c.clientHeight) < 180;
-    const canMod = currentProfile && (currentProfile.is_admin || currentProfile.is_mod);
-    list.innerHTML = msgs.map(m => {
-      const isMe = m.uid === myUid;
-      const ts = new Date((m.ts || 0) * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
-      const badges = (m.badges || []).map(b => '<span class="badge ' + esc(b.cls || "free") + '">' + esc(b.text) + '</span>').join("");
-      const lvlBadge = '<span class="badge lvl">Lv.' + (m.level || 1) + ' · ' + esc(m.rank || "") + '</span>';
-      let modBar = "";
-      if (canMod && !isMe) {
-        modBar =
-          '<div class="g-mod">' +
-            '<button class="g-mod-btn mute" onclick="chatMod(' + m.uid + ',\'mute\',60)">🔇 Мут 60м</button>' +
-            '<button class="g-mod-btn ban" onclick="chatMod(' + m.uid + ',\'ban\',0)">🚫 Бан / Разбан</button>' +
-            '<button class="g-mod-btn del" onclick="chatMod(' + m.uid + ',\'del_msg\',0)">🗑 Удалить</button>' +
-            '<button class="g-mod-btn wipe" onclick="chatMod(' + m.uid + ',\'wipe\',0)">🧹 Очистить всё</button>' +
-            '<button class="g-mod-btn vip" onclick="chatMod(' + m.uid + ',\'vip\',7)">💎 +7 VIP</button>' +
-            '<button class="g-mod-btn req" onclick="chatMod(' + m.uid + ',\'req\',10)">⚡ +10</button>' +
-          '</div>';
-      }
-      return '<div class="g-msg ' + (isMe ? "me" : "") + '">' +
-        '<div class="g-head"><div class="g-name">' + esc(m.name || ("ID " + m.uid)) + ' ' + lvlBadge + ' ' + badges + '</div><div class="g-time">' + ts + '</div></div>' +
-        '<div class="g-text">' + esc(m.text || "") + '</div>' +
-        modBar +
-      '</div>';
-    }).join("");
-    if (typeof r.online === "number") {
-      const op = document.getElementById("online-pill");
-      if (op) op.textContent = "👥 " + r.online;
-    }
-    if (forceScroll || nearBottom) c.scrollTop = c.scrollHeight;
-  } catch (e) {
-    if (forceScroll) list.innerHTML = '<div class="card err-txt">Ошибка: ' + esc(e.message) + '</div>';
-  }
-}
-async function sendGlobalChat() {
-  const input = document.getElementById("global-input");
-  const text = (input.value || "").trim();
-  if (!text) return;
-  input.value = "";
-  try {
-    await api("/api/miniapp/global_chat", { action: "send", text });
-    await loadGlobalChat(true);
-  } catch (e) { toast("Ошибка: " + e.message); }
-}
-
-/* ================= PICS ================= */
-async function genPicture() {
-  const prompt = (document.getElementById("pic-prompt").value || "").trim();
-  if (!prompt) return toast("Напиши промпт");
-  const st = document.getElementById("pic-status");
-  const out = document.getElementById("pic-result");
-  st.textContent = "🎨 Рисую…";
-  out.innerHTML = "";
-  try {
-    const r = await api("/api/miniapp/generate_image", { prompt });
-    st.textContent = "✨ " + r.provider + " · ⏱ " + Number(r.elapsed || 0).toFixed(1) + "с";
-    out.innerHTML = '<img style="width:100%;border-radius:14px" src="data:image/jpeg;base64,' + r.image_b64 + '">';
-  } catch (e) {
-    st.textContent = "";
-    out.innerHTML = '<div class="err-txt">Ошибка: ' + esc(e.message) + '</div>';
-  }
-}
-let editFileB64 = null;
-function onEditFile(e) {
-  const f = e.target.files && e.target.files[0];
-  if (!f) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    editFileB64 = String(reader.result || "").split(",")[1] || "";
-    toast("🖼 Фото выбрано");
-  };
-  reader.readAsDataURL(f);
-}
-async function editPhoto() {
-  if (!editFileB64) return toast("Выбери фото");
-  const instruction = (document.getElementById("edit-instruction").value || "").trim();
-  if (!instruction) return toast("Напиши, что изменить");
-  const st = document.getElementById("edit-status");
-  const out = document.getElementById("edit-result");
-  st.textContent = "🪄 Колдую над фото…";
-  out.innerHTML = "";
-  try {
-    const r = await api("/api/miniapp/edit_photo", { image_b64: editFileB64, instruction });
-    st.textContent = "✨ " + r.provider + " · ⏱ " + Number(r.elapsed || 0).toFixed(1) + "с";
-    out.innerHTML = '<img style="width:100%;border-radius:14px" src="data:image/jpeg;base64,' + r.image_b64 + '">';
-  } catch (e) {
-    st.textContent = "";
-    out.innerHTML = '<div class="err-txt">Ошибка: ' + esc(e.message) + '</div>';
-  }
-}
-async function loadMyImages() {
-  const root = document.getElementById("my-images");
-  root.innerHTML = "⏳…";
-  try {
-    const r = await api("/api/miniapp/my_images");
-    const items = r.images || [];
-    if (!items.length) { root.innerHTML = '<div class="muted">Ты ещё ничего не генерировал</div>'; return; }
-    root.innerHTML = items.map(p => '<div class="list-item">🖼 ' + esc(p) + '</div>').join("");
-  } catch (e) { root.innerHTML = '<div class="err-txt">' + esc(e.message) + '</div>'; }
-}
-
-/* ================= PROFILE ================= */
-function renderProfile(p) {
-  const root = document.getElementById("profile-root");
-  const initial = (p.name || "Д").charAt(0).toUpperCase();
-  const badgesHtml = (p.badges || []).map(b =>
-    '<span class="badge ' + esc(b.cls || "free") + '">' + esc(b.text) + '</span>'
-  ).join("");
-  const vipDate = p.vip && p.premium_until ? ' до ' + esc(String(p.premium_until).slice(0, 16)) : "";
-  root.innerHTML =
-    '<div class="card flex" style="align-items:center;gap:12px">' +
-      '<div style="width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#7c4dff,#a855f7);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;flex:0 0 52px">' + esc(initial) + '</div>' +
-      '<div style="flex:1;min-width:0">' +
-        '<div style="font-weight:800;font-size:16px">' + esc(p.name) + '</div>' +
-        '<div class="muted">' + (p.username ? "@" + esc(p.username) : "ID " + p.uid) + '</div>' +
-        '<div style="margin-top:4px">' + badgesHtml + '</div>' +
-        (p.vip ? '<div class="muted" style="margin-top:3px">💎 VIP' + vipDate + '</div>' : '') +
-      '</div>' +
-    '</div>' +
-    '<div class="card" style="padding:10px 14px;display:flex;justify-content:space-between;align-items:center"><div class="muted">👥 Сейчас в приложении</div><b style="font-size:15px;color:#bbf7d0" id="prof-online">' + (p.online || 0) + '</b></div>' +
-    '<div class="card"><div class="card-title">Ранг и XP</div>' +
-      '<div style="font-size:18px;font-weight:800">' + esc(p.rank) + '</div>' +
-      '<div class="bar-wrap"><div class="bar-fill" style="width:' + p.xp_pct + '%"></div></div>' +
-      '<div class="row"><span>Ур. ' + p.level + ' · ' + p.xp_prog + '/' + p.xp_need + ' XP</span><span>до ' + (p.level + 1) + ': ' + p.xp_next + ' XP</span></div>' +
-    '</div>' +
-    '<div class="card"><div class="card-title">Активность</div><div class="grid2">' +
-      '<div class="stat"><div class="stat-label">Осталось ⚡</div><div class="stat-val">' + p.requests_total + '</div><div class="stat-sub">дн: ' + p.requests_daily + ' · доп: ' + p.requests_extra + '</div></div>' +
-      '<div class="stat"><div class="stat-label">Сегодня</div><div class="stat-val">' + p.used_today + '/' + p.limit_val + '</div><div class="stat-sub">запросов</div></div>' +
-      '<div class="stat"><div class="stat-label">Стрик</div><div class="stat-val">' + p.streak + ' 🔥</div><div class="stat-sub">дней подряд</div></div>' +
-      '<div class="stat"><div class="stat-label">Рефералы</div><div class="stat-val">' + p.referrals + ' 👥</div><div class="stat-sub">+' + (p.referrals * 5) + '/день</div></div>' +
-      '<div class="stat"><div class="stat-label">Ачивки</div><div class="stat-val">' + p.achievements + '/6 🎖</div><div class="stat-sub">открыто</div></div>' +
-      '<div class="stat"><div class="stat-label">Рулетка</div><div class="stat-val">' + p.bonus_requests + ' 🎁</div><div class="stat-sub">бонус</div></div>' +
-    '</div>' +
-    '<button class="primary" style="width:100%;margin-top:10px" onclick="spinWheel()">🎰 Крутить рулетку</button></div>' +
-    '<div class="card"><div class="card-title">🎟 Промокод</div>' +
-      '<input id="promo-code" placeholder="Введи промокод">' +
-      '<button class="primary" style="width:100%;margin-top:8px" onclick="applyPromo()">Активировать</button>' +
-      '<div id="promo-res" class="muted" style="margin-top:6px"></div>' +
-    '</div>' +
-    '<div class="card"><div class="card-title">Реф-ссылка</div><div class="muted" style="word-break:break-all">' + esc(p.ref_link) + '</div></div>';
-}
-async function loadProfile() {
-  try {
-    const r = await api("/api/miniapp/profile");
-    currentProfile = r.profile;
-    renderProfile(r.profile);
-    const pill = document.getElementById("status-pill");
-    if (pill) {
-      const mainBadge = (r.profile.badges || [])[0];
-      pill.textContent = mainBadge ? mainBadge.text + (r.profile.vip && mainBadge.cls !== "vip" ? " · 💎" : "") : "🎫 Free";
-    }
-    const adm = document.getElementById("nav-admin");
-    const mod = document.getElementById("nav-mod");
-    if (adm) adm.style.display = r.profile.is_admin ? "flex" : "none";
-    if (mod) mod.style.display = r.profile.is_mod ? "flex" : "none";
-    if (!r.profile.is_admin && adminTab) { /* keep */ }
-  } catch (e) {
-    const pill = document.getElementById("status-pill");
-    if (pill) pill.textContent = "ошибка";
-    document.getElementById("profile-root").innerHTML = '<div class="card err-txt">Не удалось загрузить: ' + esc(e.message) + '</div>';
-  }
-}
-async function spinWheel() {
-  try {
-    const r = await api("/api/miniapp/spin");
-    if (r.bonus === -1) toast("Сегодня уже крутил. Приходи завтра!");
-    else toast("🎉 +" + r.bonus + " запросов!");
-    loadProfile();
-  } catch (e) { toast("Ошибка: " + e.message); }
-}
-async function applyPromo() {
-  const code = (document.getElementById("promo-code").value || "").trim().toUpperCase();
-  if (!code) return toast("Введи код");
-  const res = document.getElementById("promo-res");
-  res.textContent = "⏳…";
-  try {
-    const r = await api("/api/miniapp/promo", { code });
-    res.innerHTML = '<span class="ok-txt">✅ ' + esc(r.message || "Активирован") + '</span>';
-    toast("✅ Промокод активирован");
-    loadProfile();
-  } catch (e) {
-    res.innerHTML = '<span class="err-txt">' + esc(e.message) + '</span>';
-  }
-}
-
-/* ================= SETTINGS ================= */
-function renderSettings() {
-  const p = currentProfile;
-  const root = document.getElementById("settings-root");
-  if (!p) { root.innerHTML = '<div class="card muted">Загрузка…</div>'; return; }
-  root.innerHTML =
-    '<div class="card"><div class="card-title">Стиль общения</div><div class="flex">' +
-      '<button class="' + (p.style === "toxic" ? "primary" : "") + '" onclick="setOpt(\'style\',\'toxic\')">😈 Токсичный</button>' +
-      '<button class="' + (p.style === "neutral" ? "primary" : "") + '" onclick="setOpt(\'style\',\'neutral\')">🙂 Нейтральный</button>' +
-    '</div></div>' +
-    '<div class="card"><div class="card-title">Мат</div><div class="flex">' +
-      '<button class="' + (p.mat ? "primary" : "") + '" onclick="setOpt(\'mat\',\'on\')">Мат ВКЛ</button>' +
-      '<button class="' + (!p.mat ? "primary" : "") + '" onclick="setOpt(\'mat\',\'off\')">Мат ВЫКЛ</button>' +
-    '</div></div>' +
-    '<div class="card"><div class="card-title">Длина ответов</div><div class="flex">' +
-      '<button class="' + (p.length === "short" ? "primary" : "") + '" onclick="setOpt(\'len\',\'short\')">Коротко</button>' +
-      '<button class="' + (p.length === "long" ? "primary" : "") + '" onclick="setOpt(\'len\',\'long\')">Подробно</button>' +
-    '</div></div>' +
-    '<div class="card"><div class="card-title">Голосовые ответы</div>' +
-      '<button class="' + (p.voice_reply ? "primary" : "") + '" style="width:100%" onclick="toggleVoice()">' + (p.voice_reply ? "🔊 Включены" : "🔇 Выключены") + '</button>' +
-    '</div>' +
-    '<div class="card"><div class="card-title">VIP-режим (Эксперт)</div>' +
-      '<button class="' + (p.vip_mode ? "primary" : "") + '" style="width:100%" onclick="toggleVipMode()">' + (p.vip_mode ? "🎩 Включён" : "🎩 Выключен") + '</button>' +
-      '<div class="muted" style="margin-top:6px">Доступно только при активном VIP</div>' +
-    '</div>' +
-    '<div class="card"><div class="card-title">Текущая тема</div>' +
-      '<button class="danger" style="width:100%" onclick="clearTopic()">🧹 Очистить текущую тему</button>' +
-    '</div>';
-}
-async function setOpt(key, val) {
-  try { await api("/api/miniapp/settings", { key, value: val }); await loadProfile(); renderSettings(); toast("Сохранено"); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-async function toggleVoice() {
-  try { const r = await api("/api/miniapp/toggle_voice"); await loadProfile(); renderSettings(); toast(r.voice_reply ? "🔊 Голос включён" : "🔇 Голос выключен"); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-async function toggleVipMode() {
-  try { await api("/api/miniapp/toggle_vipmode"); await loadProfile(); renderSettings(); toast("Режим переключён"); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-async function clearTopic() {
-  try { await api("/api/miniapp/clear_topic"); toast("🧹 Тема очищена"); loadChatHistory(true); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-
-/* ================= MOD PANEL ================= */
-async function loadMod() {
-  const root = document.getElementById("mod-root");
-  root.innerHTML = '<div class="card muted">Загрузка панели модератора…</div>';
-  try {
-    const r = await api("/api/miniapp/mod/moderation");
-    const banned = (r.banned || []).map(u => '<div class="list-item"><code>' + u.uid + '</code> — ' + esc(u.reason || "—") + '</div>').join("") || '<div class="muted">никого</div>';
-    const muted = (r.muted || []).map(u => '<div class="list-item"><code>' + u.uid + '</code> — до ' + esc(u.until || "—") + '</div>').join("") || '<div class="muted">никого</div>';
-    const online = (r.online || []).map(uid => '<code>' + uid + '</code>').join(", ") || "никого";
-    const reports = (r.reports || []).map(x => '<div class="list-item"><code>' + x.from + '</code> → <code>' + x.target + '</code>: ' + esc(x.text || "") + '</div>').join("") || '<div class="muted">жалоб нет</div>';
-    root.innerHTML =
-      '<div class="card"><div class="card-title">🛡 Панель модератора</div>' +
-        '<div class="muted">Управление жалобами, мутами и банами</div>' +
-      '</div>' +
-      '<div class="card"><div class="card-title">🔎 Найти пользователя</div>' +
-        '<input id="mod-user-q" placeholder="ID или @username">' +
-        '<button class="primary" style="width:100%;margin-top:8px" onclick="modFindUser()">Найти</button>' +
-        '<div id="mod-user-res" style="margin-top:8px"></div>' +
-      '</div>' +
-      '<div class="card"><div class="card-title">🚨 Жалобы (' + (r.reports || []).length + ')</div>' + reports + '</div>' +
-      '<div class="card"><div class="card-title">🚫 Забаненные (' + (r.banned || []).length + ')</div>' + banned + '</div>' +
-      '<div class="card"><div class="card-title">🔇 Муты (' + (r.muted || []).length + ')</div>' + muted + '</div>' +
-      '<div class="card"><div class="card-title">🟢 Онлайн сегодня (' + (r.online || []).length + ')</div><div class="muted" style="word-break:break-word">' + online + '</div></div>';
-  } catch (e) {
-    root.innerHTML = '<div class="card err-txt">Ошибка: ' + esc(e.message) + '</div>';
-  }
-}
-async function modFindUser() {
-  const q = (document.getElementById("mod-user-q").value || "").trim();
-  const out = document.getElementById("mod-user-res");
-  out.innerHTML = "⏳…";
-  try {
-    const r = await api("/api/miniapp/mod/user", { query: q });
-    const u = r.user;
-    if (!u) { out.innerHTML = '<div class="err-txt">Не найден</div>'; return; }
-    out.innerHTML =
-      '<div class="list-item"><b>' + esc(u.name || ("ID " + u.uid)) + '</b> · <code>' + u.uid + '</code>' +
-      '<div class="muted">XP: ' + u.xp + ' · VIP: ' + (u.vip ? "да" : "нет") + ' · бан: ' + (u.banned ? "да" : "нет") + ' · мут: ' + (u.muted ? "да" : "нет") + '</div>' +
-      '<div class="row-btns">' +
-        '<button class="sm" onclick="modUserAction(' + u.uid + ',\'mute\',60)">Мут 60м</button>' +
-        '<button class="sm" onclick="modUserAction(' + u.uid + ',\'reset\',0)">Сброс лимитов</button>' +
-        '<button class="danger sm" onclick="modUserAction(' + u.uid + ',\'ban\',0)">Бан/Разбан</button>' +
-      '</div></div>';
-  } catch (e) { out.innerHTML = '<div class="err-txt">' + esc(e.message) + '</div>'; }
-}
-async function modUserAction(uid, action, value) {
-  try {
-    const r = await api("/api/miniapp/mod/user_action", { uid, action, value });
-    toast("✅ " + (r.message || "Готово"));
-    modFindUser();
-    loadMod();
-  } catch (e) { toast("Ошибка: " + e.message); }
-}
-
-/* ================= ADMIN ================= */
-const ADMIN_TABS = [
-  ["overview", "📊 Обзор"], ["users", "👥 Юзеры"], ["promos", "🎟 Промокоды"],
-  ["broadcast", "📢 Рассылка"], ["moderation", "🛡 Модерация"], ["roles", "👮 Роли"],
-  ["ai", "🧠 AI"], ["diag", "🧪 Диагностика"], ["backups", "💾 Бэкапы"],
-  ["stopwords", "🚫 Стоп-слова"], ["economy", "💰 Экономика"], ["content", "🎨 Контент"],
-  ["reports", "📈 Отчёты"], ["logs", "📋 Логи"],
-];
-function admSection(name) {
-  adminTab = name;
-  loadAdmin();
-}
-async function loadAdmin() {
-  const root = document.getElementById("admin-root");
-  const tabsHtml = '<div class="admin-scroll">' + ADMIN_TABS.map(t =>
-    '<div class="chip ' + (adminTab === t[0] ? "active" : "") + '" onclick="admSection(\'' + t[0] + '\')">' + t[1] + '</div>'
-  ).join("") + '</div>';
-  root.innerHTML = tabsHtml + '<div id="admin-body"><div class="card muted">Загрузка…</div></div>';
-  const body = document.getElementById("admin-body");
-  try {
-    if (adminTab === "overview") await renderAdminOverview(body);
-    else if (adminTab === "users") await renderAdminUsers(body);
-    else if (adminTab === "promos") await renderAdminPromos(body);
-    else if (adminTab === "broadcast") renderAdminBroadcast(body);
-    else if (adminTab === "moderation") await renderAdminModeration(body);
-    else if (adminTab === "roles") await renderAdminRoles(body);
-    else if (adminTab === "ai") await renderAdminAI(body);
-    else if (adminTab === "diag") renderAdminDiag(body);
-    else if (adminTab === "backups") await renderAdminBackups(body);
-    else if (adminTab === "stopwords") await renderAdminStopwords(body);
-    else if (adminTab === "economy") await renderAdminEconomy(body);
-    else if (adminTab === "content") await renderAdminContent(body);
-    else if (adminTab === "reports") await renderAdminReports(body);
-    else if (adminTab === "logs") await renderAdminLogs(body);
-  } catch (e) {
-    body.innerHTML = '<div class="card err-txt">Ошибка: ' + esc(e.message) + '</div>';
-  }
-}
-
-async function renderAdminOverview(body) {
-  const r = await api("/api/miniapp/admin/overview");
-  const s = r.stats || {};
-  const providers = (s.providers || []).map(p =>
-    '<div class="list-item"><b>' + esc(p.name) + '</b> — ' + (p.available ? "🟢" : "🟡") +
-    ' · OK: ' + p.ok + ' · ERR: ' + p.err +
-    ' · ср. ' + (p.avg_ms ? (p.avg_ms / 1000).toFixed(2) + "с" : "—") +
-    '<div class="muted">токены: ' + (p.tokens_in || 0) + ' вх / ' + (p.tokens_out || 0) + ' исх · сегодня: ' + (p.day_calls || 0) + '</div></div>'
-  ).join("");
-  const totals = s.totals || {};
-  body.innerHTML =
-    '<div class="card"><div class="card-title">👑 Обзор</div><div class="grid3">' +
-      '<div class="stat"><div class="stat-label">Юзеров</div><div class="stat-val">' + r.users_total + '</div></div>' +
-      '<div class="stat"><div class="stat-label">VIP</div><div class="stat-val">' + r.vip_active + '</div></div>' +
-      '<div class="stat"><div class="stat-label">Сегодня</div><div class="stat-val">' + r.active_today + '</div></div>' +
-      '<div class="stat"><div class="stat-label">Запросов</div><div class="stat-val">' + r.requests_today + '</div></div>' +
-      '<div class="stat"><div class="stat-label">Рефералы</div><div class="stat-val">' + r.total_referrals + '</div></div>' +
-      '<div class="stat"><div class="stat-label">Модеры</div><div class="stat-val">' + r.mods + '</div></div>' +
-      '<div class="stat"><div class="stat-label">Бан</div><div class="stat-val">' + r.banned + '</div></div>' +
-      '<div class="stat"><div class="stat-label">Мут</div><div class="stat-val">' + r.muted + '</div></div>' +
-      '<div class="stat"><div class="stat-label">Токены</div><div class="stat-val">' + ((totals.tokens_in||0)+(totals.tokens_out||0)) + '</div></div>' +
-    '</div></div>' +
-    '<div class="card"><div class="card-title">📡 Провайдеры</div>' + (providers || '<div class="muted">нет данных</div>') + '</div>' +
-    '<div class="card"><div class="card-title">⚙️ Лимит по умолчанию</div>' +
-      '<div class="muted">Сейчас: <b>' + r.default_limit + '</b></div>' +
-      '<input id="adm-limit" type="number" value="' + r.default_limit + '" style="margin-top:8px">' +
-      '<button class="primary" style="width:100%;margin-top:8px" onclick="admSaveLimit()">Сохранить</button>' +
-    '</div>';
-}
-async function admSaveLimit() {
-  const val = parseInt(document.getElementById("adm-limit").value || "10", 10);
-  try { await api("/api/miniapp/admin/ai_set_limit", { value: val }); toast("✅ Лимит сохранён"); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-
-async function renderAdminUsers(body) {
-  body.innerHTML =
-    '<div class="card"><div class="card-title">👥 Поиск пользователя</div>' +
-      '<input id="adm-user-q" placeholder="ID или @username">' +
-      '<button class="primary" style="width:100%;margin-top:8px" onclick="admFindUser()">Найти</button>' +
-      '<div id="adm-user-res" style="margin-top:8px"></div>' +
-    '</div>';
-}
-async function admFindUser() {
-  const q = (document.getElementById("adm-user-q").value || "").trim();
-  const out = document.getElementById("adm-user-res");
-  out.innerHTML = "⏳…";
-  try {
-    const r = await api("/api/miniapp/admin/user", { query: q });
-    const u = r.user;
-    if (!u) { out.innerHTML = '<div class="err-txt">Не найден</div>'; return; }
-    out.innerHTML =
-      '<div class="list-item"><b>' + esc(u.name || ("ID " + u.uid)) + '</b> · <code>' + u.uid + '</code>' +
-      '<div class="muted">XP: ' + u.xp + ' · VIP: ' + (u.vip ? "да" : "нет") + ' · бан: ' + (u.banned ? "да" : "нет") + ' · мут: ' + (u.muted ? "да" : "нет") +
-      ' · тем: ' + (u.topics || 0) + ' · реф: ' + (u.referrals || 0) + '</div>' +
-      '<div class="row-btns">' +
-        '<button class="ok sm" onclick="admUserAction(' + u.uid + ',\'vip\',7)">+7 VIP</button>' +
-        '<button class="sm" onclick="admUserAction(' + u.uid + ',\'delvip\',0)">-VIP</button>' +
-        '<button class="sm" onclick="admUserAction(' + u.uid + ',\'req\',10)">+10 ⚡</button>' +
-        '<button class="sm" onclick="admUserAction(' + u.uid + ',\'reset\',0)">Сброс лимитов</button>' +
-        '<button class="sm" onclick="admUserAction(' + u.uid + ',\'resetxp\',0)">Сброс XP</button>' +
-        '<button class="sm" onclick="admUserAction(' + u.uid + ',\'mute\',60)">Мут 60м</button>' +
-        '<button class="danger sm" onclick="admUserAction(' + u.uid + ',\'ban\',0)">Бан/Разбан</button>' +
-        '<button class="danger sm" onclick="admUserAction(' + u.uid + ',\'del\',0)">Удалить</button>' +
-      '</div></div>';
-  } catch (e) { out.innerHTML = '<div class="err-txt">' + esc(e.message) + '</div>'; }
-}
-async function admUserAction(uid, action, value) {
-  try {
-    const r = await api("/api/miniapp/admin/user_action", { uid, action, value });
-    toast("✅ " + (r.message || "Готово"));
-    admFindUser();
-  } catch (e) { toast("Ошибка: " + e.message); }
-}
-
-async function renderAdminPromos(body) {
-  const r = await api("/api/miniapp/admin/promos");
-  const promos = r.promos || [];
-  const listHtml = promos.length ? promos.map(p =>
-    '<div class="list-item"><b>' + esc(p.code) + '</b> — ' + (p.type === "vip" ? "VIP" : "Запросы") + ' ' + p.value + ' (осталось ' + p.uses_left + '/' + p.total_uses + ')' +
-    '<div class="row-btns"><button class="danger sm" onclick="admPromoDel(\'' + esc(p.code) + '\')">Удалить</button></div></div>'
-  ).join("") : '<div class="muted">Промокодов нет</div>';
-  body.innerHTML =
-    '<div class="card"><div class="card-title">🎟 Промокоды</div>' + listHtml + '</div>' +
-    '<div class="card"><div class="card-title">➕ Создать</div>' +
-      '<input id="adm-promo-code" placeholder="CODE (латиницей)" style="margin-bottom:6px">' +
-      '<div class="flex" style="margin-bottom:6px">' +
-        '<select id="adm-promo-type"><option value="vip">VIP (дни)</option><option value="req">Запросы</option></select>' +
-        '<input id="adm-promo-value" type="number" placeholder="Значение" value="7">' +
-      '</div>' +
-      '<div class="flex">' +
-        '<input id="adm-promo-uses" type="number" placeholder="Использований" value="10">' +
-        '<input id="adm-promo-channel" placeholder="@channel (опц.)">' +
-      '</div>' +
-      '<button class="primary" style="width:100%;margin-top:8px" onclick="admPromoAdd()">Создать</button>' +
-    '</div>';
-}
-async function admPromoAdd() {
-  const code = (document.getElementById("adm-promo-code").value || "").trim().toUpperCase();
-  const type = document.getElementById("adm-promo-type").value;
-  const value = parseInt(document.getElementById("adm-promo-value").value || "0", 10);
-  const uses = parseInt(document.getElementById("adm-promo-uses").value || "0", 10);
-  const channel = (document.getElementById("adm-promo-channel").value || "").trim() || null;
-  if (!code || !value || !uses) return toast("Заполни поля");
-  try { await api("/api/miniapp/admin/promo_add", { code, type, value, uses, channel }); toast("✅ Создан"); loadAdmin(); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-async function admPromoDel(code) {
-  if (!confirm("Удалить промокод " + code + "?")) return;
-  try { await api("/api/miniapp/admin/promo_del", { code }); toast("Удалён"); loadAdmin(); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-
-function renderAdminBroadcast(body) {
-  body.innerHTML =
-    '<div class="card"><div class="card-title">📢 Рассылка</div>' +
-      '<textarea id="adm-bc-text" placeholder="Текст рассылки (HTML можно)"></textarea>' +
-      '<div class="grid2" style="margin-top:8px">' +
-        '<button onclick="admBroadcast(\'all\')">Всем</button>' +
-        '<button onclick="admBroadcast(\'vip\')">VIP</button>' +
-        '<button onclick="admBroadcast(\'active\')">Активные сегодня</button>' +
-        '<button onclick="admBroadcast(\'sleep\')">Спящие</button>' +
-      '</div>' +
-      '<div id="adm-bc-res" class="muted" style="margin-top:8px"></div>' +
-    '</div>';
-}
-async function admBroadcast(seg) {
-  const text = (document.getElementById("adm-bc-text").value || "").trim();
-  if (!text) return toast("Напиши текст");
-  const out = document.getElementById("adm-bc-res");
-  out.textContent = "⏳ отправляю…";
-  try {
-    const r = await api("/api/miniapp/admin/broadcast", { text, seg });
-    out.textContent = "✅ Отправлено: " + r.sent + " из " + r.total;
-  } catch (e) { out.textContent = "Ошибка: " + e.message; }
-}
-
-async function renderAdminModeration(body) {
-  const r = await api("/api/miniapp/admin/moderation");
-  const banned = (r.banned || []).map(u => '<div class="list-item"><code>' + u.uid + '</code> — ' + esc(u.reason || "—") + '</div>').join("") || '<div class="muted">никого</div>';
-  const muted = (r.muted || []).map(u => '<div class="list-item"><code>' + u.uid + '</code> — до ' + esc(u.until || "—") + '</div>').join("") || '<div class="muted">никого</div>';
-  const online = (r.online || []).map(uid => '<code>' + uid + '</code>').join(", ") || "никого";
-  body.innerHTML =
-    '<div class="card"><div class="card-title">🚫 Забаненные (' + (r.banned || []).length + ')</div>' + banned + '</div>' +
-    '<div class="card"><div class="card-title">🔇 Муты (' + (r.muted || []).length + ')</div>' + muted + '</div>' +
-    '<div class="card"><div class="card-title">🟢 Онлайн сегодня (' + (r.online || []).length + ')</div><div class="muted" style="word-break:break-word">' + online + '</div></div>' +
-    '<div class="card"><div class="card-title">🚨 Жалобы (' + (r.reports || []).length + ')</div>' +
-      ((r.reports || []).map(x => '<div class="list-item"><code>' + x.from + '</code> → <code>' + x.target + '</code>: ' + esc(x.text || "") + '</div>').join("") || '<div class="muted">жалоб нет</div>') +
-    '</div>';
-}
-
-async function renderAdminRoles(body) {
-  const r = await api("/api/miniapp/admin/mods");
-  const mods = (r.mods || []).map(uid => '<div class="list-item"><code>' + uid + '</code><div class="row-btns"><button class="danger sm" onclick="admModDel(' + uid + ')">Убрать</button></div></div>').join("") || '<div class="muted">модеров нет</div>';
-  body.innerHTML =
-    '<div class="card"><div class="card-title">👮 Модераторы</div>' + mods + '</div>' +
-    '<div class="card"><div class="card-title">➕ Добавить</div>' +
-      '<input id="adm-mod-id" type="number" placeholder="ID пользователя">' +
-      '<button class="primary" style="width:100%;margin-top:8px" onclick="admModAdd()">Добавить</button>' +
-    '</div>';
-}
-async function admModAdd() {
-  const uid = parseInt(document.getElementById("adm-mod-id").value || "0", 10);
-  if (!uid) return toast("Введи ID");
-  try { await api("/api/miniapp/admin/mod_add", { uid }); toast("✅ Добавлен"); loadAdmin(); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-async function admModDel(uid) {
-  try { await api("/api/miniapp/admin/mod_del", { uid }); toast("Убран"); loadAdmin(); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-
-async function renderAdminAI(body) {
-  const r = await api("/api/miniapp/admin/ai_settings");
-  body.innerHTML =
-    '<div class="card"><div class="card-title">🧠 Модель</div>' +
-      '<div class="muted">Текущая: <code>' + esc(r.model || "—") + '</code></div>' +
-      '<input id="adm-model" placeholder="Например gemini-3.5-flash-lite" value="' + esc(r.model || "") + '" style="margin-top:8px">' +
-      '<button class="primary" style="width:100%;margin-top:8px" onclick="admSaveModel()">Сохранить модель</button>' +
-    '</div>' +
-    '<div class="card"><div class="card-title">📊 Дневной лимит</div>' +
-      '<input id="adm-ai-limit" type="number" value="' + r.limit + '">' +
-      '<button class="primary" style="width:100%;margin-top:8px" onclick="admSaveLimit2()">Сохранить лимит</button>' +
-    '</div>' +
-    '<div class="card"><div class="card-title">📝 Системный промпт</div>' +
-      '<div class="prompt-box">' + esc(r.prompt || "(по умолчанию)") + '</div>' +
-      '<textarea id="adm-prompt" placeholder="Новый системный промпт…"></textarea>' +
-      '<div class="flex" style="margin-top:8px">' +
-        '<button class="primary" onclick="admSavePrompt()">Сохранить</button>' +
-        '<button class="danger" onclick="admResetPrompt()">Сбросить</button>' +
-      '</div>' +
-    '</div>';
-}
-async function admSaveModel() {
-  const m = (document.getElementById("adm-model").value || "").trim();
-  try { await api("/api/miniapp/admin/ai_set_model", { model: m }); toast("✅ Модель сохранена"); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-async function admSaveLimit2() {
-  const v = parseInt(document.getElementById("adm-ai-limit").value || "10", 10);
-  try { await api("/api/miniapp/admin/ai_set_limit", { value: v }); toast("✅ Лимит сохранён"); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-async function admSavePrompt() {
-  const t = (document.getElementById("adm-prompt").value || "").trim();
-  if (!t) return toast("Пусто");
-  try { await api("/api/miniapp/admin/ai_set_prompt", { text: t }); toast("✅ Промпт сохранён"); loadAdmin(); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-async function admResetPrompt() {
-  try { await api("/api/miniapp/admin/ai_reset_prompt"); toast("Промпт сброшен"); loadAdmin(); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-
-function renderAdminDiag(body) {
-  body.innerHTML =
-    '<div class="card"><div class="card-title">🧪 Тесты</div>' +
-      '<div class="flex"><button class="primary" onclick="admDiagLLM()">Тест LLM</button>' +
-      '<button onclick="admDiagReset()">Сброс кулдаунов</button>' +
-      '<button onclick="admDiagDB()">Тест БД</button></div>' +
-      '<div id="adm-diag-res" class="muted" style="margin-top:8px"></div>' +
-    '</div>';
-}
-async function admDiagLLM() {
-  const out = document.getElementById("adm-diag-res");
-  out.textContent = "⏳…";
-  try {
-    const r = await api("/api/miniapp/admin/diag_llm");
-    out.innerHTML = '<span class="ok-txt">✅ ' + esc(r.provider) + ' · ' + r.ms + 'мс:</span> ' + esc(r.text || "");
-  } catch (e) { out.innerHTML = '<span class="err-txt">' + esc(e.message) + '</span>'; }
-}
-async function admDiagReset() {
-  const out = document.getElementById("adm-diag-res");
-  out.textContent = "⏳…";
-  try { await api("/api/miniapp/admin/diag_reset"); out.innerHTML = '<span class="ok-txt">✅ Кулдауны сброшены</span>'; }
-  catch (e) { out.innerHTML = '<span class="err-txt">' + esc(e.message) + '</span>'; }
-}
-async function admDiagDB() {
-  const out = document.getElementById("adm-diag-res");
-  out.textContent = "⏳…";
-  try { const r = await api("/api/miniapp/admin/diag_db"); out.innerHTML = '<span class="ok-txt">✅ БД: ' + esc(r.redis ? "Upstash OK" : "память") + '</span>'; }
-  catch (e) { out.innerHTML = '<span class="err-txt">' + esc(e.message) + '</span>'; }
-}
-
-async function renderAdminBackups(body) {
-  const r = await api("/api/miniapp/admin/backups");
-  const items = (r.backups || []).map(ts =>
-    '<div class="list-item"><code>' + esc(ts) + '</code>' +
-    '<div class="row-btns"><button class="ok sm" onclick="admBackupRestore(\'' + esc(ts) + '\')">Восстановить</button></div></div>'
-  ).join("") || '<div class="muted">Бэкапов нет</div>';
-  body.innerHTML =
-    '<div class="card"><div class="card-title">💾 Бэкапы</div>' +
-      '<button class="primary" style="width:100%;margin-bottom:8px" onclick="admBackupCreate()">Создать бэкап</button>' +
-      items +
-    '</div>';
-}
-async function admBackupCreate() {
-  try { await api("/api/miniapp/admin/backup_create"); toast("✅ Создан"); loadAdmin(); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-async function admBackupRestore(ts) {
-  if (!confirm("Восстановить бэкап " + ts + "? Текущая база будет заменена.")) return;
-  try { await api("/api/miniapp/admin/backup_restore", { ts }); toast("✅ Восстановлено"); loadAdmin(); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-
-async function renderAdminStopwords(body) {
-  const r = await api("/api/miniapp/admin/stopwords");
-  const words = (r.words || []).map(w =>
-    '<div class="list-item">' + esc(w) + '<div class="row-btns"><button class="danger sm" onclick="admSwDel(\'' + esc(w) + '\')">Удалить</button></div></div>'
-  ).join("") || '<div class="muted">Список пуст</div>';
-  body.innerHTML =
-    '<div class="card"><div class="card-title">🚫 Стоп-слова</div>' + words + '</div>' +
-    '<div class="card"><div class="card-title">➕ Добавить</div>' +
-      '<input id="adm-sw-new" placeholder="слово">' +
-      '<button class="primary" style="width:100%;margin-top:8px" onclick="admSwAdd()">Добавить</button>' +
-    '</div>';
-}
-async function admSwAdd() {
-  const w = (document.getElementById("adm-sw-new").value || "").trim();
-  if (!w) return toast("Введи слово");
-  try { await api("/api/miniapp/admin/stopword_add", { word: w }); toast("✅ Добавлено"); loadAdmin(); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-async function admSwDel(w) {
-  try { await api("/api/miniapp/admin/stopword_del", { word: w }); toast("Удалено"); loadAdmin(); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-
-async function renderAdminEconomy(body) {
-  const r = await api("/api/miniapp/admin/economy");
-  const e = r.economy || {};
-  body.innerHTML =
-    '<div class="card"><div class="card-title">💰 Экономика</div>' +
-      '<div class="grid2">' +
-        '<div class="stat"><div class="stat-label">Скидка VIP</div><div class="stat-val">' + (e.discount || 0) + '%</div><div class="stat-sub">до ' + esc(e.discount_until || "—") + '</div></div>' +
-        '<div class="stat"><div class="stat-label">Партнёрка</div><div class="stat-val">' + (e.partner_percent || 0) + '%</div></div>' +
-        '<div class="stat"><div class="stat-label">Цена запроса</div><div class="stat-val">' + esc(e.req_price || "0.50") + ' ₽</div></div>' +
-      '</div>' +
-      '<div class="flex" style="margin-top:10px">' +
-        '<input id="adm-eco-disc" type="number" placeholder="Скидка %" value="' + (e.discount || 0) + '">' +
-        '<button onclick="admEcoSet(\'discount\', \'adm-eco-disc\', true)">Скидка</button>' +
-      '</div>' +
-      '<div class="flex" style="margin-top:6px">' +
-        '<input id="adm-eco-until" placeholder="YYYY-MM-DD" value="' + esc(e.discount_until || "") + '">' +
-        '<button onclick="admEcoSet(\'discount_until\', \'adm-eco-until\', false)">Срок</button>' +
-      '</div>' +
-      '<div class="flex" style="margin-top:6px">' +
-        '<input id="adm-eco-partner" type="number" placeholder="Партнёрка %" value="' + (e.partner_percent || 0) + '">' +
-        '<button onclick="admEcoSet(\'partner_percent\', \'adm-eco-partner\', true)">Партнёрка</button>' +
-      '</div>' +
-      '<div class="flex" style="margin-top:6px">' +
-        '<input id="adm-eco-price" placeholder="Цена" value="' + esc(e.req_price || "0.50") + '">' +
-        '<button onclick="admEcoSet(\'req_price\', \'adm-eco-price\', false)">Цена</button>' +
-      '</div>' +
-    '</div>';
-}
-async function admEcoSet(key, inputId, isInt) {
-  let v = (document.getElementById(inputId).value || "").trim();
-  if (isInt) { const n = parseInt(v, 10); if (isNaN(n)) return toast("Введи число"); v = n; }
-  try { await api("/api/miniapp/admin/economy_set", { key, value: v }); toast("✅ Сохранено"); loadAdmin(); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-
-async function renderAdminContent(body) {
-  const r = await api("/api/miniapp/admin/content");
-  const c = r.content || {};
-  body.innerHTML =
-    '<div class="card"><div class="card-title">🎨 Баннер на /start</div>' +
-      '<input id="adm-banner-url" placeholder="URL картинки (опц.)" value="' + esc(c.banner_url || "") + '" style="margin-bottom:6px">' +
-      '<textarea id="adm-banner-text" placeholder="Текст баннера">' + esc(c.banner_text || "") + '</textarea>' +
-      '<button class="primary" style="width:100%;margin-top:8px" onclick="admBannerSet()">Сохранить</button>' +
-    '</div>' +
-    '<div class="card"><div class="card-title">📝 Цитата дня</div>' +
-      '<div class="flex" style="margin-bottom:6px">' +
-        '<input id="adm-quote-hour" type="number" min="0" max="23" placeholder="Час (0-23)" value="' + (c.quote_hour || 10) + '" style="max-width:120px">' +
-      '</div>' +
-      '<textarea id="adm-quote-text" placeholder="Текст цитаты">' + esc(c.quote_text || "") + '</textarea>' +
-      '<button class="primary" style="width:100%;margin-top:8px" onclick="admQuoteSet()">Сохранить</button>' +
-    '</div>';
-}
-async function admBannerSet() {
-  const url = (document.getElementById("adm-banner-url").value || "").trim();
-  const text = (document.getElementById("adm-banner-text").value || "").trim();
-  try { await api("/api/miniapp/admin/banner_set", { url, text }); toast("✅ Сохранено"); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-async function admQuoteSet() {
-  const hour = parseInt(document.getElementById("adm-quote-hour").value || "10", 10);
-  const text = (document.getElementById("adm-quote-text").value || "").trim();
-  if (!text) return toast("Введи текст");
-  try { await api("/api/miniapp/admin/quote_set", { text, hour }); toast("✅ Сохранено"); }
-  catch (e) { toast("Ошибка: " + e.message); }
-}
-
-async function renderAdminReports(body) {
-  const r = await api("/api/miniapp/admin/reports");
-  const funnel = r.funnel || {};
-  const funnelTxt = Object.keys(funnel).map(k => k + ": " + funnel[k]).join(" · ") || "—";
-  const ret = r.retention || {};
-  const hours = r.hours || {};
-  const topHours = Object.keys(hours).map(h => [h, hours[h]]).sort((a,b) => b[1]-a[1]).slice(0, 5).map(p => p[0] + "ч: " + p[1]).join(" · ") || "—";
-  body.innerHTML =
-    '<div class="card"><div class="card-title">📈 Отчёты</div>' +
-      '<div class="list-item"><b>Воронка сегодня:</b> ' + esc(funnelTxt) + '</div>' +
-      '<div class="list-item"><b>Retention:</b> D1 = ' + (ret.d1 || 0) + ' · D7 = ' + (ret.d7 || 0) + ' · всего ' + (ret.total || 0) + '</div>' +
-      '<div class="list-item"><b>VIP выдано сегодня:</b> ' + (r.vip_grants || 0) + '</div>' +
-      '<div class="list-item"><b>Топ часов активности:</b> ' + esc(topHours) + '</div>' +
-    '</div>';
-}
-
-async function renderAdminLogs(body) {
-  const r = await api("/api/miniapp/admin/action_log");
-  const logs = (r.logs || []).map(x =>
-    '<div class="list-item"><i>' + esc(x.ts) + '</i> — ' + esc(x.text) + '</div>'
-  ).join("") || '<div class="muted">логов нет</div>';
-  body.innerHTML =
-    '<div class="card"><div class="card-title">📋 Действия админа</div>' + logs + '</div>' +
-    '<div class="card"><div class="card-title">📄 bot.log</div>' +
-      '<button style="width:100%" onclick="admTailLog()">Показать последние 80 строк</button>' +
-      '<pre id="adm-tail"></pre>' +
-    '</div>';
-}
-async function admTailLog() {
-  const pre = document.getElementById("adm-tail");
-  pre.textContent = "⏳…";
-  try { const r = await api("/api/miniapp/admin/logs"); pre.textContent = r.logs || "пусто"; }
-  catch (e) { pre.textContent = "Ошибка: " + e.message; }
-}
-
-let heartbeatTimer = null;
-async function sendHeartbeat() {
-  try {
-    const r = await api("/api/miniapp/heartbeat");
-    const op = document.getElementById("online-pill");
-    if (op) op.textContent = "👥 " + (r.online || 0);
-  } catch (e) {}
-}
-function startHeartbeat() {
-  sendHeartbeat();
-  if (heartbeatTimer) clearInterval(heartbeatTimer);
-  heartbeatTimer = setInterval(sendHeartbeat, 20000);
-}
-async function chatMod(uid, action, value) {
-  if (action === "ban" || action === "wipe") {
-    if (!confirm("Подтвердить действие?")) return;
-  }
-  try {
-    const r = await api("/api/miniapp/chat_mod", { uid, action, value });
-    toast("✅ " + (r.message || "Готово"));
-    await loadGlobalChat(true);
-  } catch (e) {
-    toast("Ошибка: " + e.message);
-  }
-}
-function getOrCreateGuestInit() {
-  let gid = null;
-  try { gid = localStorage.getItem('guest_uid'); } catch(e) {}
-  if (!gid) {
-    const q = new URLSearchParams(location.search);
-    gid = q.get('user_id') || q.get('uid') || '750000001';
-    try { localStorage.setItem('guest_uid', gid); } catch(e) {}
-  }
-  const uidNum = parseInt(gid, 10) || 750000001;
-  const userObj = { id: uidNum, first_name: 'Гость', username: 'guest', language_code: 'ru' };
-  const authDate = Math.floor(Date.now() / 1000);
-  return 'query_id=guest&user=' + encodeURIComponent(JSON.stringify(userObj)) + '&auth_date=' + authDate + '&hash=guest';
-}
-
-function startMiniApp() {
-  if (tg && tg.initData) {
-    initData = tg.initData;
-    loadProfile().then(() => {
-      switchTab("chat");
-      loadChatHistory();
-      startHeartbeat();
-    });
-    return;
-  }
-  initData = getOrCreateGuestInit();
-  loadProfile().then(() => {
-    switchTab("chat");
-    loadChatHistory();
-    startHeartbeat();
-  });
-}
-startMiniApp();
-</script>
-<script id="final-js">
+<script id="v15-js">
 (function(){
-  var AVATAR = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+CiAgPGRlZnM+CiAgICA8cmFkaWFsR3JhZGllbnQgaWQ9ImJnIiBjeD0iNTAlIiBjeT0iNTAlIiByPSI1MCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjMGQzYjY2Ii8+PHN0b3Agb2Zmc2V0PSI2NSUiIHN0b3AtY29sb3I9IiMwNTE3MmIiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMwMDA1MGMiLz4KICAgIDwvcmFkaWFsR3JhZGllbnQ+CiAgICA8ZmlsdGVyIGlkPSJnbG93IiB4PSItNDAlIiB5PSItNDAlIiB3aWR0aD0iMTgwJSIgaGVpZ2h0PSIxODAlIj4KICAgICAgPGZlR2F1c3NpYW5CbHVyIHN0ZERldmlhdGlvbj0iNSIgcmVzdWx0PSJibHVyIi8+PGZlTWVyZ2U+PGZlTWVyZ2VOb2RlIGluPSJibHVyIi8+PGZlTWVyZ2VOb2RlIGluPSJTb3VyY2VHcmFwaGljIi8+PC9mZU1lcmdlPgogICAgPC9maWx0ZXI+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJpbmciIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjN2VmMGZmIi8+PHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiMwMGE4ZmYiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMxZDRlZDgiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImhhdCIgeDE9IjAlIiB5MT0iMCUiIHgyPSIwJSIgeTI9IjEwMCUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjZDZlZmZmIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGNsaXBQYXRoIGlkPSJjaXJjIj48Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk4Ii8+PC9jbGlwUGF0aD4KICA8L2RlZnM+CiAgPGcgY2xpcC1wYXRoPSJ1cmwoI2NpcmMpIj4KICAgIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTgiIGZpbGw9InVybCgjYmcpIi8+CiAgICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg4IiBmaWxsPSJub25lIiBzdHJva2U9InVybCgjcmluZykiIHN0cm9rZS13aWR0aD0iOSIgZmlsdGVyPSJ1cmwoI2dsb3cpIi8+CiAgICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjgxIiBmaWxsPSJub25lIiBzdHJva2U9IiM2N2U4ZjkiIHN0cm9rZS13aWR0aD0iMS44IiBvcGFjaXR5PSIwLjU1Ii8+CiAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLCA0KSI+CiAgICAgIDxlbGxpcHNlIGN4PSIxMDAiIGN5PSIxMjgiIHJ4PSI2NCIgcnk9IjE4IiBmaWxsPSJ1cmwoI2hhdCkiLz4KICAgICAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEzMyIgcng9IjU2IiByeT0iMTIiIGZpbGw9IiNiN2U0ZmYiIG9wYWNpdHk9IjAuODUiLz4KICAgICAgPHBhdGggZD0iTTY0IDEyNCBMNjkgNzggQzcxIDY3IDgyIDYzIDkwIDY5IEM5NSA3MiAxMDAgNzEgMTA1IDY3IEMxMTMgNjEgMTI2IDY1IDEzMCA3NyBMMTM2IDEyNCBaIiBmaWxsPSJ1cmwoI2hhdCkiLz4KICAgICAgPHBhdGggZD0iTTY1IDExMSBMMTM1IDExMSBMMTM2IDEyNCBMNjQgMTI0IFoiIGZpbGw9IiMwMDk5ZmYiLz4KICAgICAgPHBhdGggZD0iTTcyIDc4IEM3NCA2OCA4MyA2NSA5MCA3MCBDOTUgNzMgMTAwIDcyIDEwNSA2OCBDMTEyIDYzIDEyMyA2NiAxMjcgNzYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSIyIiBvcGFjaXR5PSIwLjkiLz4KICAgIDwvZz4KICA8L2c+Cjwvc3ZnPg==";
-  var SVG_CROWN = '<svg viewBox="0 0 24 24"><path d="M3 18l-1-10 5 4 5-8 5 8 5-4-1 10z" fill="#fde047" stroke="#fef3c7" stroke-width="1.5"/><rect x="2.5" y="18" width="19" height="3" rx="1.2" fill="#f59e0b"/></svg>';
-  var SVG_DIAMOND = '<svg viewBox="0 0 24 24"><path d="M12 2l7 7-7 13-7-13z" fill="#c084fc" stroke="#f5d0fe" stroke-width="1.5"/><path d="M5 9h14" stroke="#fff" stroke-width="1.5"/></svg>';
-  var SVG_SHIELD = '<svg viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z" fill="#34d399" stroke="#d1fae5" stroke-width="1.5"/><path d="M8.5 12l2.5 2.5 4.5-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>';
-  var SVG_BOLT = '<svg viewBox="0 0 24 24"><path d="M13 2L4 14h6l-1 8 9-12h-6z" fill="#7dd3fc" stroke="#e0f2fe" stroke-width="1.2"/></svg>';
-  var NAV_ICONS = {
-    chat: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#6366f1"/></linearGradient></defs><path d="M12 14h40a6 6 0 0 1 6 6v22a6 6 0 0 1-6 6H32l-12 10v-10h-8a6 6 0 0 1-6-6V20a6 6 0 0 1 6-6z" fill="url(#c1)" stroke="#bae6fd" stroke-width="3"/><circle cx="22" cy="31" r="3.5" fill="#fff"/><circle cx="32" cy="31" r="3.5" fill="#fff"/><circle cx="42" cy="31" r="3.5" fill="#fff"/></svg>'),
-    global: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#22d3ee"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs><circle cx="32" cy="32" r="24" fill="url(#c2)" stroke="#bae6fd" stroke-width="3"/><ellipse cx="32" cy="32" rx="10" ry="24" fill="none" stroke="#e0f2fe" stroke-width="2.5"/><path d="M10 32h44M14 20h36M14 44h36" fill="none" stroke="#e0f2fe" stroke-width="2.5"/></svg>'),
-    pics: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f472b6"/><stop offset="50%" stop-color="#a855f7"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient></defs><rect x="10" y="14" width="44" height="36" rx="8" fill="url(#c3)" stroke="#fbcfe8" stroke-width="3"/><circle cx="22" cy="26" r="5" fill="#fff"/><path d="M14 44l12-12 8 8 7-7 9 11z" fill="#fff" opacity=".92"/></svg>'),
-    profile: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c4" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a78bfa"/><stop offset="100%" stop-color="#4f46e5"/></linearGradient></defs><circle cx="32" cy="22" r="11" fill="url(#c4)" stroke="#e0e7ff" stroke-width="3"/><path d="M12 52c3-12 12-18 20-18s17 6 20 18" fill="url(#c4)" stroke="#e0e7ff" stroke-width="3"/></svg>'),
-    admin: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c5" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fde047"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient></defs><path d="M10 44L8 20l13 10 11-16 11 16 13-10-2 24z" fill="url(#c5)" stroke="#fef3c7" stroke-width="3"/><rect x="12" y="44" width="40" height="8" rx="3" fill="#fbbf24" stroke="#fef3c7" stroke-width="2"/></svg>'),
-    mod: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c6" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#34d399"/><stop offset="100%" stop-color="#059669"/></linearGradient></defs><path d="M32 8l20 8v14c0 14-9 22-20 26-11-4-20-12-20-26V16z" fill="url(#c6)" stroke="#d1fae5" stroke-width="3"/><path d="M24 32l6 6 12-12" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>'),
-    settings: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c7" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#475569"/></linearGradient></defs><circle cx="32" cy="32" r="10" fill="none" stroke="url(#c7)" stroke-width="6"/><path d="M32 8v8M32 48v8M8 32h8M48 32h8M15 15l6 6M43 43l6 6M49 15l-6 6M21 43l-6 6" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/></svg>')
-  };
-  var NAV_LABELS = {chat:'Чат', global:'Глобал', pics:'Картинки', profile:'Профиль', admin:'Админка', mod:'Модер', settings:'Ещё'};
-
   function getGuestUid(){
     try {
       var u = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user) ? Telegram.WebApp.initDataUnsafe.user : null;
@@ -2007,274 +549,63 @@ startMiniApp();
     window.__FAKE_INIT_DATA = fake;
     return fake;
   }
-  async function api(path, body){
-    var h = {'Content-Type': 'application/json', 'X-Telegram-Init-Data': getInitData(), 'X-Init-Data': getInitData(), 'X-Guest-User-Id': getGuestUid()};
-    var res = await fetch(path, {method:'POST', headers:h, body: JSON.stringify(body || {})});
-    var j = await res.json().catch(function(){ return {}; });
-    if (!res.ok || j.ok === false) throw new Error(j.error || ('HTTP ' + res.status));
-    return j;
-  }
-  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];}); }
 
-  try {
-    if (window.Telegram && Telegram.WebApp) {
-      Telegram.WebApp.setHeaderColor && Telegram.WebApp.setHeaderColor('#0c0c13');
-      Telegram.WebApp.setBackgroundColor && Telegram.WebApp.setBackgroundColor('#0c0c13');
-      Telegram.WebApp.ready && Telegram.WebApp.ready();
-      Telegram.WebApp.expand && Telegram.WebApp.expand();
-    }
-  } catch(e){}
-
-  // Fetch guard + profile capture
-  if (!window.__finalFetch) {
-    window.__finalFetch = true;
-    var origFetch = window.fetch.bind(window);
-    window.fetch = function(input, init){
-      try {
-        var url = (typeof input === 'string') ? input : ((input && input.url) || '');
-        if (url.indexOf('/api/miniapp/') !== -1) {
-          init = init || {};
-          var headers = new Headers(init.headers || (input && input.headers) || {});
-          if (!headers.has('X-Telegram-Init-Data')) headers.set('X-Telegram-Init-Data', getInitData());
-          if (!headers.has('X-Init-Data')) headers.set('X-Init-Data', getInitData());
-          if (!headers.has('X-Guest-User-Id')) headers.set('X-Guest-User-Id', getGuestUid());
-          init.headers = headers;
-        }
-      } catch(e){}
-      var p = origFetch(input, init);
-      try {
-        var u = (typeof input === 'string') ? input : ((input && input.url) || '');
-        if (u.indexOf('/api/miniapp/profile') !== -1) {
-          p.then(function(res){ return res.clone().json().then(function(j){
-            if (j && j.profile) { window.__fProfile = j.profile; runHeader(true); }
-          }).catch(function(){}); }).catch(function(){});
-        }
-      } catch(e){}
-      return p;
-    };
-  }
-
-  var onlineCount = 0;
-
-  function ensureModal(id){
-    var old = document.getElementById(id);
-    if (old) old.remove();
-    var bd = document.createElement('div');
-    bd.className = 'f-modal-bg';
-    bd.id = id;
-    bd.addEventListener('click', function(e){ if (e.target === bd) bd.remove(); });
-    document.body.appendChild(bd);
-    return bd;
-  }
-
-  function openOnlineModal(){
-    var bd = ensureModal('f-online-modal');
-    var sheet = document.createElement('div');
-    sheet.className = 'f-sheet';
-    sheet.innerHTML = '<div class="f-sheet-head"><div class="f-sheet-title">🔵 Кто сейчас онлайн</div><button class="f-sheet-close">✕</button></div><div id="f-online-body" style="padding:14px;text-align:center;color:#93c5fd">Загрузка…</div>';
-    bd.appendChild(sheet);
-    sheet.querySelector('.f-sheet-close').onclick = function(){ bd.remove(); };
-    api('/api/miniapp/online_users', {}).then(function(r){
-      var users = r.online_users || r.users || [];
-      onlineCount = r.online || users.length;
-      var body = document.getElementById('f-online-body');
-      if (!users.length) { body.innerHTML = '<div style="padding:20px;text-align:center;color:#94a3b8">Сейчас никого нет онлайн</div>'; return; }
-      body.innerHTML = users.map(function(u){
-        var ini = (u.name || 'U').trim().charAt(0).toUpperCase();
-        return '<div class="f-user-row" data-uid="' + u.uid + '"><div style="width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#7c3aed);display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:15px;flex:0 0 38px">' + esc(ini) + '</div><div class="f-user-info"><div class="f-user-name">' + esc(u.name || ('ID ' + u.uid)) + ' ' + (u.is_admin ? '👑' : (u.is_mod ? '🛡' : (u.vip ? '💎' : ''))) + '</div><div class="f-user-sub">' + (u.username ? '@' + esc(u.username) : 'ID ' + u.uid) + ' · Ур.' + (u.level || 1) + ' · ' + esc(u.rank || '') + '</div></div><div class="f-online-dot"></div></div>';
-      }).join('');
-      body.querySelectorAll('.f-user-row').forEach(function(row){
-        row.onclick = function(){ openUserModal(parseInt(row.getAttribute('data-uid'), 10)); };
-      });
-    }).catch(function(e){
-      var body = document.getElementById('f-online-body');
-      if (body) body.innerHTML = '<div style="color:#fca5a5;padding:14px">Ошибка: ' + esc(e.message) + '</div>';
-    });
-  }
-
-  function openUserModal(uid){
-    var bd = ensureModal('f-user-modal');
-    var sheet = document.createElement('div');
-    sheet.className = 'f-sheet';
-    sheet.innerHTML = '<div class="f-sheet-head"><div class="f-sheet-title">👤 Профиль</div><button class="f-sheet-close">✕</button></div><div id="f-user-body" style="padding:14px;text-align:center;color:#93c5fd">Загрузка…</div>';
-    bd.appendChild(sheet);
-    sheet.querySelector('.f-sheet-close').onclick = function(){ bd.remove(); };
-    api('/api/miniapp/admin/user', {query: String(uid), uid: uid}).then(function(r){
-      if (!r.user) throw new Error('Не найден');
-      renderUserModal(r.user, sheet);
-    }).catch(function(e){
-      var b = document.getElementById('f-user-body');
-      if (b) b.innerHTML = '<div style="color:#fca5a5;padding:14px">' + esc(e.message) + '</div>';
-    });
-  }
-
-  function renderUserModal(u, sheet){
-    var body = sheet.querySelector('#f-user-body');
-    if (!body) return;
-    var ini = (u.name || 'U').trim().charAt(0).toUpperCase();
-    body.innerHTML =
-      '<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">' +
-      '<div style="width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#7c3aed);display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:18px;flex:0 0 46px">' + esc(ini) + '</div>' +
-      '<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:16px;color:#f0f9ff">' + esc(u.name || ('ID ' + u.uid)) + '</div>' +
-      '<div style="font-size:12px;color:#93c5fd">' + (u.username ? '@' + esc(u.username) : 'ID ' + u.uid) + ' · Ур.' + (u.level || 1) + ' · ' + esc(u.rank || '') + '</div></div></div>' +
-      '<div class="f-stat-grid">' +
-      '<div class="f-stat"><div class="f-stat-l">XP</div><div class="f-stat-v">' + (u.xp || 0) + '</div></div>' +
-      '<div class="f-stat"><div class="f-stat-l">VIP</div><div class="f-stat-v">' + (u.vip ? 'Да' : 'Нет') + '</div></div>' +
-      '<div class="f-stat"><div class="f-stat-l">Бан</div><div class="f-stat-v">' + (u.banned ? 'Да' : 'Нет') + '</div></div>' +
-      '<div class="f-stat"><div class="f-stat-l">Мут</div><div class="f-stat-v">' + (u.muted ? 'Да' : 'Нет') + '</div></div>' +
-      '<div class="f-stat"><div class="f-stat-l">Запросы</div><div class="f-stat-v">' + (u.requests_total != null ? u.requests_total : (u.bonus_requests || 0)) + '</div></div>' +
-      '<div class="f-stat"><div class="f-stat-l">Темы</div><div class="f-stat-v">' + (u.topics || 0) + '</div></div>' +
-      '</div>' +
-      '<div style="font-size:12px;font-weight:800;color:#c4b5fd;margin-top:8px">⚙️ Управление</div>' +
-      '<div class="f-btn-row">' +
-      '<button class="f-btn" data-act="grant_requests" data-val="10">+10 ⚡</button>' +
-      '<button class="f-btn" data-act="grant_requests" data-val="50">+50 ⚡</button>' +
-      '<button class="f-btn" data-act="grant_vip" data-val="7">+7 VIP</button>' +
-      '<button class="f-btn" data-act="grant_vip" data-val="30">+30 VIP</button>' +
-      '<button class="f-btn" data-act="revoke_vip">-VIP</button>' +
-      '<button class="f-btn" data-act="mute" data-val="60">Мут 60м</button>' +
-      '<button class="f-btn" data-act="unmute">Размут</button>' +
-      '<button class="f-btn" data-act="ban">' + (u.banned ? 'Разбанить' : 'Забанить') + '</button>' +
-      '<button class="f-btn" data-act="warn">Варн</button>' +
-      '<button class="f-btn" data-act="unwarn">Снять варн</button>' +
-      '<button class="f-btn" data-act="add_mod">Сделать модером</button>' +
-      '<button class="f-btn" data-act="del_mod">Снять модера</button>' +
-      '<button class="f-btn" data-act="reset_limits">Сброс лимитов</button>' +
-      '<button class="f-btn" data-act="reset_xp">Сброс XP</button>' +
-      '<button class="f-btn" data-act="delete">Удалить</button>' +
-      '</div><div id="f-user-msg" style="font-size:12px;color:#86efac;margin-top:8px;text-align:center"></div>';
-    body.querySelectorAll('[data-act]').forEach(function(btn){
-      btn.onclick = async function(){
-        var act = btn.getAttribute('data-act');
-        var val = btn.getAttribute('data-val');
-        if (act === 'delete' && !confirm('Удалить пользователя ' + u.uid + '?')) return;
-        try {
-          var res = await api('/api/miniapp/admin/user_action', {uid: u.uid, action: act, value: val ? parseInt(val,10) : 0});
-          var m = document.getElementById('f-user-msg');
-          if (m) m.textContent = '✅ ' + (res.message || 'Готово');
-          if (res.user) renderUserModal(res.user, sheet);
-        } catch(e) {
-          var m2 = document.getElementById('f-user-msg');
-          if (m2) { m2.style.color = '#fca5a5'; m2.textContent = 'Ошибка: ' + e.message; }
-        }
-      };
-    });
-  }
-
-  function findBrand(){
-    var b = document.querySelector('.brand');
-    if (b) return b;
-    var els = document.querySelectorAll('div, span, h1, a');
-    for (var i=0;i<els.length;i++){
-      var el = els[i];
-      if (el.children.length <= 3 && (el.textContent||'').indexOf('Добрый Дон') >= 0 && el.textContent.trim().length < 25) return el;
-    }
-    return null;
-  }
-
-  var lastHeaderSig = '';
-  function runHeader(force){
+  function fixTelegramHeader(){
     try {
-      var brand = findBrand();
-      if (!brand) return;
-      var topbar = brand.parentElement;
-      for (var lvl=0; lvl<4 && topbar; lvl++) {
-        var txt = topbar.textContent || '';
-        if (txt.indexOf('Ур') >= 0 || txt.indexOf('VIP') >= 0 || topbar.querySelector('#online-pill, .online-pill, [class*="online" i]')) {
-          var r = topbar.getBoundingClientRect();
-          if (r.height <= 140) break;
-        }
-        topbar = topbar.parentElement;
+      if (window.Telegram && Telegram.WebApp) {
+        var tg = Telegram.WebApp;
+        if (tg.setHeaderColor) tg.setHeaderColor('#0c0c13');
+        if (tg.setBackgroundColor) tg.setBackgroundColor('#0c0c13');
+        if (tg.setBottomBarColor) tg.setBottomBarColor('#0b0f19');
+        if (tg.expand) tg.expand();
+        if (tg.ready) tg.ready();
       }
-      if (!topbar) topbar = brand.parentElement;
-      if (!topbar) return;
-
-      // одна аватарка в brand
-      var brandImgs = brand.querySelectorAll('img');
-      for (var i=1;i<brandImgs.length;i++) brandImgs[i].remove();
-      var av = brand.querySelector('img.f-avatar');
-      if (!av) {
-        brand.querySelectorAll('svg').forEach(function(sv){ sv.remove(); });
-        brand.querySelectorAll('span, div').forEach(function(sp){
-          if (sp.children.length === 0) {
-            var t = (sp.textContent||'').trim();
-            if (t && t.length <= 4 && /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/u.test(t)) sp.remove();
-          }
-        });
-        av = document.createElement('img');
-        av.className = 'f-avatar';
-        av.alt = 'Добрый Дон';
-        brand.insertBefore(av, brand.firstChild);
-      }
-      if (av.getAttribute('src') !== AVATAR) av.src = AVATAR;
-      av.style.setProperty('width','30px','important');
-      av.style.setProperty('height','30px','important');
-
-      topbar.style.setProperty('display','flex','important');
-      topbar.style.setProperty('align-items','center','important');
-      topbar.style.setProperty('justify-content','space-between','important');
-      topbar.style.setProperty('flex-wrap','nowrap','important');
-      topbar.style.setProperty('gap','5px','important');
-      if (!topbar.classList.contains('f-topbar-inner')) topbar.classList.add('f-topbar-inner');
-
-      var p = window.__fProfile || null;
-      var sig = JSON.stringify(p ? [p.uid,p.level,p.vip,p.is_admin,p.is_mod,p.rank,onlineCount] : [onlineCount]);
-      if (!force && sig === lastHeaderSig) return;
-      lastHeaderSig = sig;
-
-      // Убираем старые кластеры статусов, чтобы не было дублей
-      topbar.querySelectorAll('.f-status').forEach(function(x){ x.remove(); });
-      topbar.querySelectorAll('#online-pill, .online-pill').forEach(function(x){
-        if (!x.closest('.f-status')) x.remove();
-      });
-
-      var status = document.createElement('div');
-      status.className = 'f-status';
-      var html = '';
-      // Онлайн
-      html += '<div class="f-online" id="f-online-pill" title="Кто онлайн"><span class="f-online-dot"></span><span class="f-online-num">' + onlineCount + '</span></div>';
-      if (p) {
-        html += '<div class="f-pill f-level">' + SVG_BOLT + '<span>Ур.' + (p.level || 1) + '</span></div>';
-        if (p.is_admin || p.uid === 7516994147) {
-          html += '<div class="f-pill f-owner" title="Создатель">' + SVG_CROWN + '</div>';
-        } else if (p.is_mod) {
-          html += '<div class="f-pill f-mod" title="Модератор">' + SVG_SHIELD + '</div>';
-        }
-        if (p.vip) {
-          html += '<div class="f-pill f-vip" title="VIP">' + SVG_DIAMOND + '<span>VIP</span></div>';
-        }
-      }
-      status.innerHTML = html;
-      topbar.appendChild(status);
-      var op = status.querySelector('#f-online-pill');
-      if (op) op.onclick = function(ev){ ev.preventDefault(); ev.stopPropagation(); openOnlineModal(); };
-    } catch(e) { console.warn('runHeader', e); }
-  }
-
-  function syncChatAvatars(){
+    } catch(e){}
     try {
-      document.querySelectorAll('.msg.bot, .bot-msg, .message.bot, .msg.left').forEach(function(msg){
-        if (msg.closest('#page-pics')) return;
-        if (msg.querySelector('img.f-chat-avatar')) return;
-        var av = document.createElement('img');
-        av.className = 'f-chat-avatar';
-        av.src = AVATAR;
-        av.alt = '';
-        msg.insertBefore(av, msg.firstChild);
-      });
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (!meta) {
+        meta = document.createElement('meta');
+        meta.name = 'theme-color';
+        document.head.appendChild(meta);
+      }
+      meta.content = '#0c0c13';
     } catch(e){}
   }
 
-  function runNav(){
+  // Удаляем дублирующие нижние навигации (оставляем одну с "Чат")
+  function dedupeBottomNav(){
+    try {
+      var navs = document.querySelectorAll('.bottom-nav, .nav-bar, .tabbar, .tab-bar, .bottom-bar');
+      if (navs.length <= 1) return;
+      var keep = null;
+      for (var i=0;i<navs.length;i++){
+        if ((navs[i].textContent||'').indexOf('Чат') >= 0) { keep = navs[i]; break; }
+      }
+      if (!keep) keep = navs[navs.length - 1];
+      for (var j=0;j<navs.length;j++){
+        if (navs[j] !== keep) navs[j].remove();
+      }
+    } catch(e){}
+  }
+
+  // Синхронизация иконок нижнего бара без эмодзи
+  var NAV_ICONS = {
+    chat: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#6366f1"/></linearGradient></defs><path d="M12 14h40a6 6 0 0 1 6 6v22a6 6 0 0 1-6 6H32l-12 10v-10h-8a6 6 0 0 1-6-6V20a6 6 0 0 1 6-6z" fill="url(#c1)" stroke="#bae6fd" stroke-width="3"/><circle cx="22" cy="31" r="3.5" fill="#fff"/><circle cx="32" cy="31" r="3.5" fill="#fff"/><circle cx="42" cy="31" r="3.5" fill="#fff"/></svg>'),
+    global: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#22d3ee"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs><circle cx="32" cy="32" r="24" fill="url(#c2)" stroke="#bae6fd" stroke-width="3"/><ellipse cx="32" cy="32" rx="10" ry="24" fill="none" stroke="#e0f2fe" stroke-width="2.5"/><path d="M10 32h44M14 20h36M14 44h36" fill="none" stroke="#e0f2fe" stroke-width="2.5"/></svg>'),
+    pics: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f472b6"/><stop offset="50%" stop-color="#a855f7"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient></defs><rect x="10" y="14" width="44" height="36" rx="8" fill="url(#c3)" stroke="#fbcfe8" stroke-width="3"/><circle cx="22" cy="26" r="5" fill="#fff"/><path d="M14 44l12-12 8 8 7-7 9 11z" fill="#fff" opacity=".92"/></svg>'),
+    profile: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c4" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a78bfa"/><stop offset="100%" stop-color="#4f46e5"/></linearGradient></defs><circle cx="32" cy="22" r="11" fill="url(#c4)" stroke="#e0e7ff" stroke-width="3"/><path d="M12 52c3-12 12-18 20-18s17 6 20 18" fill="url(#c4)" stroke="#e0e7ff" stroke-width="3"/></svg>'),
+    admin: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c5" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fde047"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient></defs><path d="M10 44L8 20l13 10 11-16 11 16 13-10-2 24z" fill="url(#c5)" stroke="#fef3c7" stroke-width="3"/><rect x="12" y="44" width="40" height="8" rx="3" fill="#fbbf24" stroke="#fef3c7" stroke-width="2"/></svg>'),
+    mod: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c6" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#34d399"/><stop offset="100%" stop-color="#059669"/></linearGradient></defs><path d="M32 8l20 8v14c0 14-9 22-20 26-11-4-20-12-20-26V16z" fill="url(#c6)" stroke="#d1fae5" stroke-width="3"/><path d="M24 32l6 6 12-12" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>'),
+    settings: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="c7" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#475569"/></linearGradient></defs><circle cx="32" cy="32" r="10" fill="none" stroke="url(#c7)" stroke-width="6"/><path d="M32 8v8M32 48v8M8 32h8M48 32h8M15 15l6 6M43 43l6 6M49 15l-6 6M21 43l-6 6" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/></svg>')
+  };
+  var NAV_LABELS = {chat:'Чат', global:'Глобал', pics:'Картинки', profile:'Профиль', admin:'Админка', mod:'Модер', settings:'Ещё'};
+
+  function fixNavIcons(){
     try {
       var btns = document.querySelectorAll('.bottom-nav button, .bottom-nav .nav-btn, .nav-bar button, .tabbar button, .nav-item');
-      if (!btns.length) {
-        var navs = document.querySelectorAll('.bottom-nav, .nav-bar, .tabbar, .tab-bar');
-        navs.forEach(function(n){ btns = n.querySelectorAll('button, [data-tab], .nav-btn'); });
-      }
       Array.prototype.forEach.call(btns, function(btn){
-        if (btn.dataset.fNavDone) return;
-        btn.dataset.fNavDone = '1';
+        if (btn.dataset.v15Nav) return;
+        btn.dataset.v15Nav = '1';
         var t = ((btn.getAttribute('data-tab')||'') + ' ' + (btn.getAttribute('onclick')||'') + ' ' + (btn.textContent||'')).toLowerCase();
         var key = 'chat';
         if (t.indexOf('глоб')>=0 || t.indexOf('global')>=0) key = 'global';
@@ -2283,85 +614,54 @@ startMiniApp();
         else if (t.indexOf('админ')>=0 || t.indexOf('admin')>=0) key = 'admin';
         else if (t.indexOf('модер')>=0 || t.indexOf('mod')>=0) key = 'mod';
         else if (t.indexOf('настрой')>=0 || t.indexOf('ещё')>=0 || t.indexOf('еще')>=0 || t.indexOf('more')>=0) key = 'settings';
-        // Убираем всё старое содержимое-эмодзи/иконки и ставим свою картинку + подпись
         btn.innerHTML = '<img class="f-nav-ico" src="' + (NAV_ICONS[key]||NAV_ICONS.chat) + '" alt=""><span style="font-size:9px;line-height:1.1;display:block;margin-top:1px">' + (NAV_LABELS[key]||'Чат') + '</span>';
       });
     } catch(e){}
   }
 
-  function runProfileSettings(){
+  // Если чат пустой — грузим историю или ставим подсказку
+  function ensureChatVisible(){
     try {
-      var prof = document.getElementById('page-profile');
-      if (!prof || !prof.classList.contains('active')) return;
-      if (prof.querySelector('.f-settings-card')) return;
-      var p = window.__fProfile || {};
-      var mode = p.bot_settings && p.bot_settings.mode || p.mode || 'expert';
-      var length = p.bot_settings && p.bot_settings.length || p.length || 'long';
-      var card = document.createElement('div');
-      card.className = 'f-settings-card';
-      card.innerHTML =
-        '<div style="font-size:13px;font-weight:800;color:#c4b5fd;margin-bottom:8px">⚙️ РЕЖИМЫ БОТА</div>' +
-        '<div class="f-mode-grid">' +
-        '<button class="f-mode-btn ' + (mode==='expert'?'active':'') + '" data-mode="expert">🧠 Эксперт</button>' +
-        '<button class="f-mode-btn ' + (mode==='toxic'?'active':'') + '" data-mode="toxic">😈 Токсичный</button>' +
-        '<button class="f-mode-btn ' + (mode==='friend'?'active':'') + '" data-mode="friend">🤝 Дружелюбный</button>' +
-        '<button class="f-mode-btn ' + (mode==='brief'?'active':'') + '" data-mode="brief">⚡ Кратко</button>' +
-        '</div>' +
-        '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
-        '<button class="f-mode-btn ' + (length==='long'?'active':'') + '" data-len="long">📚 Подробно</button>' +
-        '<button class="f-mode-btn ' + (length==='medium'?'active':'') + '" data-len="medium">📄 Средне</button>' +
-        '<button class="f-mode-btn ' + (length==='short'?'active':'') + '" data-len="short">⚡ Коротко</button>' +
-        '</div>';
-      prof.insertBefore(card, prof.firstChild);
-      card.querySelectorAll('[data-mode]').forEach(function(b){ b.onclick = function(){ api('/api/miniapp/settings', {key:'mode', value:b.getAttribute('data-mode')}).then(function(){ card.remove(); runProfileSettings(); }).catch(function(){}); }; });
-      card.querySelectorAll('[data-len]').forEach(function(b){ b.onclick = function(){ api('/api/miniapp/settings', {key:'length', value:b.getAttribute('data-len')}).then(function(){ card.remove(); runProfileSettings(); }).catch(function(){}); }; });
-    } catch(e){}
-  }
-
-  function runGlobalFallback(){
-    try {
-      var inp = document.getElementById('global-input');
-      var page = document.getElementById('page-global');
-      if (!inp || !page || !page.classList.contains('active')) return;
-      if (page.dataset.fGlobalBound) return;
-      page.dataset.fGlobalBound = '1';
-      var sendBtn = inp.parentElement && inp.parentElement.querySelector('button');
-      if (sendBtn && !sendBtn.dataset.fGlobalSend) {
-        sendBtn.dataset.fGlobalSend = '1';
-        sendBtn.onclick = async function(){
-          var text = (inp.value || '').trim();
-          if (!text) return;
-          inp.value = '';
-          try {
-            await api('/api/miniapp/global_chat', {action:'send', text:text});
-            var list = document.getElementById('global-list');
-            if (typeof window.loadGlobalChat === 'function') window.loadGlobalChat(true);
-            else if (list) {
-              var r = await api('/api/miniapp/global_chat', {action:'list'});
-              list.innerHTML = (r.messages||[]).map(function(m){
-                var ts = new Date((m.ts||0)*1000).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
-                return '<div class="g-msg"><div class="g-head"><div class="g-name">' + esc(m.name||('ID '+m.uid)) + '</div><div class="g-time">' + ts + '</div></div><div class="g-text">' + esc(m.text||'') + '</div></div>';
-              }).join('');
+      var cl = document.getElementById('chat-list');
+      if (!cl) return;
+      if (cl.querySelector('.msg')) return;
+      if (cl.dataset.v15Loading) return;
+      cl.dataset.v15Loading = '1';
+      var h = {'Content-Type': 'application/json', 'X-Telegram-Init-Data': getInitData(), 'X-Init-Data': getInitData(), 'X-Guest-User-Id': getGuestUid()};
+      fetch('/api/miniapp/history', {method:'POST', headers:h, body:'{}'})
+        .then(function(r){ return r.json(); })
+        .then(function(j){
+          cl.dataset.v15Loading = '';
+          var msgs = (j && (j.messages || j.history)) || [];
+          if (!msgs.length) {
+            if (!cl.querySelector('.chat-hint')) {
+              cl.innerHTML = '<div class="chat-hint">Напиши первое сообщение — я отвечу.</div>';
             }
-          } catch(e){}
-        };
-      }
+            return;
+          }
+          cl.innerHTML = '';
+          msgs.forEach(function(m){
+            var d = document.createElement('div');
+            var isU = m.role === 'user' || m.is_user;
+            d.className = 'msg ' + (isU ? 'user' : 'bot');
+            d.textContent = m.content || m.text || '';
+            cl.appendChild(d);
+          });
+        })
+        .catch(function(){ cl.dataset.v15Loading = ''; });
     } catch(e){}
   }
 
-  function runAll(){
-    runHeader(false);
-    syncChatAvatars();
-    runNav();
-    runProfileSettings();
-    runGlobalFallback();
+  function run(){
+    fixTelegramHeader();
+    dedupeBottomNav();
+    fixNavIcons();
+    ensureChatVisible();
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', runAll);
-  else runAll();
-  setInterval(runAll, 1200);
-  window.openFinalOnline = openOnlineModal;
-  window.openFinalUser = openUserModal;
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
+  else run();
+  setInterval(run, 1200);
 })();
 </script>
 </body>
