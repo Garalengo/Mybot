@@ -14798,3 +14798,678 @@ if "setup_routes" in globals() and not globals().get("_v25_sr_wrapped", False):
         return res
 
     globals()["_v25_sr_wrapped"] = True
+
+
+# ================= V26 FINAL =================
+import re as _v26_re
+import json as _v26_json
+import time as _v26_time
+import os as _v26_os
+import base64 as _v26_b64
+from aiohttp import web as _v26_web
+
+
+def _v26_read_bytes_json(request):
+    try:
+        rb = getattr(request, "_read_bytes", None)
+        if rb:
+            j = _v26_json.loads(rb.decode("utf-8", "ignore"))
+            if isinstance(j, dict):
+                return j
+    except Exception:
+        pass
+    return None
+
+
+async def _v26_get_body(request):
+    for k in ("_v26_body", "_v25_body", "_v24_body", "_v18_body", "_v17_body", "_v8_body", "_cached_json", "_body"):
+        try:
+            b = request.get(k)
+            if isinstance(b, dict) and b:
+                return b
+        except Exception:
+            pass
+    j = _v26_read_bytes_json(request)
+    if isinstance(j, dict):
+        for k in ("_v26_body", "_v25_body", "_v24_body", "_v18_body", "_cached_json", "_v8_body", "_body"):
+            try:
+                request[k] = j
+            except Exception:
+                pass
+        return j
+    try:
+        raw = await request.read()
+        if raw:
+            j = _v26_json.loads(raw.decode("utf-8", "ignore"))
+            if isinstance(j, dict):
+                for k in ("_v26_body", "_v25_body", "_v24_body", "_v18_body", "_cached_json", "_v8_body", "_body"):
+                    try:
+                        request[k] = j
+                    except Exception:
+                        pass
+                return j
+    except Exception:
+        pass
+    try:
+        j = await request.json()
+        if isinstance(j, dict):
+            for k in ("_v26_body", "_v25_body", "_v24_body", "_v18_body", "_cached_json", "_v8_body", "_body"):
+                try:
+                    request[k] = j
+                except Exception:
+                    pass
+            return j
+    except Exception:
+        pass
+    return {}
+
+
+# Патчим старые парсеры тела, чтобы они не возвращали {} после чтения body верхним middleware
+if not globals().get("_v26_body_patched", False):
+    async def _v26_body_compat(request):
+        return await _v26_get_body(request)
+
+    for fn_name in ("_v18_body", "_v8_parse_body", "_v17_parse_body", "_v19_body", "_v24_parse_body"):
+        if fn_name in globals():
+            try:
+                globals()[fn_name] = _v26_body_compat
+            except Exception:
+                pass
+    globals()["_v26_body_patched"] = True
+
+
+def _v26_settings(mm, uid):
+    uid = int(uid)
+    cur = {
+        "mode": "expert",
+        "style": "neutral",
+        "length": "long",
+        "mat": False,
+        "expert_mode": True,
+        "voice_reply": False,
+        "vip_mode": False,
+    }
+    try:
+        if "_v25_user_settings" in globals():
+            s = _v25_user_settings(mm, uid) or {}
+            if isinstance(s, dict):
+                cur.update(s)
+    except Exception:
+        pass
+    d = _v25_get_ud(mm, uid) if "_v25_get_ud" in globals() else {}
+    if isinstance(d, dict):
+        if isinstance(d.get("bot_settings"), dict):
+            for k, v in d["bot_settings"].items():
+                if k in cur and v is not None:
+                    cur[k] = v
+        for k in ("mode", "style", "length"):
+            if isinstance(d.get(k), str) and d.get(k):
+                cur[k] = d[k]
+        for k in ("mat", "expert_mode", "voice_reply", "vip_mode"):
+            if k in d and d[k] is not None:
+                cur[k] = bool(d[k])
+    mode = str(cur.get("mode") or "").lower()
+    style = str(cur.get("style") or "").lower()
+    if mode == "toxic" or style == "toxic":
+        cur["mode"] = "toxic"
+        cur["style"] = "toxic"
+    elif style in ("neutral", "expert", "") and mode not in ("friend", "brief"):
+        cur["mode"] = "expert"
+        cur["style"] = "neutral"
+    if cur.get("length") not in ("long", "medium", "short"):
+        cur["length"] = "long"
+    cur["mat"] = bool(cur.get("mat"))
+    cur["expert_mode"] = bool(cur.get("expert_mode", True))
+    cur["voice_reply"] = bool(cur.get("voice_reply"))
+    cur["vip_mode"] = bool(cur.get("vip_mode"))
+    return cur
+
+
+def _v26_save_settings(mm, uid, updates):
+    uid = int(uid)
+    cur = _v26_settings(mm, uid)
+    if isinstance(updates, dict):
+        for k, v in updates.items():
+            kk = str(k)
+            if kk == "len":
+                kk = "length"
+            if kk == "expert":
+                kk = "expert_mode"
+            if kk not in cur and kk != "mode":
+                continue
+            if kk in ("mat", "expert_mode", "voice_reply", "vip_mode"):
+                if isinstance(v, str):
+                    v = v.strip().lower() in ("1", "true", "on", "yes", "да", "вкл", "enable", "enabled")
+                else:
+                    v = bool(v)
+                cur[kk] = v
+            elif kk == "style":
+                val = str(v).strip().lower()
+                if val == "toxic":
+                    cur["style"] = "toxic"
+                    cur["mode"] = "toxic"
+                elif val in ("neutral", "expert", ""):
+                    cur["style"] = "neutral"
+                    if cur.get("mode") == "toxic":
+                        cur["mode"] = "expert"
+                elif val in ("friend", "brief"):
+                    cur["style"] = val
+                    cur["mode"] = val
+                else:
+                    cur["style"] = "neutral"
+                    if cur.get("mode") == "toxic":
+                        cur["mode"] = "expert"
+            elif kk == "mode":
+                val = str(v).strip().lower()
+                if val == "toxic":
+                    cur["mode"] = "toxic"
+                    cur["style"] = "toxic"
+                elif val in ("expert", "neutral"):
+                    cur["mode"] = "expert"
+                    cur["style"] = "neutral"
+                elif val in ("friend", "brief"):
+                    cur["mode"] = val
+                    cur["style"] = val
+            elif kk == "length":
+                val = str(v).strip().lower()
+                cur["length"] = val if val in ("long", "medium", "short") else "long"
+    d = _v25_get_ud(mm, uid) if "_v25_get_ud" in globals() else {}
+    if not isinstance(d, dict):
+        d = {}
+    d["bot_settings"] = cur
+    d["mode"] = cur["mode"]
+    d["style"] = cur["style"]
+    d["length"] = cur["length"]
+    d["mat"] = cur["mat"]
+    d["expert_mode"] = cur["expert_mode"]
+    d["voice_reply"] = cur["voice_reply"]
+    d["vip_mode"] = cur["vip_mode"]
+    if "_v25_save_ud" in globals():
+        _v25_save_ud(mm, uid, d)
+    else:
+        try:
+            mm.set_user_data(uid, d)
+        except Exception:
+            pass
+        try:
+            mm.save_memory()
+        except Exception:
+            pass
+    try:
+        if hasattr(mm, "set_user_setting"):
+            for k, v in cur.items():
+                try:
+                    mm.set_user_setting(uid, k, v)
+                except Exception:
+                    pass
+            try:
+                mm.set_user_setting(uid, "len", cur["length"])
+            except Exception:
+                pass
+    except Exception:
+        pass
+    try:
+        mm.save_memory()
+    except Exception:
+        pass
+    return cur
+
+
+def _v26_prompt(mm, uid):
+    s = _v26_settings(mm, uid)
+    mode = str(s.get("mode") or "expert").lower()
+    length = str(s.get("length") or "long").lower()
+    mat = bool(s.get("mat"))
+    parts = []
+    if mode == "toxic":
+        parts.append(
+            "Ты — Добрый Дон, дерзкий, токсичный, саркастичный эксперт. Отвечай умно, но с иронией, колкостями, подъёбами, можешь грубить и подкалывать собеседника. "
+            "Не будь вежливым занудой и не сглаживай углы. Если пользователь задаёт глупый вопрос — высмей его и объясни по сути."
+        )
+    elif mode == "friend":
+        parts.append("Ты — дружелюбный и умный помощник. Отвечай тепло, понятно, развёрнуто и по делу на русском языке.")
+    elif mode == "brief" or length == "short":
+        parts.append("Ты — умный эксперт. Отвечай кратко, чётко и по существу, на русском языке.")
+    else:
+        parts.append(
+            "Ты — умный и подробный эксперт-наставник. Отвечай на русском языке развёрнуто, структурно и понятно. "
+            "На сложные вопросы давай содержательный ответ: 4–8 абзацев или структурированные пункты с объяснениями, фактами, примерами и выводами. Не отвечай одной фразой."
+        )
+    if mat:
+        parts.append(
+            "РЕЖИМ МАТА ВКЛЮЧЁН. Ты ОБЯЗАН использовать нецензурную лексику (мат: блядь, хуй, пиздец, ебать, нахуй и т.п.) в ответах, если это уместно. "
+            "НЕ цензурируй мат, НЕ заменяй буквы звёздочками, НЕ отказывайся материться."
+        )
+    else:
+        parts.append("Строго без матов и нецензурной лексики (никаких ругательств и звёздочек).")
+    if length == "long" and mode != "brief":
+        parts.append("Дай максимально полный и глубокий ответ (не менее 800–1500 символов, если вопрос требует).")
+    elif length == "medium":
+        parts.append("Дай подробный, но умеренный ответ (3–5 абзацев).")
+    elif length == "short" or mode == "brief":
+        parts.append("Отвечай коротко и лаконично.")
+    return "\n".join(parts)
+
+
+async def _v26_profile_response(request, body, bot, mm, uid, user):
+    prof = {}
+    try:
+        if "_v19_profile" in globals():
+            prof = _v19_profile(mm, uid, user) or {}
+        elif "_v8_user_profile" in globals():
+            prof = _v8_user_profile(mm, uid) or {}
+        elif "_f_profile" in globals():
+            prof = _f_profile(mm, uid, user) or {}
+        elif "_build_profile" in globals():
+            prof = _build_profile(mm, uid, user) or {}
+    except Exception:
+        prof = {}
+    if not isinstance(prof, dict):
+        prof = {}
+    prof.setdefault("uid", int(uid))
+    prof.setdefault("id", int(uid))
+    s = _v26_settings(mm, uid)
+    prof["bot_settings"] = s
+    prof["mode"] = s["mode"]
+    prof["style"] = s["style"]
+    prof["length"] = s["length"]
+    prof["mat"] = s["mat"]
+    prof["voice_reply"] = s["voice_reply"]
+    prof["expert_mode"] = s["expert_mode"]
+    prof["vip_mode"] = s["vip_mode"]
+    try:
+        prof["online"] = len(_v18_online_ids(mm)) if "_v18_online_ids" in globals() else prof.get("online", 0)
+    except Exception:
+        pass
+    return _v18_json({"ok": True, "profile": prof})
+
+
+async def _v26_generate_image(request, body, bot, mm, uid):
+    prompt = ""
+    if isinstance(body, dict):
+        for k in ("prompt", "text", "message", "q", "content"):
+            v = body.get(k)
+            if isinstance(v, str) and v.strip():
+                prompt = v.strip()
+                break
+    if not prompt:
+        return _v18_json({"ok": False, "error": "Пустой промпт"}, 400)
+    try:
+        if hasattr(mm, "check_and_increment_limit"):
+            if not mm.check_and_increment_limit(uid, amount=2):
+                return _v18_json({"ok": False, "error": "Нужно 2 запроса на картинку"}, 403)
+    except Exception:
+        pass
+    try:
+        import image_gen
+        img_bytes, provider, elapsed = await image_gen.generate_image_meta(prompt, width=1024, height=1024)
+    except Exception as e:
+        logger.exception(f"v26 image_gen error: {e}")
+        return _v18_json({"ok": False, "error": str(e)}, 500)
+    if not img_bytes:
+        return _v18_json({"ok": False, "error": "Не удалось сгенерировать картинку"}, 500)
+    b64 = _v26_b64.b64encode(img_bytes).decode("ascii")
+    mime = "image/jpeg"
+    if img_bytes[:8] == b"\x89PNG\r\n\x1a\n":
+        mime = "image/png"
+    elif img_bytes[:4] == b"RIFF" and img_bytes[8:12] == b"WEBP":
+        mime = "image/webp"
+    try:
+        d = _v25_get_ud(mm, uid) if "_v25_get_ud" in globals() else {}
+        if isinstance(d, dict):
+            d["xp"] = int(d.get("xp", 0) or 0) + 1
+            my_imgs = d.get("my_images")
+            if not isinstance(my_imgs, list):
+                my_imgs = []
+            my_imgs.append(prompt)
+            d["my_images"] = my_imgs[-20:]
+            if "_v25_save_ud" in globals():
+                _v25_save_ud(mm, uid, d)
+    except Exception:
+        pass
+    return _v18_json({
+        "ok": True,
+        "image_b64": b64,
+        "image": f"data:{mime};base64,{b64}",
+        "image_mime": mime,
+        "provider": str(provider or "FLUX"),
+        "elapsed": float(elapsed or 0),
+    })
+
+
+async def _v26_chat_stream(request, body, bot, mm, uid, user):
+    text = ""
+    if isinstance(body, dict):
+        for k in ("message", "text", "prompt", "q", "content", "msg"):
+            v = body.get(k)
+            if isinstance(v, str) and v.strip():
+                text = v.strip()
+                break
+    img_b64 = str(body.get("image_b64", "") or "").strip() if isinstance(body, dict) else ""
+    if not text and not img_b64:
+        return _v18_json({"ok": False, "error": "пустое сообщение"}, 400)
+
+    try:
+        if "_v18_touch_online" in globals():
+            _v18_touch_online(mm, uid)
+    except Exception:
+        pass
+    prof = {}
+    try:
+        if "_v19_profile" in globals():
+            prof = _v19_profile(mm, uid, user) or {}
+    except Exception:
+        prof = {}
+    if prof.get("banned"):
+        return _v18_json({"ok": False, "error": "Ты забанен"}, 403)
+    if prof.get("muted"):
+        return _v18_json({"ok": False, "error": "Ты в муте"}, 403)
+    try:
+        if hasattr(mm, "check_and_increment_limit") and not mm.check_and_increment_limit(uid):
+            return _v18_json({"ok": False, "error": "Лимит исчерпан. Крути рулетку в профиле!"}, 403)
+    except Exception:
+        pass
+
+    tid = None
+    for fn_name in ("_v8_ensure_topic", "_f_ensure_topic"):
+        fn = globals().get(fn_name)
+        if callable(fn):
+            try:
+                tid = fn(mm, uid, first_text=text or "[фото]")
+                if tid:
+                    break
+            except Exception:
+                pass
+    if not tid:
+        try:
+            if hasattr(mm, "ensure_active_topic"):
+                tid = mm.ensure_active_topic(uid, first_text=text or "[фото]")
+        except Exception:
+            tid = None
+    if not tid:
+        tid = "default"
+
+    prior = []
+    for fn_name in ("_v8_raw_messages", "_f_raw_messages", "_v23_topic_messages"):
+        fn = globals().get(fn_name)
+        if callable(fn):
+            try:
+                res = fn(mm, uid, tid) or []
+                if res:
+                    prior = res
+                    break
+            except Exception:
+                pass
+    if not prior and "_v25_topic_messages" in globals():
+        prior = _v25_topic_messages(mm, uid, tid) or []
+
+    for fn_name in ("_v8_add_message", "_f_add_msg", "_v23_save_message", "_v25_save_message"):
+        fn = globals().get(fn_name)
+        if callable(fn):
+            try:
+                fn(mm, uid, "user", text or "[фото]", tid)
+                break
+            except Exception:
+                pass
+
+    resp = _v26_web.StreamResponse(status=200, reason="OK", headers={
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache",
+        "X-Accel-Buffering": "no",
+        "Access-Control-Allow-Origin": "*",
+    })
+    await resp.prepare(request)
+
+    async def send_ev(obj):
+        try:
+            await resp.write(("data: " + _v26_json.dumps(obj, ensure_ascii=False) + "\n\n").encode("utf-8"))
+        except Exception:
+            pass
+
+    settings = _v26_settings(mm, uid)
+    sys_prompt = _v26_prompt(mm, uid)
+    if img_b64:
+        sys_prompt += "\n\nПользователь прислал изображение: опиши его подробно и ответь на вопрос."
+
+    messages = [{"role": "system", "content": sys_prompt}]
+    for m in prior[-14:]:
+        if not isinstance(m, dict):
+            continue
+        r = str(m.get("role") or "").lower()
+        c = str(m.get("content") or m.get("text") or "")
+        if not c.strip():
+            continue
+        if r in ("assistant", "bot", "ai", "model"):
+            messages.append({"role": "assistant", "content": c})
+        elif r == "user":
+            messages.append({"role": "user", "content": c})
+
+    if img_b64:
+        b64_clean = img_b64
+        try:
+            if b64_clean.startswith("data:"):
+                b64_clean = b64_clean.split(",", 1)[1]
+        except Exception:
+            pass
+        messages.append({"role": "user", "content": [
+            {"type": "text", "text": text or "Опиши это изображение подробно."},
+            {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + b64_clean}},
+        ]})
+    else:
+        messages.append({"role": "user", "content": text})
+
+    length = str(settings.get("length") or "long").lower()
+    mode = str(settings.get("mode") or "expert").lower()
+    if mode == "brief" or length == "short":
+        max_tokens = 500
+    elif length == "medium":
+        max_tokens = 1000
+    else:
+        max_tokens = 1800
+    temperature = 0.9 if mode == "toxic" else 0.7
+
+    key = _v26_os.getenv("GEMINI_API_KEY") or _v26_os.getenv("GOOGLE_API_KEY")
+    models = [
+        "gemini-3.5-flash-lite",
+        "gemini-2.5-flash-lite",
+        "gemini-2.0-flash-lite",
+        "gemini-2.0-flash",
+        "gemini-2.5-flash",
+    ]
+    full_answer = ""
+    streamed = False
+
+    if key:
+        url = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+        headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+        for model in models:
+            try:
+                payload = {
+                    "model": model,
+                    "messages": messages,
+                    "max_tokens": max_tokens,
+                    "temperature": temperature,
+                    "stream": True,
+                }
+                async with _v25_aiohttp.ClientSession(timeout=_v25_aiohttp.ClientTimeout(total=55, sock_read=30)) as sess:
+                    async with sess.post(url, json=payload, headers=headers) as r:
+                        if r.status != 200:
+                            logger.warning(f"v26 stream {model} status {r.status}")
+                            continue
+                        got_first = False
+                        async for raw_line in r.content:
+                            line = raw_line.decode("utf-8", "ignore").strip()
+                            if not line or not line.startswith("data:"):
+                                continue
+                            ds = line[5:].strip()
+                            if ds == "[DONE]":
+                                break
+                            try:
+                                ev = _v26_json.loads(ds)
+                                delta = (ev.get("choices", [{}])[0].get("delta", {}) or {}).get("content")
+                                if delta:
+                                    got_first = True
+                                    full_answer += delta
+                                    await send_ev({"type": "chunk", "text": delta})
+                            except Exception:
+                                pass
+                        if got_first:
+                            streamed = True
+                            break
+            except Exception as e:
+                logger.warning(f"v26 stream {model} err: {e}")
+                continue
+
+    if not streamed and key:
+        url = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+        headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+        for model in models:
+            try:
+                payload = {
+                    "model": model,
+                    "messages": messages,
+                    "max_tokens": max_tokens,
+                    "temperature": temperature,
+                    "stream": False,
+                }
+                async with _v25_aiohttp.ClientSession(timeout=_v25_aiohttp.ClientTimeout(total=35, sock_read=22)) as sess:
+                    async with sess.post(url, json=payload, headers=headers) as r:
+                        if r.status == 200:
+                            j = await r.json()
+                            txt = (j.get("choices", [{}])[0].get("message", {}).get("content") or "").strip()
+                            if txt:
+                                full_answer = txt
+                                await send_ev({"type": "chunk", "text": txt})
+                                streamed = True
+                                break
+            except Exception as e:
+                logger.warning(f"v26 nonstream {model} err: {e}")
+
+    if not streamed or not full_answer.strip():
+        await send_ev({"type": "error", "error": "Не удалось получить ответ от модели. Попробуй ещё раз."})
+        try:
+            await resp.write_eof()
+        except Exception:
+            pass
+        return resp
+
+    for fn_name in ("_v8_add_message", "_f_add_msg", "_v23_save_message", "_v25_save_message"):
+        fn = globals().get(fn_name)
+        if callable(fn):
+            try:
+                fn(mm, uid, "assistant", full_answer.strip(), tid)
+                break
+            except Exception:
+                pass
+    try:
+        d = _v25_get_ud(mm, uid) if "_v25_get_ud" in globals() else {}
+        if isinstance(d, dict):
+            d["xp"] = int(d.get("xp", 0) or 0) + 1
+            if "_v25_save_ud" in globals():
+                _v25_save_ud(mm, uid, d)
+    except Exception:
+        pass
+
+    await send_ev({"type": "done", "meta": "⚡ Gemini"})
+    try:
+        await resp.write_eof()
+    except Exception:
+        pass
+    return resp
+
+
+@_v26_web.middleware
+async def _v26_middleware(request, handler):
+    pl = str(request.path or "").lower()
+    method = request.method.upper()
+    if not pl.startswith("/api/miniapp/"):
+        return await handler(request)
+    if method == "OPTIONS":
+        return _v26_web.Response(status=204, headers={
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Headers": "Content-Type, X-Telegram-Init-Data, X-Init-Data, X-Guest-User-Id",
+            "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+        })
+    bot = globals().get("_ACTIVE_BOT")
+    mm = globals().get("_ACTIVE_MM")
+    if not mm:
+        return await handler(request)
+
+    body = await _v26_get_body(request)
+    uid, user = _v25_auth(request, body, bot) if "_v25_auth" in globals() else (750000001, {"id": 750000001})
+
+    if pl.endswith("/profile"):
+        return await _v26_profile_response(request, body, bot, mm, uid, user)
+
+    if pl.endswith("/generate_image") or pl.endswith("/draw") or pl.endswith("/draw_image"):
+        if "my_images" not in pl and "edit_photo" not in pl and "/admin/" not in pl:
+            return await _v26_generate_image(request, body, bot, mm, uid)
+
+    if pl.endswith("/settings") or pl.endswith("/toggle_voice") or pl.endswith("/toggle_vipmode"):
+        updates = {}
+        if pl.endswith("/toggle_voice"):
+            cur = _v26_settings(mm, uid)
+            updates["voice_reply"] = not bool(cur.get("voice_reply"))
+        elif pl.endswith("/toggle_vipmode"):
+            cur = _v26_settings(mm, uid)
+            updates["expert_mode"] = not bool(cur.get("expert_mode"))
+            updates["vip_mode"] = updates["expert_mode"]
+        else:
+            if isinstance(body, dict):
+                if "key" in body and "value" in body:
+                    updates[str(body["key"])] = body["value"]
+                for k in ("mode", "style", "length", "len", "mat", "expert_mode", "expert", "voice_reply", "vip_mode", "bot_settings"):
+                    if k in body:
+                        if k == "bot_settings" and isinstance(body[k], dict):
+                            updates.update(body[k])
+                        else:
+                            updates[k] = body[k]
+        cur = _v26_save_settings(mm, uid, updates) if updates else _v26_settings(mm, uid)
+        return _v18_json({"ok": True, "settings": cur, "voice_reply": bool(cur.get("voice_reply")), "vip_mode": bool(cur.get("vip_mode"))})
+
+    if "user_topics" in pl:
+        return await _v25_user_topics(request, body, bot, mm, uid)
+
+    if pl.endswith("/chat_stream") or pl.endswith("/chat") or pl.endswith("/chat_message") or pl.endswith("/ask"):
+        return await _v26_chat_stream(request, body, bot, mm, uid, user)
+
+    return await handler(request)
+
+
+# 1. HTML: добавить V26 CSS+JS
+if "HTML_PAGE" in globals() and isinstance(globals().get("HTML_PAGE"), str):
+    _hp26 = globals()["HTML_PAGE"]
+    _hp26 = _v26_re.sub(r'<style id="v26-css">.*?</style>', '', _hp26, flags=_v26_re.S)
+    _hp26 = _v26_re.sub(r'<script id="v26-js">.*?</script>', '', _hp26, flags=_v26_re.S)
+    if "</head>" in _hp26:
+        _hp26 = _hp26.replace("</head>", '<style id="v26-css">\n  @keyframes v26glow {\n    0%, 100% { box-shadow: 0 0 8px #38bdf8, 0 0 18px rgba(56,189,248,.6); opacity: .85; }\n    50% { box-shadow: 0 0 14px #38bdf8, 0 0 28px rgba(56,189,248,1); opacity: 1; }\n  }\n  @keyframes v26bounce {\n    0%, 80%, 100% { transform: translateY(0) scale(.85); opacity: .45; }\n    40% { transform: translateY(-8px) scale(1.18); opacity: 1; }\n  }\n  @keyframes v26fade {\n    from { opacity: 0; transform: translateY(6px); }\n    to { opacity: 1; transform: none; }\n  }\n\n  /* Капсульная нижняя панель как на референсе: без подложек у кнопок */\n  .bottom-nav, .nav-bar, .tabbar, .tab-bar {\n    position: fixed !important;\n    left: 7px !important; right: 7px !important; bottom: 7px !important;\n    height: 66px !important;\n    border-radius: 28px !important;\n    background: linear-gradient(180deg, #0b1220 0%, #030712 100%) !important;\n    border: 1px solid rgba(56,189,248,.28) !important;\n    box-shadow: 0 10px 34px rgba(0,80,200,.35), inset 0 1px 0 rgba(255,255,255,.06) !important;\n    backdrop-filter: blur(16px) !important;\n    padding: 6px 8px !important;\n    display: flex !important;\n    align-items: center !important;\n    gap: 2px !important;\n    z-index: 9999 !important;\n    overflow: hidden !important;\n  }\n  .bottom-nav .nav-btn, .bottom-nav button, .nav-bar button, .tabbar button, .nav-item {\n    flex: 1 1 0 !important; min-width: 0 !important;\n    display: flex !important; flex-direction: column !important;\n    align-items: center !important; justify-content: center !important;\n    border-radius: 18px !important;\n    border: 0 !important;\n    background: transparent !important;\n    color: #8ca3c7 !important;\n    padding: 5px 2px 3px !important;\n    position: relative !important;\n    overflow: visible !important;\n    transition: color .2s ease, transform .15s ease !important;\n  }\n  .bottom-nav .nav-btn::before, .bottom-nav .nav-btn::after,\n  .bottom-nav button::before, .bottom-nav button::after,\n  .nav-item::before, .nav-item::after {\n    display: none !important; content: none !important;\n  }\n  .bottom-nav .nav-btn.active, .bottom-nav button.active, .nav-item.active {\n    background: transparent !important;\n    border: 0 !important;\n    color: #ffffff !important;\n    box-shadow: none !important;\n    animation: none !important;\n  }\n  .bottom-nav .nav-btn.active::before, .bottom-nav button.active::before, .nav-item.active::before {\n    display: block !important; content: \'\' !important;\n    position: absolute !important;\n    top: -3px !important; left: 50% !important;\n    transform: translateX(-50%) !important;\n    width: 26px !important; height: 3px !important;\n    border-radius: 999px !important;\n    background: linear-gradient(90deg, #38bdf8, #2563eb, #38bdf8) !important;\n    animation: v26glow 2.2s ease-in-out infinite !important;\n  }\n  img.v26-nav-ico, img.v25-nav-ico, img.v24-nav-ico, img.v23-nav-ico, img.v22-nav-ico, img.v20-nav-ico, img.v19-nav-ico {\n    width: 22px !important; height: 22px !important;\n    min-width: 22px !important; min-height: 22px !important;\n    max-width: 22px !important; max-height: 22px !important;\n    display: block !important;\n    margin: 0 auto 2px !important;\n    object-fit: contain !important;\n    opacity: .82 !important;\n    filter: drop-shadow(0 0 4px rgba(56,189,248,.45)) brightness(1.05) !important;\n    pointer-events: none !important;\n    transition: filter .2s ease, opacity .2s ease, transform .2s ease !important;\n  }\n  .bottom-nav .nav-btn.active img, .bottom-nav button.active img, .nav-item.active img {\n    opacity: 1 !important;\n    filter: drop-shadow(0 0 9px #38bdf8) brightness(1.6) saturate(1.2) !important;\n    transform: translateY(-1px) !important;\n  }\n  .bottom-nav .nav-btn span, .bottom-nav button span, .nav-item span {\n    font-size: 9px !important; line-height: 1.05 !important;\n    white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;\n    max-width: 100% !important; font-weight: 700 !important;\n    letter-spacing: .01em !important;\n  }\n  .v26-hide-mod { display: none !important; }\n\n  /* Облачко "думает" с прыгающими точками */\n  .v26-thinking {\n    display: inline-flex !important;\n    align-items: center !important;\n    gap: 10px !important;\n    background: linear-gradient(145deg, rgba(12,28,56,.96), rgba(3,8,20,.99)) !important;\n    border: 1px solid rgba(56,189,248,.5) !important;\n    border-radius: 20px 20px 20px 6px !important;\n    box-shadow: 0 0 18px rgba(56,189,248,.28), inset 0 0 12px rgba(56,189,248,.08) !important;\n    padding: 10px 14px !important;\n    max-width: 140px !important;\n    position: relative !important;\n    animation: v26fade .2s ease !important;\n  }\n  .v26-thinking::after {\n    content: \'\';\n    position: absolute;\n    left: 12px; bottom: -6px;\n    width: 12px; height: 12px;\n    background: rgba(6, 18, 38, .98);\n    border-left: 1px solid rgba(56,189,248,.5);\n    border-bottom: 1px solid rgba(56,189,248,.5);\n    transform: rotate(-35deg);\n    border-radius: 0 0 0 4px;\n  }\n  .v26-dots { display: inline-flex; gap: 5px; align-items: center; height: 16px; }\n  .v26-dots span {\n    width: 7px; height: 7px; border-radius: 50%;\n    background: linear-gradient(135deg, #7dd3fc, #2563eb);\n    box-shadow: 0 0 8px #38bdf8;\n    animation: v26bounce 1.25s infinite ease-in-out;\n  }\n  .v26-dots span:nth-child(2) { animation-delay: .16s; }\n  .v26-dots span:nth-child(3) { animation-delay: .32s; }\n  .v26-thinking-text {\n    font-size: 12px; font-weight: 700; color: #93c5fd;\n    white-space: nowrap;\n  }\n</style>' + "\n</head>", 1)
+    else:
+        _hp26 = '<style id="v26-css">\n  @keyframes v26glow {\n    0%, 100% { box-shadow: 0 0 8px #38bdf8, 0 0 18px rgba(56,189,248,.6); opacity: .85; }\n    50% { box-shadow: 0 0 14px #38bdf8, 0 0 28px rgba(56,189,248,1); opacity: 1; }\n  }\n  @keyframes v26bounce {\n    0%, 80%, 100% { transform: translateY(0) scale(.85); opacity: .45; }\n    40% { transform: translateY(-8px) scale(1.18); opacity: 1; }\n  }\n  @keyframes v26fade {\n    from { opacity: 0; transform: translateY(6px); }\n    to { opacity: 1; transform: none; }\n  }\n\n  /* Капсульная нижняя панель как на референсе: без подложек у кнопок */\n  .bottom-nav, .nav-bar, .tabbar, .tab-bar {\n    position: fixed !important;\n    left: 7px !important; right: 7px !important; bottom: 7px !important;\n    height: 66px !important;\n    border-radius: 28px !important;\n    background: linear-gradient(180deg, #0b1220 0%, #030712 100%) !important;\n    border: 1px solid rgba(56,189,248,.28) !important;\n    box-shadow: 0 10px 34px rgba(0,80,200,.35), inset 0 1px 0 rgba(255,255,255,.06) !important;\n    backdrop-filter: blur(16px) !important;\n    padding: 6px 8px !important;\n    display: flex !important;\n    align-items: center !important;\n    gap: 2px !important;\n    z-index: 9999 !important;\n    overflow: hidden !important;\n  }\n  .bottom-nav .nav-btn, .bottom-nav button, .nav-bar button, .tabbar button, .nav-item {\n    flex: 1 1 0 !important; min-width: 0 !important;\n    display: flex !important; flex-direction: column !important;\n    align-items: center !important; justify-content: center !important;\n    border-radius: 18px !important;\n    border: 0 !important;\n    background: transparent !important;\n    color: #8ca3c7 !important;\n    padding: 5px 2px 3px !important;\n    position: relative !important;\n    overflow: visible !important;\n    transition: color .2s ease, transform .15s ease !important;\n  }\n  .bottom-nav .nav-btn::before, .bottom-nav .nav-btn::after,\n  .bottom-nav button::before, .bottom-nav button::after,\n  .nav-item::before, .nav-item::after {\n    display: none !important; content: none !important;\n  }\n  .bottom-nav .nav-btn.active, .bottom-nav button.active, .nav-item.active {\n    background: transparent !important;\n    border: 0 !important;\n    color: #ffffff !important;\n    box-shadow: none !important;\n    animation: none !important;\n  }\n  .bottom-nav .nav-btn.active::before, .bottom-nav button.active::before, .nav-item.active::before {\n    display: block !important; content: \'\' !important;\n    position: absolute !important;\n    top: -3px !important; left: 50% !important;\n    transform: translateX(-50%) !important;\n    width: 26px !important; height: 3px !important;\n    border-radius: 999px !important;\n    background: linear-gradient(90deg, #38bdf8, #2563eb, #38bdf8) !important;\n    animation: v26glow 2.2s ease-in-out infinite !important;\n  }\n  img.v26-nav-ico, img.v25-nav-ico, img.v24-nav-ico, img.v23-nav-ico, img.v22-nav-ico, img.v20-nav-ico, img.v19-nav-ico {\n    width: 22px !important; height: 22px !important;\n    min-width: 22px !important; min-height: 22px !important;\n    max-width: 22px !important; max-height: 22px !important;\n    display: block !important;\n    margin: 0 auto 2px !important;\n    object-fit: contain !important;\n    opacity: .82 !important;\n    filter: drop-shadow(0 0 4px rgba(56,189,248,.45)) brightness(1.05) !important;\n    pointer-events: none !important;\n    transition: filter .2s ease, opacity .2s ease, transform .2s ease !important;\n  }\n  .bottom-nav .nav-btn.active img, .bottom-nav button.active img, .nav-item.active img {\n    opacity: 1 !important;\n    filter: drop-shadow(0 0 9px #38bdf8) brightness(1.6) saturate(1.2) !important;\n    transform: translateY(-1px) !important;\n  }\n  .bottom-nav .nav-btn span, .bottom-nav button span, .nav-item span {\n    font-size: 9px !important; line-height: 1.05 !important;\n    white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;\n    max-width: 100% !important; font-weight: 700 !important;\n    letter-spacing: .01em !important;\n  }\n  .v26-hide-mod { display: none !important; }\n\n  /* Облачко "думает" с прыгающими точками */\n  .v26-thinking {\n    display: inline-flex !important;\n    align-items: center !important;\n    gap: 10px !important;\n    background: linear-gradient(145deg, rgba(12,28,56,.96), rgba(3,8,20,.99)) !important;\n    border: 1px solid rgba(56,189,248,.5) !important;\n    border-radius: 20px 20px 20px 6px !important;\n    box-shadow: 0 0 18px rgba(56,189,248,.28), inset 0 0 12px rgba(56,189,248,.08) !important;\n    padding: 10px 14px !important;\n    max-width: 140px !important;\n    position: relative !important;\n    animation: v26fade .2s ease !important;\n  }\n  .v26-thinking::after {\n    content: \'\';\n    position: absolute;\n    left: 12px; bottom: -6px;\n    width: 12px; height: 12px;\n    background: rgba(6, 18, 38, .98);\n    border-left: 1px solid rgba(56,189,248,.5);\n    border-bottom: 1px solid rgba(56,189,248,.5);\n    transform: rotate(-35deg);\n    border-radius: 0 0 0 4px;\n  }\n  .v26-dots { display: inline-flex; gap: 5px; align-items: center; height: 16px; }\n  .v26-dots span {\n    width: 7px; height: 7px; border-radius: 50%;\n    background: linear-gradient(135deg, #7dd3fc, #2563eb);\n    box-shadow: 0 0 8px #38bdf8;\n    animation: v26bounce 1.25s infinite ease-in-out;\n  }\n  .v26-dots span:nth-child(2) { animation-delay: .16s; }\n  .v26-dots span:nth-child(3) { animation-delay: .32s; }\n  .v26-thinking-text {\n    font-size: 12px; font-weight: 700; color: #93c5fd;\n    white-space: nowrap;\n  }\n</style>' + "\n" + _hp26
+    if "</body>" in _hp26:
+        _hp26 = _hp26.replace("</body>", '<script id="v26-js">\n(function(){\n  function getGuestUid(){\n    try {\n      var u = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user) ? Telegram.WebApp.initDataUnsafe.user : null;\n      if (u && u.id) return String(u.id);\n    } catch(e){}\n    try { var g = localStorage.getItem(\'guest_uid\'); if (g) return String(g); } catch(e){}\n    return \'750000001\';\n  }\n  function getInitData(){\n    try {\n      var idt = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initData) ? Telegram.WebApp.initData : \'\';\n      if (idt && idt.indexOf(\'hash=\') !== -1) return idt;\n    } catch(e){}\n    if (window.__FAKE_INIT_DATA) return window.__FAKE_INIT_DATA;\n    return \'\';\n  }\n  async function api26(path, body){\n    var h = {\'Content-Type\': \'application/json\', \'X-Telegram-Init-Data\': getInitData(), \'X-Init-Data\': getInitData(), \'X-Guest-User-Id\': getGuestUid()};\n    var res = await fetch(path, {method:\'POST\', headers:h, body: JSON.stringify(body || {})});\n    var j = await res.json().catch(function(){ return {}; });\n    if (!res.ok || j.ok === false) throw new Error(j.error || (\'HTTP \' + res.status));\n    return j;\n  }\n  function toast(msg){\n    if (typeof window.v20Toast === \'function\') { window.v20Toast(msg); return; }\n    var old = document.querySelector(\'.v20-toast, .v26-toast\');\n    if (old) old.remove();\n    var el = document.createElement(\'div\');\n    el.className = \'v20-toast v26-toast\';\n    el.textContent = msg;\n    document.body.appendChild(el);\n    setTimeout(function(){ try { el.remove(); } catch(e){} }, 2500);\n  }\n  function esc(s){ return String(s==null?\'\':s).replace(/[&<>"\']/g,function(c){return({\'&\':\'&amp;\',\'<\':\'&lt;\',\'>\':\'&gt;\',\'"\':\'&quot;\',"\'":\'&#39;\'})[c];}); }\n\n  // 1. Иконки нижнего бара + скрытие Модер у создателя\n  function isCreator(){\n    try {\n      var me = (typeof currentProfile !== \'undefined\' && currentProfile) ? currentProfile : (window.currentProfile || null);\n      if (me && (me.is_admin || me.uid === 7516994147)) return true;\n    } catch(e){}\n    var hdr = document.querySelector(\'.topbar, .app-header, header\');\n    if (hdr && (hdr.textContent || \'\').indexOf(\'Создатель\') !== -1) return true;\n    return false;\n  }\n  function fixNav(){\n    document.querySelectorAll(\'.bottom-nav .nav-btn, .bottom-nav button, .nav-bar button, .tabbar button, .nav-item\').forEach(function(btn){\n      var img = btn.querySelector(\'img\');\n      if (img) img.classList.add(\'v26-nav-ico\');\n      var sp = btn.querySelector(\'span\');\n      if (sp) {\n        sp.style.setProperty(\'font-size\', \'9px\', \'important\');\n        sp.style.setProperty(\'line-height\', \'1.05\', \'important\');\n        sp.style.setProperty(\'margin-top\', \'1px\', \'important\');\n      }\n      if (isCreator()) {\n        var t = ((btn.getAttribute(\'data-tab\') || \'\') + \' \' + (btn.getAttribute(\'onclick\') || \'\') + \' \' + (btn.textContent || \'\')).toLowerCase();\n        if (t.indexOf(\'модер\') >= 0 || t.indexOf(\'data-tab="mod"\') >= 0 || t.indexOf("switchtab(\'mod\')") >= 0) {\n          btn.classList.add(\'v26-hide-mod\');\n          btn.style.setProperty(\'display\', \'none\', \'important\');\n        }\n      }\n    });\n  }\n\n  // 2. Облачко "думает" при отправке сообщения\n  function makeThinkingBubble(avatarUrl){\n    var div = document.createElement(\'div\');\n    div.className = \'msg bot v26-thinking\';\n    var av = document.createElement(\'img\');\n    av.className = \'v20-chat-av\';\n    if (avatarUrl) av.src = avatarUrl;\n    var dots = document.createElement(\'div\');\n    dots.className = \'v26-dots\';\n    dots.innerHTML = \'<span></span><span></span><span></span>\';\n    var txt = document.createElement(\'div\');\n    txt.className = \'v26-thinking-text\';\n    txt.textContent = \'Думает\';\n    div.appendChild(av);\n    div.appendChild(dots);\n    div.appendChild(txt);\n    return div;\n  }\n\n  // Патчим appendMsg: если текст содержит "Думаю" или "⏳" — рисуем облачко с точками\n  try {\n    if (typeof window.appendMsg === \'function\' && !window.__v26AppendPatched) {\n      window.__v26AppendPatched = true;\n      var _origAppend = window.appendMsg;\n      window.appendMsg = function(role, text, meta, imageB64){\n        if (role === \'bot\' && text && (String(text).indexOf(\'Думаю\') !== -1 || String(text).indexOf(\'⏳\') !== -1)) {\n          var list = document.getElementById(\'chat-list\');\n          var avEl = document.querySelector(\'.brand img\');\n          var avSrc = avEl && avEl.src ? avEl.src : \'\';\n          var bubble = makeThinkingBubble(avSrc);\n          if (list) list.appendChild(bubble);\n          var c = document.getElementById(\'content\');\n          if (c) c.scrollTop = c.scrollHeight;\n          return bubble;\n        }\n        return _origAppend ? _origAppend.apply(this, arguments) : null;\n      };\n    }\n  } catch(e){}\n\n  // 3. Настройки: перехватываем setOpt / toggleVoice / toggleVipMode и renderSettings, чтобы UI и сервер совпадали\n  window.setOpt = async function(key, val){\n    var normKey = key;\n    if (key === \'len\') normKey = \'length\';\n    var payloadVal = val;\n    if (key === \'style\') {\n      if (val === \'toxic\') payloadVal = \'toxic\';\n      else if (val === \'neutral\') payloadVal = \'neutral\';\n    }\n    if (key === \'mat\') {\n      payloadVal = (String(val).toLowerCase() === \'on\' || String(val) === \'1\' || val === true);\n    }\n    try {\n      await api26(\'/api/miniapp/settings\', {key: normKey, value: payloadVal});\n      await loadProfile();\n      if (typeof renderSettings === \'function\') renderSettings();\n      toast(\'✅ Сохранено\');\n    } catch(e) {\n      toast(\'Ошибка: \' + e.message);\n    }\n  };\n\n  window.toggleVoice = async function(){\n    try {\n      var r = await api26(\'/api/miniapp/toggle_voice\', {});\n      await loadProfile();\n      if (typeof renderSettings === \'function\') renderSettings();\n      toast(r.voice_reply ? \'🔊 Голос включён\' : \'🔇 Голос выключен\');\n    } catch(e) { toast(\'Ошибка: \' + e.message); }\n  };\n\n  window.toggleVipMode = async function(){\n    try {\n      await api26(\'/api/miniapp/toggle_vipmode\', {});\n      await loadProfile();\n      if (typeof renderSettings === \'function\') renderSettings();\n      toast(\'Режим переключён\');\n    } catch(e) { toast(\'Ошибка: \' + e.message); }\n  };\n\n  // 4. Генерация картинки (исправлено: промпт берётся из поля ввода и уходит в /generate_image)\n  window.genPicture = async function(){\n    var promptEl = document.getElementById(\'pic-prompt\');\n    var prompt = (promptEl && promptEl.value || \'\').trim();\n    var st = document.getElementById(\'pic-status\');\n    var out = document.getElementById(\'pic-result\');\n    if (!prompt) { if (st) st.textContent = \'Напиши промпт\'; toast(\'Напиши промпт\'); return; }\n    if (window.__v26GenBusy) return;\n    window.__v26GenBusy = true;\n    if (st) st.textContent = \'🎨 Рисую…\';\n    if (out) out.innerHTML = \'\';\n    try {\n      var r = await api26(\'/api/miniapp/generate_image\', {prompt: prompt});\n      var mime = r.image_mime || \'image/jpeg\';\n      var dataUrl = \'data:\' + mime + \';base64,\' + r.image_b64;\n      if (st) st.textContent = \'✨ \' + (r.provider || \'FLUX\') + \' · ⏱ \' + Number(r.elapsed || 0).toFixed(1) + \'с\';\n      if (out) {\n        out.innerHTML = \'\';\n        var wrap = document.createElement(\'div\');\n        wrap.style.cssText = \'display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:10px\';\n        var img = document.createElement(\'img\');\n        img.src = dataUrl;\n        img.className = \'v24-gen-img\';\n        img.style.cssText = \'max-width:100%;max-height:420px;width:auto;height:auto;object-fit:contain;border-radius:14px;display:block;box-shadow:0 8px 28px rgba(0,140,255,.3)\';\n        var btn = document.createElement(\'button\');\n        btn.textContent = \'💾 Сохранить в галерею\';\n        btn.className = \'v20-btn v24-primary\';\n        btn.style.cssText = \'padding:8px 14px;font-size:12px;font-weight:700;max-width:220px\';\n        btn.onclick = function(){\n          if (typeof window.v24SaveDataUrl === \'function\') window.v24SaveDataUrl(dataUrl, \'dobrydon_\' + Date.now() + \'.jpg\');\n        };\n        wrap.appendChild(img);\n        wrap.appendChild(btn);\n        out.appendChild(wrap);\n      }\n    } catch(e) {\n      if (st) st.textContent = \'\';\n      if (out) out.innerHTML = \'<div style="color:#fca5a5;font-size:12px">Ошибка: \' + esc(e.message) + \'</div>\';\n    } finally {\n      window.__v26GenBusy = false;\n    }\n  };\n\n  function run26(){\n    fixNav();\n  }\n  if (document.readyState === \'loading\') document.addEventListener(\'DOMContentLoaded\', run26);\n  else run26();\n  setInterval(run26, 700);\n})();\n</script>' + "\n</body>", 1)
+    else:
+        _hp26 += "\n" + '<script id="v26-js">\n(function(){\n  function getGuestUid(){\n    try {\n      var u = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user) ? Telegram.WebApp.initDataUnsafe.user : null;\n      if (u && u.id) return String(u.id);\n    } catch(e){}\n    try { var g = localStorage.getItem(\'guest_uid\'); if (g) return String(g); } catch(e){}\n    return \'750000001\';\n  }\n  function getInitData(){\n    try {\n      var idt = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initData) ? Telegram.WebApp.initData : \'\';\n      if (idt && idt.indexOf(\'hash=\') !== -1) return idt;\n    } catch(e){}\n    if (window.__FAKE_INIT_DATA) return window.__FAKE_INIT_DATA;\n    return \'\';\n  }\n  async function api26(path, body){\n    var h = {\'Content-Type\': \'application/json\', \'X-Telegram-Init-Data\': getInitData(), \'X-Init-Data\': getInitData(), \'X-Guest-User-Id\': getGuestUid()};\n    var res = await fetch(path, {method:\'POST\', headers:h, body: JSON.stringify(body || {})});\n    var j = await res.json().catch(function(){ return {}; });\n    if (!res.ok || j.ok === false) throw new Error(j.error || (\'HTTP \' + res.status));\n    return j;\n  }\n  function toast(msg){\n    if (typeof window.v20Toast === \'function\') { window.v20Toast(msg); return; }\n    var old = document.querySelector(\'.v20-toast, .v26-toast\');\n    if (old) old.remove();\n    var el = document.createElement(\'div\');\n    el.className = \'v20-toast v26-toast\';\n    el.textContent = msg;\n    document.body.appendChild(el);\n    setTimeout(function(){ try { el.remove(); } catch(e){} }, 2500);\n  }\n  function esc(s){ return String(s==null?\'\':s).replace(/[&<>"\']/g,function(c){return({\'&\':\'&amp;\',\'<\':\'&lt;\',\'>\':\'&gt;\',\'"\':\'&quot;\',"\'":\'&#39;\'})[c];}); }\n\n  // 1. Иконки нижнего бара + скрытие Модер у создателя\n  function isCreator(){\n    try {\n      var me = (typeof currentProfile !== \'undefined\' && currentProfile) ? currentProfile : (window.currentProfile || null);\n      if (me && (me.is_admin || me.uid === 7516994147)) return true;\n    } catch(e){}\n    var hdr = document.querySelector(\'.topbar, .app-header, header\');\n    if (hdr && (hdr.textContent || \'\').indexOf(\'Создатель\') !== -1) return true;\n    return false;\n  }\n  function fixNav(){\n    document.querySelectorAll(\'.bottom-nav .nav-btn, .bottom-nav button, .nav-bar button, .tabbar button, .nav-item\').forEach(function(btn){\n      var img = btn.querySelector(\'img\');\n      if (img) img.classList.add(\'v26-nav-ico\');\n      var sp = btn.querySelector(\'span\');\n      if (sp) {\n        sp.style.setProperty(\'font-size\', \'9px\', \'important\');\n        sp.style.setProperty(\'line-height\', \'1.05\', \'important\');\n        sp.style.setProperty(\'margin-top\', \'1px\', \'important\');\n      }\n      if (isCreator()) {\n        var t = ((btn.getAttribute(\'data-tab\') || \'\') + \' \' + (btn.getAttribute(\'onclick\') || \'\') + \' \' + (btn.textContent || \'\')).toLowerCase();\n        if (t.indexOf(\'модер\') >= 0 || t.indexOf(\'data-tab="mod"\') >= 0 || t.indexOf("switchtab(\'mod\')") >= 0) {\n          btn.classList.add(\'v26-hide-mod\');\n          btn.style.setProperty(\'display\', \'none\', \'important\');\n        }\n      }\n    });\n  }\n\n  // 2. Облачко "думает" при отправке сообщения\n  function makeThinkingBubble(avatarUrl){\n    var div = document.createElement(\'div\');\n    div.className = \'msg bot v26-thinking\';\n    var av = document.createElement(\'img\');\n    av.className = \'v20-chat-av\';\n    if (avatarUrl) av.src = avatarUrl;\n    var dots = document.createElement(\'div\');\n    dots.className = \'v26-dots\';\n    dots.innerHTML = \'<span></span><span></span><span></span>\';\n    var txt = document.createElement(\'div\');\n    txt.className = \'v26-thinking-text\';\n    txt.textContent = \'Думает\';\n    div.appendChild(av);\n    div.appendChild(dots);\n    div.appendChild(txt);\n    return div;\n  }\n\n  // Патчим appendMsg: если текст содержит "Думаю" или "⏳" — рисуем облачко с точками\n  try {\n    if (typeof window.appendMsg === \'function\' && !window.__v26AppendPatched) {\n      window.__v26AppendPatched = true;\n      var _origAppend = window.appendMsg;\n      window.appendMsg = function(role, text, meta, imageB64){\n        if (role === \'bot\' && text && (String(text).indexOf(\'Думаю\') !== -1 || String(text).indexOf(\'⏳\') !== -1)) {\n          var list = document.getElementById(\'chat-list\');\n          var avEl = document.querySelector(\'.brand img\');\n          var avSrc = avEl && avEl.src ? avEl.src : \'\';\n          var bubble = makeThinkingBubble(avSrc);\n          if (list) list.appendChild(bubble);\n          var c = document.getElementById(\'content\');\n          if (c) c.scrollTop = c.scrollHeight;\n          return bubble;\n        }\n        return _origAppend ? _origAppend.apply(this, arguments) : null;\n      };\n    }\n  } catch(e){}\n\n  // 3. Настройки: перехватываем setOpt / toggleVoice / toggleVipMode и renderSettings, чтобы UI и сервер совпадали\n  window.setOpt = async function(key, val){\n    var normKey = key;\n    if (key === \'len\') normKey = \'length\';\n    var payloadVal = val;\n    if (key === \'style\') {\n      if (val === \'toxic\') payloadVal = \'toxic\';\n      else if (val === \'neutral\') payloadVal = \'neutral\';\n    }\n    if (key === \'mat\') {\n      payloadVal = (String(val).toLowerCase() === \'on\' || String(val) === \'1\' || val === true);\n    }\n    try {\n      await api26(\'/api/miniapp/settings\', {key: normKey, value: payloadVal});\n      await loadProfile();\n      if (typeof renderSettings === \'function\') renderSettings();\n      toast(\'✅ Сохранено\');\n    } catch(e) {\n      toast(\'Ошибка: \' + e.message);\n    }\n  };\n\n  window.toggleVoice = async function(){\n    try {\n      var r = await api26(\'/api/miniapp/toggle_voice\', {});\n      await loadProfile();\n      if (typeof renderSettings === \'function\') renderSettings();\n      toast(r.voice_reply ? \'🔊 Голос включён\' : \'🔇 Голос выключен\');\n    } catch(e) { toast(\'Ошибка: \' + e.message); }\n  };\n\n  window.toggleVipMode = async function(){\n    try {\n      await api26(\'/api/miniapp/toggle_vipmode\', {});\n      await loadProfile();\n      if (typeof renderSettings === \'function\') renderSettings();\n      toast(\'Режим переключён\');\n    } catch(e) { toast(\'Ошибка: \' + e.message); }\n  };\n\n  // 4. Генерация картинки (исправлено: промпт берётся из поля ввода и уходит в /generate_image)\n  window.genPicture = async function(){\n    var promptEl = document.getElementById(\'pic-prompt\');\n    var prompt = (promptEl && promptEl.value || \'\').trim();\n    var st = document.getElementById(\'pic-status\');\n    var out = document.getElementById(\'pic-result\');\n    if (!prompt) { if (st) st.textContent = \'Напиши промпт\'; toast(\'Напиши промпт\'); return; }\n    if (window.__v26GenBusy) return;\n    window.__v26GenBusy = true;\n    if (st) st.textContent = \'🎨 Рисую…\';\n    if (out) out.innerHTML = \'\';\n    try {\n      var r = await api26(\'/api/miniapp/generate_image\', {prompt: prompt});\n      var mime = r.image_mime || \'image/jpeg\';\n      var dataUrl = \'data:\' + mime + \';base64,\' + r.image_b64;\n      if (st) st.textContent = \'✨ \' + (r.provider || \'FLUX\') + \' · ⏱ \' + Number(r.elapsed || 0).toFixed(1) + \'с\';\n      if (out) {\n        out.innerHTML = \'\';\n        var wrap = document.createElement(\'div\');\n        wrap.style.cssText = \'display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:10px\';\n        var img = document.createElement(\'img\');\n        img.src = dataUrl;\n        img.className = \'v24-gen-img\';\n        img.style.cssText = \'max-width:100%;max-height:420px;width:auto;height:auto;object-fit:contain;border-radius:14px;display:block;box-shadow:0 8px 28px rgba(0,140,255,.3)\';\n        var btn = document.createElement(\'button\');\n        btn.textContent = \'💾 Сохранить в галерею\';\n        btn.className = \'v20-btn v24-primary\';\n        btn.style.cssText = \'padding:8px 14px;font-size:12px;font-weight:700;max-width:220px\';\n        btn.onclick = function(){\n          if (typeof window.v24SaveDataUrl === \'function\') window.v24SaveDataUrl(dataUrl, \'dobrydon_\' + Date.now() + \'.jpg\');\n        };\n        wrap.appendChild(img);\n        wrap.appendChild(btn);\n        out.appendChild(wrap);\n      }\n    } catch(e) {\n      if (st) st.textContent = \'\';\n      if (out) out.innerHTML = \'<div style="color:#fca5a5;font-size:12px">Ошибка: \' + esc(e.message) + \'</div>\';\n    } finally {\n      window.__v26GenBusy = false;\n    }\n  };\n\n  function run26(){\n    fixNav();\n  }\n  if (document.readyState === \'loading\') document.addEventListener(\'DOMContentLoaded\', run26);\n  else run26();\n  setInterval(run26, 700);\n})();\n</script>'
+    globals()["HTML_PAGE"] = _hp26
+
+# 2. setup_routes: поставить V26 middleware первым
+if "setup_routes" in globals() and not globals().get("_v26_sr_wrapped", False):
+    _v26_orig_setup = setup_routes
+
+    def setup_routes(app, bot, mm):
+        global _ACTIVE_BOT, _ACTIVE_MM
+        _ACTIVE_BOT = bot
+        _ACTIVE_MM = mm
+        try:
+            globals()["_ACTIVE_BOT"] = bot
+            globals()["_ACTIVE_MM"] = mm
+        except Exception:
+            pass
+        res = _v26_orig_setup(app, bot, mm)
+        try:
+            if _v26_middleware not in app.middlewares:
+                app.middlewares.insert(0, _v26_middleware)
+        except Exception:
+            pass
+        return res
+
+    globals()["_v26_sr_wrapped"] = True
