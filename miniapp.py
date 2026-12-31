@@ -916,7 +916,7 @@ async function sendChat(){
     let h=mdLite(full||'…');
     if(imageOut)h+='<img src="data:image/jpeg;base64,'+imageOut+'">';
     h+='<div class="msg-meta">✨ '+esc(meta||'AI')+' <button class="msg-copy" onclick="copyMsg(this)">копировать</button></div>';
-    botDiv.innerHTML=h;scrollBottom();
+    botDiv.innerHTML=h;scrollBottom();try{loadProfile();}catch(e){}
   }catch(e){
     stopTyping();setThinking(botDiv,false);
     let m=String(e.message||'Ошибка');
@@ -1908,6 +1908,73 @@ def _v41_base_limit(d):
         return 10
 
 
+def _usage_state_path():
+    try:
+        return os.path.join(os.getcwd(), "usage_state.json")
+    except Exception:
+        return "usage_state.json"
+
+def _usage_load(mm):
+    st = {}
+    try:
+        p = _usage_state_path()
+        if os.path.exists(p):
+            with open(p, "r", encoding="utf-8") as f:
+                j = json.load(f)
+                if isinstance(j, dict):
+                    st.update(j)
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "get_setting"):
+            s = mm.get_setting("usage_state", None)
+            if isinstance(s, dict):
+                st.update(s)
+    except Exception:
+        pass
+    try:
+        s = _G_KV.get("usage_state")
+        if isinstance(s, dict):
+            st.update(s)
+    except Exception:
+        pass
+    return st
+
+def _usage_save(mm, st):
+    try:
+        _G_KV["usage_state"] = st
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "set_setting"):
+            mm.set_setting("usage_state", st)
+    except Exception:
+        pass
+    try:
+        p = _usage_state_path()
+        tmp = p + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(st, f, ensure_ascii=False)
+        os.replace(tmp, p)
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "save_memory"):
+            mm.save_memory()
+    except Exception:
+        pass
+
+def _usage_get_used(mm, uid):
+    uid = int(uid)
+    today = time.strftime("%Y-%m-%d")
+    st = _usage_load(mm)
+    u = st.get(str(uid))
+    if isinstance(u, dict) and str(u.get("date", "")) == today:
+        return int(u.get("used", 0) or 0)
+    return 0
+
+
+
 def _v41_consume_request(mm, uid, amount=1):
     uid = int(uid)
     amount = int(amount or 1)
@@ -1917,18 +1984,35 @@ def _v41_consume_request(mm, uid, amount=1):
         d["daily_requests"] = 0
         d["last_request_date"] = today
     daily = int(d.get("daily_requests", 0) or 0)
+    used_file = _usage_get_used(mm, uid)
+    used = max(daily, used_file)
     base = _v41_base_limit(d)
     extra_state = _roulette_get_extra(mm, uid)
     bonus = max(int(d.get("bonus_requests", 0) or 0), int(extra_state or 0))
-    if int(d.get("bonus_requests", 0) or 0) != bonus:
-        d["bonus_requests"] = bonus
     total_limit = base + bonus
-    if daily + amount > total_limit:
+    if used + amount > total_limit:
         _v41_save_real(mm, uid, d)
         return False
-    d["daily_requests"] = daily + amount
+    new_used = used + amount
+    d["daily_requests"] = new_used
     d["last_request_date"] = today
     _v41_save_real(mm, uid, d)
+    st = _usage_load(mm)
+    u = st.get(str(uid))
+    if not isinstance(u, dict) or str(u.get("date", "")) != today:
+        u = {"date": today, "used": 0}
+    u["used"] = new_used
+    st[str(uid)] = u
+    _usage_save(mm, st)
+    try:
+        mem = getattr(mm, "memory", None)
+        if isinstance(mem, dict):
+            mem[uid] = d
+            mem[str(uid)] = d
+        if hasattr(mm, "save_memory"):
+            mm.save_memory()
+    except Exception:
+        pass
     return True
 
 
@@ -2074,7 +2158,12 @@ def _v41_fix_profile_display(mm, uid, prof):
             d["daily_requests"] = 0
             d["last_request_date"] = today
             _v41_save_real(mm, uid, d)
-        used = int(d.get("daily_requests", 0) or 0)
+        used_mem = int(d.get("daily_requests", 0) or 0)
+        used_file = _usage_get_used(mm, uid)
+        used = max(used_mem, used_file)
+        if used_mem != used:
+            d["daily_requests"] = used
+            _v41_save_real(mm, uid, d)
         base = _v41_base_limit(d)
         extra_state = _roulette_get_extra(mm, uid)
         bonus = max(int(d.get("bonus_requests", 0) or 0), int(extra_state or 0))
