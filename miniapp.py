@@ -1937,15 +1937,29 @@ def _v41_do_spin(mm, uid):
     today = time.strftime("%Y-%m-%d")
     if str(d.get("last_spin_date", "")) == today:
         return -1, "Сегодня уже крутил! Возвращайся завтра."
-    bonus = random.choice([1, 2, 2, 3, 3, 4, 5])
-    d["bonus_requests"] = int(d.get("bonus_requests", 0) or 0) + int(bonus)
-    d["coins"] = int(d.get("coins", 0) or 0) + 1
-    d["balance"] = d["coins"]
+    req_bonus = random.choice([1, 2, 2, 3, 3, 4, 5])
+    coin_bonus = 1 if random.random() < 0.3 else 0
+    d["bonus_requests"] = int(d.get("bonus_requests", 0) or 0) + int(req_bonus)
+    if coin_bonus:
+        d["coins"] = int(d.get("coins", 0) or 0) + coin_bonus
+        d["balance"] = d["coins"]
     d["xp"] = int(d.get("xp", 0) or 0) + 1
     d["last_spin_date"] = today
     _v41_save_real(mm, uid, d)
-    return int(bonus), f"🎰 +{bonus} запросов и +1 монета!"
-
+    try:
+        mem = getattr(mm, "memory", None)
+        if isinstance(mem, dict):
+            mem[uid] = d
+            mem[str(uid)] = d
+        if hasattr(mm, "save_memory"):
+            mm.save_memory()
+    except Exception:
+        pass
+    parts = [f"+{req_bonus} запросов"]
+    if coin_bonus:
+        parts.append("+1 монета")
+    msg = "🎰 " + " и ".join(parts) + "!"
+    return int(req_bonus), msg
 
 def _v41_fix_profile_display(mm, uid, prof):
     try:
