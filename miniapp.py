@@ -1620,12 +1620,17 @@ function startMiniApp(){
   if(ginp)ginp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendGlobalChat()}});
 }
 
-// ===== PATCH V4: IMAGE DOWNLOAD + RUBLES CUSTOM =====
+// ===== PATCH V5: IMAGE DOWNLOAD ONLY =====
 (function(){
-  if(window.__PATCH_V4_APPLIED) return;
-  window.__PATCH_V4_APPLIED = true;
+  if(window.__PATCH_V5_APPLIED) return;
+  window.__PATCH_V5_APPLIED = true;
 
-  // --- 1. Скачивание картинок data:image ---
+  try {
+    var oldBtn = document.getElementById('rubles-float-btn');
+    if(oldBtn) oldBtn.remove();
+    document.querySelectorAll('.rubles-inline-btn').forEach(function(el){ el.remove(); });
+  } catch(e){}
+
   function attachDownload(img){
     if(!img || img.__dlAttached) return;
     const src = img.getAttribute('src') || '';
@@ -1685,87 +1690,9 @@ function startMiniApp(){
     setTimeout(scanImages, 500);
     setTimeout(scanImages, 2000);
   } catch(e){ console.error('MutationObserver', e); }
-
-  // --- 2. Пополнение в рублях ---
-  window.openRublesPrompt = async function(){
-    const v = prompt('💸 Введите сумму в рублях (минимум 10₽):\n\nКурс: 1 ₽ = 2 монеты', '50');
-    if(v === null) return;
-    const n = parseInt(String(v).replace(/[^\d]/g, ''), 10);
-    if(!n || n < 10){ if(typeof toast==='function') toast('❌ Минимум 10 ₽'); return; }
-    if(n > 50000){ if(typeof toast==='function') toast('❌ Максимум 50000 ₽'); return; }
-    try {
-      if(typeof toast==='function') toast('⏳ Создаём заявку...');
-      let res;
-      if(typeof api === 'function'){
-        res = await api('/api/miniapp/shop', {action: 'buy_rubles_custom', amount: n});
-      } else {
-        const initData = (window.initData || (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) || '');
-        const r = await fetch('/api/miniapp/shop', {
-          method: 'POST',
-          headers: {'Content-Type':'application/json', 'X-Telegram-Init-Data': initData},
-          body: JSON.stringify({action: 'buy_rubles_custom', amount: n})
-        });
-        res = await r.json();
-      }
-      if(res && res.ok){
-        if(typeof toast==='function') toast('✅ ' + (res.message || 'Заявка создана'));
-        else alert('✅ ' + (res.message || 'Заявка создана'));
-      } else {
-        const err = (res && res.error) || 'Ошибка';
-        if(typeof toast==='function') toast('❌ ' + err);
-        else alert('❌ ' + err);
-      }
-    } catch(e){
-      if(typeof toast==='function') toast('❌ ' + e.message);
-      else alert('❌ ' + e.message);
-    }
-  };
-
-  // --- 3. Плавающая кнопка ---
-  function addFloatingButton(){
-    if(document.getElementById('rubles-float-btn')) return;
-    const btn = document.createElement('button');
-    btn.id = 'rubles-float-btn';
-    btn.innerHTML = '💸 Пополнить';
-    btn.style.cssText = 'position:fixed;bottom:90px;right:14px;z-index:9998;background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;border:none;border-radius:24px;padding:10px 16px;font-weight:800;font-size:13px;box-shadow:0 4px 16px rgba(37,99,235,.5);cursor:pointer;font-family:inherit;';
-    btn.addEventListener('click', window.openRublesPrompt);
-    document.body.appendChild(btn);
-  }
-  setTimeout(addFloatingButton, 1500);
-
-  // --- 4. Кнопка внутри магазина ---
-  function wrapShopOpener(name){
-    const orig = window[name];
-    if(typeof orig !== 'function' || orig.__rublesWrapped) return;
-    window[name] = function(){
-      const r = orig.apply(this, arguments);
-      setTimeout(function(){
-        try {
-          const sels = ['#shop-modal-body', '#shopModal', '#shop-modal', '.shop-modal', '[data-modal="shop"]'];
-          let el = null;
-          for(const s of sels){ el = document.querySelector(s); if(el) break; }
-          if(!el) return;
-          if(el.querySelector('.rubles-inline-btn')) return;
-          const b = document.createElement('button');
-          b.className = 'rubles-inline-btn';
-          b.textContent = '💸 Пополнить в рублях';
-          b.style.cssText = 'margin:10px auto;display:block;width:100%;max-width:340px;background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;border:none;border-radius:12px;padding:12px 16px;font-weight:800;font-size:14px;cursor:pointer;font-family:inherit;';
-          b.addEventListener('click', window.openRublesPrompt);
-          el.insertBefore(b, el.firstChild);
-        } catch(e){ console.error(e); }
-      }, 300);
-      return r;
-    };
-    window[name].__rublesWrapped = true;
-  }
-
-  ['openShop', 'openShopModal', 'showShop', 'switchToShop', 'renderShop', 'loadShop'].forEach(function(n){
-    wrapShopOpener(n);
-    setTimeout(function(){ wrapShopOpener(n); }, 2000);
-  });
-
 })();
-// ===== END PATCH V4 =====
+// ===== END PATCH V5 =====
+
 
 startMiniApp();
 </script>
@@ -2566,45 +2493,52 @@ def _v41_add_coins(mm, uid, delta):
     d = _ud(mm, uid)
     return _v41_set_coins(mm, uid, _v41_get_coins(d) + int(delta))
 
-def _v41_spin_available(mm, uid):
-    d = _ud(mm, uid)
-    today = time.strftime("%Y-%m-%d")
-    return str(d.get("last_spin_date", "")) != today
-
-def _v41_do_spin(mm, uid):
-    """Рулетка: строго раз в сутки. Всегда начисляет bonus_requests (1..5) + 1 монету."""
-    import random
+def _v41_real_user(mm, uid):
     uid = int(uid)
-    today = time.strftime("%Y-%m-%d")
-
-    # Пытаемся получить данные пользователя напрямую из памяти
-    d = None
     try:
-        if hasattr(mm, "memory") and isinstance(mm.memory, dict):
-            d = mm.memory.get(uid) or mm.memory.get(str(uid))
+        mem = getattr(mm, "memory", None)
+        if isinstance(mem, dict):
+            if uid in mem and isinstance(mem[uid], dict):
+                return mem[uid], uid
+            if str(uid) in mem and isinstance(mem[str(uid)], dict):
+                return mem[str(uid)], str(uid)
     except Exception:
         pass
-    if not isinstance(d, dict):
-        try:
-            d = mm.get_user_data(uid) or {}
-        except Exception:
-            d = {}
-
-    if str(d.get("last_spin_date", "")) == today:
-        return -1, "Сегодня уже крутил! Возвращайся завтра."
-
-    bonus = random.choice([1, 2, 2, 3, 3, 4, 5])
-    d["bonus_requests"] = int(d.get("bonus_requests", 0) or 0) + int(bonus)
-    d["coins"] = int(d.get("coins", 0) or 0) + 1
-    d["balance"] = d["coins"]
-    d["xp"] = int(d.get("xp", 0) or 0) + 1
-    d["last_spin_date"] = today
-
-    # Сохраняем в память
     try:
-        if hasattr(mm, "memory") and isinstance(mm.memory, dict):
-            mm.memory[uid] = d
-            mm.memory[str(uid)] = d
+        d = mm.get_user_data(uid)
+        if isinstance(d, dict):
+            return d, uid
+    except Exception:
+        pass
+    return {}, uid
+
+
+def _v41_consume_request(mm, uid, amount=1):
+    uid = int(uid)
+    d, _ = _v41_real_user(mm, uid)
+    if not isinstance(d, dict):
+        return False
+    amount = int(amount or 1)
+    daily = int(d.get("daily_requests", 0) or 0)
+    limit = int(d.get("limit_val", 0) or 0)
+    if limit <= 0:
+        level = 1
+        try:
+            xp = int(d.get("xp", 0) or 0)
+            level = get_level_progress(xp)[0]
+        except Exception:
+            level = 1
+        refs = int(d.get("referrals", 0) or 0)
+        limit = 10 + max(0, int(level) - 1) + refs * 5
+    limit += int(d.get("bonus_requests", 0) or 0)
+    if daily + amount > limit:
+        return False
+    d["daily_requests"] = daily + amount
+    try:
+        mem = getattr(mm, "memory", None)
+        if isinstance(mem, dict):
+            mem[uid] = d
+            mem[str(uid)] = d
     except Exception:
         pass
     try:
@@ -2617,36 +2551,49 @@ def _v41_do_spin(mm, uid):
             mm.save_memory()
     except Exception:
         pass
+    return True
 
-    return int(bonus), f"🎰 +{bonus} запросов и +1 монета!"
 
-def _v41_get_applications(mm):
+def _v41_spin_available(mm, uid):
+    d, _ = _v41_real_user(mm, uid)
+    today = time.strftime("%Y-%m-%d")
+    return str(d.get("last_spin_date", "")) != today
+
+
+def _v41_do_spin(mm, uid):
+    import random
+    uid = int(uid)
+    d, _ = _v41_real_user(mm, uid)
+    if not isinstance(d, dict):
+        d = {}
+    today = time.strftime("%Y-%m-%d")
+    if str(d.get("last_spin_date", "")) == today:
+        return -1, "Сегодня уже крутил! Возвращайся завтра."
+    bonus = random.choice([1, 2, 2, 3, 3, 4, 5])
+    d["bonus_requests"] = int(d.get("bonus_requests", 0) or 0) + int(bonus)
+    d["coins"] = int(d.get("coins", 0) or 0) + 1
+    d["balance"] = d["coins"]
+    d["xp"] = int(d.get("xp", 0) or 0) + 1
+    d["last_spin_date"] = today
     try:
-        return list(mm.get_setting("shop_applications", []) or [])
-    except Exception:
-        return []
-
-
-def _v41_save_applications(mm, apps):
-    try:
-        mm.set_setting("shop_applications", apps)
-        try:
-            mm.save_memory()
-        except Exception:
-            pass
+        mem = getattr(mm, "memory", None)
+        if isinstance(mem, dict):
+            mem[uid] = d
+            mem[str(uid)] = d
     except Exception:
         pass
+    try:
+        if hasattr(mm, "set_user_data"):
+            mm.set_user_data(uid, d)
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "save_memory"):
+            mm.save_memory()
+    except Exception:
+        pass
+    return int(bonus), f"🎰 +{bonus} запросов и +1 монета!"
 
-
-def _v41_create_application(mm, uid, item):
-    import time as _t
-    apps = _v41_get_applications(mm)
-    app = {"id": f"app_{int(_t.time()*1000)}_{uid}", "uid": int(uid),
-           "item_id": item["id"], "item": dict(item), "status": "pending",
-           "created": _t.time(), "processed": None, "admin_note": ""}
-    apps.append(app)
-    _v41_save_applications(mm, apps[-200:])
-    return app
 
 
 def setup_routes(app, bot, mm):
@@ -3317,73 +3264,108 @@ def setup_routes(app, bot, mm):
         return web.json_response({"ok": True})
 
     async def api_generate_image(request):
-        body = await request.json() if request.can_read_body else {}
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return _err("unauthorized", 401)
-        uid = int(user["id"])
-        prompt = str(body.get("prompt", "")).strip()
-        if not prompt:
-            return _err("пустой промпт")
-        if not _v41_consume_request(mm, uid, amount=2):
-            return _err("Нужно 2 запроса на картинку", 403)
         try:
-            from extras import _translate_pic_prompt
-            en_prompt = await _translate_pic_prompt(mm, prompt)
-        except Exception:
+            body = await request.json() if request.can_read_body else {}
+            user = _get_auth_user(request, body, bot)
+            if not user or not user.get("id"):
+                return _err("unauthorized", 401)
+            uid = int(user["id"])
+            prompt = str(body.get("prompt", "")).strip()
+            if not prompt:
+                return _err("пустой промпт")
+            if not _v41_consume_request(mm, uid, amount=2):
+                return _err("Нужно 2 запроса на картинку", 403)
             en_prompt = prompt
-        try:
-            from image_gen import generate_image_meta
-            img_bytes, provider, elapsed = await generate_image_meta(en_prompt, width=1024, height=1024)
+            try:
+                from extras import _translate_pic_prompt
+                en_prompt = await _translate_pic_prompt(mm, prompt) or prompt
+            except Exception:
+                en_prompt = prompt
+            img_bytes = None
+            provider = "AI"
+            elapsed = 0.0
+            errors = []
+            try:
+                from image_gen import generate_image_meta
+            except Exception as e:
+                generate_image_meta = None
+                errors.append(f"import: {e}")
+            if generate_image_meta:
+                for p in (en_prompt, prompt):
+                    try:
+                        res = await generate_image_meta(p, width=1024, height=1024)
+                        if isinstance(res, tuple):
+                            if len(res) >= 1: img_bytes = res[0]
+                            if len(res) > 1 and res[1]: provider = res[1]
+                            if len(res) > 2 and res[2]: elapsed = res[2]
+                        else:
+                            img_bytes = res
+                        if img_bytes:
+                            break
+                    except Exception as e:
+                        errors.append(str(e))
+            if not img_bytes:
+                try:
+                    from image_gen import generate_image
+                    res = await generate_image(en_prompt, width=1024, height=1024)
+                    if res:
+                        img_bytes = res
+                except Exception as e:
+                    errors.append(str(e))
+            if not img_bytes:
+                return _err("Не удалось сгенерировать картинку: " + (errors[-1] if errors else "провайдер недоступен"), 500)
+            try:
+                real_d, _ = _v41_real_user(mm, uid)
+                real_d["xp"] = int(real_d.get("xp", 0) or 0) + 1
+                try: mm.save_memory()
+                except Exception: pass
+                mm.add_my_image(uid, prompt)
+            except Exception:
+                pass
+            return web.json_response({"ok": True,
+                "image_b64": base64.b64encode(img_bytes).decode("utf-8"),
+                "provider": str(provider or "AI"),
+                "elapsed": float(elapsed or 0)})
         except Exception as e:
             return _err(str(e), 500)
-        if not img_bytes:
-            return _err("не удалось сгенерировать", 500)
-        try:
-            d = mm.get_user_data(uid)
-            d["xp"] = int(d.get("xp", 0)) + 1
-            mm.save_memory()
-            mm.add_my_image(uid, prompt)
-        except Exception:
-            pass
-        return web.json_response({"ok": True,
-            "image_b64": base64.b64encode(img_bytes).decode("utf-8"),
-            "provider": str(provider or "AI"),
-            "elapsed": float(elapsed or 0)})
 
     async def api_edit_photo(request):
-        body = await request.json() if request.can_read_body else {}
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return _err("unauthorized", 401)
-        uid = int(user["id"])
-        img_b64 = str(body.get("image_b64", "")).strip()
-        instruction = str(body.get("instruction", "")).strip()
-        if not img_b64 or not instruction:
-            return _err("нужно фото и инструкция")
-        if not _v41_consume_request(mm, uid, amount=2):
-            return _err("Нужно 2 запроса на редактирование", 403)
         try:
-            raw_bytes = base64.b64decode(img_b64)
-        except Exception:
-            return _err("битый файл")
-        try:
-            from photo_edit import edit_photo_pipeline
-            img_out, provider, elapsed = await edit_photo_pipeline(raw_bytes, instruction, uid)
+            body = await request.json() if request.can_read_body else {}
+            user = _get_auth_user(request, body, bot)
+            if not user or not user.get("id"):
+                return _err("unauthorized", 401)
+            uid = int(user["id"])
+            img_b64 = str(body.get("image_b64", "")).strip()
+            instruction = str(body.get("instruction", "")).strip()
+            if not img_b64 or not instruction:
+                return _err("нужно фото и инструкция")
+            if not _v41_consume_request(mm, uid, amount=2):
+                return _err("Нужно 2 запроса на редактирование", 403)
+            try:
+                raw_bytes = base64.b64decode(img_b64)
+            except Exception:
+                return _err("битый файл")
+            try:
+                from photo_edit import edit_photo_pipeline
+                img_out, provider, elapsed = await edit_photo_pipeline(raw_bytes, instruction, uid)
+            except Exception as e:
+                return _err(str(e), 500)
+            if not img_out:
+                return _err("не удалось изменить фото", 500)
+            try:
+                real_d, _ = _v41_real_user(mm, uid)
+                real_d["xp"] = int(real_d.get("xp", 0) or 0) + 1
+                try: mm.save_memory()
+                except Exception: pass
+            except Exception:
+                pass
+            return web.json_response({"ok": True,
+                "image_b64": base64.b64encode(img_out).decode("utf-8"),
+                "provider": str(provider or "AI"),
+                "elapsed": float(elapsed or 0)})
         except Exception as e:
             return _err(str(e), 500)
-        if not img_out:
-            return _err("не удалось изменить фото", 500)
-        try:
-            d = mm.get_user_data(uid)
-            d["xp"] = int(d.get("xp", 0)) + 1
-            mm.save_memory()
-        except Exception:
-            pass
-        return web.json_response({"ok": True,
-            "image_b64": base64.b64encode(img_out).decode("utf-8"),
-            "provider": str(provider or "AI"),
-            "elapsed": float(elapsed or 0)})
 
     async def api_chat_stream(request):
         import __main__ as app_main
@@ -3405,12 +3387,11 @@ def setup_routes(app, bot, mm):
                     return _err('Ты в муте', 403)
             except Exception:
                 pass
-        if uid != ADMIN_ID:
-            try:
-                if not _v41_consume_request(mm, uid, amount=1):
-                    return _err('Лимит исчерпан. Крути рулетку в профиле!', 403)
-            except Exception:
-                pass
+        try:
+            if not _v41_consume_request(mm, uid, amount=1):
+                return _err('Лимит исчерпан. Крути рулетку в профиле!', 403)
+        except Exception:
+            pass
         try:
             import smart_memory
             smart_memory.auto_extract(mm, uid, text)
@@ -4335,106 +4316,52 @@ def setup_routes(app, bot, mm):
             return web.json_response({"ok": True, "logs": f"лог недоступен: {e}"})
 
     async def api_shop_v39(request):
-        body = await _body_safe(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
-        uid = int(user["id"])
-        action = str(body.get("action", "list") or "list")
-        d = _ud(mm, uid)
-
-        if action == "buy_rubles_custom":
-            try:
-                amount_rub = int(body.get("amount", 0) or 0)
-            except Exception:
-                amount_rub = 0
-            if amount_rub < 10:
-                return web.json_response({"ok": False, "error": "Минимум 10 ₽"}, status=400)
-            if amount_rub > 50000:
-                return web.json_response({"ok": False, "error": "Слишком большая сумма (макс. 50000 ₽)"}, status=400)
-            coins_amount = amount_rub * 2
-            item = {
-                "id": f"rub_custom_{amount_rub}",
-                "type": "coins",
-                "value": coins_amount,
-                "price": amount_rub,
-                "currency": "rubles",
-                "title": f"{coins_amount} монет за {amount_rub} ₽",
-                "desc": f"Пополнение на {coins_amount} монет",
-                "icon": "💰",
-                "badge": f"{amount_rub} ₽",
-                "custom": True,
-            }
-            app = _v41_create_application(mm, uid, item)
-            try:
-                admin_text = (f"💸 <b>Заявка на пополнение (рубли)</b>\n"
-                              f"ID: <code>{app['id']}</code>\n"
-                              f"Пользователь: <a href='tg://user?id={uid}'>ID {uid}</a>\n"
-                              f"Сумма: {amount_rub} ₽ → {coins_amount} монет")
-                await bot.send_message(ADMIN_ID, admin_text, parse_mode="HTML")
-            except Exception:
-                pass
-            return web.json_response({"ok": True,
-                "message": f"Заявка на {amount_rub} ₽ ({coins_amount} монет) создана. ID: {app['id']}",
-                "application_id": app["id"],
-                "amount_rub": amount_rub,
-                "coins_amount": coins_amount})
-
-        if action in ("buy_rubles", "buy"):
-            item_id = str(body.get("item_id", "") or body.get("id", "") or "")
-            pool = _V41_RUBLES_ITEMS if action == "buy_rubles" else (_V41_SHOP_ITEMS + _V41_RUBLES_ITEMS)
-            item = next((x for x in pool if x["id"] == item_id), None)
-            if not item:
-                return web.json_response({"ok": False, "error": "Товар не найден"}, status=400)
-            if item.get("currency") == "rubles":
-                app = _v41_create_application(mm, uid, item)
+        try:
+            body = await _body_safe(request)
+            user = _get_auth_user(request, body, bot)
+            if not user or not user.get("id"):
+                return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+            uid = int(user["id"])
+            action = str(body.get("action", "list") or "list")
+            d = _ud(mm, uid)
+            if action == "buy":
+                item_id = str(body.get("item_id", "") or body.get("id", "") or "")
+                item = next((x for x in _V41_SHOP_ITEMS if x["id"] == item_id), None)
+                if not item:
+                    return web.json_response({"ok": False, "error": "Товар не найден"}, status=400)
+                bal = _v41_get_coins(d)
+                price = int(item["price"])
+                if bal < price:
+                    return web.json_response({"ok": False, "error": f"Недостаточно монет: нужно {price}, у тебя {bal}"}, status=400)
+                _v41_set_coins(mm, uid, bal - price)
+                if item["type"] == "vip":
+                    _v39_set_vip(mm, uid, int(item["value"]))
+                    msg = f"💎 VIP на {item['value']} дн. активирован!"
+                else:
+                    real_d, _ = _v41_real_user(mm, uid)
+                    real_d["bonus_requests"] = int(real_d.get("bonus_requests", 0) or 0) + int(item["value"])
+                    try:
+                        mm.save_memory()
+                    except Exception:
+                        pass
+                    msg = f"⚡ +{item['value']} запросов начислено!"
                 try:
-                    admin_text = (f"💸 <b>Заявка на покупку за рубли</b>\n"
-                                  f"ID: <code>{app['id']}</code>\n"
-                                  f"Пользователь: <a href='tg://user?id={uid}'>ID {uid}</a>\n"
-                                  f"Товар: {item['title']}\nЦена: {item['price']} ₽")
-                    await bot.send_message(ADMIN_ID, admin_text, parse_mode="HTML")
+                    mm.admin_log(f"Shop: {uid} купил {item['id']} за {price} монет")
                 except Exception:
                     pass
-                return web.json_response({"ok": True,
-                    "message": f"Заявка создана. Админ свяжется с вами. ID: {app['id']}",
-                    "application_id": app["id"]})
-
-        if action == "buy":
-            item_id = str(body.get("item_id", "") or body.get("id", "") or "")
-            item = next((x for x in _V41_SHOP_ITEMS if x["id"] == item_id), None)
-            if not item:
-                return web.json_response({"ok": False, "error": "Товар не найден"}, status=400)
+                return web.json_response({"ok": True, "message": msg, "balance": _v41_get_coins(_ud(mm, uid))})
             bal = _v41_get_coins(d)
-            price = int(item["price"])
-            if bal < price:
-                return web.json_response({"ok": False, "error": f"Недостаточно монет: нужно {price}, у тебя {bal}"}, status=400)
-            _v41_set_coins(mm, uid, bal - price)
-            if item["type"] == "vip":
-                _v39_set_vip(mm, uid, int(item["value"]))
-                msg = f"💎 VIP на {item['value']} дн. активирован!"
-            else:
-                d2 = _ud(mm, uid)
-                d2["bonus_requests"] = int(d2.get("bonus_requests", 0) or 0) + int(item["value"])
-                _save_mm(mm)
-                msg = f"⚡ +{item['value']} запросов начислено!"
-            try:
-                mm.admin_log(f"Shop: {uid} купил {item['id']} за {price} монет")
-            except Exception:
-                pass
-            return web.json_response({"ok": True, "message": msg, "balance": _v41_get_coins(_ud(mm, uid))})
-        bal = _v41_get_coins(d)
-        return web.json_response({
-            "ok": True,
-            "balance": bal,
-            "coins": bal,
-            "vip": _v39_is_vip(mm, uid),
-            "premium_until": d.get("premium_until") or "",
-            "spin_available": _v41_spin_available(mm, uid),
-            "items": _V41_SHOP_ITEMS,
-            "rubles_items": _V41_RUBLES_ITEMS,
-            "custom_rate": {"coins_per_ruble": 2, "min_rub": 10, "max_rub": 50000},
-        })
+            return web.json_response({
+                "ok": True,
+                "balance": bal,
+                "coins": bal,
+                "vip": _v39_is_vip(mm, uid),
+                "premium_until": d.get("premium_until") or "",
+                "spin_available": _v41_spin_available(mm, uid),
+                "items": _V41_SHOP_ITEMS,
+            })
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=500)
 
     async def api_admin_tokens(request):
         body = await _body_safe(request)
