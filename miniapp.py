@@ -2388,6 +2388,46 @@ def _v41_do_spin(mm, uid):
     return b, f"🎉 +{b} запросов и +1 монета!"
 
 
+
+_V41_RUBLES_ITEMS = [
+    {"id": "rub_100", "type": "coins", "value": 100, "price": 50, "currency": "rubles",
+     "title": "100 монет", "desc": "Пополнение кошелька на 100 монет", "icon": "💰", "badge": "50 ₽"},
+    {"id": "rub_500", "type": "coins", "value": 500, "price": 200, "currency": "rubles",
+     "title": "500 монет", "desc": "Пополнение кошелька на 500 монет", "icon": "💰", "badge": "200 ₽"},
+    {"id": "rub_1000", "type": "coins", "value": 1000, "price": 350, "currency": "rubles",
+     "title": "1000 монет", "desc": "Пополнение кошелька на 1000 монет", "icon": "💎", "badge": "350 ₽"},
+]
+
+
+def _v41_get_applications(mm):
+    try:
+        return list(mm.get_setting("shop_applications", []) or [])
+    except Exception:
+        return []
+
+
+def _v41_save_applications(mm, apps):
+    try:
+        mm.set_setting("shop_applications", apps)
+        try:
+            mm.save_memory()
+        except Exception:
+            pass
+    except Exception:
+        pass
+
+
+def _v41_create_application(mm, uid, item):
+    import time as _t
+    apps = _v41_get_applications(mm)
+    app = {"id": f"app_{int(_t.time()*1000)}_{uid}", "uid": int(uid),
+           "item_id": item["id"], "item": dict(item), "status": "pending",
+           "created": _t.time(), "processed": None, "admin_note": ""}
+    apps.append(app)
+    _v41_save_applications(mm, apps[-200:])
+    return app
+
+
 def setup_routes(app, bot, mm):
     from aiohttp import web
 
@@ -2540,6 +2580,10 @@ def setup_routes(app, bot, mm):
             return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
         uid = int(user["id"])
         _touch_online(mm, uid)
+        try:
+            _v41_sync_referral_coins(mm, uid)
+        except Exception:
+            pass
         ids = _online_ids(mm)
         return web.json_response({"ok": True, "online": len(ids), "online_ids": ids})
 
@@ -2550,6 +2594,10 @@ def setup_routes(app, bot, mm):
             return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
         uid = int(user["id"])
         _touch_online(mm, uid)
+        try:
+            _v41_sync_referral_coins(mm, uid)
+        except Exception:
+            pass
         _v39_fix_all_dates(mm)
         try:
             prof = _build_profile_safe_v36(mm, uid, user)
@@ -2568,6 +2616,7 @@ def setup_routes(app, bot, mm):
         _d_p39 = _ud(mm, uid)
         prof["coins"] = _v41_get_coins(_d_p39)
         prof["balance"] = _v41_get_coins(_d_p39)
+        prof["coins_half"] = int(_d_p39.get("referral_coin_frac", 0) or 0)
         prof["spin_available"] = _v41_spin_available(mm, uid)
         try:
             prof["badges"] = _role_badges(mm, uid, vip=prof["vip"])
@@ -3304,6 +3353,61 @@ def setup_routes(app, bot, mm):
             pass
         return resp
 
+
+    async def api_admin_applications(request):
+        body = await _body_safe(request)
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        apps = _v41_get_applications(mm)
+        pending = [a for a in apps if a.get("status") == "pending"]
+        return web.json_response({"ok": True, "applications": apps[-100:], "pending": len(pending)})
+
+    async def api_admin_application_action(request):
+        body = await _body_safe(request)
+        if not await _auth_admin(request, body):
+            return _err("forbidden", 403)
+        app_id = str(body.get("app_id", "")).strip()
+        action = str(body.get("action", "")).strip()
+        note = str(body.get("note", "") or "")
+        if not app_id or action not in ("approve", "reject"):
+            return _err("Неверные параметры")
+        apps = _v41_get_applications(mm)
+        target = next((a for a in apps if a.get("id") == app_id), None)
+        if not target:
+            return _err("Заявка не найдена")
+        if target.get("status") != "pending":
+            return _err("Заявка уже обработана")
+        target["processed"] = time.time()
+        target["admin_note"] = note
+        uid = int(target.get("uid", 0))
+        item = target.get("item") or {}
+        if action == "approve":
+            target["status"] = "approved"
+            if item.get("type") == "coins":
+                _v41_add_coins(mm, uid, int(item.get("value", 0)))
+                msg = f"Одобрено, начислено {item.get('value')} монет"
+            elif item.get("type") == "vip":
+                _v39_set_vip(mm, uid, int(item.get("value", 7)))
+                msg = f"Одобрено, VIP на {item.get('value')} дн."
+            else:
+                msg = "Одобрено"
+            try:
+                await bot.send_message(uid, f"✅ Заявка <code>{app_id}</code> одобрена! {msg}", parse_mode="HTML")
+            except Exception:
+                pass
+        else:
+            target["status"] = "rejected"
+            msg = "Отклонено"
+            try:
+                txt = f"❌ Заявка <code>{app_id}</code> отклонена."
+                if note:
+                    txt += f"\nПричина: {note}"
+                await bot.send_message(uid, txt, parse_mode="HTML")
+            except Exception:
+                pass
+        _v41_save_applications(mm, apps)
+        return web.json_response({"ok": True, "message": msg})
+
     # ========== MODERATOR API ==========
     async def api_mod_moderation(request):
         body = await request.json() if request.can_read_body else {}
@@ -4017,6 +4121,27 @@ def setup_routes(app, bot, mm):
         uid = int(user["id"])
         action = str(body.get("action", "list") or "list")
         d = _ud(mm, uid)
+
+        if action in ("buy_rubles", "buy"):
+            item_id = str(body.get("item_id", "") or body.get("id", "") or "")
+            pool = _V41_RUBLES_ITEMS if action == "buy_rubles" else (_V41_SHOP_ITEMS + _V41_RUBLES_ITEMS)
+            item = next((x for x in pool if x["id"] == item_id), None)
+            if not item:
+                return web.json_response({"ok": False, "error": "Товар не найден"}, status=400)
+            if item.get("currency") == "rubles":
+                app = _v41_create_application(mm, uid, item)
+                try:
+                    admin_text = (f"💸 <b>Заявка на покупку за рубли</b>\n"
+                                  f"ID: <code>{app['id']}</code>\n"
+                                  f"Пользователь: <a href='tg://user?id={uid}'>ID {uid}</a>\n"
+                                  f"Товар: {item['title']}\nЦена: {item['price']} ₽")
+                    await bot.send_message(ADMIN_ID, admin_text, parse_mode="HTML")
+                except Exception:
+                    pass
+                return web.json_response({"ok": True,
+                    "message": f"Заявка создана. Админ свяжется с вами. ID: {app['id']}",
+                    "application_id": app["id"]})
+
         if action == "buy":
             item_id = str(body.get("item_id", "") or body.get("id", "") or "")
             item = next((x for x in _V41_SHOP_ITEMS if x["id"] == item_id), None)
@@ -4049,6 +4174,7 @@ def setup_routes(app, bot, mm):
             "premium_until": d.get("premium_until") or "",
             "spin_available": _v41_spin_available(mm, uid),
             "items": _V41_SHOP_ITEMS,
+            "rubles_items": _V41_RUBLES_ITEMS,
         })
 
     async def api_admin_tokens(request):
@@ -4188,6 +4314,11 @@ def setup_routes(app, bot, mm):
     app.router.add_post("/api/miniapp/admin/tokens", api_admin_tokens)
     app.router.add_get("/api/miniapp/admin/top_refs", api_admin_top_refs)
     app.router.add_post("/api/miniapp/admin/top_refs", api_admin_top_refs)
+    # Applications (rubles shop)
+    app.router.add_get("/api/miniapp/admin/applications", api_admin_applications)
+    app.router.add_post("/api/miniapp/admin/applications", api_admin_applications)
+    app.router.add_get("/api/miniapp/admin/application_action", api_admin_application_action)
+    app.router.add_post("/api/miniapp/admin/application_action", api_admin_application_action)
 
 def register_miniapp(dp, bot, mm):
     @dp.message(Command("app"), StateFilter("*"))
