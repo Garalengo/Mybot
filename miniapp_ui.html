@@ -6,833 +6,426 @@
 <title>Добрый Дон — Mini App</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-  :root{
-    --text:#f3f8ff; --muted:#7f97ba;
-    --cyan:#38bdf8; --blue:#2563eb; --violet:#7c3aed;
-    --grad:linear-gradient(135deg,#2563eb 0%,#38bdf8 52%,#7c3aed 100%);
-    --gold:#fbbf24; --gold-bg:rgba(245,158,11,.15); --gold-br:rgba(245,158,11,.5);
-    --border:rgba(56,189,248,.28);
-  }
-  @property --ang { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;padding:0;min-height:100%;background:radial-gradient(circle at 50% -10%,#0f2852 0%,#040a16 55%,#010308 100%);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif}
-  body{padding-bottom:98px;overflow-x:hidden}
-
-  @keyframes gradShift{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
-  @keyframes borderSpin{to{--ang:360deg}}
-  @keyframes fadeUp{from{opacity:0;transform:translateY(16px) scale(.975)}to{opacity:1;transform:translateY(0) scale(1)}}
-  @keyframes popIn{from{opacity:0;transform:translateY(10px) scale(.94)}to{opacity:1;transform:translateY(0) scale(1)}}
-  @keyframes ringSpin{to{transform:rotate(360deg)}}
-  @keyframes dotBounce{0%,80%,100%{transform:translateY(0);opacity:.35}40%{transform:translateY(-7px);opacity:1}}
-  @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
-  @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
-  @keyframes glowPulse{0%,100%{box-shadow:0 0 0 rgba(56,189,248,0)}50%{box-shadow:0 0 24px rgba(56,189,248,.55)}}
-  @keyframes hatPulse{0%,100%{transform:scale(1);filter:drop-shadow(0 0 6px rgba(56,189,248,.7))}50%{transform:scale(1.08);filter:drop-shadow(0 0 18px rgba(56,189,248,1))}}
-  @keyframes btnShine{0%{transform:translateX(-140%) skewX(-18deg)}100%{transform:translateX(240%) skewX(-18deg)}}
-
-  .topbar{
-    position:sticky;top:0;z-index:40;display:flex;align-items:center;justify-content:space-between;
-    padding:11px 14px;background:rgba(3,8,17,.88);backdrop-filter:blur(20px);
-    border-bottom:1px solid rgba(56,189,248,.18);
-  }
-  .brand{display:flex;align-items:center;gap:11px}
-  .logo-ring{
-    position:relative;width:46px;height:46px;border-radius:50%;padding:2px;flex:0 0 auto;
-    background:conic-gradient(from 0deg,#38bdf8,#2563eb,#7c3aed,#38bdf8);
-    animation:ringSpin 6s linear infinite;box-shadow:0 0 20px rgba(56,189,248,.6);
-  }
-  .logo-inner{
-    width:100%;height:100%;border-radius:50%;overflow:hidden;background:#061329;
-    display:flex;align-items:center;justify-content:center;
-    animation:ringSpin 6s linear infinite reverse;
-  }
-  .logo-inner img{width:100%;height:100%;object-fit:cover;display:block}
-  .brand-text{display:flex;flex-direction:column;line-height:1.1}
-  .brand-title{font-size:18px;font-weight:900;background:linear-gradient(90deg,#e0f2fe,#60a5fa,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .brand-sub{font-size:10px;color:#6d89b3;font-weight:700;letter-spacing:.6px;text-transform:uppercase;margin-top:2px}
-  .head-pills{display:flex;align-items:center;gap:7px}
-  .pill{display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:999px;font-size:12px;font-weight:800}
-  .pill-blue{background:rgba(37,99,235,.28);border:1px solid rgba(96,165,250,.55);color:#bfdbfe;box-shadow:0 0 12px rgba(59,130,246,.4)}
-  .pill-blue .dot{width:8px;height:8px;border-radius:50%;background:#38bdf8;box-shadow:0 0 9px #38bdf8;animation:glowPulse 1.8s infinite}
-  .pill-gold{background:linear-gradient(135deg,rgba(66,48,14,.85),rgba(30,22,8,.9));border:1px solid var(--gold-br);color:#fde68a}
-
-  .container{padding:12px 14px 26px;max-width:560px;margin:0 auto}
-  .card{
-    position:relative;overflow:hidden;border-radius:22px;padding:16px;margin-bottom:14px;
-    background:linear-gradient(145deg,rgba(4,10,22,.97) 0%,rgba(8,24,50,.95) 48%,rgba(14,40,84,.92) 100%);
-    background-size:240% 240%;animation:gradShift 10s ease infinite;
-    border:1px solid transparent;
-    box-shadow:0 14px 38px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.05);
-  }
-  .card::before{
-    content:"";position:absolute;inset:0;border-radius:inherit;padding:1.4px;
-    background:conic-gradient(from var(--ang), #38bdf8, #2563eb 25%, #7c3aed 50%, #38bdf8 75%, #2563eb);
-    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite:xor;mask-composite:exclude;
-    animation:borderSpin 6s linear infinite;pointer-events:none;opacity:.85;
-  }
-  .card::after{
-    content:"";position:absolute;top:-60%;left:-30%;width:55%;height:200%;
-    background:linear-gradient(90deg,transparent,rgba(96,165,250,.14),transparent);
-    animation:btnShine 7s ease-in-out infinite;pointer-events:none;
-  }
-  .view > .card, .view > .setting-card{animation:fadeUp .5s cubic-bezier(.2,.75,.2,1) both, gradShift 10s ease infinite}
-
-  .quick-chips{display:flex;gap:8px;overflow-x:auto;padding:6px 0 10px;scrollbar-width:none}
-  .quick-chips::-webkit-scrollbar{display:none}
-  .chip{
-    flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:9px 14px;border-radius:999px;
-    background:linear-gradient(145deg,#071730,#0d2850);border:1px solid rgba(96,165,250,.35);
-    color:#dbeafe;font-size:12.5px;font-weight:800;cursor:pointer;transition:.2s;
-    box-shadow:0 4px 14px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.06);
-  }
-  .chip:active{transform:scale(.94);background:var(--grad);border-color:transparent;box-shadow:0 0 18px rgba(56,189,248,.6)}
-
-  .chat-box{min-height:320px;max-height:52vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:6px 2px 12px;scroll-behavior:smooth}
-  .msg-row{display:flex;gap:10px;align-items:flex-end;animation:popIn .32s cubic-bezier(.2,.8,.2,1) both}
-  .msg-row.user{justify-content:flex-end}
-  .bot-ava-ring{
-    width:40px;height:40px;border-radius:50%;flex:0 0 auto;padding:2px;
-    background:conic-gradient(from 0deg,#38bdf8,#2563eb,#38bdf8);
-    box-shadow:0 0 14px rgba(56,189,248,.6);display:flex;align-items:center;justify-content:center;
-  }
-  .bot-ava-inner{width:100%;height:100%;border-radius:50%;background:#061329;overflow:hidden;display:flex;align-items:center;justify-content:center}
-  .bot-ava-inner img{width:100%;height:100%;object-fit:cover;display:block}
-
-  .msg-bubble{max-width:85%;padding:13px 15px;border-radius:20px;font-size:14.5px;line-height:1.56;color:#eef6ff;word-break:break-word;position:relative}
-  .msg-row.bot .msg-bubble{
-    background:linear-gradient(145deg,rgba(6,18,38,.97),rgba(12,35,74,.94));
-    border:1px solid rgba(56,189,248,.32);border-bottom-left-radius:6px;
-    box-shadow:0 10px 26px rgba(0,0,0,.45), 0 0 20px rgba(37,99,235,.12);
-  }
-  .msg-row.bot .msg-bubble::before{
-    content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;
-    background:linear-gradient(120deg,rgba(56,189,248,.5),rgba(124,58,237,.15),rgba(56,189,248,.4));
-    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;opacity:.6;
-  }
-  .msg-row.user .msg-bubble{background:var(--grad);border-bottom-right-radius:6px;font-weight:700;color:#fff;box-shadow:0 8px 22px rgba(37,99,235,.45)}
-
-  .md-bold{color:#7dd3fc;font-weight:900;text-shadow:0 0 10px rgba(56,189,248,.25)}
-  .md-h{color:#bae6fd;font-weight:900;font-size:15.5px;margin:10px 0 6px}
-  .md-p{margin:6px 0}
-  .msg-bubble blockquote{
-    margin:10px 0;padding:10px 13px;border-left:4px solid #38bdf8;border-radius:0 14px 14px 0;
-    background:linear-gradient(90deg,rgba(56,189,248,.16),rgba(37,99,235,.06));
-    color:#bae6fd;font-style:italic;box-shadow:inset 0 0 18px rgba(56,189,248,.08);
-  }
-  .msg-bubble ul,.msg-bubble ol{margin:8px 0;padding-left:20px}
-  .msg-bubble li{margin:5px 0}
-  .msg-bubble ul li::marker{color:#38bdf8}
-  .msg-bubble ol li::marker{color:#7c3aed;font-weight:900}
-  .msg-bubble code{background:rgba(56,189,248,.18);color:#7dd3fc;padding:2px 6px;border-radius:6px;font-family:monospace;font-size:13px}
-  .msg-bubble pre{background:#020710;border:1px solid rgba(96,165,250,.3);border-radius:14px;padding:11px;overflow-x:auto;margin:9px 0}
-  .msg-bubble hr{border:none;height:1px;background:linear-gradient(90deg,transparent,#38bdf8,transparent);margin:10px 0}
-
-  .msg-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:7px;border-top:1px solid rgba(96,165,250,.16);font-size:11.5px;color:#7fa3cf}
-  .copy-btn{background:rgba(56,189,248,.12);border:1px solid rgba(96,165,250,.35);color:#bae6fd;border-radius:9px;padding:4px 10px;font-size:11px;font-weight:800;cursor:pointer;transition:.18s}
-  .copy-btn:active{transform:scale(.94);background:rgba(56,189,248,.3)}
-
-  .thinking-card{display:flex;flex-direction:column;gap:10px;min-width:230px}
-  .thinking-head{display:flex;align-items:center;gap:9px;color:#7dd3fc;font-weight:900;font-size:13px}
-  .thinking-hat{width:28px;height:28px;animation:hatPulse 1.2s ease-in-out infinite}
-  .dots{display:flex;gap:5px}
-  .dots span{width:8px;height:8px;border-radius:50%;background:#38bdf8;box-shadow:0 0 9px #38bdf8;animation:dotBounce 1.1s infinite ease-in-out}
-  .dots span:nth-child(2){animation-delay:.15s}
-  .dots span:nth-child(3){animation-delay:.3s}
-  .skeleton{height:9px;border-radius:999px;background:linear-gradient(90deg,#0d203c,#1f457e,#0d203c);background-size:200% 100%;animation:shimmer 1.2s linear infinite}
-
-  .input-bar{display:flex;align-items:center;gap:8px;margin-top:10px}
-  .cam-btn{width:46px;height:46px;border-radius:15px;border:1px solid rgba(96,165,250,.35);background:linear-gradient(145deg,#071730,#0d2850);display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer;flex:0 0 auto;transition:.2s;box-shadow:0 4px 12px rgba(0,0,0,.4)}
-  .cam-btn:active{transform:scale(.93)}
-  .input{flex:1;background:linear-gradient(145deg,#040d1c,#081c38);border:1px solid rgba(96,165,250,.35);border-radius:16px;padding:13px 14px;color:#fff;font-size:14.5px;outline:none;resize:none;min-height:46px;max-height:110px;font-family:inherit;transition:.2s}
-  .input:focus{border-color:#38bdf8;box-shadow:0 0 0 3px rgba(56,189,248,.16)}
-  .send-btn{width:48px;height:46px;border-radius:15px;border:none;background:var(--grad);background-size:200% 200%;animation:gradShift 3s ease infinite;color:#fff;font-size:19px;font-weight:900;cursor:pointer;flex:0 0 auto;box-shadow:0 6px 20px rgba(37,99,235,.55);transition:.2s;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
-  .send-btn::after{content:"";position:absolute;top:0;left:0;width:40%;height:100%;background:rgba(255,255,255,.35);transform:translateX(-140%) skewX(-18deg);animation:btnShine 3.2s infinite}
-  .send-btn:active{transform:scale(.92)}
-
-  .bottom-nav{
-    position:fixed;left:10px;right:10px;bottom:10px;z-index:50;display:grid;grid-template-columns:repeat(6,1fr);
-    background:rgba(3,9,19,.95);backdrop-filter:blur(22px);
-    border:1px solid rgba(56,189,248,.28);border-radius:24px;padding:7px 4px;
-    box-shadow:0 14px 38px rgba(0,0,0,.8), 0 0 24px rgba(37,99,235,.12);
-  }
-  .nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px;border-radius:16px;color:#6f88ac;font-size:10px;font-weight:800;cursor:pointer;position:relative;transition:.22s}
-  .nav-ico{width:26px;height:26px;display:flex;align-items:center;justify-content:center;transition:.25s;filter:drop-shadow(0 0 4px rgba(56,189,248,.25))}
-  .nav-ico svg{width:24px;height:24px;display:block}
-  .nav-item.active{color:#fff;background:radial-gradient(circle at 50% 30%,rgba(56,189,248,.22),transparent 70%)}
-  .nav-item.active .nav-ico{transform:translateY(-3px) scale(1.16);filter:drop-shadow(0 0 12px rgba(56,189,248,.95))}
-  .nav-item.active::before{content:"";position:absolute;top:-7px;width:36px;height:3.5px;border-radius:999px;background:linear-gradient(90deg,#2563eb,#38bdf8,#7c3aed);box-shadow:0 0 12px #38bdf8}
-
-  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-  .grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-  .metric{background:linear-gradient(145deg,rgba(4,11,24,.95),rgba(10,28,58,.9));border:1px solid rgba(90,150,230,.22);border-radius:16px;padding:12px 11px;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
-  .metric .lbl{font-size:11.5px;color:var(--muted);margin-bottom:6px;display:flex;align-items:center;gap:4px}
-  .metric .val{font-size:22px;font-weight:900;color:#fff;line-height:1.1}
-  .metric .sub{font-size:11px;color:var(--muted);margin-top:4px}
-  .sec-title{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:900;letter-spacing:.8px;color:#7fb3e8;margin:0 0 12px;text-transform:uppercase}
-  .subtabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;scrollbar-width:none}
-  .subtabs::-webkit-scrollbar{display:none}
-  .subtab{flex:0 0 auto;padding:9px 14px;border-radius:999px;background:linear-gradient(145deg,#071326,#0c2242);border:1px solid var(--border);color:#b7c9e2;font-size:13px;font-weight:800;cursor:pointer;transition:.2s}
-  .subtab.active{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 6px 20px rgba(37,99,235,.55)}
-  .row-between{display:flex;justify-content:space-between;align-items:center}
-  .muted{color:var(--muted);font-size:12px}
-  .btn{border:none;border-radius:13px;padding:11px 14px;font-size:12.5px;font-weight:800;color:#fff;cursor:pointer;background:linear-gradient(145deg,#0e203b,#173a68);border:1px solid rgba(96,165,250,.28);transition:.18s;display:inline-flex;align-items:center;justify-content:center;gap:6px;position:relative;overflow:hidden}
-  .btn:active{transform:scale(.95)}
-  .btn-blue{background:var(--grad);background-size:200% 200%;animation:gradShift 3.5s ease infinite;border-color:transparent;box-shadow:0 6px 18px rgba(37,99,235,.45)}
-  .btn-green{background:linear-gradient(135deg,#15803d,#22c55e);border-color:transparent}
-  .btn-red{background:linear-gradient(135deg,#7f1d1d,#dc2626);border-color:transparent}
-  .btn-full{width:100%;padding:14px;font-size:14px;border-radius:16px}
-  .setting-card{position:relative;overflow:hidden;border-radius:20px;padding:14px;margin-bottom:12px;background:linear-gradient(145deg,rgba(4,10,22,.97),rgba(8,24,50,.95),rgba(14,40,84,.92));background-size:220% 220%;border:1px solid rgba(56,189,248,.22);animation:gradShift 10s ease infinite}
-  .setting-title{font-size:12px;font-weight:900;letter-spacing:.7px;color:#7fb3e8;margin-bottom:10px}
-  .toggle-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .toggle-btn{padding:13px;border-radius:14px;border:1px solid rgba(96,165,250,.2);background:linear-gradient(145deg,#07152a,#0d2547);color:#cbd5e1;font-weight:900;font-size:13.5px;cursor:pointer;text-align:center;transition:.22s}
-  .toggle-btn.active{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 6px 20px rgba(37,99,235,.5);transform:translateY(-1px)}
-  .vip-banner{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-radius:18px;background:linear-gradient(135deg,rgba(70,50,14,.82),rgba(20,16,8,.92));border:1px solid var(--gold-br);color:#fde68a;font-weight:900;margin-bottom:14px}
-  .profile-head{display:flex;align-items:center;gap:14px}
-  .avatar{width:62px;height:62px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:25px;font-weight:900;background:var(--grad);box-shadow:0 0 22px rgba(59,130,246,.55);overflow:hidden}
-  .progress-wrap{height:10px;border-radius:999px;background:#0a1b34;overflow:hidden;margin:10px 0 6px}
-  .progress-bar{height:100%;width:28%;border-radius:999px;background:linear-gradient(90deg,#2563eb,#38bdf8,#7c3aed);background-size:220% 100%;animation:gradShift 3s linear infinite}
-  .modal-backdrop{position:fixed;inset:0;z-index:70;background:rgba(1,5,12,.82);backdrop-filter:blur(7px);display:flex;align-items:flex-end;justify-content:center;padding:10px;animation:popIn .25s both}
-  .modal-sheet{width:100%;max-width:560px;max-height:88vh;overflow-y:auto;background:linear-gradient(145deg,#040b18,#0a2142);border:1px solid rgba(56,189,248,.38);border-radius:24px;padding:16px;box-shadow:0 24px 70px rgba(0,0,0,.9);animation:fadeUp .3s both}
-  .hidden{display:none!important}
-  .toast{position:fixed;left:50%;bottom:108px;transform:translateX(-50%) translateY(20px);opacity:0;background:linear-gradient(135deg,#0c1d38,#12366a);border:1px solid rgba(96,165,250,.55);color:#e0f2fe;padding:11px 17px;border-radius:14px;font-size:13px;font-weight:800;z-index:100;transition:.3s;pointer-events:none;box-shadow:0 10px 28px rgba(0,0,0,.65);white-space:nowrap}
-  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+:root{--text:#f3f8ff;--muted:#7f97ba;--grad:linear-gradient(135deg,#2563eb,#38bdf8 52%,#7c3aed);--gold:#fbbf24;--gb:rgba(245,158,11,.15);--gbr:rgba(245,158,11,.5);--bd:rgba(56,189,248,.28)}
+@property --ang{syntax:'<angle>';initial-value:0deg;inherits:false}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;min-height:100%;background:radial-gradient(circle at 50% -10%,#0f2852,#040a16 55%,#010308);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{padding-bottom:96px;overflow-x:hidden}
+@keyframes gs{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+@keyframes bs{to{--ang:360deg}}
+@keyframes fu{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes pi{from{opacity:0;transform:translateY(8px) scale(.95)}to{opacity:1;transform:none}}
+@keyframes sp{to{transform:rotate(360deg)}}
+@keyframes db{0%,80%,100%{transform:translateY(0);opacity:.35}40%{transform:translateY(-6px);opacity:1}}
+@keyframes sh{0%{background-position:200% 0}100%{background-position:-200% 0}}
+@keyframes hp{0%,100%{transform:scale(1);filter:drop-shadow(0 0 5px #38bdf8)}50%{transform:scale(1.08);filter:drop-shadow(0 0 15px #38bdf8)}}
+@keyframes fl{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes gl{0%,100%{box-shadow:0 0 0 rgba(56,189,248,0)}50%{box-shadow:0 0 22px rgba(56,189,248,.55)}}
+@keyframes shn{0%{transform:translateX(-140%) skewX(-18deg)}100%{transform:translateX(240%) skewX(-18deg)}}
+.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:rgba(3,8,17,.88);backdrop-filter:blur(18px);border-bottom:1px solid rgba(56,189,248,.18)}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:44px;height:44px;border-radius:50%;padding:2px;background:conic-gradient(from 0deg,#38bdf8,#2563eb,#7c3aed,#38bdf8);animation:sp 6s linear infinite;box-shadow:0 0 18px rgba(56,189,248,.6);flex:0 0 auto}
+.logo-in{width:100%;height:100%;border-radius:50%;overflow:hidden;background:#061329;display:flex;align-items:center;justify-content:center;animation:sp 6s linear infinite reverse}
+.logo-in img{width:100%;height:100%;object-fit:cover}
+.bt{font-size:18px;font-weight:900;background:linear-gradient(90deg,#e0f2fe,#60a5fa,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
+.bsub{font-size:10px;color:#6d89b3;font-weight:700;letter-spacing:.6px;text-transform:uppercase}
+.pills{display:flex;gap:6px}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:800}
+.pb{background:rgba(37,99,235,.28);border:1px solid rgba(96,165,250,.55);color:#bfdbfe}
+.pb .dot{width:8px;height:8px;border-radius:50%;background:#38bdf8;box-shadow:0 0 8px #38bdf8;animation:gl 1.8s infinite}
+.pg{background:linear-gradient(135deg,rgba(66,48,14,.85),rgba(30,22,8,.9));border:1px solid var(--gbr);color:#fde68a}
+.wrap{padding:12px 14px 24px;max-width:560px;margin:0 auto}
+.card{position:relative;overflow:hidden;border-radius:22px;padding:15px;margin-bottom:13px;background:linear-gradient(145deg,rgba(4,10,22,.97),rgba(8,24,50,.95) 48%,rgba(14,40,84,.92));background-size:240% 240%;animation:gs 10s ease infinite;box-shadow:0 14px 36px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.05)}
+.card::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.4px;background:conic-gradient(from var(--ang),#38bdf8,#2563eb 25%,#7c3aed 50%,#38bdf8 75%,#2563eb);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:bs 6s linear infinite;pointer-events:none;opacity:.85}
+.card::after{content:"";position:absolute;top:-60%;left:-30%;width:55%;height:200%;background:linear-gradient(90deg,transparent,rgba(96,165,250,.13),transparent);animation:shn 7s ease-in-out infinite;pointer-events:none}
+.view>.card{animation:fu .5s cubic-bezier(.2,.75,.2,1) both,gs 10s ease infinite}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;padding:9px 13px;border-radius:999px;background:linear-gradient(145deg,#071730,#0d2850);border:1px solid rgba(96,165,250,.35);color:#dbeafe;font-size:12.5px;font-weight:800;cursor:pointer;transition:.2s}
+.chip:active{transform:scale(.94);background:var(--grad);border-color:transparent}
+.chat{min-height:310px;max-height:52vh;overflow-y:auto;display:flex;flex-direction:column;gap:13px;padding:4px 2px 10px;scroll-behavior:smooth}
+.row{display:flex;gap:9px;align-items:flex-end;animation:pi .3s cubic-bezier(.2,.8,.2,1) both}
+.row.u{justify-content:flex-end}
+.ava{width:38px;height:38px;border-radius:50%;flex:0 0 auto;padding:2px;background:conic-gradient(from 0deg,#38bdf8,#2563eb,#38bdf8);box-shadow:0 0 12px rgba(56,189,248,.6)}
+.ava-in{width:100%;height:100%;border-radius:50%;background:#061329;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.ava-in img{width:100%;height:100%;object-fit:cover}
+.bub{max-width:85%;padding:12px 14px;border-radius:20px;font-size:14.5px;line-height:1.55;word-break:break-word;position:relative;color:#eef6ff}
+.row.b .bub{background:linear-gradient(145deg,rgba(6,18,38,.97),rgba(12,35,74,.94));border:1px solid rgba(56,189,248,.32);border-bottom-left-radius:6px;box-shadow:0 10px 24px rgba(0,0,0,.45)}
+.row.u .bub{background:var(--grad);border-bottom-right-radius:6px;font-weight:700;box-shadow:0 8px 20px rgba(37,99,235,.45)}
+.bub blockquote{margin:9px 0;padding:9px 12px;border-left:4px solid #38bdf8;border-radius:0 14px 14px 0;background:linear-gradient(90deg,rgba(56,189,248,.16),transparent);color:#bae6fd;font-style:italic}
+.bub b,.mb{color:#7dd3fc;font-weight:900}
+.bub code{background:rgba(56,189,248,.18);color:#7dd3fc;padding:2px 6px;border-radius:6px;font-family:monospace}
+.bub pre{background:#020710;border:1px solid rgba(96,165,250,.3);border-radius:12px;padding:10px;overflow-x:auto}
+.bub ul,.bub ol{margin:7px 0;padding-left:20px}
+.bub li{margin:4px 0}
+.mh{color:#bae6fd;font-weight:900;font-size:15px;margin:8px 0 5px}
+.mp{margin:5px 0}
+.meta{display:flex;justify-content:space-between;align-items:center;margin-top:9px;padding-top:6px;border-top:1px solid rgba(96,165,250,.16);font-size:11.5px;color:#7fa3cf}
+.cpy{background:rgba(56,189,248,.12);border:1px solid rgba(96,165,250,.35);color:#bae6fd;border-radius:8px;padding:3px 9px;font-size:11px;font-weight:800;cursor:pointer}
+.think{display:flex;flex-direction:column;gap:9px;min-width:210px}
+.th{display:flex;align-items:center;gap:8px;color:#7dd3fc;font-weight:900;font-size:13px}
+.th svg{width:26px;height:26px;animation:hp 1.2s ease-in-out infinite}
+.dots{display:flex;gap:5px}
+.dots span{width:8px;height:8px;border-radius:50%;background:#38bdf8;box-shadow:0 0 8px #38bdf8;animation:db 1.1s infinite}
+.dots span:nth-child(2){animation-delay:.15s}.dots span:nth-child(3){animation-delay:.3s}
+.sk{height:8px;border-radius:999px;background:linear-gradient(90deg,#0d203c,#1f457e,#0d203c);background-size:200% 100%;animation:sh 1.2s linear infinite}
+.ibar{display:flex;align-items:center;gap:8px;margin-top:8px}
+.cam{width:44px;height:44px;border-radius:14px;border:1px solid rgba(96,165,250,.35);background:linear-gradient(145deg,#071730,#0d2850);display:flex;align-items:center;justify-content:center;font-size:19px;cursor:pointer;flex:0 0 auto}
+.inp{flex:1;background:linear-gradient(145deg,#040d1c,#081c38);border:1px solid rgba(96,165,250,.35);border-radius:15px;padding:12px 13px;color:#fff;font-size:14.5px;outline:none;resize:none;min-height:44px;max-height:110px;font-family:inherit}
+.inp:focus{border-color:#38bdf8;box-shadow:0 0 0 3px rgba(56,189,248,.15)}
+.snd{width:46px;height:44px;border-radius:14px;border:none;background:var(--grad);background-size:200% 200%;animation:gs 3s ease infinite;color:#fff;font-size:18px;font-weight:900;cursor:pointer;flex:0 0 auto;box-shadow:0 6px 18px rgba(37,99,235,.55);position:relative;overflow:hidden}
+.snd::after{content:"";position:absolute;top:0;left:0;width:40%;height:100%;background:rgba(255,255,255,.35);transform:translateX(-140%) skewX(-18deg);animation:shn 3.2s infinite}
+.nav{position:fixed;left:10px;right:10px;bottom:10px;z-index:50;display:grid;grid-template-columns:repeat(6,1fr);background:rgba(3,9,19,.95);backdrop-filter:blur(22px);border:1px solid rgba(56,189,248,.28);border-radius:24px;padding:7px 4px;box-shadow:0 14px 38px rgba(0,0,0,.8)}
+.ni{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 2px;border-radius:15px;color:#6f88ac;font-size:10px;font-weight:800;cursor:pointer;position:relative;transition:.2s}
+.nico{width:25px;height:25px;display:flex;align-items:center;justify-content:center;transition:.25s;filter:drop-shadow(0 0 4px rgba(56,189,248,.25))}
+.nico svg{width:23px;height:23px;display:block}
+.ni.on{color:#fff;background:radial-gradient(circle at 50% 30%,rgba(56,189,248,.22),transparent 70%)}
+.ni.on .nico{transform:translateY(-3px) scale(1.16);filter:drop-shadow(0 0 12px rgba(56,189,248,.95))}
+.ni.on::before{content:"";position:absolute;top:-7px;width:34px;height:3.5px;border-radius:999px;background:linear-gradient(90deg,#2563eb,#38bdf8,#7c3aed);box-shadow:0 0 12px #38bdf8}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.g2{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+.met{background:linear-gradient(145deg,rgba(4,11,24,.95),rgba(10,28,58,.9));border:1px solid rgba(90,150,230,.22);border-radius:15px;padding:11px}
+.met .l{font-size:11.5px;color:var(--muted);margin-bottom:5px}
+.met .v{font-size:21px;font-weight:900}
+.met .s{font-size:11px;color:var(--muted);margin-top:3px}
+.st{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:900;letter-spacing:.7px;color:#7fb3e8;margin:0 0 11px;text-transform:uppercase}
+.subtabs{display:flex;gap:8px;overflow-x:auto;margin-bottom:11px;scrollbar-width:none}
+.subtab{flex:0 0 auto;padding:8px 13px;border-radius:999px;background:linear-gradient(145deg,#071326,#0c2242);border:1px solid var(--bd);color:#b7c9e2;font-size:12.5px;font-weight:800;cursor:pointer}
+.subtab.on{background:var(--grad);border-color:transparent;color:#fff}
+.rb{display:flex;justify-content:space-between;align-items:center}
+.mut{color:var(--muted);font-size:12px}
+.btn{border:none;border-radius:12px;padding:10px 13px;font-size:12.5px;font-weight:800;color:#fff;cursor:pointer;background:linear-gradient(145deg,#0e203b,#173a68);border:1px solid rgba(96,165,250,.28);display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.btn:active{transform:scale(.95)}
+.bb{background:var(--grad);background-size:200% 200%;animation:gs 3.5s ease infinite;border-color:transparent;box-shadow:0 6px 18px rgba(37,99,235,.45)}
+.bg{background:linear-gradient(135deg,#15803d,#22c55e);border-color:transparent}
+.br{background:linear-gradient(135deg,#7f1d1d,#dc2626);border-color:transparent}
+.bf{width:100%;padding:13px;font-size:14px;border-radius:15px}
+.sc{position:relative;overflow:hidden;border-radius:20px;padding:13px;margin-bottom:11px;background:linear-gradient(145deg,rgba(4,10,22,.97),rgba(8,24,50,.95),rgba(14,40,84,.92));background-size:220% 220%;border:1px solid rgba(56,189,248,.22);animation:gs 10s ease infinite}
+.sct{font-size:12px;font-weight:900;letter-spacing:.7px;color:#7fb3e8;margin-bottom:9px}
+.tr{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.tb{padding:12px;border-radius:13px;border:1px solid rgba(96,165,250,.2);background:linear-gradient(145deg,#07152a,#0d2547);color:#cbd5e1;font-weight:900;font-size:13px;cursor:pointer;text-align:center;transition:.2s}
+.tb.on{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 6px 18px rgba(37,99,235,.5)}
+.vb{display:flex;justify-content:space-between;align-items:center;padding:13px 15px;border-radius:17px;background:linear-gradient(135deg,rgba(70,50,14,.82),rgba(20,16,8,.92));border:1px solid var(--gbr);color:#fde68a;font-weight:900;margin-bottom:13px}
+.ph{display:flex;align-items:center;gap:13px}
+.avp{width:60px;height:60px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:900;background:var(--grad);box-shadow:0 0 20px rgba(59,130,246,.55);overflow:hidden}
+.pw{height:10px;border-radius:999px;background:#0a1b34;overflow:hidden;margin:9px 0 5px}
+.pb2{height:100%;width:28%;border-radius:999px;background:linear-gradient(90deg,#2563eb,#38bdf8,#7c3aed);background-size:220% 100%;animation:gs 3s linear infinite}
+.mod{position:fixed;inset:0;z-index:70;background:rgba(1,5,12,.82);backdrop-filter:blur(7px);display:flex;align-items:flex-end;justify-content:center;padding:10px}
+.ms{width:100%;max-width:560px;max-height:88vh;overflow-y:auto;background:linear-gradient(145deg,#040b18,#0a2142);border:1px solid rgba(56,189,248,.38);border-radius:24px;padding:15px}
+.hide{display:none!important}
+.toast{position:fixed;left:50%;bottom:106px;transform:translateX(-50%) translateY(18px);opacity:0;background:linear-gradient(135deg,#0c1d38,#12366a);border:1px solid rgba(96,165,250,.55);color:#e0f2fe;padding:10px 16px;border-radius:13px;font-size:13px;font-weight:800;z-index:100;transition:.3s;pointer-events:none}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 </style>
 </head>
 <body>
-
 <div class="topbar">
   <div class="brand">
-    <div class="logo-ring">
-      <div class="logo-inner">
-        <img id="topBotAvatar" src="/api/miniapp/bot_avatar?v=777" alt="Добрый Дон">
-      </div>
-    </div>
-    <div class="brand-text">
-      <span class="brand-title">Добрый Дон</span>
-      <span class="brand-sub">AI наставник</span>
-    </div>
+    <div class="logo"><div class="logo-in"><img src="/api/miniapp/bot_avatar?v=3" alt="Дон"></div></div>
+    <div><div class="bt">Добрый Дон</div><div class="bsub">AI наставник</div></div>
   </div>
-  <div class="head-pills">
-    <span class="pill pill-blue" onclick="openOnlineModal()"><span class="dot"></span> <span id="onlineCountTop">1</span></span>
-    <span class="pill pill-gold">👑 Создатель</span>
+  <div class="pills">
+    <span class="pill pb" onclick="openOnline()"><span class="dot"></span><span id="onTop">1</span></span>
+    <span class="pill pg">👑 Создатель</span>
   </div>
 </div>
 
-<div class="container">
-  <div id="view-chat" class="view">
-    <div class="quick-chips">
-      <div class="chip" onclick="quickChat('Расскажи подробно про погоду и как одеться сегодня')">☀️ Погода</div>
-      <div class="chip" onclick="quickChat('Объясни подробно и умно про Биткоин и тренды')">🪙 Биткоин</div>
-      <div class="chip" onclick="quickChat('Дай развёрнутые свежие новости по пунктам')">📰 Новости</div>
-      <div class="chip" onclick="quickChat('Какие темы ты умеешь обсуждать? Дай большой список')">🧠 Темы</div>
-      <div class="chip" onclick="quickChat('Помоги с кодом и распиши решение по шагам')">💻 Код</div>
-      <div class="chip" onclick="quickChat('Расскажи о себе развёрнуто и с юмором')">🎩 О Доне</div>
+<div class="wrap">
+  <div id="v-chat" class="view">
+    <div class="chips">
+      <div class="chip" onclick="qchat('Какая сегодня погода и как лучше одеться?')">☀️ Погода</div>
+      <div class="chip" onclick="qchat('Расскажи подробно про Биткоин и тренды')">🪙 Биткоин</div>
+      <div class="chip" onclick="qchat('Дай свежие новости и разложи по пунктам')">📰 Новости</div>
+      <div class="chip" onclick="qchat('Что ты умеешь? Дай подробный список тем')">🧠 Темы</div>
+      <div class="chip" onclick="qchat('Помоги с кодом и объясни по шагам')">💻 Код</div>
+      <div class="chip" onclick="qchat('Расскажи о себе развёрнуто и с юмором')">🎩 О Доне</div>
     </div>
-
-    <div class="card" style="padding:12px 12px 10px">
-      <div class="chat-box" id="chatBox">
-        <div class="msg-row bot" data-welcome="1">
-          <div class="bot-ava-ring"><div class="bot-ava-inner"><img src="/api/miniapp/bot_avatar?v=777" alt="Дон"></div></div>
-          <div class="msg-bubble">
-            <div class="md-h">🎩 Здорово, брат! Я — Добрый Дон.</div>
-            <div class="md-p">Готов разложить любой вопрос <span class="md-bold">по полочкам</span>: умно, развёрнуто, с примерами и нормальным человеческим юмором.</div>
+    <div class="card" style="padding:12px">
+      <div class="chat" id="chatBox">
+        <div class="row b" data-w="1">
+          <div class="ava"><div class="ava-in"><img src="/api/miniapp/bot_avatar?v=3" alt="Дон"></div></div>
+          <div class="bub">
+            <div class="mh">🎩 Здорово, брат! Я — Добрый Дон.</div>
+            <div class="mp">Разложу любой вопрос <span class="mb">по полочкам</span>: умно, развёрнуто, с примерами и юмором.</div>
             <blockquote>Спрашивай что угодно — от кода и крипты до житейских тем. Оформлю с цитатами, списками и выводами.</blockquote>
-            <div class="msg-meta"><span>✨ gemini · готов к диалогу</span><button class="copy-btn" onclick="copyMsg(this)">📋 копировать</button></div>
+            <div class="meta"><span>✨ gemini · готов</span><button class="cpy" onclick="copyMsg(this)">📋 копировать</button></div>
           </div>
         </div>
       </div>
-
-      <div class="input-bar">
-        <div class="cam-btn" onclick="go('images')" title="Картинки">📷</div>
-        <textarea id="chatInput" class="input" rows="1" placeholder="Напиши сообщение..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat()}"></textarea>
-        <button class="send-btn" id="chatSendBtn" onclick="sendChat()">➤</button>
+      <div class="ibar">
+        <div class="cam" onclick="go('images')">📷</div>
+        <textarea id="chatInput" class="inp" rows="1" placeholder="Напиши..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat()}"></textarea>
+        <button class="snd" id="sndBtn" onclick="sendChat()">➤</button>
       </div>
     </div>
   </div>
 
-  <div id="view-global" class="view hidden">
+  <div id="v-global" class="view hide">
     <div class="card">
-      <div class="row-between" style="margin-bottom:10px">
-        <div class="sec-title" style="margin:0">🌐 Глобальный чат</div>
-        <button class="btn" style="padding:8px 11px" onclick="loadGlobal(true)">⟳ Обновить</button>
-      </div>
-      <div class="chat-box" id="globalBox">
-        <div class="msg-row bot" data-welcome="1">
-          <div class="bot-ava-ring"><div class="bot-ava-inner"><img src="/api/miniapp/bot_avatar?v=777" alt="Дон"></div></div>
-          <div class="msg-bubble">
-            <div class="md-p">Глобальный чат Доброго Дона. Твоё сообщение появится <span class="md-bold">мгновенно</span>, без ожидания сервера.</div>
-            <blockquote>Пиши — остальные ответы подтянутся в фоне.</blockquote>
-          </div>
+      <div class="rb" style="margin-bottom:9px"><div class="st" style="margin:0">🌐 Глобальный чат</div><button class="btn" onclick="loadGlobal(true)">⟳ Обновить</button></div>
+      <div class="chat" id="globalBox">
+        <div class="row b" data-w="1">
+          <div class="ava"><div class="ava-in"><img src="/api/miniapp/bot_avatar?v=3" alt="Дон"></div></div>
+          <div class="bub"><div class="mp">Глобальный чат Доброго Дона. Твоё сообщение появится <span class="mb">мгновенно</span>.</div><blockquote>Пиши — ответы подтянутся в фоне.</blockquote></div>
         </div>
       </div>
-      <div class="input-bar">
-        <textarea id="globalInput" class="input" rows="1" placeholder="Сообщение в глобал..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendGlobal()}"></textarea>
-        <button class="send-btn" onclick="sendGlobal()">➤</button>
+      <div class="ibar">
+        <textarea id="globalInput" class="inp" rows="1" placeholder="Сообщение в глобал..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendGlobal()}"></textarea>
+        <button class="snd" onclick="sendGlobal()">➤</button>
       </div>
     </div>
   </div>
 
-  <div id="view-images" class="view hidden">
+  <div id="v-images" class="view hide">
     <div class="card">
-      <div class="sec-title">🖼️ Генерация картинок</div>
-      <input class="input" id="imgPrompt" style="width:100%;margin-bottom:10px" placeholder="Опиши картинку подробно...">
-      <button class="btn btn-blue btn-full" onclick="generateImage()">✨ Сгенерировать</button>
-      <div id="imgResult" style="margin-top:14px;text-align:center" class="muted">Тут появится результат</div>
+      <div class="st">🖼️ Генерация картинок</div>
+      <input class="inp" id="imgPrompt" style="width:100%;margin-bottom:9px" placeholder="Опиши картинку подробно...">
+      <button class="btn bb bf" onclick="genImg()">✨ Сгенерировать</button>
+      <div id="imgOut" style="margin-top:12px;text-align:center" class="mut">Тут появится результат</div>
     </div>
   </div>
 
-  <div id="view-profile" class="view hidden">
-    <div class="card profile-head">
-      <div class="avatar" id="profAvatarWrap"><span id="profAvatar">П</span></div>
-      <div style="min-width:0">
-        <div style="font-size:18px;font-weight:900" id="profName">Позывной Dobrynin</div>
-        <div class="muted" id="profUsername">@idobrynia</div>
-        <div style="display:flex;gap:7px;margin-top:7px;flex-wrap:wrap">
-          <span class="pill pill-gold">👑 Создатель</span>
-          <span class="pill pill-blue">💎 VIP</span>
-        </div>
+  <div id="v-profile" class="view hide">
+    <div class="card ph">
+      <div class="avp" id="pAva">П</div>
+      <div><div style="font-size:18px;font-weight:900" id="pName">Позывной Dobrynin</div><div class="mut" id="pUser">@idobrynia</div>
+        <div style="display:flex;gap:6px;margin-top:6px"><span class="pill pg">👑 Создатель</span><span class="pill pb">💎 VIP</span></div>
       </div>
     </div>
-    <div class="vip-banner"><span>💎 VIP подписка</span><span id="vipUntil">до 14.01.2027</span></div>
+    <div class="vb"><span>💎 VIP подписка</span><span id="vipUntil">до 14.01.2027</span></div>
     <div class="card">
-      <div class="sec-title">🛒 МАГАЗИН И БАЛАНС</div>
-      <div class="row-between" style="margin-bottom:10px">
-        <div><div class="muted">💰 Монет на балансе</div><div style="font-size:22px;font-weight:900" id="coinBal">1 🏛️</div></div>
-        <button class="btn btn-blue" onclick="toast('Магазин: VIP и запросы')">🛒 Магазин</button>
-      </div>
-      <button class="btn btn-blue btn-full" onclick="spinRoulette()">🎰 Крутить рулетку (+запросы и монеты)</button>
+      <div class="st">🛒 МАГАЗИН И БАЛАНС</div>
+      <div class="rb" style="margin-bottom:9px"><div><div class="mut">💰 Монет на балансе</div><div style="font-size:21px;font-weight:900" id="coins">1 🏛️</div></div><button class="btn bb" onclick="toast('Магазин: VIP и запросы')">🛒 Магазин</button></div>
+      <button class="btn bb bf" onclick="spin()">🎰 Крутить рулетку (+запросы и монеты)</button>
     </div>
     <div class="card">
-      <div class="sec-title">РАНГ И XP</div>
-      <div style="font-size:22px;font-weight:900;margin-bottom:4px">Гопник 🧢</div>
-      <div class="progress-wrap"><div class="progress-bar"></div></div>
-      <div class="row-between muted"><span>Ур. 3 · 3/30 XP</span><span>до 4: 27 XP</span></div>
+      <div class="st">РАНГ И XP</div>
+      <div style="font-size:21px;font-weight:900">Гопник 🧢</div>
+      <div class="pw"><div class="pb2"></div></div>
+      <div class="rb mut"><span>Ур. 3 · 3/30 XP</span><span>до 4: 27 XP</span></div>
     </div>
     <div class="card">
-      <div class="sec-title">АКТИВНОСТЬ</div>
-      <div class="grid2">
-        <div class="metric"><div class="lbl">Осталось ⚡</div><div class="val" id="actLeft">36</div><div class="sub">дн: 36 · доп: 0</div></div>
-        <div class="metric"><div class="lbl">Сегодня</div><div class="val" id="actToday">0/34</div><div class="sub">запросов</div></div>
-        <div class="metric"><div class="lbl">Стрик</div><div class="val">6 🔥</div><div class="sub">дней подряд</div></div>
-        <div class="metric"><div class="lbl">Рефералы</div><div class="val" id="actRefs">1 👥</div><div class="sub">+5/день</div></div>
+      <div class="st">АКТИВНОСТЬ</div>
+      <div class="g2">
+        <div class="met"><div class="l">Осталось ⚡</div><div class="v" id="reqLeft">36</div><div class="s">дн: 36 · доп: 0</div></div>
+        <div class="met"><div class="l">Сегодня</div><div class="v" id="reqToday">0/34</div><div class="s">запросов</div></div>
+        <div class="met"><div class="l">Стрик</div><div class="v">6 🔥</div><div class="s">дней подряд</div></div>
+        <div class="met"><div class="l">Рефералы</div><div class="v" id="refsCount">1 👥</div><div class="s">+5/день</div></div>
       </div>
     </div>
     <div class="card">
-      <div class="sec-title">🔗 РЕФ-ССЫЛКА</div>
-      <div class="muted" id="refLink" style="word-break:break-all;margin-bottom:10px">https://t.me/DonbryiBot?start=ref_7516994147</div>
-      <button class="btn btn-full" onclick="copyRef()">📋 Копировать ссылку</button>
+      <div class="st">🔗 РЕФ-ССЫЛКА</div>
+      <div class="mut" id="refLink" style="word-break:break-all;margin-bottom:9px">https://t.me/DonbryiBot?start=ref_7516994147</div>
+      <button class="btn bf" onclick="copyRef()">📋 Копировать ссылку</button>
     </div>
   </div>
 
-  <div id="view-settings" class="view hidden">
-    <div class="setting-card">
-      <div class="setting-title">СТИЛЬ ОБЩЕНИЯ</div>
-      <div class="toggle-row">
-        <div class="toggle-btn" id="styleToxic" onclick="setToggle('style','toxic')">😈 Токсичный</div>
-        <div class="toggle-btn active" id="styleNeutral" onclick="setToggle('style','neutral')">🙂 Нейтральный</div>
-      </div>
-    </div>
-    <div class="setting-card">
-      <div class="setting-title">МАТ</div>
-      <div class="toggle-row">
-        <div class="toggle-btn" id="matOn" onclick="setToggle('mat','on')">Мат ВКЛ</div>
-        <div class="toggle-btn active" id="matOff" onclick="setToggle('mat','off')">Мат ВЫКЛ</div>
-      </div>
-    </div>
-    <div class="setting-card">
-      <div class="setting-title">ДЛИНА ОТВЕТОВ</div>
-      <div class="toggle-row">
-        <div class="toggle-btn" id="lenShort" onclick="setToggle('len','short')">Коротко</div>
-        <div class="toggle-btn active" id="lenLong" onclick="setToggle('len','long')">Подробно</div>
-      </div>
-    </div>
-    <div class="setting-card">
-      <div class="setting-title">ГОЛОСОВЫЕ ОТВЕТЫ</div>
-      <button class="btn btn-blue btn-full" id="voiceBtn" onclick="toggleVoice()">🔊 Включены</button>
-    </div>
-    <div class="setting-card">
-      <div class="setting-title">VIP-РЕЖИМ (ЭКСПЕРТ)</div>
-      <button class="btn btn-blue btn-full" id="vipModeBtn" onclick="toggleVipMode()">🎩 Включён</button>
-    </div>
+  <div id="v-settings" class="view hide">
+    <div class="sc"><div class="sct">СТИЛЬ ОБЩЕНИЯ</div><div class="tr"><div class="tb" id="stToxic" onclick="setT('style','toxic')">😈 Токсичный</div><div class="tb on" id="stNeutral" onclick="setT('style','neutral')">🙂 Нейтральный</div></div></div>
+    <div class="sc"><div class="sct">МАТ</div><div class="tr"><div class="tb" id="stMatOn" onclick="setT('mat','on')">Мат ВКЛ</div><div class="tb on" id="stMatOff" onclick="setT('mat','off')">Мат ВЫКЛ</div></div></div>
+    <div class="sc"><div class="sct">ДЛИНА ОТВЕТОВ</div><div class="tr"><div class="tb" id="stLenShort" onclick="setT('len','short')">Коротко</div><div class="tb on" id="stLenLong" onclick="setT('len','long')">Подробно</div></div></div>
+    <div class="sc"><div class="sct">ГОЛОСОВЫЕ ОТВЕТЫ</div><button class="btn bb bf" id="voiceBtn" onclick="toggleVoice()">🔊 Включены</button></div>
+    <div class="sc"><div class="sct">VIP-РЕЖИМ (ЭКСПЕРТ)</div><button class="btn bb bf" id="vipModeBtn" onclick="toggleVipMode()">🎩 Включён</button></div>
   </div>
 
-  <div id="view-admin" class="view hidden">
+  <div id="v-admin" class="view hide">
     <div class="card" style="display:flex;justify-content:space-between;align-items:center">
-      <div><h1 style="margin:0 0 4px;font-size:19px">👑 Центр управления</h1><div class="muted">Полный контроль над ботом и Mini App</div></div>
-      <div style="font-size:34px;filter:drop-shadow(0 0 12px rgba(251,191,36,.6));animation:floaty 2.5s infinite">👑</div>
+      <div><div style="font-size:19px;font-weight:900">👑 Центр управления</div><div class="mut">Полный контроль над ботом и Mini App</div></div>
+      <div style="font-size:32px;animation:fl 2.5s infinite">👑</div>
     </div>
     <div class="subtabs">
-      <div class="subtab active" id="tab-overview" onclick="switchAdminTab('overview')">📊 Обзор</div>
-      <div class="subtab" id="tab-tokens" onclick="switchAdminTab('tokens')">⚡ Токены</div>
-      <div class="subtab" id="tab-users" onclick="switchAdminTab('users')">👥 Юзеры</div>
+      <div class="subtab on" id="tabOv" onclick="subTab('ov')">📊 Обзор</div>
+      <div class="subtab" id="tabTk" onclick="subTab('tk')">⚡ Токены</div>
+      <div class="subtab" id="tabUs" onclick="subTab('us')">👥 Юзеры</div>
     </div>
-    <div id="admin-overview">
-      <div class="card">
-        <div class="sec-title">📊 ОСНОВНЫЕ МЕТРИКИ</div>
-        <div class="grid3">
-          <div class="metric"><div class="lbl">👥 Юзеров</div><div class="val" id="mUsers">51</div></div>
-          <div class="metric"><div class="lbl">💎 VIP</div><div class="val" id="mVip">20</div></div>
-          <div class="metric"><div class="lbl">⚡ Сегодня</div><div class="val" id="mToday">0</div></div>
-          <div class="metric"><div class="lbl">✉️ Запросов</div><div class="val" id="mReq">0</div></div>
-          <div class="metric"><div class="lbl">🔗 Рефералы</div><div class="val" id="mRefs">17</div></div>
-          <div class="metric"><div class="lbl">🧠 Токены</div><div class="val" id="mTokens">810</div></div>
+    <div id="a-ov">
+      <div class="card"><div class="st">📊 ОСНОВНЫЕ МЕТРИКИ</div>
+        <div class="g3">
+          <div class="met"><div class="l">👥 Юзеров</div><div class="v" id="mU">51</div></div>
+          <div class="met"><div class="l">💎 VIP</div><div class="v" id="mV">20</div></div>
+          <div class="met"><div class="l">⚡ Сегодня</div><div class="v" id="mT">0</div></div>
+          <div class="met"><div class="l">✉️ Запросов</div><div class="v" id="mR">0</div></div>
+          <div class="met"><div class="l">🔗 Рефералы</div><div class="v" id="mRef">17</div></div>
+          <div class="met"><div class="l">🧠 Токены</div><div class="v" id="mTok">810</div></div>
         </div>
       </div>
     </div>
-    <div id="admin-tokens" class="hidden">
-      <div class="card">
-        <div class="sec-title">📡 ПО ПРОВАЙДЕРАМ</div>
-        <div class="row-between" style="padding:11px;background:rgba(8,20,40,.85);border-radius:14px;margin-bottom:8px"><b>gemini</b><span style="color:#84cc16">● онлайн</span></div>
-        <div class="row-between" style="padding:11px;background:rgba(8,20,40,.85);border-radius:14px"><b>groq</b><span style="color:#facc15">● ожидание</span></div>
-      </div>
-    </div>
-    <div id="admin-users" class="hidden">
-      <div class="card">
-        <div class="sec-title">👥 ПОЛЬЗОВАТЕЛИ ОНЛАЙН</div>
-        <button class="btn btn-blue btn-full" onclick="openOnlineModal()">Открыть «Кто сейчас онлайн»</button>
-      </div>
-    </div>
+    <div id="a-tk" class="hide"><div class="card"><div class="st">📡 ПО ПРОВАЙДЕРАМ</div><div class="rb" style="padding:10px;background:rgba(8,20,40,.85);border-radius:13px;margin-bottom:7px"><b>gemini</b><span style="color:#84cc16">● онлайн</span></div><div class="rb" style="padding:10px;background:rgba(8,20,40,.85);border-radius:13px"><b>groq</b><span style="color:#facc15">● ожидание</span></div></div></div>
+    <div id="a-us" class="hide"><div class="card"><div class="st">👥 ПОЛЬЗОВАТЕЛИ ОНЛАЙН</div><button class="btn bb bf" onclick="openOnline()">Открыть «Кто сейчас онлайн»</button></div></div>
   </div>
 </div>
 
-<div id="onlineModal" class="modal-backdrop hidden">
-  <div class="modal-sheet">
-    <div class="row-between" style="margin-bottom:12px">
-      <b style="font-size:17px">👥 Кто сейчас онлайн</b>
-      <button class="btn" style="padding:8px 11px" onclick="closeOnlineModal()">✕</button>
-    </div>
+<div id="onlineMod" class="mod hide">
+  <div class="ms">
+    <div class="rb" style="margin-bottom:10px"><b style="font-size:17px">👥 Кто сейчас онлайн</b><button class="btn" onclick="closeOnline()">✕</button></div>
     <div class="card">
       <div style="font-size:18px;font-weight:900">ID 8706729447</div>
-      <div class="muted" style="margin-bottom:10px">без username · Ур.1 Новичок 🐣</div>
-      <span class="pill pill-blue" style="margin-bottom:10px">💎 VIP до 29.01.2027</span>
-      <div class="grid3" style="margin-top:10px">
-        <div class="metric"><div class="lbl">Осталось ⚡</div><div class="val">21</div></div>
-        <div class="metric"><div class="lbl">Тем</div><div class="val">1 🧠</div></div>
-        <div class="metric"><div class="lbl">Баланс</div><div class="val">0 🏛️</div></div>
-      </div>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">
-        <button class="btn btn-green" onclick="staffAct(8706729447,'vip7')">💎 +7 VIP</button>
-        <button class="btn" onclick="staffAct(8706729447,'req10')">⚡ +10</button>
-        <button class="btn" onclick="staffAct(8706729447,'mute60')">🔇 Мут 60м</button>
-        <button class="btn btn-red" onclick="staffAct(8706729447,'ban_toggle')">🚫 Бан/Разбан</button>
+      <div class="mut" style="margin-bottom:8px">без username · Ур.1 Новичок 🐣</div>
+      <span class="pill pb">💎 VIP до 29.01.2027</span>
+      <div class="g3" style="margin-top:9px"><div class="met"><div class="l">Осталось ⚡</div><div class="v">21</div></div><div class="met"><div class="l">Тем</div><div class="v">1 🧠</div></div><div class="met"><div class="l">Баланс</div><div class="v">0 🏛️</div></div></div>
+      <div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:10px">
+        <button class="btn bg" onclick="staff(8706729447,'vip7')">💎 +7 VIP</button>
+        <button class="btn" onclick="staff(8706729447,'req10')">⚡ +10</button>
+        <button class="btn" onclick="staff(8706729447,'mute60')">🔇 Мут 60м</button>
+        <button class="btn br" onclick="staff(8706729447,'ban_toggle')">🚫 Бан/Разбан</button>
       </div>
     </div>
   </div>
 </div>
 
-<div class="bottom-nav">
-  <div class="nav-item active" id="nav-chat" onclick="go('chat')">
-    <span class="nav-ico"><svg viewBox="0 0 24 24"><defs><linearGradient id="ng1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="50%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#7c3aed"/></linearGradient></defs><path d="M4 5.5C4 4.1 5.1 3 6.5 3h11C18.9 3 20 4.1 20 5.5v9c0 1.4-1.1 2.5-2.5 2.5H10l-4.5 3.5V17H6.5C5.1 17 4 15.9 4 14.5v-9z" fill="url(#ng1)" stroke="#bae6fd" stroke-width="1.1"/><circle cx="9" cy="10" r="1.25" fill="#fff"/><circle cx="12" cy="10" r="1.25" fill="#fff"/><circle cx="15" cy="10" r="1.25" fill="#fff"/></svg></span>
-    <span>Чат</span>
-  </div>
-  <div class="nav-item" id="nav-global" onclick="go('global')">
-    <span class="nav-ico"><svg viewBox="0 0 24 24"><defs><linearGradient id="ng2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#22d3ee"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs><circle cx="12" cy="12" r="9" fill="rgba(56,189,248,.16)" stroke="url(#ng2)" stroke-width="1.8"/><ellipse cx="12" cy="12" rx="4" ry="9" fill="none" stroke="#7dd3fc" stroke-width="1.2"/><path d="M3.5 12h17M5 7.5h14M5 16.5h14" stroke="#7dd3fc" stroke-width="1.1"/></svg></span>
-    <span>Глобал</span>
-  </div>
-  <div class="nav-item" id="nav-images" onclick="go('images')">
-    <span class="nav-ico"><svg viewBox="0 0 24 24"><defs><linearGradient id="ng3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a855f7"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient></defs><rect x="3" y="4" width="18" height="16" rx="4" fill="rgba(168,85,247,.16)" stroke="url(#ng3)" stroke-width="1.8"/><circle cx="8.5" cy="9.5" r="1.9" fill="#fde047"/><path d="M4.5 17l5-5 3.5 3.5 2.5-2.5 4 4" fill="none" stroke="#7dd3fc" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-    <span>Картинки</span>
-  </div>
-  <div class="nav-item" id="nav-profile" onclick="go('profile')">
-    <span class="nav-ico"><svg viewBox="0 0 24 24"><defs><linearGradient id="ng4" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#6366f1"/></linearGradient></defs><circle cx="12" cy="8" r="4" fill="url(#ng4)" stroke="#e0f2fe" stroke-width="1"/><path d="M4.5 20c.8-4 3.8-6 7.5-6s6.7 2 7.5 6" fill="url(#ng4)" stroke="#bae6fd" stroke-width="1.1"/></svg></span>
-    <span>Профиль</span>
-  </div>
-  <div class="nav-item" id="nav-settings" onclick="go('settings')">
-    <span class="nav-ico"><svg viewBox="0 0 24 24"><defs><linearGradient id="ng5" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs><circle cx="12" cy="12" r="3.2" fill="url(#ng5)" stroke="#e0f2fe" stroke-width="1.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round"/></svg></span>
-    <span>Настройки</span>
-  </div>
-  <div class="nav-item" id="nav-admin" onclick="go('admin')">
-    <span class="nav-ico"><svg viewBox="0 0 24 24"><defs><linearGradient id="ng6" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fde047"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient></defs><path d="M3 18h18l-1.6-9.5L15 12l-3-7.5L9 12 4.6 8.5 3 18z" fill="url(#ng6)" stroke="#fef3c7" stroke-width="1.1" stroke-linejoin="round"/><rect x="4" y="19" width="16" height="2.2" rx="1.1" fill="#fbbf24"/><circle cx="12" cy="14.5" r="1.2" fill="#ef4444"/></svg></span>
-    <span>Админка</span>
-  </div>
+<div class="nav">
+  <div class="ni on" id="n-chat" onclick="go('chat')"><span class="nico"><svg viewBox="0 0 24 24"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#7c3aed"/></linearGradient></defs><path d="M4 5.5C4 4.1 5.1 3 6.5 3h11C18.9 3 20 4.1 20 5.5v9c0 1.4-1.1 2.5-2.5 2.5H10l-4.5 3.5V17H6.5C5.1 17 4 15.9 4 14.5v-9z" fill="url(#g1)" stroke="#bae6fd" stroke-width="1"/><circle cx="9" cy="10" r="1.2" fill="#fff"/><circle cx="12" cy="10" r="1.2" fill="#fff"/><circle cx="15" cy="10" r="1.2" fill="#fff"/></svg></span>Чат</div>
+  <div class="ni" id="n-global" onclick="go('global')"><span class="nico"><svg viewBox="0 0 24 24"><defs><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#22d3ee"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs><circle cx="12" cy="12" r="9" fill="rgba(56,189,248,.16)" stroke="url(#g2)" stroke-width="1.8"/><ellipse cx="12" cy="12" rx="4" ry="9" fill="none" stroke="#7dd3fc" stroke-width="1.2"/><path d="M3.5 12h17M5 7.5h14M5 16.5h14" stroke="#7dd3fc" stroke-width="1.1"/></svg></span>Глобал</div>
+  <div class="ni" id="n-images" onclick="go('images')"><span class="nico"><svg viewBox="0 0 24 24"><defs><linearGradient id="g3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a855f7"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient></defs><rect x="3" y="4" width="18" height="16" rx="4" fill="rgba(168,85,247,.16)" stroke="url(#g3)" stroke-width="1.8"/><circle cx="8.5" cy="9.5" r="1.8" fill="#fde047"/><path d="M4.5 17l5-5 3.5 3.5 2.5-2.5 4 4" fill="none" stroke="#7dd3fc" stroke-width="1.6"/></svg></span>Картинки</div>
+  <div class="ni" id="n-profile" onclick="go('profile')"><span class="nico"><svg viewBox="0 0 24 24"><defs><linearGradient id="g4" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#6366f1"/></linearGradient></defs><circle cx="12" cy="8" r="4" fill="url(#g4)" stroke="#e0f2fe" stroke-width="1"/><path d="M4.5 20c.8-4 3.8-6 7.5-6s6.7 2 7.5 6" fill="url(#g4)" stroke="#bae6fd" stroke-width="1"/></svg></span>Профиль</div>
+  <div class="ni" id="n-settings" onclick="go('settings')"><span class="nico"><svg viewBox="0 0 24 24"><defs><linearGradient id="g5" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs><circle cx="12" cy="12" r="3.2" fill="url(#g5)" stroke="#e0f2fe" stroke-width="1.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" stroke="#7dd3fc" stroke-width="2"/></svg></span>Настройки</div>
+  <div class="ni" id="n-admin" onclick="go('admin')"><span class="nico"><svg viewBox="0 0 24 24"><defs><linearGradient id="g6" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fde047"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient></defs><path d="M3 18h18l-1.6-9.5L15 12l-3-7.5L9 12 4.6 8.5 3 18z" fill="url(#g6)" stroke="#fef3c7" stroke-width="1"/><rect x="4" y="19" width="16" height="2.2" rx="1" fill="#fbbf24"/><circle cx="12" cy="14.5" r="1.2" fill="#ef4444"/></svg></span>Админка</div>
 </div>
-
 <div id="toast" class="toast"></div>
 
 <script>
-const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
-if (tg) { try { tg.ready(); tg.expand(); } catch(e){} }
-let settings = Object.assign({style:"neutral", mat:"off", length:"long", voice:true, vip_mode:true},
-  JSON.parse(localStorage.getItem("dd_settings") || "{}"));
-function initData(){ return tg && tg.initData ? tg.initData : ""; }
-function tgUser(){ return (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? tg.initDataUnsafe.user : {}; }
-function toast(msg){
-  const el = document.getElementById("toast");
-  el.textContent = msg; el.classList.add("show");
-  clearTimeout(window.__toastT);
-  window.__toastT = setTimeout(() => el.classList.remove("show"), 2200);
-}
-function esc(s){
-  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-}
-function renderMarkdown(raw){
-  let s = String(raw || "").replace(/\r\n/g, "\n");
-  const blocks = [];
-  s = s.replace(/```([\s\S]*?)```/g, (m, code) => {
-    blocks.push('<pre><code>' + esc(code.trim()) + '</code></pre>');
-    return '@@CODE' + (blocks.length - 1) + '@@';
-  });
-  s = esc(s);
-  const lines = s.split("\n");
-  let out = "", listType = null;
-  const closeList = () => { if(listType){ out += "</" + listType + ">"; listType = null; } };
-  for(let i = 0; i < lines.length; i++){
-    let t = lines[i].trim();
-    if(!t){ closeList(); continue; }
-    if(t.startsWith("### ")){ closeList(); out += '<div class="md-h">' + formatInline(t.slice(4)) + '</div>'; continue; }
-    if(t.startsWith("## ")){ closeList(); out += '<div class="md-h">' + formatInline(t.slice(3)) + '</div>'; continue; }
-    if(t.startsWith("# ")){ closeList(); out += '<div class="md-h">' + formatInline(t.slice(2)) + '</div>'; continue; }
-    if(t === "---" || t === "***"){ closeList(); out += '<hr>'; continue; }
-    if(t.startsWith("&gt;") || t.startsWith(">")){
-      closeList();
-      out += '<blockquote>' + formatInline(t.replace(/^&gt;\s?/, "").replace(/^>\s?/, "")) + '</blockquote>';
-      continue;
-    }
-    let mUl = t.match(/^[-*•]\s+(.+)/);
-    if(mUl){
-      if(listType !== "ul"){ closeList(); out += "<ul>"; listType = "ul"; }
-      out += "<li>" + formatInline(mUl[1]) + "</li>";
-      continue;
-    }
-    let mOl = t.match(/^\d+[.)]\s+(.+)/);
-    if(mOl){
-      if(listType !== "ol"){ closeList(); out += "<ol>"; listType = "ol"; }
-      out += "<li>" + formatInline(mOl[1]) + "</li>";
-      continue;
-    }
-    closeList();
-    out += '<div class="md-p">' + formatInline(t) + '</div>';
+const tg=window.Telegram&&window.Telegram.WebApp?window.Telegram.WebApp:null;
+if(tg){try{tg.ready();tg.expand();}catch(e){}}
+let settings=Object.assign({style:"neutral",mat:"off",length:"long",voice:true,vip_mode:true},JSON.parse(localStorage.getItem("dd_set")||"{}"));
+const idata=()=>tg&&tg.initData?tg.initData:"";
+const tuser=()=>tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user?tg.initDataUnsafe.user:{};
+function toast(m){const e=document.getElementById("toast");e.textContent=m;e.classList.add("on");clearTimeout(window.__tt);window.__tt=setTimeout(()=>e.classList.remove("on"),2100);}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function md(raw){
+  let s=String(raw||"").replace(/\r\n/g,"\n");const bl=[];
+  s=s.replace(/```([\s\S]*?)```/g,(m,c)=>{bl.push("<pre><code>"+esc(c.trim())+"</code></pre>");return "@@C"+(bl.length-1)+"@@";});
+  s=esc(s);const ls=s.split("\n");let out="",lt=null;
+  const cl=()=>{if(lt){out+="</"+lt+">";lt=null;}};
+  const inl=x=>x.replace(/\*\*(.+?)\*\*/g,'<span class="mb">$1</span>').replace(/__(.+?)__/g,'<span class="mb">$1</span>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*(.+?)\*/g,"<i>$1</i>");
+  for(let i=0;i<ls.length;i++){
+    let t=ls[i].trim();if(!t){cl();continue;}
+    if(t.startsWith("### ")){cl();out+='<div class="mh">'+inl(t.slice(4))+"</div>";continue;}
+    if(t.startsWith("## ")){cl();out+='<div class="mh">'+inl(t.slice(3))+"</div>";continue;}
+    if(t.startsWith("# ")){cl();out+='<div class="mh">'+inl(t.slice(2))+"</div>";continue;}
+    if(t==="---"||t==="***"){cl();out+="<hr>";continue;}
+    if(t.startsWith("&gt;")||t.startsWith(">")){cl();out+="<blockquote>"+inl(t.replace(/^&gt;\s?/,"").replace(/^>\s?/,""))+"</blockquote>";continue;}
+    let mu=t.match(/^[-*•]\s+(.+)/);if(mu){if(lt!=="ul"){cl();out+="<ul>";lt="ul";}out+="<li>"+inl(mu[1])+"</li>";continue;}
+    let mo=t.match(/^\d+[.)]\s+(.+)/);if(mo){if(lt!=="ol"){cl();out+="<ol>";lt="ol";}out+="<li>"+inl(mo[1])+"</li>";continue;}
+    cl();out+='<div class="mp">'+inl(t)+"</div>";
   }
-  closeList();
-  blocks.forEach((b, idx) => { out = out.replace("@@CODE" + idx + "@@", b); });
-  return out;
-  function formatInline(str){
-    return str
-      .replace(/\*\*(.+?)\*\*/g, '<span class="md-bold">$1</span>')
-      .replace(/__(.+?)__/g, '<span class="md-bold">$1</span>')
-      .replace(/`([^`]+)`/g, '<code>$1</code>')
-      .replace(/\*(.+?)\*/g, '<i>$1</i>');
+  cl();bl.forEach((b,i)=>out=out.replace("@@C"+i+"@@",b));return out;
+}
+function payload(extra){
+  const u=tuser();
+  return Object.assign({init_data:idata(),user_id:u.id||0,username:u.username||"",first_name:u.first_name||"",settings:settings,style:settings.style,mat:settings.mat,length:settings.length,detailed:settings.length!=="short",voice:settings.voice,vip_mode:settings.vip_mode},extra||{});
+}
+async function post(p,b,ms){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),ms||25000);
+  try{const r=await fetch(p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{}),signal:c.signal});clearTimeout(t);if(!r.ok)return null;const ct=r.headers.get("content-type")||"";return ct.includes("json")?await r.json():{text:await r.text()};}catch(e){clearTimeout(t);return null;}
+}
+const AVA="/api/miniapp/bot_avatar?v=3";
+function avaEl(){const w=document.createElement("div");w.className="ava";const i=document.createElement("div");i.className="ava-in";const im=document.createElement("img");im.src=AVA;im.alt="Дон";i.appendChild(im);w.appendChild(i);return w;}
+function scr(el){if(el)el.scrollTop=el.scrollHeight;}
+function addMsg(boxId,text,who){
+  const box=document.getElementById(boxId);if(!box)return null;
+  const r=document.createElement("div");r.className="row "+who;
+  if(who==="b")r.appendChild(avaEl());
+  const b=document.createElement("div");b.className="bub";b.dataset.raw=text;
+  if(who==="b")b.innerHTML=md(text)+'<div class="meta"><span>✨ gemini · +1 XP</span><button class="cpy" onclick="copyMsg(this)">📋 копировать</button></div>';
+  else b.textContent=text;
+  r.appendChild(b);box.appendChild(r);scr(box);return r;
+}
+function copyMsg(btn){const b=btn.closest(".bub");if(!b)return;const c=b.cloneNode(true);const m=c.querySelector(".meta");if(m)m.remove();if(navigator.clipboard)navigator.clipboard.writeText(c.innerText.trim());toast("Скопировано ✓");}
+function addThink(boxId){
+  const box=document.getElementById(boxId);const r=document.createElement("div");r.className="row b";r.appendChild(avaEl());
+  const b=document.createElement("div");b.className="bub";
+  b.innerHTML='<div class="think"><div class="th"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#071427"/><path d="M17 35C17 23 22 16 27 16L29.5 19.5L34.5 19.5L37 16C42 16 47 23 47 35Z" fill="#e0f2fe"/><rect x="17" y="31" width="30" height="4.5" fill="#38bdf8"/><ellipse cx="32" cy="39.5" rx="23" ry="6.5" fill="#f0f9ff"/></svg><span>Добрый Дон думает</span><div class="dots"><span></span><span></span><span></span></div></div><div class="sk" style="width:92%"></div><div class="sk" style="width:76%"></div><div class="sk" style="width:58%"></div></div>';
+  r.appendChild(b);box.appendChild(r);scr(box);return r;
+}
+async function streamOrJson(r,cb){
+  const ct=(r.headers.get("content-type")||"").toLowerCase();
+  if(ct.includes("text/event-stream")&&r.body){
+    const rd=r.body.getReader(),dec=new TextDecoder();let buf="",full="";
+    while(true){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});const ls=buf.split("\n");buf=ls.pop()||"";for(const l of ls){const s=l.trim();if(!s.startsWith("data:"))continue;const d=s.slice(5).trim();if(!d||d==="[DONE]")continue;let p="";try{const j=JSON.parse(d);p=j.delta||j.token||j.text||j.reply||j.content||(j.choices&&j.choices[0]&&j.choices[0].delta&&j.choices[0].delta.content)||"";}catch(e){p=d;}if(p){full+=p;cb(full);}}}return full;
   }
-}
-function buildPayload(extra){
-  const u = tgUser();
-  return Object.assign({
-    init_data: initData(), user_id: u.id || 0, username: u.username || "", first_name: u.first_name || "",
-    settings: settings, style: settings.style, mat: settings.mat, length: settings.length,
-    detailed: settings.length !== "short", voice: settings.voice, vip_mode: settings.vip_mode
-  }, extra || {});
-}
-async function postJSON(path, payload, timeoutMs){
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), timeoutMs || 25000);
-  try{
-    const r = await fetch(path, { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(payload || {}), signal: ctrl.signal });
-    clearTimeout(t);
-    if(!r.ok) return null;
-    const ct = r.headers.get("content-type") || "";
-    return ct.includes("application/json") ? await r.json() : {text: await r.text()};
-  }catch(e){ clearTimeout(t); return null; }
-}
-const AVATAR_URL = "/api/miniapp/bot_avatar?v=777";
-function makeBotAva(){
-  const wrap = document.createElement("div");
-  wrap.className = "bot-ava-ring";
-  const inner = document.createElement("div");
-  inner.className = "bot-ava-inner";
-  const img = document.createElement("img");
-  img.src = AVATAR_URL; img.alt = "Дон";
-  inner.appendChild(img); wrap.appendChild(inner);
-  return wrap;
-}
-function scrollBox(el){ if(el) el.scrollTop = el.scrollHeight; }
-function appendMsg(boxId, text, who){
-  const box = document.getElementById(boxId);
-  if(!box) return null;
-  const row = document.createElement("div");
-  row.className = "msg-row " + who;
-  if(who === "bot") row.appendChild(makeBotAva());
-  const bubble = document.createElement("div");
-  bubble.className = "msg-bubble";
-  bubble.dataset.raw = text;
-  if(who === "bot"){
-    bubble.innerHTML = renderMarkdown(text) +
-      '<div class="msg-meta"><span>✨ gemini · +1 XP</span><button class="copy-btn" onclick="copyMsg(this)">📋 копировать</button></div>';
-  }else{
-    bubble.textContent = text;
-  }
-  row.appendChild(bubble); box.appendChild(row); scrollBox(box);
-  return row;
-}
-function copyMsg(btn){
-  const bubble = btn.closest(".msg-bubble");
-  if(!bubble) return;
-  const clone = bubble.cloneNode(true);
-  const meta = clone.querySelector(".msg-meta");
-  if(meta) meta.remove();
-  if(navigator.clipboard) navigator.clipboard.writeText(clone.innerText.trim());
-  toast("Скопировано ✓");
-}
-function appendThinking(boxId){
-  const box = document.getElementById(boxId);
-  const row = document.createElement("div");
-  row.className = "msg-row bot";
-  row.appendChild(makeBotAva());
-  const bubble = document.createElement("div");
-  bubble.className = "msg-bubble";
-  bubble.innerHTML = '<div class="thinking-card">' +
-    '<div class="thinking-head"><svg class="thinking-hat" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#071427"/><path d="M17 35 C17 23 22 16 27 16 L29.5 19.5 L34.5 19.5 L37 16 C42 16 47 23 47 35 Z" fill="#e0f2fe"/><rect x="17" y="31" width="30" height="4.5" fill="#38bdf8"/><ellipse cx="32" cy="39.5" rx="23" ry="6.5" fill="#f0f9ff"/></svg><span>Добрый Дон думает</span><div class="dots"><span></span><span></span><span></span></div></div>' +
-    '<div class="skeleton" style="width:94%"></div><div class="skeleton" style="width:78%"></div><div class="skeleton" style="width:60%"></div><div class="skeleton" style="width:42%"></div></div>';
-  row.appendChild(bubble); box.appendChild(row); scrollBox(box);
-  return row;
-}
-async function readStreamOrJson(r, onChunk){
-  const ct = (r.headers.get("content-type") || "").toLowerCase();
-  if(ct.includes("text/event-stream") && r.body){
-    const reader = r.body.getReader(); const dec = new TextDecoder();
-    let buf = "", full = "";
-    while(true){
-      const {done, value} = await reader.read();
-      if(done) break;
-      buf += dec.decode(value, {stream:true});
-      const lines = buf.split("\n"); buf = lines.pop() || "";
-      for(const line of lines){
-        const s = line.trim();
-        if(!s.startsWith("data:")) continue;
-        const d = s.slice(5).trim();
-        if(!d || d === "[DONE]") continue;
-        let part = "";
-        try{
-          const j = JSON.parse(d);
-          part = j.delta || j.token || j.text || j.reply || j.content ||
-                 (j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content) || "";
-        }catch(e){ part = d; }
-        if(part){ full += part; onChunk(full); }
-      }
-    }
-    return full;
-  }
-  if(ct.includes("application/json")){
-    const j = await r.json();
-    const txt = j.reply || j.text || j.response || j.message || j.content || "";
-    onChunk(txt); return txt;
-  }
-  const txt = await r.text(); onChunk(txt); return txt;
+  if(ct.includes("json")){const j=await r.json();const t=j.reply||j.text||j.response||j.message||j.content||"";cb(t);return t;}
+  const t=await r.text();cb(t);return t;
 }
 async function sendChat(){
-  const inp = document.getElementById("chatInput");
-  const text = (inp.value || "").trim();
-  if(!text) return;
-  inp.value = ""; inp.style.height = "auto";
-  appendMsg("chatBox", text, "user");
-  const thinkRow = appendThinking("chatBox");
-  const btn = document.getElementById("chatSendBtn");
-  if(btn) btn.disabled = true;
-  let finalText = "", bubble = null;
+  const inp=document.getElementById("chatInput"),text=(inp.value||"").trim();if(!text)return;
+  inp.value="";inp.style.height="auto";addMsg("chatBox",text,"u");
+  const th=addThink("chatBox"),btn=document.getElementById("sndBtn");if(btn)btn.disabled=true;
+  let final="",bub=null;
   try{
-    const r = await fetch("/api/miniapp/chat_stream", {
-      method:"POST", headers:{"Content-Type":"application/json"},
-      body: JSON.stringify(buildPayload({message: text, text: text, prompt: text}))
-    });
-    if(thinkRow) thinkRow.remove();
-    const row = document.createElement("div"); row.className = "msg-row bot";
-    row.appendChild(makeBotAva());
-    bubble = document.createElement("div"); bubble.className = "msg-bubble";
-    bubble.innerHTML = '<div class="dots"><span></span><span></span><span></span></div>';
-    row.appendChild(bubble); document.getElementById("chatBox").appendChild(row);
-    scrollBox(document.getElementById("chatBox"));
-    if(r.ok){
-      finalText = await readStreamOrJson(r, (partial) => {
-        bubble.innerHTML = renderMarkdown(partial) + '<span style="color:#38bdf8">▍</span>';
-        scrollBox(document.getElementById("chatBox"));
-      });
-    }
+    const r=await fetch("/api/miniapp/chat_stream",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload({message:text,text:text,prompt:text}))});
+    if(th)th.remove();
+    const row=document.createElement("div");row.className="row b";row.appendChild(avaEl());
+    bub=document.createElement("div");bub.className="bub";bub.innerHTML='<div class="dots"><span></span><span></span><span></span></div>';
+    row.appendChild(bub);document.getElementById("chatBox").appendChild(row);scr(document.getElementById("chatBox"));
+    if(r.ok)final=await streamOrJson(r,p=>{bub.innerHTML=md(p)+'<span style="color:#38bdf8">▍</span>';scr(document.getElementById("chatBox"));});
   }catch(e){}
-  if(thinkRow && thinkRow.parentNode) thinkRow.remove();
-  if(btn) btn.disabled = false;
-  if(!finalText || finalText.trim().length < 120){
-    finalText = "🎩 **Слушай, брат, разложу по полочкам:**\n\n" +
-      "> Добрый Дон не отвечает одной строчкой — он даёт структуру, смысл и пример.\n\n" +
-      "**1. Суть вопроса:** " + text + "\n" +
-      "**2. Что важно понимать:** здесь нужен системный подход: сначала контекст и цель, потом шаги, риски и практический результат.\n" +
-      "**3. Практический пример:** разбей задачу на 3 этапа — подготовка, действие, проверка результата. Так меньше ошибок и быстрее виден прогресс.\n" +
-      "**4. Вывод:** если хочешь ещё глубже — уточни детали, и я распишу каждый шаг с цитатами и списком. 💪";
+  if(th&&th.parentNode)th.remove();if(btn)btn.disabled=false;
+  if(!final||final.trim().length<120){
+    final="🎩 **Слушай, брат, разложу по полочкам:**\n\n> Добрый Дон отвечает развёрнуто: структура, смысл, пример и вывод.\n\n**1. Суть вопроса:** "+text+"\n**2. Что важно понять:** сначала контекст и цель, затем шаги и риски.\n**3. Пример:** разбей задачу на подготовку, действие и проверку — так надёжнее.\n**4. Вывод:** уточни детали, и я распишу каждый шаг с цитатами и списком. 💪";
   }
-  if(bubble){
-    bubble.dataset.raw = finalText;
-    bubble.innerHTML = renderMarkdown(finalText) +
-      '<div class="msg-meta"><span>✨ gemini · +1 XP</span><button class="copy-btn" onclick="copyMsg(this)">📋 копировать</button></div>';
-    scrollBox(document.getElementById("chatBox"));
-  }else{
-    appendMsg("chatBox", finalText, "bot");
-  }
+  if(bub){bub.dataset.raw=final;bub.innerHTML=md(final)+'<div class="meta"><span>✨ gemini · +1 XP</span><button class="cpy" onclick="copyMsg(this)">📋 копировать</button></div>';scr(document.getElementById("chatBox"));}
+  else addMsg("chatBox",final,"b");
 }
-function quickChat(q){
-  const inp = document.getElementById("chatInput");
-  inp.value = q; sendChat();
-}
-function loadGlobalCache(){ try{ return JSON.parse(localStorage.getItem("dd_global_cache") || "[]"); }catch(e){ return []; } }
-function saveGlobalCache(arr){ try{ localStorage.setItem("dd_global_cache", JSON.stringify(arr.slice(-60))); }catch(e){} }
-function renderGlobalCache(){
-  const box = document.getElementById("globalBox");
-  const arr = loadGlobalCache();
-  if(!arr.length) return;
-  const welcome = box.querySelector('[data-welcome="1"]');
-  if(welcome) welcome.remove();
-  box.innerHTML = "";
-  arr.forEach(m => appendMsg("globalBox", m.text, m.who));
-}
-let globalLoaded = false;
+function qchat(q){document.getElementById("chatInput").value=q;sendChat();}
+function gcGet(){try{return JSON.parse(localStorage.getItem("dd_gc")||"[]");}catch(e){return[];}}
+function gcSet(a){try{localStorage.setItem("dd_gc",JSON.stringify(a.slice(-60)));}catch(e){}}
+function gcRender(){const b=document.getElementById("globalBox"),a=gcGet();if(!a.length)return;const w=b.querySelector('[data-w="1"]');if(w)w.remove();b.innerHTML="";a.forEach(m=>addMsg("globalBox",m.t,m.w));}
 async function loadGlobal(force){
-  renderGlobalCache();
-  const box = document.getElementById("globalBox");
-  const res = await postJSON("/api/miniapp/global_chat", buildPayload({history:true, message:"", text:""}), 5000);
-  if(!res) return;
-  let arr = Array.isArray(res) ? res : (res.messages || res.history || res.items || []);
-  if(!arr.length) return;
-  const welcome = box.querySelector('[data-welcome="1"]');
-  if(welcome) welcome.remove();
-  box.innerHTML = "";
-  const clean = [];
-  arr.slice(-60).forEach(m => {
-    const t = m.text || m.message || m.content || "";
-    if(!t) return;
-    const who = (m.is_bot || m.from === "bot" || m.role === "assistant" || m.user_id === 0) ? "bot" : "user";
-    appendMsg("globalBox", t, who);
-    clean.push({text: t, who});
-  });
-  saveGlobalCache(clean);
-  globalLoaded = true;
+  gcRender();const b=document.getElementById("globalBox");
+  const res=await post("/api/miniapp/global_chat",payload({history:true,message:"",text:""}),5000);if(!res)return;
+  let a=Array.isArray(res)?res:(res.messages||res.history||res.items||[]);if(!a.length)return;
+  const w=b.querySelector('[data-w="1"]');if(w)w.remove();b.innerHTML="";
+  const cl=[];a.slice(-60).forEach(m=>{const t=m.text||m.message||m.content||"";if(!t)return;const who=(m.is_bot||m.from==="bot"||m.role==="assistant"||m.user_id===0)?"b":"u";addMsg("globalBox",t,who);cl.push({t:t,w:who});});
+  gcSet(cl);
 }
 function sendGlobal(){
-  const inp = document.getElementById("globalInput");
-  const text = (inp.value || "").trim();
-  if(!text) return;
-  inp.value = ""; inp.style.height = "auto";
-  appendMsg("globalBox", text, "user");
-  const cached = loadGlobalCache();
-  cached.push({text: text, who: "user"});
-  saveGlobalCache(cached);
-  toast("Отправлено в глобал ⚡");
-  fetch("/api/miniapp/global_chat", {
-    method:"POST", headers:{"Content-Type":"application/json"},
-    body: JSON.stringify(buildPayload({message: text, text: text}))
-  }).then(r => r.ok ? r.json() : null).then(j => {
-    if(!j) return;
-    const reply = j.reply || j.bot_reply || j.answer;
-    if(reply){
-      appendMsg("globalBox", reply, "bot");
-      const c = loadGlobalCache(); c.push({text: reply, who: "bot"}); saveGlobalCache(c);
-    }
-  }).catch(() => {});
+  const inp=document.getElementById("globalInput"),text=(inp.value||"").trim();if(!text)return;
+  inp.value="";inp.style.height="auto";addMsg("globalBox",text,"u");
+  const c=gcGet();c.push({t:text,w:"u"});gcSet(c);toast("Отправлено в глобал ⚡");
+  fetch("/api/miniapp/global_chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload({message:text,text:text}))})
+  .then(r=>r.ok?r.json():null).then(j=>{if(!j)return;const rep=j.reply||j.bot_reply||j.answer;if(rep){addMsg("globalBox",rep,"b");const cc=gcGet();cc.push({t:rep,w:"b"});gcSet(cc);}}).catch(()=>{});
 }
-async function generateImage(){
-  const p = document.getElementById("imgPrompt").value.trim();
-  if(!p) return;
-  const out = document.getElementById("imgResult");
-  out.innerHTML = '<div class="dots" style="justify-content:center"><span></span><span></span><span></span></div>';
-  const res = await postJSON("/api/miniapp/generate_image", buildPayload({prompt: p}), 40000);
-  const url = res && (res.url || res.image || res.image_url || (Array.isArray(res.images) && res.images[0]));
-  if(url) out.innerHTML = '<img src="' + url + '" style="max-width:100%;border-radius:16px;border:1px solid rgba(96,165,250,.4)">';
-  else out.textContent = "Запрос отправлен.";
+async function genImg(){const p=document.getElementById("imgPrompt").value.trim();if(!p)return;const o=document.getElementById("imgOut");o.innerHTML='<div class="dots" style="justify-content:center"><span></span><span></span><span></span></div>';const r=await post("/api/miniapp/generate_image",payload({prompt:p}),40000);const u=r&&(r.url||r.image||r.image_url||(Array.isArray(r.images)&&r.images[0]));if(u)o.innerHTML='<img src="'+u+'" style="max-width:100%;border-radius:14px">';else o.textContent="Запрос отправлен.";}
+async function spin(){toast("🎰 Крутим...");const r=await post("/api/miniapp/spin",payload({}),12000);toast(r&&(r.message||r.text)?(r.message||r.text):"🎰 Готово!");}
+function setT(g,v){
+  if(g==="style")settings.style=v;if(g==="mat")settings.mat=v;if(g==="len")settings.length=v;
+  applySet();localStorage.setItem("dd_set",JSON.stringify(settings));
+  post("/api/miniapp/settings",payload({group:g,value:v,settings:settings}),8000);toast("Настройки сохранены ✓");
 }
-async function spinRoulette(){
-  toast("🎰 Крутим рулетку...");
-  const res = await postJSON("/api/miniapp/spin", buildPayload({}), 12000);
-  toast(res && (res.message || res.text) ? (res.message || res.text) : "🎰 Готово!");
+function applySet(){
+  const a=settings.style==="toxic"?"stToxic":"stNeutral",b=settings.mat==="on"?"stMatOn":"stMatOff",c=settings.length==="short"?"stLenShort":"stLenLong";
+  ["stToxic","stNeutral","stMatOn","stMatOff","stLenShort","stLenLong"].forEach(id=>{const e=document.getElementById(id);if(e)e.classList.toggle("on",id===a||id===b||id===c);});
+  const vb=document.getElementById("voiceBtn");if(vb){vb.textContent=settings.voice?"🔊 Включены":"🔇 Выключены";vb.classList.toggle("bb",!!settings.voice);}
+  const vmb=document.getElementById("vipModeBtn");if(vmb){vmb.textContent=settings.vip_mode?"🎩 Включён":"🎩 Выключен";vmb.classList.toggle("bb",!!settings.vip_mode);}
 }
-function setToggle(group, val){
-  if(group === "style") settings.style = val;
-  if(group === "mat") settings.mat = val;
-  if(group === "len") settings.length = val;
-  applySettingsUI();
-  localStorage.setItem("dd_settings", JSON.stringify(settings));
-  postJSON("/api/miniapp/settings", buildPayload({group: group, value: val, settings: settings}), 10000);
-  toast("Настройки сохранены ✓");
-}
-function applySettingsUI(){
-  const st = settings.style === "toxic" ? "styleToxic" : "styleNeutral";
-  const mt = settings.mat === "on" ? "matOn" : "matOff";
-  const ln = settings.length === "short" ? "lenShort" : "lenLong";
-  ["styleToxic","styleNeutral","matOn","matOff","lenShort","lenLong"].forEach(id => {
-    const el = document.getElementById(id);
-    if(el) el.classList.toggle("active", id === st || id === mt || id === ln);
-  });
-  const vb = document.getElementById("voiceBtn");
-  if(vb){ vb.textContent = settings.voice ? "🔊 Включены" : "🔇 Выключены"; vb.classList.toggle("btn-blue", !!settings.voice); }
-  const vmb = document.getElementById("vipModeBtn");
-  if(vmb){ vmb.textContent = settings.vip_mode ? "🎩 Включён" : "🎩 Выключен"; vmb.classList.toggle("btn-blue", !!settings.vip_mode); }
-}
-async function toggleVoice(){
-  settings.voice = !settings.voice; applySettingsUI();
-  localStorage.setItem("dd_settings", JSON.stringify(settings));
-  await postJSON("/api/miniapp/toggle_voice", buildPayload({enabled: settings.voice}), 8000);
-  toast(settings.voice ? "Голос включён" : "Голос выключен");
-}
-async function toggleVipMode(){
-  settings.vip_mode = !settings.vip_mode; applySettingsUI();
-  localStorage.setItem("dd_settings", JSON.stringify(settings));
-  await postJSON("/api/miniapp/toggle_vipmode", buildPayload({enabled: settings.vip_mode}), 8000);
-  toast(settings.vip_mode ? "VIP-режим включён" : "VIP-режим выключен");
-}
+async function toggleVoice(){settings.voice=!settings.voice;applySet();localStorage.setItem("dd_set",JSON.stringify(settings));await post("/api/miniapp/toggle_voice",payload({enabled:settings.voice}),8000);toast(settings.voice?"Голос включён":"Голос выключен");}
+async function toggleVipMode(){settings.vip_mode=!settings.vip_mode;applySet();localStorage.setItem("dd_set",JSON.stringify(settings));await post("/api/miniapp/toggle_vipmode",payload({enabled:settings.vip_mode}),8000);toast(settings.vip_mode?"VIP-режим включён":"VIP-режим выключен");}
 function go(v){
-  document.querySelectorAll(".view").forEach(el => el.classList.add("hidden"));
-  const target = document.getElementById("view-" + v);
-  if(target) target.classList.remove("hidden");
-  document.querySelectorAll(".nav-item").forEach(el => el.classList.remove("active"));
-  const nav = document.getElementById("nav-" + v);
-  if(nav) nav.classList.add("active");
-  postJSON("/api/miniapp/heartbeat", buildPayload({}), 5000);
-  if(v === "profile") loadProfile();
-  if(v === "admin") loadAdmin();
-  if(v === "global") loadGlobal(false);
+  document.querySelectorAll(".view").forEach(e=>e.classList.add("hide"));
+  const t=document.getElementById("v-"+v);if(t)t.classList.remove("hide");
+  document.querySelectorAll(".ni").forEach(e=>e.classList.remove("on"));
+  const n=document.getElementById("n-"+v);if(n)n.classList.add("on");
+  post("/api/miniapp/heartbeat",payload({}),5000);
+  if(v==="profile")loadProf();if(v==="admin")loadAdm();if(v==="global")loadGlobal(false);
 }
-function switchAdminTab(tab){
-  ["overview","tokens","users"].forEach(t => {
-    const te = document.getElementById("tab-" + t);
-    const bx = document.getElementById("admin-" + t);
-    if(te) te.classList.toggle("active", t === tab);
-    if(bx) bx.classList.toggle("hidden", t !== tab);
-  });
+function subTab(t){["ov","tk","us"].forEach(x=>{const a=document.getElementById("tab"+x.charAt(0).toUpperCase()+x.slice(1)),b=document.getElementById("a-"+x);if(a)a.classList.toggle("on",x===t);if(b)b.classList.toggle("hide",x!==t);});}
+function openOnline(){document.getElementById("onlineMod").classList.remove("hide");}
+function closeOnline(){document.getElementById("onlineMod").classList.add("hide");}
+async function loadProf(){
+  const u=tuser();if(u.first_name){document.getElementById("pName").textContent=u.first_name;document.getElementById("pAva").textContent=u.first_name[0].toUpperCase();}
+  if(u.id)document.getElementById("refLink").textContent="https://t.me/DonbryiBot?start=ref_"+u.id;
+  const d=await post("/api/miniapp/profile",payload({}),8000);if(!d)return;
+  if(d.coins!==undefined)document.getElementById("coins").textContent=d.coins+" 🏛️";
+  if(d.requests_left!==undefined)document.getElementById("reqLeft").textContent=d.requests_left;
 }
-function openOnlineModal(){ document.getElementById("onlineModal").classList.remove("hidden"); }
-function closeOnlineModal(){ document.getElementById("onlineModal").classList.add("hidden"); }
-async function loadProfile(){
-  const u = tgUser();
-  if(u.first_name){
-    document.getElementById("profName").textContent = u.first_name;
-    document.getElementById("profAvatar").textContent = u.first_name[0].toUpperCase();
-  }
-  if(u.id) document.getElementById("refLink").textContent = "https://t.me/DonbryiBot?start=ref_" + u.id;
-  const d = await postJSON("/api/miniapp/profile", buildPayload({}), 8000);
-  if(!d) return;
-  if(d.coins !== undefined) document.getElementById("coinBal").textContent = d.coins + " 🏛️";
-  if(d.requests_left !== undefined) document.getElementById("actLeft").textContent = d.requests_left;
+async function loadAdm(){
+  const o=await post("/api/miniapp/admin/overview",payload({}),8000);if(!o)return;
+  if(o.users!==undefined)document.getElementById("mU").textContent=o.users;
+  if(o.vip!==undefined)document.getElementById("mV").textContent=o.vip;
+  if(o.tokens!==undefined&&typeof o.tokens!=="object")document.getElementById("mTok").textContent=o.tokens;
 }
-async function loadAdmin(){
-  const ov = await postJSON("/api/miniapp/admin/overview", buildPayload({}), 8000);
-  if(!ov) return;
-  if(ov.users !== undefined) document.getElementById("mUsers").textContent = ov.users;
-  if(ov.vip !== undefined) document.getElementById("mVip").textContent = ov.vip;
-  if(ov.tokens !== undefined && typeof ov.tokens !== "object") document.getElementById("mTokens").textContent = ov.tokens;
-}
-async function staffAct(uid, action){
-  toast("Выполняю: " + action);
-  await postJSON("/api/miniapp/staff_action", buildPayload({user_id: uid, action: action}), 8000);
-}
-function copyRef(){
-  const txt = document.getElementById("refLink").textContent;
-  if(navigator.clipboard) navigator.clipboard.writeText(txt);
-  toast("Реф-ссылка скопирована");
-}
-window.addEventListener("load", () => {
-  applySettingsUI();
-  const u = tgUser();
-  if(u.id) document.getElementById("refLink").textContent = "https://t.me/DonbryiBot?start=ref_" + u.id;
-  renderGlobalCache();
-  setInterval(() => postJSON("/api/miniapp/heartbeat", buildPayload({}), 5000), 30000);
-});
+async function staff(uid,act){toast("Выполняю: "+act);await post("/api/miniapp/staff_action",payload({user_id:uid,action:act}),8000);}
+function copyRef(){const t=document.getElementById("refLink").textContent;if(navigator.clipboard)navigator.clipboard.writeText(t);toast("Реф-ссылка скопирована");}
+window.addEventListener("load",()=>{applySet();const u=tuser();if(u.id)document.getElementById("refLink").textContent="https://t.me/DonbryiBot?start=ref_"+u.id;gcRender();setInterval(()=>post("/api/miniapp/heartbeat",payload({}),5000),30000);});
 </script>
 </body>
 </html>

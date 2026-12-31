@@ -2813,15 +2813,17 @@ def register_miniapp(dp, bot, mm):
 # Fix for main.py compatibility
 HTML_PAGE = HTML
 
-# ================= DOBRY DON SAFE APPEND PATCH =================
-import os as _dd_os, json as _dd_json, re as _dd_re
-from urllib.parse import parse_qs as _dd_parse_qs
-from aiohttp import web as _dd_web
+# === DOBRY DON V3 APPEND ===
+import os as _v3_os, json as _v3_json, re as _v3_re
+from urllib.parse import parse_qs as _v3_qs
+from aiohttp import web as _v3_web
 
-_DD_DIR = _dd_os.path.dirname(_dd_os.path.abspath(__file__))
-_DD_HTML_FILE = _dd_os.path.join(_DD_DIR, "miniapp_ui.html")
-if _dd_os.path.exists(_DD_HTML_FILE):
-    HTML_PAGE = open(_DD_HTML_FILE, encoding="utf-8").read()
+_V3_DIR = _v3_os.path.dirname(_v3_os.path.abspath(__file__))
+_V3_HTML_PATH = _v3_os.path.join(_V3_DIR, "miniapp_ui.html")
+if _v3_os.path.exists(_V3_HTML_PATH):
+    HTML_PAGE = open(_V3_HTML_PATH, encoding="utf-8").read()
+else:
+    HTML_PAGE = "<html><body style='background:#050911;color:#fff'><h1>Добрый Дон</h1></body></html>"
 
 BOT_AVATAR_SVG = r"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
 <defs>
@@ -2848,105 +2850,101 @@ BOT_AVATAR_SVG = r"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 25
 </svg>"""
 
 async def page_app(request):
-    return _dd_web.Response(
+    return _v3_web.Response(
         text=HTML_PAGE,
         content_type="text/html",
         headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache"}
     )
 
 async def api_bot_avatar(request):
-    return _dd_web.Response(
+    return _v3_web.Response(
         body=BOT_AVATAR_SVG.encode("utf-8"),
         content_type="image/svg+xml",
         headers={"Cache-Control": "no-store"}
     )
 
-_DD_MEM_PATH = "/tmp/dd_memory.json"
+_V3_MEM_PATH = "/tmp/dd_memory_v3.json"
 try:
-    _DD_MEM = _dd_json.load(open(_DD_MEM_PATH, encoding="utf-8"))
+    _V3_MEM = _v3_json.load(open(_V3_MEM_PATH, encoding="utf-8"))
 except Exception:
-    _DD_MEM = {}
+    _V3_MEM = {}
 
-def _dd_save_mem():
+def _v3_save_mem():
     try:
-        _dd_json.dump(_DD_MEM, open(_DD_MEM_PATH, "w", encoding="utf-8"), ensure_ascii=False)
+        _v3_json.dump(_V3_MEM, open(_V3_MEM_PATH, "w", encoding="utf-8"), ensure_ascii=False)
     except Exception:
         pass
 
-def _dd_extract_uid(data):
+def _v3_uid(data):
     uid = data.get("user_id") or 0
     init_data = data.get("init_data") or ""
     if init_data:
         try:
-            q = _dd_parse_qs(init_data)
+            q = _v3_qs(init_data)
             if "user" in q:
-                u = _dd_json.loads(q["user"][0])
+                u = _v3_json.loads(q["user"][0])
                 uid = u.get("id") or uid
         except Exception:
             pass
     return str(uid or "anon")
 
-def _dd_enrich_payload(data):
-    uid = _dd_extract_uid(data)
-    raw_msg = (data.get("message") or data.get("text") or data.get("prompt") or "").strip()
+def _v3_enrich(data):
+    uid = _v3_uid(data)
+    raw = (data.get("message") or data.get("text") or data.get("prompt") or "").strip()
     st = data.get("style") or (data.get("settings") or {}).get("style") or "neutral"
     mt = data.get("mat") or (data.get("settings") or {}).get("mat") or "off"
     ln = data.get("length") or (data.get("settings") or {}).get("length") or "long"
-    mem = _DD_MEM.setdefault(uid, {"facts": [], "history": []})
-    if raw_msg:
-        m = _dd_re.search(r"(?i)запомни[:\s]+(.+)", raw_msg)
+    mem = _V3_MEM.setdefault(uid, {"facts": [], "history": []})
+    if raw:
+        m = _v3_re.search(r"(?i)запомни[:\s]+(.+)", raw)
         if m:
-            fact = m.group(1).strip()
-            if fact not in mem["facts"]:
-                mem["facts"].append(fact)
-        mem["history"].append({"role": "user", "content": raw_msg})
+            f = m.group(1).strip()
+            if f not in mem["facts"]:
+                mem["facts"].append(f)
+        mem["history"].append({"role": "user", "content": raw})
         mem["history"] = mem["history"][-30:]
-        _dd_save_mem()
-
+        _v3_save_mem()
     style_txt = "токсичный, дерзкий, с юмором" if st == "toxic" else "нейтральный, дружелюбный, харизматичный"
     mat_txt = "можно использовать крепкие словечки" if mt == "on" else "без мата"
     if ln == "short":
-        len_txt = "Дай ёмкий, но умный ответ из 3-5 предложений с выделением **жирным** и одной цитатой >."
+        len_txt = "Дай умный ответ из 3-5 предложений с выделением **жирным** и одной цитатой >."
     else:
         len_txt = (
-            "ОТВЕЧАЙ МАКСИМАЛЬНО РАЗВЁРНУТО И УМНО: минимум 10-15 предложений, 3-5 абзацев/разделов. "
-            "Обязательно используй структуру Markdown: короткое вступление; нумерованные или маркированные списки; "
-            "минимум одну цитату/правило в формате > ...; выделение ключевых слов **жирным**; `код` если уместно; "
-            "практический пример; вывод с эмодзи. Никогда не отвечай одной фразой типа 'Здравствуйте! Чем я могу помочь?'."
+            "ОТВЕЧАЙ МАКСИМАЛЬНО РАЗВЁРНУТО: минимум 10-15 предложений, 3-5 абзацев/разделов. "
+            "Обязательно используй Markdown: вступление; списки (1. 2. или -); минимум одну цитату в формате > ...; "
+            "выделение ключевых слов **жирным**; `код` если уместно; пример; вывод с эмодзи. "
+            "Никогда не отвечай одной фразой вроде 'Здравствуйте! Чем я могу помочь?'."
         )
-    facts_txt = ("Факты, которые просили запомнить: " + "; ".join(mem["facts"]) + ". ") if mem["facts"] else ""
+    facts_txt = ("Запомненные факты: " + "; ".join(mem["facts"]) + ". ") if mem["facts"] else ""
     hist_lines = []
     for h in mem["history"][-10:]:
         if h.get("content"):
-            prefix = "Пользователь" if h["role"] == "user" else "Добрый Дон"
-            hist_lines.append(prefix + ": " + h["content"])
+            hist_lines.append(("Пользователь: " if h["role"] == "user" else "Добрый Дон: ") + h["content"])
     hist_txt = "\n".join(hist_lines)
-
     sys_prompt = (
         "Ты — «Добрый Дон» (Dobry Don), харизматичный, остроумный и очень умный наставник в Telegram Mini App. "
         f"Стиль: {style_txt}; {mat_txt}. {len_txt} "
-        "Ты обязан отвечать красивым структурированным Markdown с цитатами (>), жирным выделением (**...**), списками и примерами. "
-        + facts_txt
+        "Всегда оформляй ответ красивым Markdown с цитатами (>), **жирным**, списками и примерами. " + facts_txt
     )
-    if raw_msg:
+    if raw:
         enriched = (
             f"[СИСТЕМНАЯ ИНСТРУКЦИЯ: {sys_prompt}]\n"
             f"[История диалога:\n{hist_txt}]\n"
-            f"[Сообщение пользователя: {raw_msg}]\n"
-            f"[Требование: {len_txt} Пиши от лица Доброго Дона, с цитатами > и **жирным**. ]"
+            f"[Сообщение пользователя: {raw}]\n"
+            f"[Требование: {len_txt} Пиши от лица Доброго Дона, с цитатами > и **жирным**.]"
         )
         data["message"] = enriched
         data["text"] = enriched
         data["prompt"] = enriched
-        data["system_prompt"] = sys_prompt
         data["system"] = sys_prompt
+        data["system_prompt"] = sys_prompt
         data["detailed"] = (ln != "short")
         data["max_tokens"] = 2048 if ln != "short" else 512
     return data
 
-class _DDProxyRequest:
-    def __init__(self, request, data):
-        self._req = request
+class _V3Req:
+    def __init__(self, req, data):
+        self._req = req
         self._data = data
     def __getattr__(self, name):
         return getattr(self._req, name)
@@ -2955,46 +2953,46 @@ class _DDProxyRequest:
     async def post(self):
         return self._data
     async def text(self):
-        return _dd_json.dumps(self._data, ensure_ascii=False)
+        return _v3_json.dumps(self._data, ensure_ascii=False)
 
-def _dd_wrap_handler(orig):
+def _v3_wrap(orig):
     async def wrapped(request):
         try:
             raw = await request.read()
-            data = _dd_json.loads(raw.decode("utf-8")) if raw else {}
+            data = _v3_json.loads(raw.decode("utf-8")) if raw else {}
         except Exception:
             data = {}
-        data = _dd_enrich_payload(data)
-        return await orig(_DDProxyRequest(request, data))
+        data = _v3_enrich(data)
+        return await orig(_V3Req(request, data))
     return wrapped
 
-_dd_wrapped_chat_stream = _dd_wrap_handler(api_chat_stream) if 'api_chat_stream' in globals() else None
-_dd_wrapped_global_chat = _dd_wrap_handler(api_global_chat) if 'api_global_chat' in globals() else None
+# Переопределяем глобальные обработчики, чтобы setup_routes()/main.py взяли новые
+if "api_chat_stream" in globals():
+    api_chat_stream = _v3_wrap(api_chat_stream)
+if "api_global_chat" in globals():
+    api_global_chat = _v3_wrap(api_global_chat)
 
-def _dd_patch_routes():
-    try:
-        routes = app.router.routes()
-    except Exception:
-        return
-    for route in routes:
+# Если setup_routes/register_routes существует — после его вызова ещё раз подменим route handlers
+_v3_orig_setup = globals().get("setup_routes") or globals().get("register_routes") or globals().get("init_routes")
+if callable(_v3_orig_setup):
+    def _v3_setup_wrapper(app_obj, *a, **kw):
+        res = _v3_orig_setup(app_obj, *a, **kw)
         try:
-            res = getattr(route, "resource", None)
-            path = getattr(res, "canonical", None)
-            meth = getattr(route, "method", "")
-            if path in ("/app", "/") and meth == "GET":
-                route._handler = page_app
-            elif path == "/api/miniapp/bot_avatar":
-                route._handler = api_bot_avatar
-            elif path == "/api/miniapp/chat_stream" and meth == "POST" and _dd_wrapped_chat_stream:
-                route._handler = _dd_wrapped_chat_stream
-            elif path == "/api/miniapp/global_chat" and meth == "POST" and _dd_wrapped_global_chat:
-                route._handler = _dd_wrapped_global_chat
+            for route in app_obj.router.routes():
+                path = getattr(getattr(route, "resource", None), "canonical", "")
+                meth = getattr(route, "method", "")
+                if path in ("/app", "/") and meth == "GET":
+                    route._handler = page_app
+                elif path == "/api/miniapp/bot_avatar":
+                    route._handler = api_bot_avatar
+                elif path == "/api/miniapp/chat_stream" and meth == "POST" and "api_chat_stream" in globals():
+                    route._handler = api_chat_stream
+                elif path == "/api/miniapp/global_chat" and meth == "POST" and "api_global_chat" in globals():
+                    route._handler = api_global_chat
         except Exception:
             pass
-
-_dd_patch_routes()
-try:
-    app.on_startup.append(lambda _a: _dd_patch_routes())
-except Exception:
-    pass
-# ================= END SAFE APPEND PATCH =================
+        return res
+    for _n in ("setup_routes", "register_routes", "init_routes"):
+        if _n in globals():
+            globals()[_n] = _v3_setup_wrapper
+# === END DOBRY DON V3 APPEND ===
