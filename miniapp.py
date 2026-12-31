@@ -2504,6 +2504,48 @@ def _v41_save_user(mm, uid, d):
         pass
 
 
+
+def _v41_consume_request(mm, uid, amount=1):
+    """Гарантированно проверяет лимит и увеличивает daily_requests."""
+    uid = int(uid)
+    d = None
+    try:
+        if hasattr(mm, "memory") and isinstance(mm.memory, dict):
+            d = mm.memory.get(uid) or mm.memory.get(str(uid))
+    except Exception:
+        pass
+    if not isinstance(d, dict):
+        try:
+            d = mm.get_user_data(uid) or {}
+        except Exception:
+            d = {}
+
+    daily = int(d.get("daily_requests", 0) or 0)
+    limit = int(d.get("limit_val", 10) or 10) + int(d.get("bonus_requests", 0) or 0)
+
+    if daily + int(amount) > limit:
+        return False
+
+    d["daily_requests"] = daily + int(amount)
+    try:
+        if hasattr(mm, "memory") and isinstance(mm.memory, dict):
+            mm.memory[uid] = d
+            mm.memory[str(uid)] = d
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "set_user_data"):
+            mm.set_user_data(uid, d)
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "save_memory"):
+            mm.save_memory()
+    except Exception:
+        pass
+    return True
+
+
 def _v41_get_coins(d):
     if not isinstance(d, dict):
         return 0
@@ -2530,53 +2572,53 @@ def _v41_spin_available(mm, uid):
     return str(d.get("last_spin_date", "")) != today
 
 def _v41_do_spin(mm, uid):
+    """Рулетка: строго раз в сутки. Всегда начисляет bonus_requests (1..5) + 1 монету."""
     import random
     uid = int(uid)
-    d = _ud(mm, uid)
     today = time.strftime("%Y-%m-%d")
-    if str(d.get("last_spin_date", "")) == today:
-        return -1, "Сегодня уже крутил! Возвращайся завтра."
-    bonus = None
+
+    # Пытаемся получить данные пользователя напрямую из памяти
+    d = None
     try:
-        if hasattr(mm, "spin_wheel"):
-            bonus = mm.spin_wheel(uid)
-    except Exception:
-        bonus = None
-    if bonus is None or bonus == -1:
-        try:
-            if str(d.get("last_spin_date", "")) == today:
-                return -1, "Сегодня уже крутил!"
-            bonus = random.choice([1, 2, 2, 3, 3, 4, 5])
-            d["bonus_requests"] = int(d.get("bonus_requests", 0) or 0) + int(bonus)
-            d["coins"] = int(d.get("coins", 0) or 0) + 1
-            d["balance"] = d["coins"]
-            d["last_spin_date"] = today
-            d["xp"] = int(d.get("xp", 0) or 0) + 1
-            _save_mm(mm)
-            return int(bonus), f"🎉 +{bonus} запросов и +1 монета!"
-        except Exception:
-            return 1, "🎉 +1 запрос!"
-    try:
-        d["coins"] = int(d.get("coins", 0) or 0) + 1
-        d["balance"] = d["coins"]
-        d["last_spin_date"] = today
-        _save_mm(mm)
+        if hasattr(mm, "memory") and isinstance(mm.memory, dict):
+            d = mm.memory.get(uid) or mm.memory.get(str(uid))
     except Exception:
         pass
-    b = int(bonus if bonus is not None else 1)
-    return b, f"🎉 +{b} запросов и +1 монета!"
+    if not isinstance(d, dict):
+        try:
+            d = mm.get_user_data(uid) or {}
+        except Exception:
+            d = {}
 
+    if str(d.get("last_spin_date", "")) == today:
+        return -1, "Сегодня уже крутил! Возвращайся завтра."
 
+    bonus = random.choice([1, 2, 2, 3, 3, 4, 5])
+    d["bonus_requests"] = int(d.get("bonus_requests", 0) or 0) + int(bonus)
+    d["coins"] = int(d.get("coins", 0) or 0) + 1
+    d["balance"] = d["coins"]
+    d["xp"] = int(d.get("xp", 0) or 0) + 1
+    d["last_spin_date"] = today
 
-_V41_RUBLES_ITEMS = [
-    {"id": "rub_100", "type": "coins", "value": 100, "price": 50, "currency": "rubles",
-     "title": "100 монет", "desc": "Пополнение кошелька на 100 монет", "icon": "💰", "badge": "50 ₽"},
-    {"id": "rub_500", "type": "coins", "value": 500, "price": 200, "currency": "rubles",
-     "title": "500 монет", "desc": "Пополнение кошелька на 500 монет", "icon": "💰", "badge": "200 ₽"},
-    {"id": "rub_1000", "type": "coins", "value": 1000, "price": 350, "currency": "rubles",
-     "title": "1000 монет", "desc": "Пополнение кошелька на 1000 монет", "icon": "💎", "badge": "350 ₽"},
-]
+    # Сохраняем в память
+    try:
+        if hasattr(mm, "memory") and isinstance(mm.memory, dict):
+            mm.memory[uid] = d
+            mm.memory[str(uid)] = d
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "set_user_data"):
+            mm.set_user_data(uid, d)
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "save_memory"):
+            mm.save_memory()
+    except Exception:
+        pass
 
+    return int(bonus), f"🎰 +{bonus} запросов и +1 монета!"
 
 def _v41_get_applications(mm):
     try:
@@ -3283,7 +3325,7 @@ def setup_routes(app, bot, mm):
         prompt = str(body.get("prompt", "")).strip()
         if not prompt:
             return _err("пустой промпт")
-        if not mm.check_and_increment_limit(uid, amount=2):
+        if not _v41_consume_request(mm, uid, amount=2):
             return _err("Нужно 2 запроса на картинку", 403)
         try:
             from extras import _translate_pic_prompt
@@ -3319,7 +3361,7 @@ def setup_routes(app, bot, mm):
         instruction = str(body.get("instruction", "")).strip()
         if not img_b64 or not instruction:
             return _err("нужно фото и инструкция")
-        if not mm.check_and_increment_limit(uid, amount=2):
+        if not _v41_consume_request(mm, uid, amount=2):
             return _err("Нужно 2 запроса на редактирование", 403)
         try:
             raw_bytes = base64.b64decode(img_b64)
@@ -3365,7 +3407,7 @@ def setup_routes(app, bot, mm):
                 pass
         if uid != ADMIN_ID:
             try:
-                if not mm.check_and_increment_limit(uid):
+                if not _v41_consume_request(mm, uid, amount=1):
                     return _err('Лимит исчерпан. Крути рулетку в профиле!', 403)
             except Exception:
                 pass
