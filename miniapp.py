@@ -2886,84 +2886,95 @@ def setup_routes(app, bot, mm):
         return web.json_response({"ok": True, "online": len(ids), "online_ids": ids})
 
     async def api_profile_v39(request):
-        body = await _body_safe(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
-        uid = int(user["id"])
-        _touch_online(mm, uid)
         try:
-            _v41_sync_referral_coins(mm, uid)
-        except Exception:
-            pass
-        _v39_fix_all_dates(mm)
-        try:
-            prof = _build_profile_safe_v36(mm, uid, user)
-        except Exception:
-            prof = {}
-        prof = prof or {}
-        prof["uid"] = uid
-        prof["is_admin"] = (uid == ADMIN_ID)
-        try:
-            prof["is_mod"] = bool(_is_moderator(mm, uid) and uid != ADMIN_ID)
-        except Exception:
-            prof["is_mod"] = False
-        prof["vip"] = _v39_is_vip(mm, uid)
-        prof["online"] = len(_online_ids(mm))
-        prof["topics_count"] = len(_v39_get_topics(mm, uid))
-        _d_p39 = _ud(mm, uid)
-        prof["coins"] = _v41_get_coins(_d_p39)
-        prof["balance"] = _v41_get_coins(_d_p39)
-        prof["coins_half"] = int(_d_p39.get("referral_coin_frac", 0) or 0)
-        prof["spin_available"] = _v41_spin_available(mm, uid)
-        try:
-            prof["badges"] = _role_badges(mm, uid, vip=prof["vip"])
-        except Exception:
-            prof["badges"] = [{"text": "👑 Создатель" if uid == ADMIN_ID else "🎫 Участник", "cls": "owner" if uid == ADMIN_ID else "free"}]
+            body = await _body_safe(request)
+            user = _get_auth_user(request, body, bot)
+            if not user or not user.get("id"):
+                return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+            uid = int(user["id"])
+            _touch_online(mm, uid)
+            _v39_fix_all_dates(mm)
+            try:
+                prof = _build_profile_safe_v36(mm, uid, user)
+            except Exception:
+                prof = {}
+            prof = prof or {}
+            prof["uid"] = uid
+            prof["is_admin"] = (uid == ADMIN_ID)
+            try:
+                prof["is_mod"] = bool(_is_moderator(mm, uid) and uid != ADMIN_ID)
+            except Exception:
+                prof["is_mod"] = False
+            prof["vip"] = _v39_is_vip(mm, uid)
+            prof["online"] = len(_online_ids(mm))
+            prof["topics_count"] = len(_v39_get_topics(mm, uid))
+            _d_p39 = _ud(mm, uid)
+            prof["coins"] = _v41_get_coins(_d_p39)
+            prof["balance"] = _v41_get_coins(_d_p39)
+            prof["spin_available"] = _v41_spin_available(mm, uid)
+            try:
+                prof["badges"] = _role_badges(mm, uid, vip=prof["vip"])
+            except Exception:
+                prof["badges"] = [{"text": "👑 Создатель" if uid == ADMIN_ID else "🎭 Участник",
+                                   "cls": "owner" if uid == ADMIN_ID else "free"}]
+            try:
                 prof = _v41_fix_profile_display(mm, uid, prof)
-        return web.json_response({"ok": True, "profile": prof})
+            except Exception:
+                pass
+            return web.json_response({"ok": True, "profile": prof})
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=500)
 
     async def api_user_card_v39(request):
-        body = await _body_safe(request)
-        user = _get_auth_user(request, body, bot)
-        if not user or not user.get("id"):
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
-        actor = int(user["id"])
-        if not (actor == ADMIN_ID or _is_moderator(mm, actor)):
-            return web.json_response({"ok": False, "error": "forbidden"}, status=403)
-        target = int(body.get("uid", 0) or 0)
-        if not target:
-            return web.json_response({"ok": False, "error": "не выбран пользователь"}, status=400)
-        _v39_fix_all_dates(mm)
-        d = _ud(mm, target)
         try:
-            prof = _build_profile_safe_v36(mm, target, {"first_name": d.get("name") or "", "username": d.get("username") or ""})
-        except Exception:
-            prof = {}
-        prof = prof or {}
-        prof["uid"] = target
-        prof["vip"] = _v39_is_vip(mm, target)
-        banned = bool(d.get("banned"))
-        try:
-            if hasattr(mm, "is_banned"): banned = bool(mm.is_banned(target))
-        except Exception:
-            pass
-        muted = bool(d.get("muted_until"))
-        try:
-            if hasattr(mm, "is_muted"): muted = bool(mm.is_muted(target))
-        except Exception:
-            pass
-        topics = _v39_get_topics(mm, target)
-        out = dict(prof)
-        out["banned"] = banned
-        out["muted"] = muted
-        out["topics_count"] = len(topics)
-        out["topics_list"] = topics
-        out["coins"] = _v41_get_coins(d)
-        out["balance"] = _v41_get_coins(d)
-        out["spin_available"] = _v41_spin_available(mm, target)
+            body = await _body_safe(request)
+            user = _get_auth_user(request, body, bot)
+            if not user or not user.get("id"):
+                return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+            actor = int(user["id"])
+            if not (actor == ADMIN_ID or _is_moderator(mm, actor)):
+                return web.json_response({"ok": False, "error": "forbidden"}, status=403)
+            target = int(body.get("uid", 0) or 0)
+            if not target:
+                return web.json_response({"ok": False, "error": "не выбран пользователь"}, status=400)
+            _v39_fix_all_dates(mm)
+            d = _ud(mm, target)
+            try:
+                prof = _build_profile_safe_v36(mm, target,
+                    {"first_name": d.get("name") or "", "username": d.get("username") or ""})
+            except Exception:
+                prof = {}
+            prof = prof or {}
+            prof["uid"] = target
+            prof["vip"] = _v39_is_vip(mm, target)
+            banned = bool(d.get("banned"))
+            try:
+                if hasattr(mm, "is_banned"):
+                    banned = bool(mm.is_banned(target))
+            except Exception:
+                pass
+            muted = bool(d.get("muted_until"))
+            try:
+                if hasattr(mm, "is_muted"):
+                    muted = bool(mm.is_muted(target))
+            except Exception:
+                pass
+            topics = _v39_get_topics(mm, target)
+            out = dict(prof)
+            out["banned"] = banned
+            out["muted"] = muted
+            out["topics_count"] = len(topics)
+            out["topics_list"] = topics
+            out["coins"] = _v41_get_coins(d)
+            out["balance"] = _v41_get_coins(d)
+            out["spin_available"] = _v41_spin_available(mm, target)
+            try:
                 out = _v41_fix_profile_display(mm, target, out)
-        return web.json_response({"ok": True, "user": out})
+            except Exception:
+                pass
+            return web.json_response({"ok": True, "user": out})
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=500)
 
     async def api_user_topics_v39(request):
         body = await _body_safe(request)
