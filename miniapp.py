@@ -2554,6 +2554,72 @@ def _v41_consume_request(mm, uid, amount=1):
     return True
 
 
+def _v41_real_user(mm, uid):
+    uid = int(uid)
+    try:
+        mem = getattr(mm, "memory", None)
+        if isinstance(mem, dict):
+            if uid in mem and isinstance(mem[uid], dict):
+                return mem[uid], uid
+            if str(uid) in mem and isinstance(mem[str(uid)], dict):
+                return mem[str(uid)], str(uid)
+    except Exception:
+        pass
+    try:
+        d = mm.get_user_data(uid)
+        if isinstance(d, dict):
+            return d, uid
+    except Exception:
+        pass
+    return {}, uid
+
+
+def _v41_save_real(mm, uid, d):
+    uid = int(uid)
+    try:
+        mem = getattr(mm, "memory", None)
+        if isinstance(mem, dict):
+            mem[uid] = d
+            mem[str(uid)] = d
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "set_user_data"):
+            mm.set_user_data(uid, d)
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "save_memory"):
+            mm.save_memory()
+    except Exception:
+        pass
+
+
+def _v41_consume_request(mm, uid, amount=1):
+    uid = int(uid)
+    d, _ = _v41_real_user(mm, uid)
+    if not isinstance(d, dict):
+        return False
+    amount = int(amount or 1)
+    daily = int(d.get("daily_requests", 0) or 0)
+    limit = int(d.get("limit_val", 0) or 0)
+    if limit <= 0:
+        level = 1
+        try:
+            xp = int(d.get("xp", 0) or 0)
+            level = get_level_progress(xp)[0]
+        except Exception:
+            pass
+        refs = int(d.get("referrals", 0) or 0)
+        limit = 10 + max(0, int(level) - 1) + refs * 5
+    limit += int(d.get("bonus_requests", 0) or 0)
+    if daily + amount > limit:
+        return False
+    d["daily_requests"] = daily + amount
+    _v41_save_real(mm, uid, d)
+    return True
+
+
 def _v41_spin_available(mm, uid):
     d, _ = _v41_real_user(mm, uid)
     today = time.strftime("%Y-%m-%d")
@@ -2575,25 +2641,8 @@ def _v41_do_spin(mm, uid):
     d["balance"] = d["coins"]
     d["xp"] = int(d.get("xp", 0) or 0) + 1
     d["last_spin_date"] = today
-    try:
-        mem = getattr(mm, "memory", None)
-        if isinstance(mem, dict):
-            mem[uid] = d
-            mem[str(uid)] = d
-    except Exception:
-        pass
-    try:
-        if hasattr(mm, "set_user_data"):
-            mm.set_user_data(uid, d)
-    except Exception:
-        pass
-    try:
-        if hasattr(mm, "save_memory"):
-            mm.save_memory()
-    except Exception:
-        pass
+    _v41_save_real(mm, uid, d)
     return int(bonus), f"🎰 +{bonus} запросов и +1 монета!"
-
 
 
 def setup_routes(app, bot, mm):
@@ -3304,6 +3353,19 @@ def setup_routes(app, bot, mm):
                             break
                     except Exception as e:
                         errors.append(str(e))
+            if not img_bytes:
+                # Fallback: Pollinations (анонимно, 1 запрос/15-45 сек)[reference:1]
+                try:
+                    import urllib.parse
+                    url = "https://image.pollinations.ai/prompt/" + urllib.parse.quote(en_prompt or prompt) + "?width=1024&height=1024&nologo=true"
+                    import aiohttp
+                    async with aiohttp.ClientSession() as sess:
+                        async with sess.get(url, timeout=aiohttp.ClientTimeout(total=60)) as resp:
+                            if resp.status == 200:
+                                img_bytes = await resp.read()
+                                provider = "Pollinations"
+                except Exception as e:
+                    errors.append(f"pollinations: {e}")
             if not img_bytes:
                 try:
                     from image_gen import generate_image
