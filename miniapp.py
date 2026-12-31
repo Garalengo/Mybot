@@ -2813,15 +2813,15 @@ def register_miniapp(dp, bot, mm):
 # Fix for main.py compatibility
 HTML_PAGE = HTML
 
-# === DOBRY DON V6 APPEND ===
-import os as _v6_os, json as _v6_json, re as _v6_re
-from urllib.parse import parse_qs as _v6_qs
-from aiohttp import web as _v6_web
+# === DOBRY DON V7 APPEND ===
+import os as _v7_os, json as _v7_json, re as _v7_re
+from urllib.parse import parse_qs as _v7_qs
+from aiohttp import web as _v7_web
 
-_V6_DIR = _v6_os.path.dirname(_v6_os.path.abspath(__file__))
-_V6_HTML_PATH = _v6_os.path.join(_V6_DIR, "miniapp_ui.html")
-if _v6_os.path.exists(_V6_HTML_PATH):
-    HTML_PAGE = open(_V6_HTML_PATH, encoding="utf-8").read()
+_V7_DIR = _v7_os.path.dirname(_v7_os.path.abspath(__file__))
+_V7_HTML_PATH = _v7_os.path.join(_V7_DIR, "miniapp_ui.html")
+if _v7_os.path.exists(_V7_HTML_PATH):
+    HTML_PAGE = open(_V7_HTML_PATH, encoding="utf-8").read()
 else:
     HTML_PAGE = "<html><body style='background:#050911;color:#fff'><h1>Добрый Дон</h1></body></html>"
 
@@ -2847,32 +2847,32 @@ BOT_AVATAR_SVG = r"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 25
 </svg>"""
 
 async def page_app(request):
-    return _v6_web.Response(
+    return _v7_web.Response(
         text=HTML_PAGE,
         content_type="text/html",
         headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache"}
     )
 
 async def api_bot_avatar(request):
-    return _v6_web.Response(
+    return _v7_web.Response(
         body=BOT_AVATAR_SVG.encode("utf-8"),
         content_type="image/svg+xml",
         headers={"Cache-Control": "no-store"}
     )
 
-_V6_STATE_PATH = "/tmp/dd_v6_state.json"
+_V7_STATE_PATH = "/tmp/dd_v7_state.json"
 try:
-    _V6_STATE = _v6_json.load(open(_V6_STATE_PATH, encoding="utf-8"))
+    _V7_STATE = _v7_json.load(open(_V7_STATE_PATH, encoding="utf-8"))
 except Exception:
-    _V6_STATE = {}
+    _V7_STATE = {}
 
-def _v6_save():
+def _v7_save():
     try:
-        _v6_json.dump(_V6_STATE, open(_V6_STATE_PATH, "w", encoding="utf-8"), ensure_ascii=False)
+        _v7_json.dump(_V7_STATE, open(_V7_STATE_PATH, "w", encoding="utf-8"), ensure_ascii=False)
     except Exception:
         pass
 
-def _v6_uid(data, request=None):
+def _v7_uid(data, request=None):
     uid = data.get("user_id") or 0
     init_data = data.get("init_data") or ""
     if not init_data and request is not None:
@@ -2882,55 +2882,62 @@ def _v6_uid(data, request=None):
             pass
     if init_data:
         try:
-            q = _v6_qs(init_data)
+            q = _v7_qs(init_data)
             if "user" in q:
-                u = _v6_json.loads(q["user"][0])
+                u = _v7_json.loads(q["user"][0])
                 uid = u.get("id") or uid
         except Exception:
             pass
     return str(uid or "anon")
 
-def _v6_enrich_chat(data, request=None):
-    uid = _v6_uid(data, request)
+def _v7_enrich_chat(data, request=None):
+    uid = _v7_uid(data, request)
     raw = (data.get("message") or data.get("text") or data.get("prompt") or "").strip()
     if not raw:
         return data
     st = data.get("style") or (data.get("settings") or {}).get("style") or "neutral"
     mt = data.get("mat") or (data.get("settings") or {}).get("mat") or "off"
-    ln = data.get("length") or (data.get("settings") or {}).get("length") or "long"
-    mem = _V6_STATE.setdefault("mem_" + uid, {"facts": [], "history": [], "req_delta": 0, "today_delta": 0})
-
-    m = _v6_re.search(r"(?i)запомни[:\s]+(.+)", raw)
+    mem = _V7_STATE.setdefault("mem_" + uid, {"facts": [], "history": [], "req_delta": 0, "today_delta": 0})
+    m = _v7_re.search(r"(?i)запомни[:\s]+(.+)", raw)
     if m:
         fact = m.group(1).strip()
         if fact not in mem["facts"]:
             mem["facts"].append(fact)
     mem["history"].append({"role": "user", "content": raw})
-    mem["history"] = mem["history"][-20:]
+    mem["history"] = mem["history"][-40:]
 
-    style_txt = "харизматичный, умный, с лёгкой иронией и дерзким юмором как у Доброго Дона (может подколоть за глупый вопрос вроде одной буквы, но по-доброму и с умом)" if st != "toxic" else "токсичный, дерзкий, остроумный, в стиле «Повелитель/брат», но по делу и умно"
-    mat_txt = "можно крепкое словцо к месту" if mt == "on" else "без мата"
-    facts_txt = ("Запомненные факты: " + "; ".join(mem["facts"]) + ". ") if mem["facts"] else ""
+    hist_in = data.get("history")
     hist_lines = []
-    for h in mem["history"][-8:]:
-        if h.get("content"):
-            hist_lines.append(("Пользователь: " if h["role"] == "user" else "Добрый Дон: ") + h["content"])
+    if isinstance(hist_in, list) and hist_in:
+        for h in hist_in[-12:]:
+            if isinstance(h, dict):
+                role = h.get("role") or h.get("who") or "user"
+                content = h.get("content") or h.get("text") or ""
+                if content:
+                    hist_lines.append(("Пользователь: " if role in ("user", "u") else "Добрый Дон: ") + str(content))
+    if not hist_lines:
+        for h in mem["history"][-10:]:
+            if h.get("content"):
+                hist_lines.append(("Пользователь: " if h["role"] == "user" else "Добрый Дон: ") + h["content"])
     hist_txt = "\n".join(hist_lines)
 
+    style_txt = "харизматичный, умный, с лёгкой иронией и добрым юмором как у Доброго Дона" if st != "toxic" else "токсичный, дерзкий, остроумный, но по делу"
+    mat_txt = "можно крепкое словцо к месту" if mt == "on" else "без мата"
+    facts_txt = ("Запомненные факты: " + "; ".join(mem["facts"]) + ". ") if mem["facts"] else ""
     rules = (
-        "Отвечай УМНО, РАЗВЁРНУТО и с характером Доброго Дона. Если сообщение короткое/непонятное (например одна буква «А»), "
-        "ответь с лёгкой иронией и юмором (как наставник, который подкалывает), но без злобы и агрессии, и потом всё равно дай полезный вывод. "
-        "Обязательная структура ответа: 1-2 абзаца по сути; маркированный или нумерованный список (если уместно); "
-        "ОБЯЗАТЕЛЬНО врезка-цитата в формате > **Важная информация:** ... (или > **Совет:** ...) как выделенная карточка; "
-        "короткий вывод с эмодзи. Выделяй главное **жирным**. 6-12 предложений. Пиши без бреда и выдуманных фактов."
+        "Отвечай УМНО, РАЗВЁРНУТО и с характером Доброго Дона. Если сообщение короткое/непонятное, "
+        "ответь с лёгкой иронией и юмором, но без агрессии, и дай полезный вывод. "
+        "Обязательная структура: 1-2 абзаца по сути; список (если уместно); "
+        "ОБЯЗАТЕЛЬНО врезка-цитата в формате > **Важная информация:** ... (или > **Совет:** ...); "
+        "короткий вывод с эмодзи. Выделяй главное **жирным**. 6-12 предложений."
     )
     sys_prompt = (
-        f"Ты — «Добрый Дон» (Dobry Don), умный, харизматичный AI-наставник в Telegram Mini App. "
+        "Ты — «Добрый Дон» (Dobry Don), умный, харизматичный AI-наставник в Telegram Mini App. "
         f"Стиль: {style_txt}; {mat_txt}. {rules} {facts_txt}"
     )
     enriched = (
         f"[СИСТЕМНАЯ ИНСТРУКЦИЯ: {sys_prompt}]\n"
-        f"[История:\n{hist_txt}]\n"
+        f"[История диалога:\n{hist_txt}]\n"
         f"[Сообщение пользователя: {raw}]\n"
         f"[Требование: {rules}]"
     )
@@ -2943,7 +2950,7 @@ def _v6_enrich_chat(data, request=None):
     data["detailed"] = True
     return data
 
-class _V6Req:
+class _V7Req:
     def __init__(self, req, data):
         self._req = req
         self._data = data
@@ -2951,48 +2958,48 @@ class _V6Req:
         return getattr(self._req, name)
     async def json(self): return self._data
     async def post(self): return self._data
-    async def text(self): return _v6_json.dumps(self._data, ensure_ascii=False)
+    async def text(self): return _v7_json.dumps(self._data, ensure_ascii=False)
     async def read(self): return await self._req.read()
 
-async def _v6_read_json(request):
+async def _v7_read_json(request):
     try:
         raw = await request.read()
-        return _v6_json.loads(raw.decode("utf-8")) if raw else {}
+        return _v7_json.loads(raw.decode("utf-8")) if raw else {}
     except Exception:
         return {}
 
-def _v6_resp_dict(res):
-    if not isinstance(res, _v6_web.Response): return None
+def _v7_resp_dict(res):
+    if not isinstance(res, _v7_web.Response): return None
     try:
-        if res.text: return _v6_json.loads(res.text)
-        if res.body: return _v6_json.loads(res.body.decode("utf-8"))
+        if res.text: return _v7_json.loads(res.text)
+        if res.body: return _v7_json.loads(res.body.decode("utf-8"))
     except Exception:
         return None
     return None
 
-def _v6_wrap_chat(orig):
+def _v7_wrap_chat(orig):
     async def wrapped(request):
-        data = await _v6_read_json(request)
-        uid = _v6_uid(data, request)
+        data = await _v7_read_json(request)
+        uid = _v7_uid(data, request)
         raw = (data.get("message") or data.get("text") or data.get("prompt") or "").strip()
-        data = _v6_enrich_chat(data, request)
-        res = await orig(_V6Req(request, data))
+        data = _v7_enrich_chat(data, request)
+        res = await orig(_V7Req(request, data))
         if raw:
-            mem = _V6_STATE.setdefault("mem_" + uid, {"facts": [], "history": [], "req_delta": 0, "today_delta": 0})
+            mem = _V7_STATE.setdefault("mem_" + uid, {"facts": [], "history": [], "req_delta": 0, "today_delta": 0})
             mem["req_delta"] = int(mem.get("req_delta", 0)) + 1
             mem["today_delta"] = int(mem.get("today_delta", 0)) + 1
-            _v6_save()
+            _v7_save()
         return res
     return wrapped
 
-def _v6_wrap_profile(orig):
+def _v7_wrap_profile(orig):
     async def wrapped(request):
-        data = await _v6_read_json(request)
-        uid = _v6_uid(data, request)
-        res = await orig(_V6Req(request, data))
-        d = _v6_resp_dict(res)
+        data = await _v7_read_json(request)
+        uid = _v7_uid(data, request)
+        res = await orig(_V7Req(request, data))
+        d = _v7_resp_dict(res)
         if d is None: return res
-        mem = _V6_STATE.get("mem_" + uid) or {}
+        mem = _V7_STATE.get("mem_" + uid) or {}
         delta = int(mem.get("req_delta", 0))
         tdelta = int(mem.get("today_delta", 0))
         if delta > 0:
@@ -3002,17 +3009,15 @@ def _v6_wrap_profile(orig):
                 d["requests"] = max(0, int(d["requests"]) - delta)
             if isinstance(d.get("today_requests"), (int, float)):
                 d["today_requests"] = int(d["today_requests"]) + tdelta
-        return _v6_web.json_response(d)
+        return _v7_web.json_response(d)
     return wrapped
 
-# ВАЖНО: api_spin НЕ трогаем, чтобы рулетка работала как изначально, без фейкового КД
-
 if "api_chat_stream" in globals():
-    api_chat_stream = _v6_wrap_chat(api_chat_stream)
+    api_chat_stream = _v7_wrap_chat(api_chat_stream)
 if "api_profile" in globals():
-    api_profile = _v6_wrap_profile(api_profile)
+    api_profile = _v7_wrap_profile(api_profile)
 
-def _v6_patch_routes(app_obj):
+def _v7_patch_routes(app_obj):
     try:
         for route in app_obj.router.routes():
             path = getattr(getattr(route, "resource", None), "canonical", "")
@@ -3028,13 +3033,13 @@ def _v6_patch_routes(app_obj):
     except Exception:
         pass
 
-_v6_orig_setup = globals().get("setup_routes") or globals().get("register_routes") or globals().get("init_routes")
-if callable(_v6_orig_setup):
-    def _v6_setup_wrapper(app_obj, *a, **kw):
-        res = _v6_orig_setup(app_obj, *a, **kw)
-        _v6_patch_routes(app_obj)
+_v7_orig_setup = globals().get("setup_routes") or globals().get("register_routes") or globals().get("init_routes")
+if callable(_v7_orig_setup):
+    def _v7_setup_wrapper(app_obj, *a, **kw):
+        res = _v7_orig_setup(app_obj, *a, **kw)
+        _v7_patch_routes(app_obj)
         return res
     for _n in ("setup_routes", "register_routes", "init_routes"):
         if _n in globals():
-            globals()[_n] = _v6_setup_wrapper
-# === END DOBRY DON V6 APPEND ===
+            globals()[_n] = _v7_setup_wrapper
+# === END DOBRY DON V7 APPEND ===
