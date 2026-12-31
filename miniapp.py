@@ -2813,15 +2813,15 @@ def register_miniapp(dp, bot, mm):
 # Fix for main.py compatibility
 HTML_PAGE = HTML
 
-# === DOBRY DON V4 APPEND ===
-import os as _v4_os, json as _v4_json, re as _v4_re, time as _v4_time
-from urllib.parse import parse_qs as _v4_qs
-from aiohttp import web as _v4_web
+# === DOBRY DON V5 APPEND ===
+import os as _v5_os, json as _v5_json, re as _v5_re, time as _v5_time
+from urllib.parse import parse_qs as _v5_qs
+from aiohttp import web as _v5_web
 
-_V4_DIR = _v4_os.path.dirname(_v4_os.path.abspath(__file__))
-_V4_HTML_PATH = _v4_os.path.join(_V4_DIR, "miniapp_ui.html")
-if _v4_os.path.exists(_V4_HTML_PATH):
-    HTML_PAGE = open(_V4_HTML_PATH, encoding="utf-8").read()
+_V5_DIR = _v5_os.path.dirname(_v5_os.path.abspath(__file__))
+_V5_HTML_PATH = _v5_os.path.join(_V5_DIR, "miniapp_ui.html")
+if _v5_os.path.exists(_V5_HTML_PATH):
+    HTML_PAGE = open(_V5_HTML_PATH, encoding="utf-8").read()
 else:
     HTML_PAGE = "<html><body style='background:#050911;color:#fff'><h1>Добрый Дон</h1></body></html>"
 
@@ -2836,12 +2836,9 @@ BOT_AVATAR_SVG = r"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 25
   <linearGradient id="hat" x1="0" y1="0" x2="0" y2="1">
     <stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#cfe9ff"/>
   </linearGradient>
-  <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
-    <feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-  </filter>
 </defs>
 <circle cx="128" cy="128" r="124" fill="#02050c"/>
-<circle cx="128" cy="128" r="112" fill="url(#bg)" stroke="url(#ring)" stroke-width="10" filter="url(#glow)"/>
+<circle cx="128" cy="128" r="112" fill="url(#bg)" stroke="url(#ring)" stroke-width="10"/>
 <ellipse cx="128" cy="172" rx="76" ry="18" fill="#061327" opacity=".85"/>
 <path d="M80 138 C80 92 98 68 114 68 L122 80 L134 80 L142 68 C158 68 176 92 176 138 Z" fill="url(#hat)" stroke="#bae6fd" stroke-width="2"/>
 <path d="M80 126 L176 126 L176 140 L80 140 Z" fill="#38bdf8"/>
@@ -2850,32 +2847,32 @@ BOT_AVATAR_SVG = r"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 25
 </svg>"""
 
 async def page_app(request):
-    return _v4_web.Response(
+    return _v5_web.Response(
         text=HTML_PAGE,
         content_type="text/html",
         headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache"}
     )
 
 async def api_bot_avatar(request):
-    return _v4_web.Response(
+    return _v5_web.Response(
         body=BOT_AVATAR_SVG.encode("utf-8"),
         content_type="image/svg+xml",
         headers={"Cache-Control": "no-store"}
     )
 
-_V4_STATE_PATH = "/tmp/dd_v4_state.json"
+_V5_STATE_PATH = "/tmp/dd_v5_state.json"
 try:
-    _V4_STATE = _v4_json.load(open(_V4_STATE_PATH, encoding="utf-8"))
+    _V5_STATE = _v5_json.load(open(_V5_STATE_PATH, encoding="utf-8"))
 except Exception:
-    _V4_STATE = {}
+    _V5_STATE = {}
 
-def _v4_save_state():
+def _v5_save():
     try:
-        _v4_json.dump(_V4_STATE, open(_V4_STATE_PATH, "w", encoding="utf-8"), ensure_ascii=False)
+        _v5_json.dump(_V5_STATE, open(_V5_STATE_PATH, "w", encoding="utf-8"), ensure_ascii=False)
     except Exception:
         pass
 
-def _v4_uid(data, request=None):
+def _v5_uid(data, request=None):
     uid = data.get("user_id") or 0
     init_data = data.get("init_data") or ""
     if not init_data and request is not None:
@@ -2885,41 +2882,34 @@ def _v4_uid(data, request=None):
             pass
     if init_data:
         try:
-            q = _v4_qs(init_data)
+            q = _v5_qs(init_data)
             if "user" in q:
-                u = _v4_json.loads(q["user"][0])
+                u = _v5_json.loads(q["user"][0])
                 uid = u.get("id") or uid
         except Exception:
             pass
     return str(uid or "anon")
 
-def _v4_is_short(raw):
-    t = _v4_re.sub(r"[^a-zA-Zа-яА-Я0-9]", "", raw or "")
-    return len(t) <= 3 and not raw.strip().endswith("?")
-
-def _v4_enrich_chat(data, request=None):
-    uid = _v4_uid(data, request)
+def _v5_enrich_chat(data, request=None):
+    uid = _v5_uid(data, request)
     raw = (data.get("message") or data.get("text") or data.get("prompt") or "").strip()
+    if not raw:
+        return data
     st = data.get("style") or (data.get("settings") or {}).get("style") or "neutral"
     mt = data.get("mat") or (data.get("settings") or {}).get("mat") or "off"
     ln = data.get("length") or (data.get("settings") or {}).get("length") or "long"
-    mem = _V4_STATE.setdefault("mem_" + uid, {"facts": [], "history": [], "req_delta": 0, "today_delta": 0})
+    mem = _V5_STATE.setdefault("mem_" + uid, {"facts": [], "history": [], "req_delta": 0, "today_delta": 0})
 
-    if not raw:
-        return data
-
-    m = _v4_re.search(r"(?i)запомни[:\s]+(.+)", raw)
+    m = _v5_re.search(r"(?i)запомни[:\s]+(.+)", raw)
     if m:
         fact = m.group(1).strip()
         if fact not in mem["facts"]:
             mem["facts"].append(fact)
-
     mem["history"].append({"role": "user", "content": raw})
     mem["history"] = mem["history"][-20:]
 
-    short = _v4_is_short(raw)
-    style_txt = "лёгкий дерзкий юмор, но без хамства" if st == "toxic" else "дружелюбный, спокойный, умный и адекватный"
-    mat_txt = "можно редкое крепкое словцо к месту" if mt == "on" else "без мата"
+    style_txt = "харизматичный, с лёгким дерзким юмором (как Добрый Дон), но без грубости и бреда" if st != "toxic" else "токсичный, дерзкий, остроумный, в стиле «Повелитель/брат», но по делу и умно"
+    mat_txt = "можно крепкое словцо к месту" if mt == "on" else "без мата"
     facts_txt = ("Запомненные факты: " + "; ".join(mem["facts"]) + ". ") if mem["facts"] else ""
     hist_lines = []
     for h in mem["history"][-8:]:
@@ -2927,38 +2917,26 @@ def _v4_enrich_chat(data, request=None):
             hist_lines.append(("Пользователь: " if h["role"] == "user" else "Добрый Дон: ") + h["content"])
     hist_txt = "\n".join(hist_lines)
 
-    if short:
-        rules = (
-            "Пользователь прислал очень короткое или неясное сообщение (1-3 символа). "
-            "Ответь коротко (1-2 предложения), вежливо и адекватно: уточни, что он имел в виду. "
-            "НЕ придумывай длинный роаст, НЕ шути злобно, НЕ пиши 10 предложений."
-        )
-        max_tok = 180
-    elif ln == "short":
-        rules = (
-            "Ответь умно и по делу, 3-5 предложений. Используй **жирный** для главного и одну цитату > **Важно:** ..."
-        )
-        max_tok = 512
+    if ln == "short":
+        rules = "Ответь умно, 3-5 предложений, с **жирным** и одной цитатой > **Важная информация:** ..."
+        max_tok = 600
     else:
         rules = (
-            "Ответь развёрнуто, умно и по делу (6-12 предложений, 2-4 смысловых блока). "
-            "Структура обязательна: короткое вступление; список ключевых тезисов (1. 2. или -); "
-            "обязательно выделенная врезка-цитата в формате > **Важно:** ... (как информационная карточка); "
-            "практический пример или совет; короткий вывод с эмодзи. "
-            "Пиши естественно, без бреда, без выдуманных дат и без агрессивного роаста."
+            "Отвечай УМНО, РАЗВЁРНУТО и с характером Доброго Дона (можно лёгкая ирония/роаст если юзер пишет ерунду вроде одной буквы, но умно и без агрессии). "
+            "Обязательная структура: 1-2 абзаца по сути; маркированный или нумерованный список; "
+            "ОБЯЗАТЕЛЬНО врезка-цитата в формате > **Важная информация:** ... (или > **Совет:** ...) как выделенная карточка; "
+            "практический пример/вывод с эмодзи. Выделяй главное **жирным**. 6-12 предложений."
         )
         max_tok = 2048
-
     sys_prompt = (
-        "Ты — «Добрый Дон» (Dobry Don), умный, харизматичный и адекватный AI-наставник в Telegram Mini App. "
+        f"Ты — «Добрый Дон» (Dobry Don), умный, харизматичный AI-наставник в Telegram Mini App. "
         f"Стиль: {style_txt}; {mat_txt}. {rules} {facts_txt}"
     )
-
     enriched = (
         f"[СИСТЕМНАЯ ИНСТРУКЦИЯ: {sys_prompt}]\n"
-        f"[История диалога:\n{hist_txt}]\n"
+        f"[История:\n{hist_txt}]\n"
         f"[Сообщение пользователя: {raw}]\n"
-        f"[Напоминание: {rules}]"
+        f"[Требование: {rules}]"
     )
     data["message"] = enriched
     data["text"] = enriched
@@ -2966,93 +2944,59 @@ def _v4_enrich_chat(data, request=None):
     data["system"] = sys_prompt
     data["system_prompt"] = sys_prompt
     data["max_tokens"] = max_tok
-    data["detailed"] = (not short and ln != "short")
+    data["detailed"] = (ln != "short")
     return data
 
-def _v4_enrich_global(data, request=None):
-    raw = (data.get("message") or data.get("text") or "").strip()
-    if not raw or data.get("history"):
-        return data
-    sys_prompt = (
-        "Ты в общем (глобальном) чате Telegram Mini App «Добрый Дон». "
-        "Отвечай адекватно, доброжелательно, кратко и по делу (1-4 предложения, если не просят подробно). "
-        "Без пафоса, без длинных монологов и без личного роаста."
-    )
-    enriched = f"[Глобальный чат. Инструкция: {sys_prompt}]\n[Сообщение: {raw}]"
-    data["message"] = enriched
-    data["text"] = enriched
-    data["prompt"] = enriched
-    data["system"] = sys_prompt
-    data["system_prompt"] = sys_prompt
-    data["max_tokens"] = 512
-    return data
-
-class _V4Req:
-    def __init__(self, req, data, is_global=False):
+class _V5Req:
+    def __init__(self, req, data):
         self._req = req
         self._data = data
-        self._is_global = is_global
     def __getattr__(self, name):
         return getattr(self._req, name)
-    async def json(self):
-        return self._data
-    async def post(self):
-        return self._data
-    async def text(self):
-        return _v4_json.dumps(self._data, ensure_ascii=False)
-    async def read(self):
-        return await self._req.read()
+    async def json(self): return self._data
+    async def post(self): return self._data
+    async def text(self): return _v5_json.dumps(self._data, ensure_ascii=False)
+    async def read(self): return await self._req.read()
 
-async def _v4_read_json_req(request):
+async def _v5_read_json(request):
     try:
         raw = await request.read()
-        return _v4_json.loads(raw.decode("utf-8")) if raw else {}
+        return _v5_json.loads(raw.decode("utf-8")) if raw else {}
     except Exception:
         return {}
 
-def _v4_resp_to_dict(res):
-    if not isinstance(res, _v4_web.Response):
-        return None
+def _v5_resp_dict(res):
+    if not isinstance(res, _v5_web.Response): return None
     try:
-        if res.text:
-            return _v4_json.loads(res.text)
-        if res.body:
-            return _v4_json.loads(res.body.decode("utf-8"))
+        if res.text: return _v5_json.loads(res.text)
+        if res.body: return _v5_json.loads(res.body.decode("utf-8"))
     except Exception:
         return None
     return None
 
-def _v4_wrap_chat(orig):
+def _v5_wrap_chat(orig):
     async def wrapped(request):
-        data = await _v4_read_json_req(request)
-        uid = _v4_uid(data, request)
+        data = await _v5_read_json(request)
+        uid = _v5_uid(data, request)
         raw = (data.get("message") or data.get("text") or data.get("prompt") or "").strip()
-        data = _v4_enrich_chat(data, request)
-        res = await orig(_V4Req(request, data))
+        data = _v5_enrich_chat(data, request)
+        res = await orig(_V5Req(request, data))
         if raw:
-            mem = _V4_STATE.setdefault("mem_" + uid, {"facts": [], "history": [], "req_delta": 0, "today_delta": 0})
+            mem = _V5_STATE.setdefault("mem_" + uid, {"facts": [], "history": [], "req_delta": 0, "today_delta": 0})
             mem["req_delta"] = int(mem.get("req_delta", 0)) + 1
             mem["today_delta"] = int(mem.get("today_delta", 0)) + 1
-            _v4_save_state()
+            _v5_save()
         return res
     return wrapped
 
-def _v4_wrap_global(orig):
+def _v5_wrap_profile(orig):
     async def wrapped(request):
-        data = await _v4_read_json_req(request)
-        data = _v4_enrich_global(data, request)
-        return await orig(_V4Req(request, data, is_global=True))
-    return wrapped
-
-def _v4_wrap_profile(orig):
-    async def wrapped(request):
-        data = await _v4_read_json_req(request)
-        uid = _v4_uid(data, request)
-        res = await orig(_V4Req(request, data))
-        d = _v4_resp_to_dict(res)
-        if d is None:
-            return res
-        mem = _V4_STATE.get("mem_" + uid) or {}
+        data = await _v5_read_json(request)
+        uid = _v5_uid(data, request)
+        res = await orig(_V5Req(request, data))
+        d = _v5_resp_dict(res)
+        if d is None: return res
+        mem = _V5_STATE.get("mem_" + uid) or {}
         delta = int(mem.get("req_delta", 0))
         tdelta = int(mem.get("today_delta", 0))
         if delta > 0:
@@ -3062,60 +3006,45 @@ def _v4_wrap_profile(orig):
                 d["requests"] = max(0, int(d["requests"]) - delta)
             if isinstance(d.get("today_requests"), (int, float)):
                 d["today_requests"] = int(d["today_requests"]) + tdelta
-            elif "today_used" in d:
-                d["today_used"] = int(d.get("today_used") or 0) + tdelta
-        spin_until = float(_V4_STATE.get("spin_" + uid, {}).get("until", 0))
-        left = max(0, int(spin_until - _v4_time.time()))
+        spin_until = float(_V5_STATE.get("spin_" + uid, {}).get("until", 0))
+        left = max(0, int(spin_until - _v5_time.time()))
         d["spin_cd_left"] = left
         d["roulette_cd_left"] = left
-        return _v4_web.json_response(d)
+        return _v5_web.json_response(d)
     return wrapped
 
-def _v4_wrap_spin(orig):
+def _v5_wrap_spin(orig):
     async def wrapped(request):
-        data = await _v4_read_json_req(request)
-        uid = _v4_uid(data, request)
-        sp = _V4_STATE.setdefault("spin_" + uid, {"until": 0})
-        now = _v4_time.time()
+        data = await _v5_read_json(request)
+        uid = _v5_uid(data, request)
+        sp = _V5_STATE.setdefault("spin_" + uid, {"until": 0})
+        now = _v5_time.time()
         left = int(sp.get("until", 0) - now)
         if left > 0:
-            return _v4_web.json_response({
-                "ok": False,
-                "message": f"⏳ Рулетка перезаряжается: {left}с",
-                "cooldown_left": left
-            })
-        res = await orig(_V4Req(request, data))
+            return _v5_web.json_response({"ok": False, "message": f"⏳ Рулетка перезаряжается: {left}с", "cooldown_left": left})
+        res = await orig(_V5Req(request, data))
         cd = 60
-        d = _v4_resp_to_dict(res)
+        d = _v5_resp_dict(res)
         if d:
             cd = int(d.get("cooldown") or d.get("cooldown_left") or d.get("retry_after") or 60)
-            if d.get("ok") is False and cd <= 0:
-                cd = 60
         sp["until"] = now + max(10, cd)
-        _v4_save_state()
+        _v5_save()
         if d is not None:
             d.setdefault("cooldown_left", max(10, cd))
-            return _v4_web.json_response(d)
+            return _v5_web.json_response(d)
         return res
     return wrapped
 
 if "api_chat_stream" in globals():
-    api_chat_stream = _v4_wrap_chat(api_chat_stream)
-if "api_global_chat" in globals():
-    api_global_chat = _v4_wrap_global(api_global_chat)
+    api_chat_stream = _v5_wrap_chat(api_chat_stream)
 if "api_profile" in globals():
-    api_profile = _v4_wrap_profile(api_profile)
+    api_profile = _v5_wrap_profile(api_profile)
 if "api_spin" in globals():
-    api_spin = _v4_wrap_spin(api_spin)
+    api_spin = _v5_wrap_spin(api_spin)
 
-# Подмена route handlers после setup_routes / register_routes
-def _v4_patch_app_routes(app_obj):
+def _v5_patch_routes(app_obj):
     try:
-        routes = app_obj.router.routes()
-    except Exception:
-        return
-    for route in routes:
-        try:
+        for route in app_obj.router.routes():
             path = getattr(getattr(route, "resource", None), "canonical", "")
             meth = getattr(route, "method", "")
             if path in ("/app", "/") and meth == "GET":
@@ -3124,22 +3053,20 @@ def _v4_patch_app_routes(app_obj):
                 route._handler = api_bot_avatar
             elif path == "/api/miniapp/chat_stream" and meth == "POST" and "api_chat_stream" in globals():
                 route._handler = api_chat_stream
-            elif path == "/api/miniapp/global_chat" and meth == "POST" and "api_global_chat" in globals():
-                route._handler = api_global_chat
             elif path == "/api/miniapp/profile" and meth == "POST" and "api_profile" in globals():
                 route._handler = api_profile
             elif path == "/api/miniapp/spin" and meth == "POST" and "api_spin" in globals():
                 route._handler = api_spin
-        except Exception:
-            pass
+    except Exception:
+        pass
 
-_v4_orig_setup = globals().get("setup_routes") or globals().get("register_routes") or globals().get("init_routes")
-if callable(_v4_orig_setup):
-    def _v4_setup_wrapper(app_obj, *a, **kw):
-        res = _v4_orig_setup(app_obj, *a, **kw)
-        _v4_patch_app_routes(app_obj)
+_v5_orig_setup = globals().get("setup_routes") or globals().get("register_routes") or globals().get("init_routes")
+if callable(_v5_orig_setup):
+    def _v5_setup_wrapper(app_obj, *a, **kw):
+        res = _v5_orig_setup(app_obj, *a, **kw)
+        _v5_patch_routes(app_obj)
         return res
     for _n in ("setup_routes", "register_routes", "init_routes"):
         if _n in globals():
-            globals()[_n] = _v4_setup_wrapper
-# === END DOBRY DON V4 APPEND ===
+            globals()[_n] = _v5_setup_wrapper
+# === END DOBRY DON V5 APPEND ===
