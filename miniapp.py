@@ -5920,31 +5920,32 @@ if callable(_v10_prev_setup):
 
 # === END DOBRY DON V10 APPEND ===
 
-# === DOBRY DON V11 APPEND ===
-import os as _v11_os, json as _v11_json, time as _v11_time, datetime as _v11_dt
-import random as _v11_rand, asyncio as _v11_asyncio, urllib.parse as _v11_up, re as _v11_re
-from aiohttp import web as _v11_web
 
-_V11_BOT = None
-_V11_MM = None
-_V11_ONLINE_WINDOW = 65
-_V11_SPIN_LOCK = _v11_asyncio.Lock()
+# === DOBRY DON V12 APPEND ===
+import os as _v12_os, json as _v12_json, time as _v12_time, datetime as _v12_dt
+import random as _v12_rand, asyncio as _v12_asyncio, urllib.parse as _v12_up
+from aiohttp import web as _v12_web
+
+_V12_BOT = None
+_V12_MM = None
+_V12_ONLINE_WINDOW = 65
+_V12_SPIN_LOCK = _v12_asyncio.Lock()
 
 try:
-    _v11_env_admin = int(_v11_os.environ.get("ADMIN_ID", "0") or "0")
+    _v12_env_admin = int(_v12_os.environ.get("ADMIN_ID", "0") or "0")
 except Exception:
-    _v11_env_admin = 0
-ADMIN_ID = _v11_env_admin or 7516994147
+    _v12_env_admin = 0
+ADMIN_ID = _v12_env_admin or 7516994147
 
-def _v11_is_admin_uid(uid):
+def _v12_is_admin(uid):
     try:
         return bool(ADMIN_ID) and int(uid) == int(ADMIN_ID)
     except Exception:
         return False
 
-def _v11_mod_ids():
+def _v12_mod_ids():
     mods = set()
-    mm = _V11_MM or globals().get("_V10_MM") or globals().get("_V9_MM")
+    mm = _V12_MM or globals().get("_V11_MM") or globals().get("_V10_MM")
     if mm is not None and hasattr(mm, "list_moderators"):
         try:
             for x in (mm.list_moderators() or []):
@@ -5957,16 +5958,16 @@ def _v11_mod_ids():
             mods.add(int(x))
     return mods
 
-def _v11_is_mod_uid(uid):
+def _v12_is_mod(uid):
     try:
         uid_i = int(uid)
     except Exception:
         return False
-    if _v11_is_admin_uid(uid_i):
+    if _v12_is_admin(uid_i):
         return True
-    return uid_i in _v11_mod_ids()
+    return uid_i in _v12_mod_ids()
 
-def _v11_auth(request, body, bot=None):
+def _v12_auth(request, body, bot=None):
     h = ""
     try:
         h = request.headers.get("X-Telegram-Init-Data") or request.headers.get("X-Init-Data") or ""
@@ -5983,7 +5984,7 @@ def _v11_auth(request, body, bot=None):
         return None
     tok = ""
     try:
-        b = bot or _V11_BOT or globals().get("_V10_BOT")
+        b = bot or _V12_BOT or globals().get("_V10_BOT")
         if b is not None:
             tok = _tok(b)
     except Exception:
@@ -5996,10 +5997,10 @@ def _v11_auth(request, body, bot=None):
             u = None
     if not u:
         try:
-            p = dict(_v11_up.parse_qsl(h, keep_blank_values=True))
+            p = dict(_v12_up.parse_qsl(h, keep_blank_values=True))
             uj = p.get("user")
             if uj:
-                u = _v11_json.loads(uj)
+                u = _v12_json.loads(uj)
         except Exception:
             u = None
     if isinstance(u, dict) and u.get("id"):
@@ -6010,14 +6011,13 @@ def _v11_auth(request, body, bot=None):
         return u
     return None
 
-# Переопределяем глобальные auth/util для любых старых обёрток
-_auth = _v11_auth
+_auth = _v12_auth
 def _is_admin(u):
-    return bool(u) and _v11_is_admin_uid(u.get("id", 0))
+    return bool(u) and _v12_is_admin(u.get("id", 0))
 def _is_mod(mm_obj, uid):
-    return _v11_is_mod_uid(uid)
+    return _v12_is_mod(uid)
 
-async def _v11_read_body(request):
+async def _v12_read_body(request):
     data, raw = {}, b""
     try:
         raw = await request.read()
@@ -6027,14 +6027,14 @@ async def _v11_read_body(request):
         ct = (request.headers.get("Content-Type") or "").lower()
         if "application/json" in ct or raw.strip().startswith(b"{"):
             try:
-                j = _v11_json.loads(raw.decode("utf-8", "ignore"))
+                j = _v12_json.loads(raw.decode("utf-8", "ignore"))
                 if isinstance(j, dict):
                     data = j
             except Exception:
                 pass
         elif "application/x-www-form-urlencoded" in ct:
             try:
-                parsed = _v11_up.parse_qs(raw.decode("utf-8", "ignore"))
+                parsed = _v12_up.parse_qs(raw.decode("utf-8", "ignore"))
                 data = {k: (v[0] if len(v) == 1 else v) for k, v in parsed.items()}
             except Exception:
                 pass
@@ -6052,7 +6052,7 @@ async def _v11_read_body(request):
         data = merged
     return data, raw
 
-class _V11P:
+class _V12P:
     def __init__(self, req, data, raw=b""):
         self._req = req
         self._data = data
@@ -6068,19 +6068,19 @@ class _V11P:
         return self._data
     async def text(self):
         try:
-            return _v11_json.dumps(self._data, ensure_ascii=False)
+            return _v12_json.dumps(self._data, ensure_ascii=False)
         except Exception:
             return ""
     async def read(self):
         if self._raw:
             return self._raw
         try:
-            return _v11_json.dumps(self._data, ensure_ascii=False).encode("utf-8")
+            return _v12_json.dumps(self._data, ensure_ascii=False).encode("utf-8")
         except Exception:
             return b"{}"
 
-def _v11_get_uid(request, data, allow_offline=False):
-    u = _v11_auth(request, data, _V11_BOT)
+def _v12_get_uid(request, data, allow_offline=False):
+    u = _v12_auth(request, data, _V12_BOT)
     uid_i = 0
     tg_user = {}
     if isinstance(u, dict) and u.get("id"):
@@ -6102,10 +6102,10 @@ def _v11_get_uid(request, data, allow_offline=False):
                 pass
         if init_s:
             try:
-                p = dict(_v11_up.parse_qsl(init_s, keep_blank_values=True))
+                p = dict(_v12_up.parse_qsl(init_s, keep_blank_values=True))
                 uj = p.get("user")
                 if uj:
-                    u2 = _v11_json.loads(uj)
+                    u2 = _v12_json.loads(uj)
                     if isinstance(u2, dict) and u2.get("id"):
                         uid_i = int(u2["id"])
                         tg_user = u2
@@ -6129,7 +6129,7 @@ def _v11_get_uid(request, data, allow_offline=False):
     uu["user_id"] = uid_i
     return uid_i, tg_user
 
-def _v11_user(uid):
+def _v12_user(uid):
     uid_s = str(uid or "anon")
     users = _V8.setdefault("users", {})
     u = users.get(uid_s)
@@ -6146,21 +6146,21 @@ def _v11_user(uid):
     }
     for k, v in defs.items():
         u.setdefault(k, v)
-    is_adm = _v11_is_admin_uid(uid_i)
-    is_mod = (not is_adm) and (uid_i in _v11_mod_ids())
+    is_adm = _v12_is_admin(uid_i)
+    is_mod = (not is_adm) and (uid_i in _v12_mod_ids())
     u["is_creator"] = bool(is_adm)
     u["is_moderator"] = bool(is_mod)
     u["role"] = "Создатель" if is_adm else ("Модератор" if is_mod else "Участник")
     u["user_id"] = uid_i
     return u
-_v8_user = _v11_user
+_v8_user = _v12_user
 
-def _v11_parse_user(data, request=None):
+def _v12_parse_user(data, request=None):
     if request is not None:
-        uid_i, tg_user = _v11_get_uid(request, data if isinstance(data, dict) else {})
+        uid_i, tg_user = _v12_get_uid(request, data if isinstance(data, dict) else {})
         if uid_i:
             u = _v8_user(str(uid_i))
-            u["last_seen"] = _v11_time.time()
+            u["last_seen"] = _v12_time.time()
             _v8_save()
             return str(uid_i), u
     uid = 0
@@ -6169,9 +6169,9 @@ def _v11_parse_user(data, request=None):
         init_s = data.get("init_data") or data.get("initData") or ""
         if init_s:
             try:
-                p = dict(_v11_up.parse_qsl(init_s, keep_blank_values=True))
+                p = dict(_v12_up.parse_qsl(init_s, keep_blank_values=True))
                 if p.get("user"):
-                    uj = _v11_json.loads(p["user"])
+                    uj = _v12_json.loads(p["user"])
                     if isinstance(uj, dict) and uj.get("id"):
                         uid = int(uj["id"])
                         tg_user = uj
@@ -6191,19 +6191,19 @@ def _v11_parse_user(data, request=None):
             u["username"] = tg_user["username"]
         if tg_user.get("photo_url"):
             u["photo_url"] = tg_user["photo_url"]
-    u["last_seen"] = _v11_time.time()
+    u["last_seen"] = _v12_time.time()
     _v8_save()
     return uid_s, u
-_v8_parse_user = _v11_parse_user
+_v8_parse_user = _v12_parse_user
 
-def _v11_badges(uid, is_adm=None, is_mod=None, is_vip_b=None):
+def _v12_badges(uid, is_adm=None, is_mod=None, is_vip_b=None):
     uid_i = int(uid) if str(uid).isdigit() else 0
     if is_adm is None:
-        is_adm = _v11_is_admin_uid(uid_i)
+        is_adm = _v12_is_admin(uid_i)
     if is_mod is None:
-        is_mod = bool(not is_adm and uid_i in _v11_mod_ids())
+        is_mod = bool(not is_adm and uid_i in _v12_mod_ids())
     if is_vip_b is None:
-        mm = _V11_MM or globals().get("_V10_MM")
+        mm = _V12_MM or globals().get("_V10_MM")
         if mm is not None:
             try:
                 is_vip_b = bool(is_vip(mm, uid_i))
@@ -6222,17 +6222,17 @@ def _v11_badges(uid, is_adm=None, is_mod=None, is_vip_b=None):
         out.append({"text": "🎫 Участник", "cls": "free"})
     return out
 
-def _v11_online_uids():
-    now = _v11_time.time()
+def _v12_online_uids():
+    now = _v12_time.time()
     ids = set()
-    mm = _V11_MM or globals().get("_V10_MM")
+    mm = _V12_MM or globals().get("_V10_MM")
     if mm is not None:
         try:
             data = mm.get_setting("online_users", {}) or {}
             if isinstance(data, dict):
                 for k, v in data.items():
                     try:
-                        if now - float(v or 0) <= _V11_ONLINE_WINDOW:
+                        if now - float(v or 0) <= _V12_ONLINE_WINDOW:
                             ids.add(int(k))
                     except Exception:
                         pass
@@ -6242,26 +6242,26 @@ def _v11_online_uids():
         if not isinstance(u, dict):
             continue
         try:
-            if now - float(u.get("last_seen", 0) or 0) <= _V11_ONLINE_WINDOW:
+            if now - float(u.get("last_seen", 0) or 0) <= _V12_ONLINE_WINDOW:
                 ids.add(int(u.get("user_id") or k))
         except Exception:
             pass
     return ids
 
-def _v11_touch_online(uid_i):
+def _v12_touch_online(uid_i):
     u = _v8_user(str(uid_i))
-    u["last_seen"] = _v11_time.time()
-    mm = _V11_MM or globals().get("_V10_MM")
+    u["last_seen"] = _v12_time.time()
+    mm = _V12_MM or globals().get("_V10_MM")
     if mm is not None:
         try:
             _touch_online(mm, uid_i)
         except Exception:
             pass
 
-def _v11_mark_offline(uid_i):
+def _v12_mark_offline(uid_i):
     u = _v8_user(str(uid_i))
     u["last_seen"] = 0
-    mm = _V11_MM or globals().get("_V10_MM")
+    mm = _V12_MM or globals().get("_V10_MM")
     if mm is not None:
         try:
             data = mm.get_setting("online_users", {}) or {}
@@ -6272,20 +6272,19 @@ def _v11_mark_offline(uid_i):
             pass
     _v8_save()
 
-def _v11_light_user(uid):
+def _v12_light_user(uid):
     uid_i = int(uid) if str(uid).isdigit() else 0
     u = _v8_user(str(uid_i))
     name = u.get("first_name") or u.get("username") or f"ID {uid_i}"
-    username = u.get("username", "")
     xp = int(u.get("xp", 0) or 0)
     lvl = 1
     try:
         lvl = get_level_progress(xp)[0]
     except Exception:
         pass
-    is_adm = _v11_is_admin_uid(uid_i)
-    is_mod = bool(not is_adm and uid_i in _v11_mod_ids())
-    mm = _V11_MM or globals().get("_V10_MM")
+    is_adm = _v12_is_admin(uid_i)
+    is_mod = bool(not is_adm and uid_i in _v12_mod_ids())
+    mm = _V12_MM or globals().get("_V10_MM")
     is_vip_b = False
     if mm is not None:
         try:
@@ -6297,29 +6296,29 @@ def _v11_light_user(uid):
     role = "Создатель" if is_adm else ("Модератор" if is_mod else "Участник")
     return {
         "id": uid_i, "user_id": uid_i, "uid": uid_i,
-        "name": name, "first_name": name, "username": username, "photo_url": u.get("photo_url", ""),
+        "name": name, "first_name": name, "username": u.get("username", ""), "photo_url": u.get("photo_url", ""),
         "level": lvl, "rank": get_rank(lvl) if 'get_rank' in globals() else "Гопник", "xp": xp,
         "is_creator": is_adm, "is_admin": is_adm,
         "is_moderator": is_mod, "is_mod": is_mod,
         "is_vip": is_vip_b, "vip": is_vip_b,
-        "role": role, "badges": _v11_badges(uid_i, is_adm, is_mod, is_vip_b),
+        "role": role, "badges": _v12_badges(uid_i, is_adm, is_mod, is_vip_b),
         "online": True,
     }
 
-def _v11_public(u):
+def _v12_public(u):
     if not isinstance(u, dict):
         u = {}
     raw_uid = u.get("user_id") or u.get("id") or u.get("uid") or 0
     uid_i = int(raw_uid) if str(raw_uid).isdigit() else 0
-    return _v11_light_user(uid_i)
-_v8_public = _v11_public
+    return _v12_light_user(uid_i)
+_v8_public = _v12_public
 
-def _v11_make_profile(uid, tg_user=None):
+def _v12_make_profile(uid, tg_user=None):
     uid_i = int(uid) if str(uid).isdigit() else 0
     uid_s = str(uid_i)
     u = _v8_user(uid_s)
     flat = {}
-    mm = _V11_MM or globals().get("_V10_MM")
+    mm = _V12_MM or globals().get("_V10_MM")
     if mm is not None:
         user_obj = tg_user if isinstance(tg_user, dict) else {}
         if not user_obj:
@@ -6350,11 +6349,11 @@ def _v11_make_profile(uid, tg_user=None):
             u["refs_count"] = int(prof.get("referrals", 0) or 0)
             u["topics_count"] = int(prof.get("topics_count", 0) or 0)
             if not prof.get("spin_available", True):
-                u["last_spin_date"] = _v11_dt.datetime.now().strftime("%Y-%m-%d")
+                u["last_spin_date"] = _v12_dt.datetime.now().strftime("%Y-%m-%d")
         except Exception:
             pass
-    is_adm = _v11_is_admin_uid(uid_i)
-    is_mod = bool(not is_adm and uid_i in _v11_mod_ids())
+    is_adm = _v12_is_admin(uid_i)
+    is_mod = bool(not is_adm and uid_i in _v12_mod_ids())
     is_vip_b = False
     if mm is not None:
         try:
@@ -6386,9 +6385,9 @@ def _v11_make_profile(uid, tg_user=None):
             try:
                 spin_avail = bool(spin_available(mm, uid_i))
             except Exception:
-                spin_avail = u.get("last_spin_date") != _v11_dt.datetime.now().strftime("%Y-%m-%d")
+                spin_avail = u.get("last_spin_date") != _v12_dt.datetime.now().strftime("%Y-%m-%d")
         else:
-            spin_avail = u.get("last_spin_date") != _v11_dt.datetime.now().strftime("%Y-%m-%d")
+            spin_avail = u.get("last_spin_date") != _v12_dt.datetime.now().strftime("%Y-%m-%d")
     topics_count = 0
     if mm is not None:
         try:
@@ -6397,8 +6396,7 @@ def _v11_make_profile(uid, tg_user=None):
             topics_count = len(_V8["topics"].get(uid_s, []))
     else:
         topics_count = len(_V8["topics"].get(uid_s, []))
-    online_n = len(_v11_online_uids())
-    badges = _v11_badges(uid_i, is_adm, is_mod, is_vip_b)
+    online_n = len(_v12_online_uids())
     out = {}
     out.update(flat)
     out.update({
@@ -6408,7 +6406,7 @@ def _v11_make_profile(uid, tg_user=None):
         "is_moderator": bool(is_mod), "is_mod": bool(is_mod),
         "is_vip": bool(is_vip_b), "vip": bool(is_vip_b),
         "role": "Создатель" if is_adm else ("Модератор" if is_mod else "Участник"),
-        "badges": badges,
+        "badges": _v12_badges(uid_i, is_adm, is_mod, is_vip_b),
         "coins": coins, "balance": coins,
         "requests_left": reqs_left, "requests": reqs_left, "requests_total": reqs_left,
         "today_requests": used_today, "used_today": used_today,
@@ -6425,76 +6423,75 @@ def _v11_make_profile(uid, tg_user=None):
     })
     return out
 
-def _v11_profile_resp(flat):
+def _v12_profile_resp(flat):
     resp = dict(flat)
     resp["ok"] = True
     resp["profile"] = flat
     resp["user"] = flat
     return resp
 
-# ===== handlers =====
-async def v11_profile(request):
-    data, _ = await _v11_read_body(request)
-    uid, tg_user = _v11_get_uid(request, data)
+async def v12_profile(request):
+    data, _ = await _v12_read_body(request)
+    uid, tg_user = _v12_get_uid(request, data)
     if not uid:
         return _err("unauthorized", 401)
-    _v11_touch_online(uid)
+    _v12_touch_online(uid)
     _v8_save()
-    flat = _v11_make_profile(uid, tg_user)
-    return _v11_web.json_response(_v11_profile_resp(flat))
+    flat = _v12_make_profile(uid, tg_user)
+    return _v12_web.json_response(_v12_profile_resp(flat))
 
-async def v11_heartbeat(request):
-    data, _ = await _v11_read_body(request)
-    uid, _ = _v11_get_uid(request, data, allow_offline=True)
+async def v12_heartbeat(request):
+    data, _ = await _v12_read_body(request)
+    uid, _ = _v12_get_uid(request, data, allow_offline=True)
     if uid:
-        _v11_touch_online(uid)
+        _v12_touch_online(uid)
         _v8_save()
-    n = len(_v11_online_uids())
-    return _v11_web.json_response({"ok": True, "online": n, "online_count": n})
+    n = len(_v12_online_uids())
+    return _v12_web.json_response({"ok": True, "online": n, "online_count": n})
 
-async def v11_offline(request):
-    data, _ = await _v11_read_body(request)
-    uid, _ = _v11_get_uid(request, data, allow_offline=True)
+async def v12_offline(request):
+    data, _ = await _v12_read_body(request)
+    uid, _ = _v12_get_uid(request, data, allow_offline=True)
     if uid:
-        _v11_mark_offline(uid)
-    return _v11_web.json_response({"ok": True})
+        _v12_mark_offline(uid)
+    return _v12_web.json_response({"ok": True})
 
-async def v11_online(request):
-    data, _ = await _v11_read_body(request)
-    uid, _ = _v11_get_uid(request, data)
+async def v12_online(request):
+    data, _ = await _v12_read_body(request)
+    uid, _ = _v12_get_uid(request, data)
     if not uid:
         return _err("unauthorized", 401)
-    _v11_touch_online(uid)
+    _v12_touch_online(uid)
     _v8_save()
-    ids = _v11_online_uids()
-    actor_adm = _v11_is_admin_uid(uid)
-    actor_mod = bool(not actor_adm and _v11_is_mod_uid(uid))
+    ids = _v12_online_uids()
+    actor_adm = _v12_is_admin(uid)
+    actor_mod = bool(not actor_adm and _v12_is_mod(uid))
     if not (actor_adm or actor_mod):
-        return _v11_web.json_response({"ok": True, "users": [], "online_users": [], "online": len(ids), "count": len(ids), "online_count": len(ids)})
-    users = [_v11_light_user(x) for x in list(ids)[:100]]
-    return _v11_web.json_response({"ok": True, "users": users, "online_users": users, "online": len(ids), "count": len(ids), "online_count": len(ids)})
+        return _v12_web.json_response({"ok": True, "users": [], "online_users": [], "online": len(ids), "count": len(ids), "online_count": len(ids)})
+    users = [_v12_light_user(x) for x in list(ids)[:100]]
+    return _v12_web.json_response({"ok": True, "users": users, "online_users": users, "online": len(ids), "count": len(ids), "online_count": len(ids)})
 
-async def v11_spin(request):
-    data, _ = await _v11_read_body(request)
-    uid, _ = _v11_get_uid(request, data)
+async def v12_spin(request):
+    data, _ = await _v12_read_body(request)
+    uid, _ = _v12_get_uid(request, data)
     if not uid:
         return _err("unauthorized", 401)
-    _v11_touch_online(uid)
-    async with _V11_SPIN_LOCK:
-        today = _v11_dt.datetime.now().strftime("%Y-%m-%d")
+    _v12_touch_online(uid)
+    async with _V12_SPIN_LOCK:
+        today = _v12_dt.datetime.now().strftime("%Y-%m-%d")
         u = _v8_user(str(uid))
-        mm = _V11_MM or globals().get("_V10_MM")
+        mm = _V12_MM or globals().get("_V10_MM")
         if u.get("last_spin_date") == today:
-            return _v11_web.json_response({"ok": False, "error": "Сегодня уже крутил! Возвращайся завтра.", "spin_available": False}, status=400)
+            return _v12_web.json_response({"ok": False, "error": "Сегодня уже крутил! Возвращайся завтра.", "spin_available": False}, status=400)
         if mm is not None:
             try:
                 if not spin_available(mm, uid):
-                    return _v11_web.json_response({"ok": False, "error": "Сегодня уже крутил! Возвращайся завтра.", "spin_available": False}, status=400)
-                before = _v11_make_profile(uid)
+                    return _v12_web.json_response({"ok": False, "error": "Сегодня уже крутил! Возвращайся завтра.", "spin_available": False}, status=400)
+                before = _v12_make_profile(uid)
                 bonus, msg = do_spin(mm, uid)
                 if bonus < 0:
-                    return _v11_web.json_response({"ok": False, "error": str(msg), "spin_available": False}, status=400)
-                after = _v11_make_profile(uid)
+                    return _v12_web.json_response({"ok": False, "error": str(msg), "spin_available": False}, status=400)
+                after = _v12_make_profile(uid)
                 coin_bonus = max(0, int(after.get("coins", 0)) - int(before.get("coins", 0)))
                 u["last_spin_date"] = today
                 u["coins"] = after.get("coins", u.get("coins", 0))
@@ -6502,7 +6499,7 @@ async def v11_spin(request):
                 u["today_requests"] = after.get("used_today", u.get("today_requests", 0))
                 u["today_limit"] = after.get("limit_val", u.get("today_limit", 0))
                 _v8_save()
-                return _v11_web.json_response({
+                return _v12_web.json_response({
                     "ok": True, "bonus": bonus, "reward_requests": bonus, "reward_coins": coin_bonus,
                     "message": str(msg), "requests_left": after.get("requests_left", 0),
                     "requests_total": after.get("requests_left", 0), "coins": after.get("coins", 0),
@@ -6510,27 +6507,26 @@ async def v11_spin(request):
                 })
             except Exception as e:
                 return _err(str(e), 500)
-        # fallback V8
-        r_req = _v11_rand.randint(1, 5)
-        r_coins = _v11_rand.randint(1, 10)
+        r_req = _v12_rand.randint(1, 5)
+        r_coins = _v12_rand.randint(1, 10)
         u["last_spin_date"] = today
         u["requests_left"] = int(u.get("requests_left", 0) or 0) + r_req
         u["coins"] = int(u.get("coins", 0) or 0) + r_coins
         _v8_save()
-        return _v11_web.json_response({
+        return _v12_web.json_response({
             "ok": True, "bonus": r_req, "reward_requests": r_req, "reward_coins": r_coins,
             "message": f"🎰 Выпало: +{r_req} ⚡ и +{r_coins} 🪙",
             "requests_left": u["requests_left"], "requests_total": u["requests_left"],
             "coins": u["coins"], "spin_available": False
         })
 
-async def v11_user_card(request):
-    data, _ = await _v11_read_body(request)
-    actor, _ = _v11_get_uid(request, data)
+async def v12_user_card(request):
+    data, _ = await _v12_read_body(request)
+    actor, _ = _v12_get_uid(request, data)
     if not actor:
         return _err("unauthorized", 401)
-    actor_adm = _v11_is_admin_uid(actor)
-    actor_mod = bool(not actor_adm and _v11_is_mod_uid(actor))
+    actor_adm = _v12_is_admin(actor)
+    actor_mod = bool(not actor_adm and _v12_is_mod(actor))
     if not (actor_adm or actor_mod):
         return _err("forbidden", 403)
     target = 0
@@ -6544,11 +6540,11 @@ async def v11_user_card(request):
                 pass
     if not target:
         target = actor
-    if not actor_adm and _v11_is_admin_uid(target):
+    if not actor_adm and _v12_is_admin(target):
         return _err("forbidden", 403)
-    _v11_touch_online(actor)
-    flat = _v11_make_profile(target)
-    mm = _V11_MM or globals().get("_V10_MM")
+    _v12_touch_online(actor)
+    flat = _v12_make_profile(target)
+    mm = _V12_MM or globals().get("_V10_MM")
     topics = []
     if mm is not None:
         try:
@@ -6575,19 +6571,17 @@ async def v11_user_card(request):
     flat["topics_count"] = len(topics)
     flat["banned"] = banned
     flat["muted"] = muted
-    flat["vip"] = bool(flat.get("is_vip"))
-    flat["vip_until"] = flat.get("vip_until", "")
     resp = dict(flat)
     resp.update({"ok": True, "user": flat, "data": flat, "profile": flat})
-    return _v11_web.json_response(resp)
+    return _v12_web.json_response(resp)
 
-async def v11_staff_action(request):
-    data, _ = await _v11_read_body(request)
-    actor, _ = _v11_get_uid(request, data)
+async def v12_staff_action(request):
+    data, _ = await _v12_read_body(request)
+    actor, _ = _v12_get_uid(request, data)
     if not actor:
         return _err("unauthorized", 401)
-    actor_adm = _v11_is_admin_uid(actor)
-    actor_mod = bool(not actor_adm and _v11_is_mod_uid(actor))
+    actor_adm = _v12_is_admin(actor)
+    actor_mod = bool(not actor_adm and _v12_is_mod(actor))
     if not (actor_adm or actor_mod):
         return _err("forbidden", 403)
     target = 0
@@ -6602,7 +6596,7 @@ async def v11_staff_action(request):
     if not target:
         target = actor
     if not actor_adm:
-        if _v11_is_admin_uid(target) or _v11_is_mod_uid(target):
+        if _v12_is_admin(target) or _v12_is_mod(target):
             return _err("forbidden", 403)
     action = str(data.get("action") or "").lower()
     amt = 0
@@ -6614,11 +6608,10 @@ async def v11_staff_action(request):
                 break
             except Exception:
                 pass
-    # Модераторам запрещаем выдачу VIP/монет/XP
     admin_only = any(x in action for x in ("vip", "вип", "coin", "монет", "resetxp"))
     if admin_only and not actor_adm:
         return _err("Только создатель может это делать", 403)
-    mm = _V11_MM or globals().get("_V10_MM")
+    mm = _V12_MM or globals().get("_V10_MM")
     u = _v8_user(str(target))
     msg = "Готово"
     try:
@@ -6659,13 +6652,13 @@ async def v11_staff_action(request):
                     except Exception:
                         pass
                 u["is_vip"] = True
-                base = _v11_dt.datetime.now()
+                base = _v12_dt.datetime.now()
                 if u.get("vip_until"):
                     try:
-                        base = _v11_dt.datetime.strptime(u["vip_until"], "%d.%m.%Y")
+                        base = _v12_dt.datetime.strptime(u["vip_until"], "%d.%m.%Y")
                     except Exception:
                         pass
-                u["vip_until"] = (base + _v11_dt.timedelta(days=days)).strftime("%d.%m.%Y")
+                u["vip_until"] = (base + _v12_dt.timedelta(days=days)).strftime("%d.%m.%Y")
                 msg = f"VIP +{days} дн."
         elif "coin" in action or "монет" in action:
             val = amt or 50
@@ -6698,7 +6691,6 @@ async def v11_staff_action(request):
                         pass
                 d["muted_until"] = mins
                 u["muted"] = True
-                u["mute_minutes"] = mins
                 msg = f"Мут {mins} мин"
         elif "ban" in action or "бан" in action:
             is_b = bool(d.get("banned")) or bool(u.get("banned"))
@@ -6762,41 +6754,41 @@ async def v11_staff_action(request):
         _v8_save()
     except Exception as e:
         return _err(str(e), 500)
-    flat = _v11_make_profile(target)
+    flat = _v12_make_profile(target)
     resp = dict(flat)
     resp.update({"ok": True, "message": "✅ " + msg, "user": flat})
-    return _v11_web.json_response(resp)
+    return _v12_web.json_response(resp)
 
-def _v11_bad_answer(t):
+def _v12_bad_answer(t):
     tl = (t or "").lower()
-    bad = ["чем я могу вам помочь", "чем могу помочь", "разбей задачу на 3 этапа", "подготовка, действие, проверка"]
-    return any(x in tl for x in bad) or len((t or "").strip()) < 250
+    bad = ["чем я могу вам помочь", "чем могу помочь", "разбей задачу на 3 этапа", "подготовка, действие, проверка", "уточни детали"]
+    return any(x in tl for x in bad) or len((t or "").strip()) < 400
 
-def _v11_dynamic_answer(user_text):
+def _v12_dynamic_answer(user_text):
     base = (user_text or "твой вопрос").strip()
     short = base[:180]
     return (
-        f"**Слушай, {short} — сейчас разложу по-человечески.**\n\n"
-        f"Ты написал(а): «{short}». Давай без воды и штампов: смотрю на суть, контекст и что реально даст результат.\n\n"
-        "**1. Что здесь главное**\n"
-        "Сначала отделяем цель от шума: что именно нужно получить на выходе — ответ, план, решение или проверка идеи. Если цель размыта, я беру твою формулировку и докручиваю её до практического смысла.\n\n"
-        "**2. Разбор по шагам**\n"
-        "- Шаг первый: фиксируем исходные данные и ограничения.\n"
-        "- Шаг второй: выбираем рабочий вариант, а не первый попавшийся.\n"
-        "- Шаг третий: проверяем результат на конкретном примере.\n\n"
-        "> **Важная мысль:** длинный и точный ответ всегда лучше короткой отписки — поэтому я даю тебе не шаблон, а разбор.\n\n"
-        f"**3. Практика под твой запрос**\n"
-        f"Если развивать тему «{base[:100]}», начни с самого простого действия, которое можно сделать в ближайшие 10 минут. Затем закрепи результат и посмотри, где узкое место.\n\n"
-        "**Вывод:** напиши, что именно тебе нужно — пример, код, план или разбор — и я углублюсь ещё сильнее. 💪"
+        f"**{short} — разбираю по-человечески, без шаблонов.**\n\n"
+        f"Ты спросил(а): «{short}». Давай сразу к сути: смотрю на контекст, цель и что реально сработает.\n\n"
+        "**1. Суть задачи**\n"
+        "Отделяем главное от второстепенного: что именно нужно на выходе — ответ, план, код, решение или проверка идеи. Если формулировка короткая, достраиваю смысл и даю развёрнутый разбор.\n\n"
+        "**2. По шагам**\n"
+        "- Сначала фиксируем исходные данные и ограничения.\n"
+        "- Затем выбираем рабочий вариант и отбрасываем лишнее.\n"
+        "- После проверяем результат на конкретном примере.\n\n"
+        f"> **Важно:** по теме «{base[:90]}» длинный точный ответ всегда полезнее короткой отписки.\n\n"
+        "**3. Что сделать на практике**\n"
+        "Начни с одного действия, которое можно выполнить в ближайшие 10 минут. Закрепи результат, посмотри, где узкое место, и усиль именно его.\n\n"
+        "**Вывод:** уточни, что именно нужно — пример, код, пошаговый план или подробный разбор — и я углублюсь ещё сильнее. 💪"
     )
 
-async def v11_chat_stream(request):
-    data, _ = await _v11_read_body(request)
-    uid, tg_user = _v11_get_uid(request, data)
+async def v12_chat_stream(request):
+    data, _ = await _v12_read_body(request)
+    uid, tg_user = _v12_get_uid(request, data)
     if not uid:
         return _err("unauthorized", 401)
-    _v11_touch_online(uid)
-    mm = _V11_MM or globals().get("_V10_MM")
+    _v12_touch_online(uid)
+    mm = _V12_MM or globals().get("_V10_MM")
     if mm is not None:
         try:
             if hasattr(mm, "is_banned") and mm.is_banned(uid):
@@ -6856,9 +6848,9 @@ async def v11_chat_stream(request):
         "Ты — «Добрый Дон» (Dobry Don), умный харизматичный AI-наставник в Telegram Mini App. "
         f"Стиль общения: {style_txt}. Мат: {mat_txt}. Длина: {len_txt}. "
         "ЖЁСТКИЕ ПРАВИЛА: отвечай строго по системной инструкции и запросу пользователя; "
-        "не пиши шаблоны «Здравствуйте! Чем я могу вам помочь?», «Чем могу помочь?», «Разбей задачу на 3 этапа — подготовка, действие, проверка», «уточни детали — и я распишу каждый шаг»; "
+        "НЕ пиши шаблоны «Здравствуйте! Чем я могу вам помочь?», «Чем могу помочь?», «Разбей задачу на 3 этапа — подготовка, действие, проверка», «уточни детали — и я распишу каждый шаг»; "
         "каждый ответ делай уникальным по формулировкам и структуре, не однотипным; "
-        "пиши длинно, подробно, с примерами и выводами; если сообщение короткое или непонятное (например «Э»), всё равно дай содержательный развёрнутый ответ, без отписок. "
+        "пиши длинно, подробно, с примерами и выводами; даже если сообщение короткое (например «Э»), дай содержательный развёрнутый ответ, без отписок. "
         "Структура: ввод → разбор по пунктам/абзацам → важная врезка/цитата → примеры → вывод с эмодзи. "
         + ("VIP-режим: максимально подробный экспертный разбор. " if vip_mode else "")
     )
@@ -6884,20 +6876,18 @@ async def v11_chat_stream(request):
                         full += str(ch)
         except Exception:
             stream = None
-        if not full or _v11_bad_answer(full):
+        if not full or _v12_bad_answer(full):
             try:
                 retry_prompt = full_prompt + "\n\nВНИМАНИЕ: предыдущий черновик был коротким или шаблонным. Напиши заново уникальный развёрнутый ответ (не менее 900 символов), без запрещённых шаблонных фраз, строго по запросу."
                 ans, provider = await lr.router.chat([{"role": "user", "content": retry_prompt}], max_tokens=2048)
-                if ans and not _v11_bad_answer(ans):
+                if ans and not _v12_bad_answer(ans):
                     full = ans
             except Exception:
                 pass
-        if not full or _v11_bad_answer(full):
-            full = _v11_dynamic_answer(text or user_block)
-            provider = provider or "AI"
+        if not full or _v12_bad_answer(full):
+            full = _v12_dynamic_answer(text or user_block)
     except Exception as e:
         return _err(str(e), 500)
-    # сохраняем
     if mm is not None:
         try:
             add_topic_message(mm, uid, "user", text or "[фото]")
@@ -6914,10 +6904,9 @@ async def v11_chat_stream(request):
     u["requests_left"] = max(0, int(u.get("requests_left", 0) or 0) - 1)
     u["today_requests"] = int(u.get("today_requests", 0) or 0) + 1
     _v8_store_topic(str(uid), {"topic_id": "default"}, text, full)
-    _v11_make_profile(uid, tg_user)
+    _v12_make_profile(uid, tg_user)
     _v8_save()
-    # SSE ответ (отдаём после проверки, чтобы не было шаблонов)
-    resp = _v11_web.StreamResponse(status=200, headers={
+    resp = _v12_web.StreamResponse(status=200, headers={
         "Content-Type": "text/event-stream; charset=utf-8",
         "Cache-Control": "no-cache",
         "X-Accel-Buffering": "no"
@@ -6925,10 +6914,9 @@ async def v11_chat_stream(request):
     await resp.prepare(request)
     async def send_ev(obj):
         try:
-            await resp.write(("data: " + _v11_json.dumps(obj, ensure_ascii=False) + "\n\n").encode())
+            await resp.write(("data: " + _v12_json.dumps(obj, ensure_ascii=False) + "\n\n").encode())
         except Exception:
             pass
-    # отправляем частями для эффекта печати
     step = max(80, len(full) // 4)
     for i in range(0, len(full), step):
         await send_ev({"type": "chunk", "text": full[i:i+step]})
@@ -6939,15 +6927,15 @@ async def v11_chat_stream(request):
         pass
     return resp
 
-async def v11_global_chat(request):
-    data, _ = await _v11_read_body(request)
-    uid, tg_user = _v11_get_uid(request, data)
+async def v12_global_chat(request):
+    data, _ = await _v12_read_body(request)
+    uid, tg_user = _v12_get_uid(request, data)
     if not uid:
         return _err("unauthorized", 401)
-    _v11_touch_online(uid)
+    _v12_touch_online(uid)
     action = str(data.get("action") or "list")
     text = str(data.get("message") or data.get("text") or "").strip()
-    mm = _V11_MM or globals().get("_V10_MM")
+    mm = _V12_MM or globals().get("_V10_MM")
     msgs = []
     if mm is not None:
         try:
@@ -6971,14 +6959,13 @@ async def v11_global_chat(request):
                     return _err("В муте", 403)
             except Exception:
                 pass
-        pf = _v11_make_profile(uid, tg_user)
+        pf = _v12_make_profile(uid, tg_user)
         msg_obj = {
-            "id": f"{int(_v11_time.time()*1000)}_{uid}", "uid": uid, "user_id": uid,
+            "id": f"{int(_v12_time.time()*1000)}_{uid}", "uid": uid, "user_id": uid,
             "name": pf.get("name") or f"ID {uid}", "first_name": pf.get("name") or f"ID {uid}",
-            "username": pf.get("username", ""), "text": text, "ts": _v11_time.time(),
-            "time": _v11_dt.datetime.now().strftime("%H:%M"), "is_bot": False,
-            "badges": pf.get("badges"),
-            "level": pf.get("level", 1),
+            "username": pf.get("username", ""), "text": text, "ts": _v12_time.time(),
+            "time": _v12_dt.datetime.now().strftime("%H:%M"), "is_bot": False,
+            "badges": pf.get("badges"), "level": pf.get("level", 1),
             "is_creator": pf.get("is_creator", False), "is_admin": pf.get("is_admin", False),
             "is_moderator": pf.get("is_moderator", False), "is_vip": pf.get("is_vip", False),
         }
@@ -7003,11 +6990,11 @@ async def v11_global_chat(request):
         except Exception:
             uid_m = 0
         if uid_m:
-            pf = _v11_light_user(uid_m)
+            pf = _v12_light_user(uid_m)
         elif m.get("is_bot"):
             pf = {"name": "Добрый Дон", "first_name": "Добрый Дон", "level": 99,
                   "is_creator": True, "is_admin": True, "is_moderator": False,
-                  "is_vip": True, "role": "Создатель", "badges": _v11_badges(0, True, False, True)}
+                  "is_vip": True, "role": "Создатель", "badges": _v12_badges(0, True, False, True)}
         else:
             pf = {}
         m2 = dict(m)
@@ -7025,21 +7012,21 @@ async def v11_global_chat(request):
             m2["badges"] = pf.get("badges")
         else:
             m2.setdefault("badges", [])
-        m2.setdefault("ts", _v11_time.time())
+        m2.setdefault("ts", _v12_time.time())
         if not m2.get("time"):
             try:
-                m2["time"] = _v11_dt.datetime.fromtimestamp(float(m2["ts"])).strftime("%H:%M")
+                m2["time"] = _v12_dt.datetime.fromtimestamp(float(m2["ts"])).strftime("%H:%M")
             except Exception:
                 m2["time"] = ""
         out.append(m2)
-    return _v11_web.json_response({"ok": True, "messages": out, "history": out, "online": len(_v11_online_uids())})
+    return _v12_web.json_response({"ok": True, "messages": out, "history": out, "online": len(_v12_online_uids())})
 
-async def v11_topics(request):
-    data, _ = await _v11_read_body(request)
-    uid, _ = _v11_get_uid(request, data)
+async def v12_topics(request):
+    data, _ = await _v12_read_body(request)
+    uid, _ = _v12_get_uid(request, data)
     if not uid:
         return _err("unauthorized", 401)
-    mm = _V11_MM or globals().get("_V10_MM")
+    mm = _V12_MM or globals().get("_V10_MM")
     topics = []
     if mm is not None:
         try:
@@ -7054,16 +7041,16 @@ async def v11_topics(request):
                 t["count"] = len(t.get("messages") or [])
             if "title" not in t:
                 t["title"] = "Новая тема"
-    return _v11_web.json_response({"ok": True, "topics": topics, "items": topics})
+    return _v12_web.json_response({"ok": True, "topics": topics, "items": topics})
 
-async def v11_topic_new(request):
-    data, _ = await _v11_read_body(request)
-    uid, _ = _v11_get_uid(request, data)
+async def v12_topic_new(request):
+    data, _ = await _v12_read_body(request)
+    uid, _ = _v12_get_uid(request, data)
     if not uid:
         return _err("unauthorized", 401)
     title = str(data.get("title") or data.get("name") or "Новая тема").strip() or "Новая тема"
-    tid = str(data.get("topic_id") or data.get("id") or f"t_{int(_v11_time.time()*1000)}")
-    mm = _V11_MM or globals().get("_V10_MM")
+    tid = str(data.get("topic_id") or data.get("id") or f"t_{int(_v12_time.time()*1000)}")
+    mm = _V12_MM or globals().get("_V10_MM")
     if mm is not None:
         try:
             new_tid = create_topic(mm, uid, title)
@@ -7076,15 +7063,15 @@ async def v11_topic_new(request):
         t["active"] = False
     tl.append({"id": tid, "title": title, "active": True, "messages": [], "count": 0})
     _v8_save()
-    return _v11_web.json_response({"ok": True, "topic": {"id": tid, "title": title, "active": True}, "topics": tl})
+    return _v12_web.json_response({"ok": True, "topic": {"id": tid, "title": title, "active": True}, "topics": tl})
 
-async def v11_topic_switch(request):
-    data, _ = await _v11_read_body(request)
-    uid, _ = _v11_get_uid(request, data)
+async def v12_topic_switch(request):
+    data, _ = await _v12_read_body(request)
+    uid, _ = _v12_get_uid(request, data)
     if not uid:
         return _err("unauthorized", 401)
     tid = str(data.get("tid") or data.get("topic_id") or data.get("id") or "")
-    mm = _V11_MM or globals().get("_V10_MM")
+    mm = _V12_MM or globals().get("_V10_MM")
     if mm is not None and tid:
         try:
             set_active_topic(mm, uid, tid)
@@ -7093,15 +7080,15 @@ async def v11_topic_switch(request):
     for t in _V8["topics"].get(str(uid), []):
         t["active"] = (str(t.get("id")) == tid)
     _v8_save()
-    return _v11_web.json_response({"ok": True, "topic_id": tid})
+    return _v12_web.json_response({"ok": True, "topic_id": tid})
 
-async def v11_topic_del(request):
-    data, _ = await _v11_read_body(request)
-    uid, _ = _v11_get_uid(request, data)
+async def v12_topic_del(request):
+    data, _ = await _v12_read_body(request)
+    uid, _ = _v12_get_uid(request, data)
     if not uid:
         return _err("unauthorized", 401)
     tid = str(data.get("tid") or data.get("topic_id") or data.get("id") or "")
-    mm = _V11_MM or globals().get("_V10_MM")
+    mm = _V12_MM or globals().get("_V10_MM")
     if mm is not None and tid:
         try:
             delete_topic(mm, uid, tid)
@@ -7110,10 +7097,10 @@ async def v11_topic_del(request):
     tl = [t for t in _V8["topics"].get(str(uid), []) if str(t.get("id")) != tid]
     _V8["topics"][str(uid)] = tl
     _v8_save()
-    return _v11_web.json_response({"ok": True, "topics": tl})
+    return _v12_web.json_response({"ok": True, "topics": tl})
 
-def _v11_get_promos():
-    mm = _V11_MM or globals().get("_V10_MM")
+def _v12_get_promos():
+    mm = _V12_MM or globals().get("_V10_MM")
     if mm is not None:
         try:
             if hasattr(mm, "get_promos"):
@@ -7131,9 +7118,9 @@ def _v11_get_promos():
     p = _V8.get("promos")
     return p if isinstance(p, dict) else {}
 
-def _v11_save_promos(promos):
+def _v12_save_promos(promos):
     _V8["promos"] = promos
-    mm = _V11_MM or globals().get("_V10_MM")
+    mm = _V12_MM or globals().get("_V10_MM")
     if mm is not None:
         try:
             if hasattr(mm, "save_promos"):
@@ -7148,7 +7135,7 @@ def _v11_save_promos(promos):
             pass
     _v8_save()
 
-def _v11_promo_list(promos):
+def _v12_promo_list(promos):
     out = []
     if isinstance(promos, dict):
         for code, it in promos.items():
@@ -7173,15 +7160,15 @@ def _v11_promo_list(promos):
             })
     return out
 
-async def v11_promo_redeem(request):
-    data, _ = await _v11_read_body(request)
-    uid, _ = _v11_get_uid(request, data)
+async def v12_promo_redeem(request):
+    data, _ = await _v12_read_body(request)
+    uid, _ = _v12_get_uid(request, data)
     if not uid:
         return _err("unauthorized", 401)
     code = str(data.get("code") or data.get("promo") or data.get("promo_code") or "").strip().upper()
     if not code:
         return _err("Введи промокод")
-    promos = _v11_get_promos()
+    promos = _v12_get_promos()
     key = None
     for k in list(promos.keys()):
         if str(k).strip().upper() == code:
@@ -7197,7 +7184,7 @@ async def v11_promo_redeem(request):
         return _err("Промокод закончился")
     item["uses_left"] = uses - 1
     promos[key] = item
-    _v11_save_promos(promos)
+    _v12_save_promos(promos)
     vip_days = int(item.get("vip_days", 0) or 0)
     requests = int(item.get("requests", 0) or 0)
     coins = int(item.get("coins", 0) or 0)
@@ -7211,7 +7198,7 @@ async def v11_promo_redeem(request):
         coins = val
     parts = []
     u = _v8_user(str(uid))
-    mm = _V11_MM or globals().get("_V10_MM")
+    mm = _V12_MM or globals().get("_V10_MM")
     if mm is not None:
         d = _ud(mm, uid)
         if not isinstance(d, dict):
@@ -7249,15 +7236,15 @@ async def v11_promo_redeem(request):
     _v8_save()
     if not parts:
         return _err("Промокод пустой")
-    return _v11_web.json_response({"ok": True, "message": "✅ " + ", ".join(parts)})
+    return _v12_web.json_response({"ok": True, "message": "✅ " + ", ".join(parts)})
 
-async def v11_shop(request):
-    data, _ = await _v11_read_body(request)
-    uid, _ = _v11_get_uid(request, data)
+async def v12_shop(request):
+    data, _ = await _v12_read_body(request)
+    uid, _ = _v12_get_uid(request, data)
     if not uid:
         return _err("unauthorized", 401)
     action = str(data.get("action") or "list")
-    mm = _V11_MM or globals().get("_V10_MM")
+    mm = _V12_MM or globals().get("_V10_MM")
     d = _ud(mm, uid) if mm is not None else _v8_user(str(uid))
     if not isinstance(d, dict):
         d = {}
@@ -7294,18 +7281,17 @@ async def v11_shop(request):
             except Exception:
                 pass
         _v8_save()
-        flat = _v11_make_profile(uid)
-        return _v11_web.json_response({"ok": True, "message": msg, "balance": flat.get("coins", 0)})
-    flat = _v11_make_profile(uid)
-    return _v11_web.json_response({
+        flat = _v12_make_profile(uid)
+        return _v12_web.json_response({"ok": True, "message": msg, "balance": flat.get("coins", 0)})
+    flat = _v12_make_profile(uid)
+    return _v12_web.json_response({
         "ok": True, "balance": flat.get("coins", 0), "coins": flat.get("coins", 0),
         "vip": flat.get("is_vip", False), "premium_until": flat.get("vip_until", ""),
         "spin_available": flat.get("spin_available", True),
         "items": globals().get("SHOP_ITEMS") or []
     })
 
-# ===== admin =====
-def _v11_token_stats():
+def _v12_token_stats():
     tokens = {"total": 0, "in": 0, "out": 0, "in_today": 0, "out_today": 0, "calls_today": 0, "day_in": 0, "day_out": 0, "day_calls": 0}
     providers = []
     try:
@@ -7328,12 +7314,12 @@ def _v11_token_stats():
         pass
     return tokens, providers
 
-async def v11_admin_overview(request):
-    data, _ = await _v11_read_body(request)
-    actor, _ = _v11_get_uid(request, data)
-    if not _v11_is_admin_uid(actor):
+async def v12_admin_overview(request):
+    data, _ = await _v12_read_body(request)
+    actor, _ = _v12_get_uid(request, data)
+    if not _v12_is_admin(actor):
         return _err("forbidden", 403)
-    mm = _V11_MM or globals().get("_V10_MM")
+    mm = _V12_MM or globals().get("_V10_MM")
     mem = getattr(mm, "memory", {}) if mm is not None else {}
     if not isinstance(mem, dict):
         mem = {}
@@ -7344,7 +7330,7 @@ async def v11_admin_overview(request):
     for k in _V8.get("users", {}):
         if str(k).isdigit():
             uids.add(int(k))
-    today = _v11_dt.datetime.now().strftime("%Y-%m-%d")
+    today = _v12_dt.datetime.now().strftime("%Y-%m-%d")
     users_total = len(uids)
     vip_active = active_today = requests_today = total_refs = banned = muted = 0
     for uid_i in uids:
@@ -7367,14 +7353,14 @@ async def v11_admin_overview(request):
             banned += 1
         if d.get("muted_until") or d.get("muted"):
             muted += 1
-    mods = len(_v11_mod_ids())
-    tokens, providers = _v11_token_stats()
+    mods = len(_v12_mod_ids())
+    tokens, providers = _v12_token_stats()
     top_refs = []
     for uid_i in uids:
         d = _ud(mm, uid_i) if mm is not None else _v8_user(str(uid_i))
         refs = int(d.get("referrals", 0) or d.get("refs_count", 0) or 0) if isinstance(d, dict) else 0
         if refs > 0:
-            pf = _v11_make_profile(uid_i)
+            pf = _v12_make_profile(uid_i)
             top_refs.append({"uid": uid_i, "name": pf["name"], "referrals": refs,
                              "level": pf["level"], "vip": pf["is_vip"], "rank": pf["rank"]})
     top_refs.sort(key=lambda x: x["referrals"], reverse=True)
@@ -7401,22 +7387,22 @@ async def v11_admin_overview(request):
         "top_referrals": top_refs[:10], "default_limit": default_limit,
         "stats": stats_obj,
     }
-    return _v11_web.json_response(resp)
+    return _v12_web.json_response(resp)
 
-async def v11_admin_tokens(request):
-    data, _ = await _v11_read_body(request)
-    actor, _ = _v11_get_uid(request, data)
-    if not _v11_is_admin_uid(actor):
+async def v12_admin_tokens(request):
+    data, _ = await _v12_read_body(request)
+    actor, _ = _v12_get_uid(request, data)
+    if not _v12_is_admin(actor):
         return _err("forbidden", 403)
-    tokens, providers = _v11_token_stats()
-    return _v11_web.json_response({"ok": True, "tokens": tokens, "token_stats": tokens, "providers": providers})
+    tokens, providers = _v12_token_stats()
+    return _v12_web.json_response({"ok": True, "tokens": tokens, "token_stats": tokens, "providers": providers})
 
-async def v11_admin_top_refs(request):
-    data, _ = await _v11_read_body(request)
-    actor, _ = _v11_get_uid(request, data)
-    if not _v11_is_admin_uid(actor):
+async def v12_admin_top_refs(request):
+    data, _ = await _v12_read_body(request)
+    actor, _ = _v12_get_uid(request, data)
+    if not _v12_is_admin(actor):
         return _err("forbidden", 403)
-    mm = _V11_MM or globals().get("_V10_MM")
+    mm = _V12_MM or globals().get("_V10_MM")
     mem = getattr(mm, "memory", {}) if mm is not None else {}
     uids = set()
     if isinstance(mem, dict):
@@ -7432,24 +7418,24 @@ async def v11_admin_top_refs(request):
         refs = int(d.get("referrals", 0) or d.get("refs_count", 0) or 0) if isinstance(d, dict) else 0
         xp = int(d.get("xp", 0) or 0) if isinstance(d, dict) else 0
         if refs or xp:
-            pf = _v11_make_profile(uid_i)
+            pf = _v12_make_profile(uid_i)
             out.append({"uid": uid_i, "name": pf["name"], "username": pf.get("username", ""),
                         "referrals": refs, "xp": xp, "level": pf["level"], "rank": pf["rank"], "vip": pf["is_vip"]})
     out.sort(key=lambda x: (x["referrals"], x["xp"]), reverse=True)
-    return _v11_web.json_response({"ok": True, "top": out[:20], "total_users": len(uids)})
+    return _v12_web.json_response({"ok": True, "top": out[:20], "total_users": len(uids)})
 
-async def v11_admin_promos(request):
-    data, _ = await _v11_read_body(request)
-    actor, _ = _v11_get_uid(request, data)
-    if not _v11_is_admin_uid(actor):
+async def v12_admin_promos(request):
+    data, _ = await _v12_read_body(request)
+    actor, _ = _v12_get_uid(request, data)
+    if not _v12_is_admin(actor):
         return _err("forbidden", 403)
-    lst = _v11_promo_list(_v11_get_promos())
-    return _v11_web.json_response({"ok": True, "promos": lst})
+    lst = _v12_promo_list(_v12_get_promos())
+    return _v12_web.json_response({"ok": True, "promos": lst})
 
-async def v11_admin_promo_add(request):
-    data, _ = await _v11_read_body(request)
-    actor, _ = _v11_get_uid(request, data)
-    if not _v11_is_admin_uid(actor):
+async def v12_admin_promo_add(request):
+    data, _ = await _v12_read_body(request)
+    actor, _ = _v12_get_uid(request, data)
+    if not _v12_is_admin(actor):
         return _err("forbidden", 403)
     def num(*keys, default=0):
         for k in keys:
@@ -7488,23 +7474,23 @@ async def v11_admin_promo_add(request):
         "uses_left": uses, "total_uses": uses,
         "channel": data.get("channel") or None,
     }
-    promos = _v11_get_promos()
+    promos = _v12_get_promos()
     if not isinstance(promos, dict):
         promos = {}
     promos[code] = item
-    _v11_save_promos(promos)
-    return _v11_web.json_response({"ok": True, "message": f"Промокод {code} создан",
-                                   "promo": item, "promos": _v11_promo_list(promos)})
+    _v12_save_promos(promos)
+    return _v12_web.json_response({"ok": True, "message": f"Промокод {code} создан",
+                                   "promo": item, "promos": _v12_promo_list(promos)})
 
-async def v11_admin_promo_del(request):
-    data, _ = await _v11_read_body(request)
-    actor, _ = _v11_get_uid(request, data)
-    if not _v11_is_admin_uid(actor):
+async def v12_admin_promo_del(request):
+    data, _ = await _v12_read_body(request)
+    actor, _ = _v12_get_uid(request, data)
+    if not _v12_is_admin(actor):
         return _err("forbidden", 403)
     code = str(data.get("code") or data.get("promo_code") or data.get("id") or data.get("name") or "").strip().upper()
     if not code:
         return _err("Введи код")
-    promos = _v11_get_promos()
+    promos = _v12_get_promos()
     if not isinstance(promos, dict):
         promos = {}
     found = None
@@ -7514,22 +7500,22 @@ async def v11_admin_promo_del(request):
             break
     if found is not None:
         del promos[found]
-    _v11_save_promos(promos)
-    return _v11_web.json_response({"ok": True, "message": "Удалён", "promos": _v11_promo_list(promos)})
+    _v12_save_promos(promos)
+    return _v12_web.json_response({"ok": True, "message": "Удалён", "promos": _v12_promo_list(promos)})
 
-async def v11_admin_mods(request):
-    data, _ = await _v11_read_body(request)
-    actor, _ = _v11_get_uid(request, data)
-    if not _v11_is_admin_uid(actor):
+async def v12_admin_mods(request):
+    data, _ = await _v12_read_body(request)
+    actor, _ = _v12_get_uid(request, data)
+    if not _v12_is_admin(actor):
         return _err("forbidden", 403)
-    mods = sorted(_v11_mod_ids())
+    mods = sorted(_v12_mod_ids())
     _V8["mods"] = mods
-    return _v11_web.json_response({"ok": True, "mods": mods, "list": mods})
+    return _v12_web.json_response({"ok": True, "mods": mods, "list": mods})
 
-async def v11_admin_mod_add(request):
-    data, _ = await _v11_read_body(request)
-    actor, _ = _v11_get_uid(request, data)
-    if not _v11_is_admin_uid(actor):
+async def v12_admin_mod_add(request):
+    data, _ = await _v12_read_body(request)
+    actor, _ = _v12_get_uid(request, data)
+    if not _v12_is_admin(actor):
         return _err("forbidden", 403)
     uid_i = 0
     for k in ("uid", "id", "user_id", "target_id"):
@@ -7542,7 +7528,7 @@ async def v11_admin_mod_add(request):
                 pass
     if not uid_i:
         return _err("Введи ID")
-    mm = _V11_MM or globals().get("_V10_MM")
+    mm = _V12_MM or globals().get("_V10_MM")
     if mm is not None and hasattr(mm, "set_moderator"):
         try:
             mm.set_moderator(uid_i, True)
@@ -7552,16 +7538,16 @@ async def v11_admin_mod_add(request):
     mods.add(uid_i)
     _V8["mods"] = sorted(mods)
     u = _v8_user(str(uid_i))
-    u["is_moderator"] = not _v11_is_admin_uid(uid_i)
-    u["is_creator"] = _v11_is_admin_uid(uid_i)
+    u["is_moderator"] = not _v12_is_admin(uid_i)
+    u["is_creator"] = _v12_is_admin(uid_i)
     u["role"] = "Создатель" if u["is_creator"] else "Модератор"
     _v8_save()
-    return _v11_web.json_response({"ok": True, "message": "Модератор добавлен", "mods": _V8["mods"], "list": _V8["mods"]})
+    return _v12_web.json_response({"ok": True, "message": "Модератор добавлен", "mods": _V8["mods"], "list": _V8["mods"]})
 
-async def v11_admin_mod_del(request):
-    data, _ = await _v11_read_body(request)
-    actor, _ = _v11_get_uid(request, data)
-    if not _v11_is_admin_uid(actor):
+async def v12_admin_mod_del(request):
+    data, _ = await _v12_read_body(request)
+    actor, _ = _v12_get_uid(request, data)
+    if not _v12_is_admin(actor):
         return _err("forbidden", 403)
     uid_i = 0
     for k in ("uid", "id", "user_id", "target_id"):
@@ -7574,34 +7560,34 @@ async def v11_admin_mod_del(request):
                 pass
     if not uid_i:
         return _err("Введи ID")
-    mm = _V11_MM or globals().get("_V10_MM")
+    mm = _V12_MM or globals().get("_V10_MM")
     if mm is not None and hasattr(mm, "set_moderator"):
         try:
             mm.set_moderator(uid_i, False)
         except Exception:
             pass
-    mods = set(_v11_mod_ids())
+    mods = set(_v12_mod_ids())
     mods.discard(uid_i)
     _V8["mods"] = sorted(mods)
     u = _v8_user(str(uid_i))
     u["is_moderator"] = False
-    u["is_creator"] = _v11_is_admin_uid(uid_i)
+    u["is_creator"] = _v12_is_admin(uid_i)
     u["role"] = "Создатель" if u["is_creator"] else "Участник"
     _v8_save()
-    return _v11_web.json_response({"ok": True, "message": "Модератор убран", "mods": _V8["mods"], "list": _V8["mods"]})
+    return _v12_web.json_response({"ok": True, "message": "Модератор убран", "mods": _V8["mods"], "list": _V8["mods"]})
 
-async def v11_admin_broadcast(request):
-    data, _ = await _v11_read_body(request)
-    actor, _ = _v11_get_uid(request, data)
-    if not _v11_is_admin_uid(actor):
+async def v12_admin_broadcast(request):
+    data, _ = await _v12_read_body(request)
+    actor, _ = _v12_get_uid(request, data)
+    if not _v12_is_admin(actor):
         return _err("forbidden", 403)
     text = str(data.get("text") or data.get("message") or data.get("msg") or "").strip()
     if not text:
         return _err("Пустой текст")
     seg = str(data.get("seg") or data.get("segment") or data.get("target") or "all").lower()
-    today = _v11_dt.datetime.now().strftime("%Y-%m-%d")
+    today = _v12_dt.datetime.now().strftime("%Y-%m-%d")
     targets = set()
-    mm = _V11_MM or globals().get("_V10_MM")
+    mm = _V12_MM or globals().get("_V10_MM")
     if mm is not None:
         mem = getattr(mm, "memory", {})
         if isinstance(mem, dict):
@@ -7628,7 +7614,7 @@ async def v11_admin_broadcast(request):
         except Exception:
             continue
         targets.add(uid_i)
-    bot = _V11_BOT or globals().get("_V10_BOT")
+    bot = _V12_BOT or globals().get("_V10_BOT")
     sent = 0
     total = len(targets)
     if bot is not None:
@@ -7642,14 +7628,14 @@ async def v11_admin_broadcast(request):
                     sent += 1
                 except Exception:
                     pass
-    return _v11_web.json_response({"ok": True, "sent": sent, "total": total})
+    return _v12_web.json_response({"ok": True, "sent": sent, "total": total})
 
-async def v11_admin_moderation(request):
-    data, _ = await _v11_read_body(request)
-    actor, _ = _v11_get_uid(request, data)
-    if not (_v11_is_admin_uid(actor) or _v11_is_mod_uid(actor)):
+async def v12_admin_moderation(request):
+    data, _ = await _v12_read_body(request)
+    actor, _ = _v12_get_uid(request, data)
+    if not (_v12_is_admin(actor) or _v12_is_mod(actor)):
         return _err("forbidden", 403)
-    mm = _V11_MM or globals().get("_V10_MM")
+    mm = _V12_MM or globals().get("_V10_MM")
     banned = {}
     muted = {}
     reports = []
@@ -7682,33 +7668,32 @@ async def v11_admin_moderation(request):
             reports = mm.get_reports(20) or []
         except Exception:
             pass
-    return _v11_web.json_response({
+    return _v12_web.json_response({
         "ok": True, "banned": list(banned.values())[:100],
         "muted": list(muted.values())[:100], "reports": reports[:50]
     })
 
-def _v11_wrap_admin(orig_h):
+def _v12_wrap_admin(orig_h):
     async def handler(request):
-        data, raw = await _v11_read_body(request)
-        uid, _ = _v11_get_uid(request, data)
-        if not _v11_is_admin_uid(uid):
+        data, raw = await _v12_read_body(request)
+        uid, _ = _v12_get_uid(request, data)
+        if not _v12_is_admin(uid):
             return _err("forbidden", 403)
-        return await orig_h(_V11P(request, data, raw))
-    handler._v11_admin_wrapped = True
+        return await orig_h(_V12P(request, data, raw))
+    handler._v12_admin_wrapped = True
     return handler
 
-def _v11_wrap_mod(orig_h):
+def _v12_wrap_mod(orig_h):
     async def handler(request):
-        data, raw = await _v11_read_body(request)
-        uid, _ = _v11_get_uid(request, data)
-        if not (_v11_is_admin_uid(uid) or _v11_is_mod_uid(uid)):
+        data, raw = await _v12_read_body(request)
+        uid, _ = _v12_get_uid(request, data)
+        if not (_v12_is_admin(uid) or _v12_is_mod(uid)):
             return _err("forbidden", 403)
-        return await orig_h(_V11P(request, data, raw))
-    handler._v11_mod_wrapped = True
+        return await orig_h(_V12P(request, data, raw))
+    handler._v12_mod_wrapped = True
     return handler
 
-# ===== LLM router patch =====
-def _v11_patch_llm_router():
+def _v12_patch_llm_router():
     try:
         import llm_router as lr
         r = getattr(lr, "router", None)
@@ -7716,7 +7701,7 @@ def _v11_patch_llm_router():
             return
         for attr in ("chat", "chat_stream"):
             orig = getattr(r, attr, None)
-            if not callable(orig) or getattr(orig, "_v11_wrapped", False):
+            if not callable(orig) or getattr(orig, "_v12_wrapped", False):
                 continue
             async def make_wrapper(fn):
                 async def wrapper(*a, **kw):
@@ -7725,19 +7710,19 @@ def _v11_patch_llm_router():
                     except Exception:
                         kw["max_tokens"] = 1800
                     return await fn(*a, **kw)
-                wrapper._v11_wrapped = True
+                wrapper._v12_wrapped = True
                 return wrapper
             setattr(r, attr, make_wrapper(orig))
     except Exception:
         pass
 
-_v11_patch_llm_router()
+_v12_patch_llm_router()
 
-# ===== HTML page + aggressive JS injection =====
-_V11_JS = r'''<script>
+_V12_JS = r'''<script>
 (function(){
   const ADMIN_ID = __ADMIN_ID__;
   const tg = window.Telegram && window.Telegram.WebApp;
+  try { if (tg) { tg.ready(); tg.expand(); } } catch(e) {}
   let myId = 0;
   try {
     if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) {
@@ -7748,13 +7733,7 @@ _V11_JS = r'''<script>
       if (u) myId = Number((JSON.parse(u) || {}).id || 0);
     }
   } catch(e) {}
-  const state = {
-    myId: myId,
-    isAdmin: (myId && myId === ADMIN_ID),
-    isMod: false,
-    isVip: false,
-    profile: null
-  };
+  const state = { myId: myId, isAdmin: (myId && myId === ADMIN_ID), isMod: false, isVip: false, profile: null };
   const origFetch = window.fetch;
   function toastSafe(m){
     try {
@@ -7762,8 +7741,18 @@ _V11_JS = r'''<script>
       else if (typeof toast === 'function') toast(m);
     } catch(e) {}
   }
+  function esc(s){
+    return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  function safeText(el, text){
+    if (!el) return;
+    const t = String(text);
+    if (el.textContent !== t) el.textContent = t;
+  }
   function normProfile(d){
-    if (!d) return {};
+    if (!d || typeof d !== 'object') return {};
     let p = d.profile || d.user || d.data || d;
     if (p && p.profile && typeof p.profile === 'object') {
       p = Object.assign({}, p.profile, p);
@@ -7774,150 +7763,130 @@ _V11_JS = r'''<script>
     const p = normProfile(d);
     state.profile = p;
     if (state.myId) {
-      state.isAdmin = (state.myId === ADMIN_ID) || (!!p.is_admin && state.myId === ADMIN_ID);
-      if (state.myId !== ADMIN_ID) state.isAdmin = false;
+      state.isAdmin = (state.myId === ADMIN_ID);
     } else {
       state.isAdmin = !!(p.is_admin || p.is_creator);
     }
     state.isMod = !!(p.is_mod || p.is_moderator) && !state.isAdmin;
     state.isVip = !!(p.is_vip || p.vip);
   }
-  function fmtDate(v){
-    if (!v) return '';
-    return String(v).slice(0,10);
-  }
   function setPill(el, role){
     if (!el) return;
-    el.classList.remove('owner','mod','free','vip');
-    if (role === 'owner') { el.textContent = '👑 Создатель'; el.classList.add('owner'); }
-    else if (role === 'mod') { el.textContent = '🛡 Модератор'; el.classList.add('mod'); }
-    else { el.textContent = '🎫 Участник'; el.classList.add('free'); }
+    if (role === 'owner') {
+      el.classList.remove('mod','free');
+      el.classList.add('owner');
+      safeText(el, '👑 Создатель');
+    } else if (role === 'mod') {
+      el.classList.remove('owner','free');
+      el.classList.add('mod');
+      safeText(el, '🛡 Модератор');
+    } else {
+      el.classList.remove('owner','mod');
+      el.classList.add('free');
+      safeText(el, '🎫 Участник');
+    }
   }
-  function applyAll(){
+  function hideAdminUI(){
+    if (state.isAdmin) return;
+    document.querySelectorAll('#nav-admin, [data-tab="admin"], .nav button, .nav-btn, .tab-btn, .menu-item').forEach(function(el){
+      const t = (el.textContent || '').toLowerCase();
+      if (el.id === 'nav-admin' || (el.getAttribute && el.getAttribute('data-tab') === 'admin') || t.indexOf('админка') !== -1) {
+        if (el.style.display !== 'none') el.style.display = 'none';
+      }
+    });
+    const admPage = document.getElementById('page-admin');
+    if (admPage && admPage.style.display !== 'none') admPage.style.display = 'none';
+  }
+  function applyProfileDOM(){
     const p = state.profile || {};
-    // top bar pill
     const pills = document.querySelectorAll('.top .pill, header .pill, .header .pill, #status-pill, .pill');
-    pills.forEach(el=>{
+    pills.forEach(function(el){
       const txt = (el.textContent || '');
-      if (txt.includes('Создатель') || txt.includes('Модератор') || txt.includes('Участник') || el.classList.contains('owner') || el.classList.contains('mod') || el.classList.contains('free')) {
+      if (txt.indexOf('Создатель') !== -1 || txt.indexOf('Модератор') !== -1 || txt.indexOf('Участник') !== -1 || el.classList.contains('owner') || el.classList.contains('mod') || el.classList.contains('free')) {
         if (state.isAdmin) setPill(el, 'owner');
         else if (state.isMod) setPill(el, 'mod');
         else setPill(el, 'free');
       }
     });
-    // hide admin UI for non-admin
     if (!state.isAdmin) {
-      document.querySelectorAll('#nav-admin, [data-tab="admin"], .nav button, .nav-btn, .tab-btn, .menu-item').forEach(el=>{
-        const t = (el.textContent || '').toLowerCase();
-        if (el.id === 'nav-admin' || (el.getAttribute && el.getAttribute('data-tab') === 'admin') || t.includes('админка')) {
-          el.style.setProperty('display','none','important');
-        }
-      });
-      const admPage = document.getElementById('page-admin');
-      if (admPage) admPage.style.display = 'none';
-      document.querySelectorAll('#page-profile .badge.owner, #profile-root .badge.owner, .profile-card .badge.owner').forEach(el=>{
-        el.textContent = state.isMod ? '🛡 Модератор' : '🎫 Участник';
+      hideAdminUI();
+      document.querySelectorAll('.badge.owner').forEach(function(el){
+        if (el.closest('.ur, .user-row, .online-item, .user-item')) return;
         el.classList.remove('owner');
         el.classList.add(state.isMod ? 'mod' : 'free');
+        safeText(el, state.isMod ? '🛡 Модератор' : '🎫 Участник');
       });
-      document.querySelectorAll('#page-profile .badge.mod, #profile-root .badge.mod, .profile-card .badge.mod').forEach(el=>{
+      document.querySelectorAll('.badge.mod').forEach(function(el){
+        if (el.closest('.ur, .user-row, .online-item, .user-item')) return;
         if (!state.isMod) {
-          el.textContent = '🎫 Участник';
           el.classList.remove('mod');
           el.classList.add('free');
+          safeText(el, '🎫 Участник');
         }
       });
-      document.querySelectorAll('#page-profile .badge.vip, #profile-root .badge.vip, .profile-card .badge.vip').forEach(el=>{
-        if (!state.isVip) el.style.display = 'none';
+      document.querySelectorAll('.badge.vip').forEach(function(el){
+        if (el.closest('.ur, .user-row, .online-item, .user-item')) return;
+        if (!state.isVip && el.style.display !== 'none') el.style.display = 'none';
       });
-      // VIP block in profile
-      document.querySelectorAll('#page-profile *, #profile-root *, .profile-card *').forEach(el=>{
-        if (el.children.length === 0 && (el.textContent || '').includes('VIP подписка')) {
-          if (!state.isVip) el.textContent = 'Нет VIP подписки';
-        }
-      });
-      // roulette button state
-      document.querySelectorAll('button').forEach(btn=>{
-        const txt = (btn.textContent || '').toLowerCase();
-        const oc = btn.getAttribute('onclick') || '';
-        if (txt.includes('рулетку') || oc.includes('spin')) {
-          if (p.spin_available === false) {
-            btn.disabled = true;
-            btn.style.opacity = '0.55';
-            btn.dataset.v11SpinBlocked = '1';
-            if (!txt.includes('уже крутил')) btn.textContent = '🎰 Уже крутил сегодня';
-          } else {
+    }
+    // рулетка
+    document.querySelectorAll('button').forEach(function(btn){
+      const txt = (btn.textContent || '').toLowerCase();
+      const oc = btn.getAttribute('onclick') || '';
+      if (txt.indexOf('рулетк') !== -1 || oc.indexOf('spin') !== -1) {
+        if (p.spin_available === false) {
+          if (!btn.disabled) btn.disabled = true;
+          if (btn.style.opacity !== '0.55') btn.style.opacity = '0.55';
+          btn.dataset.v12SpinBlocked = '1';
+          if (txt.indexOf('уже крутил') === -1) safeText(btn, '🎰 Уже крутил сегодня');
+        } else if (p.spin_available === true) {
+          if (btn.dataset.v12SpinBlocked === '1') {
             btn.disabled = false;
             btn.style.opacity = '';
-            delete btn.dataset.v11SpinBlocked;
+            delete btn.dataset.v12SpinBlocked;
           }
         }
-      });
-    } else {
-      // admin top pill
-      pills.forEach(el=>{
-        if ((el.textContent || '').includes('Создатель')) setPill(el, 'owner');
-      });
-    }
-    // fix profile stats dashes and coins
-    document.querySelectorAll('#page-profile .sl, #profile-root .sl, .profile-card .sl').forEach(sl=>{
-      const t = (sl.textContent || '');
+      }
+    });
+    // прочерки в профиле
+    document.querySelectorAll('.sl').forEach(function(sl){
+      const t = sl.textContent || '';
       const sv = sl.parentElement ? sl.parentElement.querySelector('.sv') : null;
       if (!sv) return;
-      if (t.includes('Осталось')) {
-        const v = p.requests_total ?? p.requests_left ?? p.requests ?? null;
-        if (v !== null && (sv.textContent || '').trim() === '—') sv.textContent = String(v);
+      if (t.indexOf('Осталось') !== -1) {
+        const v = (p.requests_total !== undefined ? p.requests_total : (p.requests_left !== undefined ? p.requests_left : p.requests));
+        if (v !== undefined && v !== null && (sv.textContent || '').trim() === '—') safeText(sv, String(v));
       }
-      if (t.includes('Сегодня')) {
+      if (t.indexOf('Сегодня') !== -1) {
         if ((sv.textContent || '').trim() === '—' && (p.used_today !== undefined || p.today_requests !== undefined)) {
-          sv.textContent = String(p.used_today ?? p.today_requests ?? 0) + '/' + String(p.limit_val ?? p.today_limit ?? 0);
+          safeText(sv, String(p.used_today !== undefined ? p.used_today : p.today_requests) + '/' + String(p.limit_val !== undefined ? p.limit_val : (p.today_limit || 0)));
         }
       }
     });
-    // fix coins text
-    document.querySelectorAll('#page-profile *, #profile-root *, .profile-card *').forEach(el=>{
-      if (el.children.length === 0) {
-        const t = el.textContent || '';
-        if (t.includes('Монет на балансе') && t.includes('0')) {
-          // handled by sibling often; don't break
-        }
-        if (/^\s*0\s*🏛\s*$/.test(t) && p.coins !== undefined) {
-          el.textContent = String(p.coins) + ' 🪙';
-        }
+    document.querySelectorAll('*').forEach(function(el){
+      if (el.children && el.children.length) return;
+      const t = el.textContent || '';
+      if (/^\s*0\s*🏛\s*$/.test(t) && p.coins !== undefined) {
+        safeText(el, String(p.coins) + ' 🪙');
+      }
+      if (/Ур\.\s*\d+\s*·\s*\d+\/\d+\s*XP/.test(t) && p.level !== undefined) {
+        safeText(el, 'Ур. ' + (p.level || 1) + ' · ' + (p.xp_prog || 0) + '/' + (p.xp_need || p.xp_next || 30) + ' XP');
       }
     });
-    // XP line
-    if (p.level !== undefined) {
-      document.querySelectorAll('#page-profile *, #profile-root *, .profile-card *').forEach(el=>{
-        if (el.children.length === 0) {
-          const t = el.textContent || '';
-          if (/Ур\.\s*1\s*·\s*0\/30\s*XP/.test(t)) {
-            el.textContent = 'Ур. ' + (p.level || 1) + ' · ' + (p.xp_prog || 0) + '/' + (p.xp_need || p.xp_next || 30) + ' XP';
-          }
-          if (t.trim() === 'Гопник' && p.rank && p.rank !== 'Гопник') {
-            el.textContent = p.rank;
-          }
-        }
-      });
-    }
     prettifyJsonBoxes();
   }
-
-  function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
   function prettifyJsonBoxes(){
-    const boxes = document.querySelectorAll('pre');
-    boxes.forEach(pre=>{
+    document.querySelectorAll('pre').forEach(function(pre){
+      if (pre.dataset.v12Pretty === '1') return;
       const raw = (pre.textContent || '').trim();
       if (raw.length < 5 || (raw[0] !== '{' && raw[0] !== '[')) return;
-      if (pre.querySelector('.v11-pretty') && pre.dataset.v11Raw === raw) return;
       let obj = null;
       try { obj = JSON.parse(raw); } catch(e) { return; }
       if (!obj || typeof obj !== 'object') return;
-      pre.dataset.v11Raw = raw;
       let html = '';
       if (Array.isArray(obj.promos)) {
         html = '<div style="display:flex;flex-direction:column;gap:8px">' +
-          (obj.promos.length ? obj.promos.map(p=>{
+          (obj.promos.length ? obj.promos.map(function(p){
             const reward = p.vip_days ? ('💎 VIP ' + p.vip_days + ' дн.') :
               (p.requests ? ('⚡ +' + p.requests + ' запр.') :
               (p.coins ? ('🪙 +' + p.coins + ' монет') : ('🎁 ' + (p.value || ''))));
@@ -7925,34 +7894,43 @@ _V11_JS = r'''<script>
           }).join('') : '<div style="opacity:.6">Промокодов нет</div>') + '</div>';
       } else if (Array.isArray(obj.mods)) {
         html = '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
-          (obj.mods.length ? obj.mods.map(id=>'<span style="padding:6px 10px;border:1px solid rgba(56,189,248,.25);border-radius:999px">ID ' + esc(id) + '</span>').join('') : '<div style="opacity:.6">Модераторов нет</div>') + '</div>';
+          (obj.mods.length ? obj.mods.map(function(id){ return '<span style="padding:6px 10px;border:1px solid rgba(56,189,248,.25);border-radius:999px">ID ' + esc(id) + '</span>'; }).join('') : '<div style="opacity:.6">Модераторов нет</div>') + '</div>';
       } else if (Array.isArray(obj.top)) {
-        html = '<div style="display:flex;flex-direction:column;gap:6px">' + obj.top.map((u,i)=>'<div style="display:flex;justify-content:space-between;padding:6px 8px;border:1px solid rgba(56,189,248,.2);border-radius:10px"><span>#' + (i+1) + ' ' + esc(u.name||('ID '+u.uid)) + '</span><b>' + (u.referrals||0) + ' рефов</b></div>').join('') + '</div>';
+        html = '<div style="display:flex;flex-direction:column;gap:6px">' + obj.top.map(function(u, i){
+          return '<div style="display:flex;justify-content:space-between;padding:6px 8px;border:1px solid rgba(56,189,248,.2);border-radius:10px"><span>#' + (i+1) + ' ' + esc(u.name || ('ID ' + u.uid)) + '</span><b>' + (u.referrals||0) + ' рефов</b></div>';
+        }).join('') + '</div>';
       } else if (obj.users_total !== undefined || obj.tokens || obj.stats) {
         const s = obj.stats || obj;
         const tk = obj.tokens || {};
         const rows = [
-          ['Пользователей', s.users ?? s.users_total ?? obj.users_total],
-          ['VIP', s.vip ?? s.vip_active ?? obj.vip_active],
-          ['Активных сегодня', s.today ?? s.active_today ?? obj.active_today],
-          ['Запросов сегодня', s.requests ?? s.requests_today ?? obj.requests_today],
-          ['Рефералов', s.refs ?? s.total_referrals ?? obj.total_referrals],
-          ['Модераторов', s.mods ?? obj.mods],
-          ['Бан', s.ban ?? s.banned ?? obj.banned],
-          ['Мут', s.mute ?? s.muted ?? obj.muted],
-          ['Токены всего', tk.total ?? s.tokens ?? 0],
-          ['Токены вход', tk.in ?? 0],
-          ['Токены выход', tk.out ?? 0]
-        ].filter(r=>r[1] !== undefined);
-        html = '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">' + rows.map(r=>'<div style="padding:8px;border:1px solid rgba(56,189,248,.2);border-radius:10px"><div style="font-size:11px;opacity:.7">' + r[0] + '</div><div style="font-size:16px;font-weight:800">' + esc(r[1]) + '</div></div>').join('') + '</div>';
+          ['Пользователей', s.users !== undefined ? s.users : s.users_total],
+          ['VIP', s.vip !== undefined ? s.vip : s.vip_active],
+          ['Активных сегодня', s.today !== undefined ? s.today : s.active_today],
+          ['Запросов сегодня', s.requests !== undefined ? s.requests : s.requests_today],
+          ['Рефералов', s.refs !== undefined ? s.refs : s.total_referrals],
+          ['Модераторов', s.mods !== undefined ? s.mods : obj.mods],
+          ['Бан', s.ban !== undefined ? s.ban : s.banned],
+          ['Мут', s.mute !== undefined ? s.mute : s.muted],
+          ['Токены всего', tk.total !== undefined ? tk.total : s.tokens],
+          ['Токены вход', tk.in],
+          ['Токены выход', tk.out]
+        ].filter(function(r){ return r[1] !== undefined; });
+        html = '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">' + rows.map(function(r){
+          return '<div style="padding:8px;border:1px solid rgba(56,189,248,.2);border-radius:10px"><div style="font-size:11px;opacity:.7">' + r[0] + '</div><div style="font-size:16px;font-weight:800">' + esc(r[1]) + '</div></div>';
+        }).join('') + '</div>';
       } else if (Array.isArray(obj.users) || Array.isArray(obj.online_users)) {
         const arr = obj.users || obj.online_users || [];
-        html = '<div style="display:flex;flex-direction:column;gap:6px">' + (arr.length ? arr.map(u=>'<div style="display:flex;justify-content:space-between;padding:6px 8px;border:1px solid rgba(56,189,248,.2);border-radius:10px"><span>' + esc(u.name||('ID '+u.uid)) + ' (ID ' + esc(u.uid||u.user_id||0) + ')</span><span>Ур.' + esc(u.level||1) + ' ' + esc(u.role||'') + '</span></div>').join('') : '<div style="opacity:.6">Никого</div>') + '</div>';
+        html = '<div style="display:flex;flex-direction:column;gap:6px">' + (arr.length ? arr.map(function(u){
+          return '<div style="display:flex;justify-content:space-between;padding:6px 8px;border:1px solid rgba(56,189,248,.2);border-radius:10px"><span>' + esc(u.name || ('ID ' + (u.uid || u.user_id))) + ' (ID ' + esc(u.uid || u.user_id || 0) + ')</span><span>Ур.' + esc(u.level || 1) + ' ' + esc(u.role || '') + '</span></div>';
+        }).join('') : '<div style="opacity:.6">Никого</div>') + '</div>';
       } else {
-        const entries = Object.entries(obj).filter(([k])=>k !== 'ok' && typeof obj[k] !== 'object');
-        html = '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">' + entries.map(([k,v])=>'<div style="padding:6px;border:1px solid rgba(56,189,248,.15);border-radius:8px"><div style="font-size:11px;opacity:.7">' + esc(k) + '</div><b>' + esc(v) + '</b></div>').join('') + '</div>';
+        const entries = Object.keys(obj).filter(function(k){ return k !== 'ok' && typeof obj[k] !== 'object'; });
+        html = '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">' + entries.map(function(k){
+          return '<div style="padding:6px;border:1px solid rgba(56,189,248,.15);border-radius:8px"><div style="font-size:11px;opacity:.7">' + esc(k) + '</div><b>' + esc(obj[k]) + '</b></div>';
+        }).join('') + '</div>';
       }
-      pre.innerHTML = '<div class="v11-pretty">' + html + '</div>';
+      pre.dataset.v12Pretty = '1';
+      pre.innerHTML = html;
       pre.style.whiteSpace = 'normal';
       pre.style.fontFamily = 'inherit';
       pre.style.background = 'transparent';
@@ -7961,33 +7939,30 @@ _V11_JS = r'''<script>
     });
   }
 
-  // capture click blocking
   document.addEventListener('click', function(e){
     const el = e.target.closest('button, a, .ur, .user-row, .pill, [onclick]');
     if (!el) return;
     const oc = el.getAttribute('onclick') || '';
     const txt = (el.textContent || '').toLowerCase();
     if (!state.isAdmin && !state.isMod) {
-      if (el.id === 'online-pill' || el.classList.contains('online') || oc.includes('openOnline')) {
+      if (el.id === 'online-pill' || el.classList.contains('online') || oc.indexOf('openOnline') !== -1) {
         e.preventDefault(); e.stopImmediatePropagation();
         toastSafe('Список онлайн доступен только админам/модераторам');
         return;
       }
-      if (oc.includes('openUserCard') || el.classList.contains('ur') || txt.includes('карточка') || txt.includes('открыть карточку') || oc.includes('staffAct') || oc.includes('viewTopic')) {
+      if (oc.indexOf('openUserCard') !== -1 || el.classList.contains('ur') || txt.indexOf('карточка') !== -1 || oc.indexOf('staffAct') !== -1 || oc.indexOf('viewTopic') !== -1) {
         e.preventDefault(); e.stopImmediatePropagation();
         toastSafe('Нет доступа');
         return;
       }
     }
-    if (!state.isAdmin) {
-      if (oc.includes('admin') || oc.includes('adm') || el.closest('#page-admin, #admin-root, .admin-tabs, [data-tab="admin"]')) {
-        e.preventDefault(); e.stopImmediatePropagation();
-        toastSafe('Нет доступа');
-        return;
-      }
+    if (!state.isAdmin && (oc.indexOf('admin') !== -1 || oc.indexOf('adm') !== -1 || el.closest('#page-admin, #admin-root, [data-tab="admin"]'))) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      toastSafe('Нет доступа');
+      return;
     }
     if (state.profile && state.profile.spin_available === false) {
-      if (oc.includes('spin(') || txt.includes('рулетку') || el.dataset.v11SpinBlocked === '1') {
+      if (oc.indexOf('spin(') !== -1 || txt.indexOf('рулетк') !== -1 || el.dataset.v12SpinBlocked === '1') {
         e.preventDefault(); e.stopImmediatePropagation();
         toastSafe('Сегодня уже крутил! Возвращайся завтра.');
         return;
@@ -7995,10 +7970,9 @@ _V11_JS = r'''<script>
     }
   }, true);
 
-  // patch openUserCard / openOnline
   try {
     const origOpenUserCard = window.openUserCard;
-    window.openUserCard = function(uid){
+    window.openUserCard = function(){
       if (!state.isAdmin && !state.isMod) { toastSafe('Нет доступа'); return; }
       if (typeof origOpenUserCard === 'function') return origOpenUserCard.apply(this, arguments);
     };
@@ -8011,37 +7985,34 @@ _V11_JS = r'''<script>
     };
   } catch(e) {}
 
-  // patch fetch
   window.fetch = function(url, opts){
     try {
       const u = typeof url === 'string' ? url : ((url && url.url) || '');
-      if (!state.isAdmin && /\/api\/miniapp\/admin\//.test(u)) {
+      if (!state.isAdmin && u.indexOf('/api/miniapp/admin/') !== -1) {
         toastSafe('Нет доступа');
         return Promise.resolve(new Response(JSON.stringify({ok:false,error:'forbidden'}), {status:403, headers:{'Content-Type':'application/json'}}));
       }
-      if (!state.isAdmin && !state.isMod && (/\/api\/miniapp\/mod\//.test(u) || /user_card/.test(u))) {
+      if (!state.isAdmin && !state.isMod && (u.indexOf('/api/miniapp/mod/') !== -1 || u.indexOf('user_card') !== -1)) {
         toastSafe('Нет доступа');
         return Promise.resolve(new Response(JSON.stringify({ok:false,error:'forbidden'}), {status:403, headers:{'Content-Type':'application/json'}}));
       }
     } catch(e) {}
-    return origFetch.apply(this, arguments).then(resp=>{
+    return origFetch.apply(this, arguments).then(function(resp){
       try {
         const u = typeof url === 'string' ? url : ((url && url.url) || '');
-        if (/\/api\/miniapp\/profile/.test(u)) {
-          resp.clone().json().then(d=>{ updateState(d); applyAll(); }).catch(()=>{});
-        }
-        if (/\/api\/miniapp\/spin/.test(u)) {
-          resp.clone().json().then(d=>{
+        if (u.indexOf('/api/miniapp/profile') !== -1) {
+          resp.clone().json().then(function(d){ updateState(d); applyProfileDOM(); }).catch(function(){});
+        } else if (u.indexOf('/api/miniapp/spin') !== -1) {
+          resp.clone().json().then(function(d){
             if (d && d.ok === false) {
               if (state.profile) state.profile.spin_available = false;
-              applyAll();
+              applyProfileDOM();
             } else if (d && d.ok) {
               refreshProfile();
             }
-          }).catch(()=>{});
-        }
-        if (/\/api\/miniapp\/online/.test(u) && !state.isAdmin && !state.isMod) {
-          return resp;
+          }).catch(function(){});
+        } else if (u.indexOf('/api/miniapp/admin/') !== -1) {
+          setTimeout(function(){ prettifyJsonBoxes(); }, 60);
         }
       } catch(e) {}
       return resp;
@@ -8053,7 +8024,9 @@ _V11_JS = r'''<script>
       const headers = {'Content-Type':'application/json'};
       if (tg && tg.initData) { headers['X-Telegram-Init-Data'] = tg.initData; headers['X-Init-Data'] = tg.initData; }
       origFetch('/api/miniapp/profile', {method:'POST', headers:headers, body: JSON.stringify({init_data: (tg && tg.initData) || ''})})
-        .then(r=>r.json()).then(d=>{ updateState(d); applyAll(); }).catch(()=>{});
+        .then(function(r){ return r.json(); })
+        .then(function(d){ updateState(d); applyProfileDOM(); })
+        .catch(function(){});
     } catch(e) {}
   }
 
@@ -8064,8 +8037,6 @@ _V11_JS = r'''<script>
       const body = JSON.stringify({init_data: init, uid: state.myId});
       if (navigator.sendBeacon) {
         navigator.sendBeacon('/api/miniapp/offline', new Blob([body], {type:'application/json'}));
-      } else {
-        origFetch('/api/miniapp/offline', {method:'POST', headers:{'Content-Type':'application/json'}, body: body, keepalive:true});
       }
     } catch(e) {}
   }
@@ -8078,29 +8049,24 @@ _V11_JS = r'''<script>
   window.addEventListener('beforeunload', offlineOnce);
   try { if (tg && tg.onEvent) tg.onEvent('web_app_close', offlineOnce); } catch(e) {}
 
-  try {
-    const obs = new MutationObserver(function(){ applyAll(); });
-    obs.observe(document.body, {childList:true, subtree:true, characterData:true});
-  } catch(e) {}
-  setInterval(applyAll, 400);
   refreshProfile();
   setTimeout(refreshProfile, 1200);
-  applyAll();
+  setInterval(function(){ applyProfileDOM(); }, 1500);
 })();
 </script>'''
 
-def _v11_inject_js(html):
-    js = _V11_JS.replace("__ADMIN_ID__", str(int(ADMIN_ID)))
+def _v12_inject_js(html):
+    js = _V12_JS.replace("__ADMIN_ID__", str(int(ADMIN_ID)))
     if "</body>" in html:
         return html.replace("</body>", js + "</body>", 1)
     return html + js
 
-async def page_app_v11(request):
+async def page_app_v12(request):
     html = None
-    base = _v11_os.path.dirname(_v11_os.path.abspath(__file__))
+    base = _v12_os.path.dirname(_v12_os.path.abspath(__file__))
     for fn in ("miniapp_ui.html", "miniapp_ui.html.local_backup"):
-        p = _v11_os.path.join(base, fn)
-        if _v11_os.path.exists(p):
+        p = _v12_os.path.join(base, fn)
+        if _v12_os.path.exists(p):
             try:
                 html = open(p, encoding="utf-8").read()
                 break
@@ -8108,11 +8074,11 @@ async def page_app_v11(request):
                 pass
     if not html:
         html = globals().get("HTML_PAGE") or globals().get("HTML") or "<html><body>Добрый Дон</body></html>"
-    html = _v11_inject_js(html)
-    return _v11_web.Response(text=html, content_type="text/html", charset="utf-8",
+    html = _v12_inject_js(html)
+    return _v12_web.Response(text=html, content_type="text/html", charset="utf-8",
         headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache"})
 
-def _v11_patch_routes(app_obj):
+def _v12_patch_routes(app_obj):
     if app_obj is None:
         return
     try:
@@ -8120,41 +8086,41 @@ def _v11_patch_routes(app_obj):
     except Exception:
         return
     mapping = {
-        "/app": page_app_v11, "/": page_app_v11,
+        "/app": page_app_v12, "/": page_app_v12,
         "/api/miniapp/bot_avatar": api_bot_avatar,
-        "/api/miniapp/heartbeat": v11_heartbeat,
-        "/api/miniapp/offline": v11_offline,
-        "/api/miniapp/profile": v11_profile,
-        "/api/miniapp/spin": v11_spin,
-        "/api/miniapp/chat_stream": v11_chat_stream,
-        "/api/miniapp/global_chat": v11_global_chat,
-        "/api/miniapp/online_users": v11_online,
-        "/api/miniapp/online": v11_online,
-        "/api/miniapp/user_card": v11_user_card,
-        "/api/miniapp/admin/user": v11_user_card,
-        "/api/miniapp/mod/user": v11_user_card,
-        "/api/miniapp/staff_action": v11_staff_action,
-        "/api/miniapp/admin/user_action": v11_staff_action,
-        "/api/miniapp/mod/user_action": v11_staff_action,
-        "/api/miniapp/topics": v11_topics,
-        "/api/miniapp/user_topics": v11_topics,
-        "/api/miniapp/topic_new": v11_topic_new,
-        "/api/miniapp/topic_switch": v11_topic_switch,
-        "/api/miniapp/topic_del": v11_topic_del,
-        "/api/miniapp/promo": v11_promo_redeem,
-        "/api/miniapp/shop": v11_shop,
-        "/api/miniapp/admin/overview": v11_admin_overview,
-        "/api/miniapp/admin/tokens": v11_admin_tokens,
-        "/api/miniapp/admin/top_refs": v11_admin_top_refs,
-        "/api/miniapp/admin/promos": v11_admin_promos,
-        "/api/miniapp/admin/promo_add": v11_admin_promo_add,
-        "/api/miniapp/admin/promo_del": v11_admin_promo_del,
-        "/api/miniapp/admin/mods": v11_admin_mods,
-        "/api/miniapp/admin/mod_add": v11_admin_mod_add,
-        "/api/miniapp/admin/mod_del": v11_admin_mod_del,
-        "/api/miniapp/admin/broadcast": v11_admin_broadcast,
-        "/api/miniapp/admin/moderation": v11_admin_moderation,
-        "/api/miniapp/mod/moderation": v11_admin_moderation,
+        "/api/miniapp/heartbeat": v12_heartbeat,
+        "/api/miniapp/offline": v12_offline,
+        "/api/miniapp/profile": v12_profile,
+        "/api/miniapp/spin": v12_spin,
+        "/api/miniapp/chat_stream": v12_chat_stream,
+        "/api/miniapp/global_chat": v12_global_chat,
+        "/api/miniapp/online_users": v12_online,
+        "/api/miniapp/online": v12_online,
+        "/api/miniapp/user_card": v12_user_card,
+        "/api/miniapp/admin/user": v12_user_card,
+        "/api/miniapp/mod/user": v12_user_card,
+        "/api/miniapp/staff_action": v12_staff_action,
+        "/api/miniapp/admin/user_action": v12_staff_action,
+        "/api/miniapp/mod/user_action": v12_staff_action,
+        "/api/miniapp/topics": v12_topics,
+        "/api/miniapp/user_topics": v12_topics,
+        "/api/miniapp/topic_new": v12_topic_new,
+        "/api/miniapp/topic_switch": v12_topic_switch,
+        "/api/miniapp/topic_del": v12_topic_del,
+        "/api/miniapp/promo": v12_promo_redeem,
+        "/api/miniapp/shop": v12_shop,
+        "/api/miniapp/admin/overview": v12_admin_overview,
+        "/api/miniapp/admin/tokens": v12_admin_tokens,
+        "/api/miniapp/admin/top_refs": v12_admin_top_refs,
+        "/api/miniapp/admin/promos": v12_admin_promos,
+        "/api/miniapp/admin/promo_add": v12_admin_promo_add,
+        "/api/miniapp/admin/promo_del": v12_admin_promo_del,
+        "/api/miniapp/admin/mods": v12_admin_mods,
+        "/api/miniapp/admin/mod_add": v12_admin_mod_add,
+        "/api/miniapp/admin/mod_del": v12_admin_mod_del,
+        "/api/miniapp/admin/broadcast": v12_admin_broadcast,
+        "/api/miniapp/admin/moderation": v12_admin_moderation,
+        "/api/miniapp/mod/moderation": v12_admin_moderation,
     }
     for route in routes:
         try:
@@ -8163,33 +8129,33 @@ def _v11_patch_routes(app_obj):
                 route._handler = mapping[path]
             elif path.startswith("/api/miniapp/admin/"):
                 orig_h = getattr(route, "_handler", None)
-                if orig_h and not getattr(orig_h, "_v11_admin_wrapped", False):
-                    route._handler = _v11_wrap_admin(orig_h)
+                if orig_h and not getattr(orig_h, "_v12_admin_wrapped", False):
+                    route._handler = _v12_wrap_admin(orig_h)
             elif path.startswith("/api/miniapp/mod/"):
                 orig_h = getattr(route, "_handler", None)
-                if orig_h and not getattr(orig_h, "_v11_mod_wrapped", False):
-                    route._handler = _v11_wrap_mod(orig_h)
+                if orig_h and not getattr(orig_h, "_v12_mod_wrapped", False):
+                    route._handler = _v12_wrap_mod(orig_h)
         except Exception:
             pass
     try:
         paths = {getattr(getattr(r, "resource", None), "canonical", "") for r in routes}
         if "/api/miniapp/offline" not in paths:
-            app_obj.router.add_post("/api/miniapp/offline", v11_offline)
-            app_obj.router.add_get("/api/miniapp/offline", v11_offline)
+            app_obj.router.add_post("/api/miniapp/offline", v12_offline)
+            app_obj.router.add_get("/api/miniapp/offline", v12_offline)
     except Exception:
         pass
 
-# Санитизация V8-состояния: только ADMIN_ID = Создатель, никаких фейковых VIP
+# Санитизация V8-state: только ADMIN_ID = Создатель; убрать фейковый VIP 14.01.2027
 try:
-    _v11_mods_now = _v11_mod_ids()
+    _v12_mods_now = _v12_mod_ids()
     for _k, _u in list(_V8.get("users", {}).items()):
         if isinstance(_u, dict):
             try:
                 _uid_i = int(_u.get("user_id") or _k)
             except Exception:
                 _uid_i = 0
-            _u["is_creator"] = _v11_is_admin_uid(_uid_i)
-            _u["is_moderator"] = (not _u["is_creator"]) and (_uid_i in _v11_mods_now)
+            _u["is_creator"] = _v12_is_admin(_uid_i)
+            _u["is_moderator"] = (not _u["is_creator"]) and (_uid_i in _v12_mods_now)
             _u["role"] = "Создатель" if _u["is_creator"] else ("Модератор" if _u["is_moderator"] else "Участник")
             if _u.get("vip_until") == "14.01.2027":
                 _u["vip_until"] = ""
@@ -8197,35 +8163,35 @@ try:
 except Exception:
     pass
 
-_v11_prev_setup = globals().get("setup_routes")
-if callable(_v11_prev_setup):
-    def _v11_setup_wrapper(app_obj, *a, **kw):
-        global _V11_BOT, _V11_MM
+_v12_prev_setup = globals().get("setup_routes")
+if callable(_v12_prev_setup):
+    def _v12_setup_wrapper(app_obj, *a, **kw):
+        global _V12_BOT, _V12_MM
         try:
             if len(a) >= 1:
-                _V11_BOT = a[0]
+                _V12_BOT = a[0]
             if len(a) >= 2:
-                _V11_MM = a[1]
+                _V12_MM = a[1]
         except Exception:
             pass
-        if _V11_MM is None:
-            _V11_MM = kw.get("mm") or globals().get("_V10_MM")
-        if _V11_BOT is None:
-            _V11_BOT = kw.get("bot") or globals().get("_V10_BOT")
-        _v11_patch_llm_router()
-        res = _v11_prev_setup(app_obj, *a, **kw)
-        _v11_patch_routes(app_obj)
+        if _V12_MM is None:
+            _V12_MM = kw.get("mm") or globals().get("_V10_MM")
+        if _V12_BOT is None:
+            _V12_BOT = kw.get("bot") or globals().get("_V10_BOT")
+        _v12_patch_llm_router()
+        res = _v12_prev_setup(app_obj, *a, **kw)
+        _v12_patch_routes(app_obj)
         return res
-    globals()["setup_routes"] = _v11_setup_wrapper
+    globals()["setup_routes"] = _v12_setup_wrapper
 
-_v11_prev_reg = globals().get("register_miniapp")
-if callable(_v11_prev_reg):
-    def _v11_reg_wrapper(dp, bot, mm, *a, **kw):
-        global _V11_BOT, _V11_MM
-        _V11_BOT = bot
-        _V11_MM = mm
-        _v11_patch_llm_router()
-        return _v11_prev_reg(dp, bot, mm, *a, **kw)
-    globals()["register_miniapp"] = _v11_reg_wrapper
+_v12_prev_reg = globals().get("register_miniapp")
+if callable(_v12_prev_reg):
+    def _v12_reg_wrapper(dp, bot, mm, *a, **kw):
+        global _V12_BOT, _V12_MM
+        _V12_BOT = bot
+        _V12_MM = mm
+        _v12_patch_llm_router()
+        return _v12_prev_reg(dp, bot, mm, *a, **kw)
+    globals()["register_miniapp"] = _v12_reg_wrapper
 
-# === END DOBRY DON V11 APPEND ===
+# === END DOBRY DON V12 APPEND ===
