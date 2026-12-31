@@ -2812,3 +2812,709 @@ def register_miniapp(dp, bot, mm):
 
 # Fix for main.py compatibility
 HTML_PAGE = HTML
+
+# === DOBRY DON FULL UI START ===
+
+HTML_PAGE = r'''<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Добрый Дон — Mini App</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{
+    --bg:#060b14; --bg2:#081120; --card:#0d1726; --card2:#101d30;
+    --border:rgba(86,156,255,.18); --border2:rgba(96,165,250,.35);
+    --text:#f4f8ff; --muted:#7f95b5; --blue:#3b82f6; --cyan:#38bdf8;
+    --grad:linear-gradient(135deg,#2563eb 0%,#38bdf8 100%);
+    --grad-card:linear-gradient(145deg,rgba(16,29,48,.92),rgba(9,16,29,.92));
+    --gold:#fbbf24; --gold-bg:rgba(245,158,11,.14); --gold-br:rgba(245,158,11,.45);
+    --green:#22c55e; --red:#ef4444;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:radial-gradient(circle at 50% 0%,#0f203b 0%,#060b14 55%,#040810 100%);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;min-height:100%}
+  body{padding-bottom:86px;overflow-x:hidden}
+  .topbar{
+    position:sticky;top:0;z-index:40;display:flex;align-items:center;justify-content:space-between;
+    padding:12px 14px;background:rgba(6,11,20,.86);backdrop-filter:blur(16px);
+    border-bottom:1px solid rgba(80,150,255,.12);
+  }
+  .brand{display:flex;align-items:center;gap:10px}
+  .logo{
+    width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle,#1e3a8a 0%,#0b1933 75%);
+    border:2px solid #38bdf8;box-shadow:0 0 14px rgba(56,189,248,.55);font-size:19px;
+  }
+  .brand-title{font-size:18px;font-weight:800;letter-spacing:.2px;background:linear-gradient(90deg,#e0f2fe,#60a5fa);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .head-pills{display:flex;align-items:center;gap:7px}
+  .pill{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700}
+  .pill-blue{background:rgba(37,99,235,.28);border:1px solid rgba(96,165,250,.55);color:#bfdbfe;box-shadow:0 0 10px rgba(59,130,246,.35)}
+  .pill-blue .dot{width:8px;height:8px;border-radius:50%;background:#38bdf8;box-shadow:0 0 8px #38bdf8;display:inline-block}
+  .pill-gold{background:var(--gold-bg);border:1px solid var(--gold-br);color:var(--gold)}
+  .container{padding:12px 14px 20px;max-width:560px;margin:0 auto}
+  .card{
+    background:var(--grad-card);border:1px solid var(--border);border-radius:20px;
+    padding:16px;margin-bottom:14px;box-shadow:0 10px 30px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.03);
+  }
+  .hero{display:flex;align-items:center;justify-content:space-between;background:linear-gradient(135deg,rgba(22,42,74,.85),rgba(10,18,34,.9));border-color:rgba(96,165,250,.25)}
+  .hero h1{margin:0 0 6px;font-size:20px;font-weight:800}
+  .hero p{margin:0;color:var(--muted);font-size:12.5px}
+  .hero-crown{font-size:38px;filter:drop-shadow(0 0 10px rgba(251,191,36,.45))}
+  .subtabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;scrollbar-width:none}
+  .subtabs::-webkit-scrollbar{display:none}
+  .subtab{
+    flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:9px 14px;border-radius:999px;
+    background:#0d1829;border:1px solid var(--border);color:#b7c9e2;font-size:13px;font-weight:700;cursor:pointer;transition:.2s;
+  }
+  .subtab.active{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 6px 18px rgba(37,99,235,.45)}
+  .sec-title{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:800;letter-spacing:.8px;color:#7fb3e8;margin:0 0 12px;text-transform:uppercase}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .metric{
+    background:rgba(9,17,31,.85);border:1px solid rgba(90,150,230,.16);border-radius:16px;padding:12px 11px;
+  }
+  .metric .lbl{font-size:11.5px;color:var(--muted);margin-bottom:6px;display:flex;align-items:center;gap:4px}
+  .metric .val{font-size:22px;font-weight:900;color:#fff;line-height:1.1}
+  .metric .sub{font-size:11px;color:var(--muted);margin-top:4px}
+  .provider{
+    background:rgba(9,17,31,.85);border:1px solid rgba(90,150,230,.16);border-radius:16px;padding:14px;margin-bottom:10px;
+  }
+  .provider-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .provider-name{font-size:16px;font-weight:800}
+  .status-dot{width:12px;height:12px;border-radius:50%}
+  .dot-green{background:#65a30d;box-shadow:0 0 8px #84cc16}
+  .dot-yellow{background:#eab308;box-shadow:0 0 8px #facc15}
+  .provider-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}
+  .pstat .pl{font-size:11px;color:var(--muted)}
+  .pstat .pv{font-size:20px;font-weight:900;margin-top:2px}
+  .provider-foot{font-size:11.5px;color:var(--muted)}
+  .ref-item{
+    display:flex;align-items:center;justify-content:space-between;padding:12px;
+    background:rgba(9,17,31,.85);border:1px solid rgba(90,150,230,.16);border-radius:16px;margin-bottom:9px;
+  }
+  .ref-left{display:flex;align-items:center;gap:12px;min-width:0}
+  .rank-badge{
+    width:42px;height:42px;border-radius:14px;display:flex;align-items:center;justify-content:center;
+    font-weight:900;font-size:14px;flex-shrink:0;
+  }
+  .r1{background:linear-gradient(135deg,#f97316,#ec4899);box-shadow:0 0 14px rgba(249,115,22,.45)}
+  .r2{background:linear-gradient(135deg,#2563eb,#60a5fa)}
+  .r3{background:linear-gradient(135deg,#0284c7,#38bdf8)}
+  .rn{background:#12233d;color:#93c5fd}
+  .ref-name{font-weight:800;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ref-sub{font-size:12px;color:var(--muted);margin-top:2px}
+  .ref-right{text-align:right;flex-shrink:0;margin-left:8px}
+  .ref-count{font-weight:900;font-size:15px;color:#93c5fd}
+  .ref-lbl{font-size:11px;color:var(--muted)}
+  .user-card-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  .user-id{font-size:18px;font-weight:900}
+  .user-sub{font-size:12.5px;color:var(--muted);margin-bottom:10px}
+  .vip-pill{
+    display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;
+    background:rgba(79,70,229,.28);border:1px solid rgba(129,140,248,.55);color:#c7d2fe;font-size:11.5px;font-weight:700;margin-bottom:12px;
+  }
+  .action-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .btn{
+    border:none;border-radius:12px;padding:10px 13px;font-size:12.5px;font-weight:800;color:#fff;cursor:pointer;
+    background:#172b4d;border:1px solid rgba(96,165,250,.22);transition:.15s;display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  }
+  .btn:active{transform:scale(.97)}
+  .btn-blue{background:var(--grad);border-color:transparent;box-shadow:0 5px 15px rgba(37,99,235,.35)}
+  .btn-green{background:linear-gradient(135deg,#15803d,#22c55e);border-color:transparent}
+  .btn-red{background:linear-gradient(135deg,#7f1d1d,#dc2626);border-color:transparent}
+  .btn-full{width:100%;padding:14px;font-size:14px;border-radius:16px}
+  .topic-box{background:rgba(9,17,31,.85);border:1px solid rgba(90,150,230,.16);border-radius:16px;padding:13px;margin-top:10px}
+  .topic-title{font-weight:800;font-size:14px;margin-bottom:10px}
+  .profile-head{display:flex;align-items:center;gap:14px}
+  .avatar{
+    width:60px;height:60px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:24px;font-weight:900;background:linear-gradient(135deg,#3b82f6,#60a5fa);box-shadow:0 0 18px rgba(59,130,246,.45);flex-shrink:0;
+  }
+  .badges{display:flex;gap:7px;margin-top:7px;flex-wrap:wrap}
+  .vip-banner{
+    display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-radius:18px;
+    background:linear-gradient(135deg,rgba(66,48,14,.72),rgba(25,20,10,.85));border:1px solid var(--gold-br);
+    color:#fde68a;font-weight:800;margin-bottom:14px;
+  }
+  .shop-row{
+    display:flex;justify-content:space-between;align-items:center;background:rgba(9,17,31,.85);
+    border:1px solid rgba(90,150,230,.16);border-radius:16px;padding:13px;margin-bottom:12px;
+  }
+  .coin-val{font-size:22px;font-weight:900;margin-top:4px;display:flex;align-items:center;gap:6px}
+  .progress-wrap{height:10px;border-radius:999px;background:#102038;overflow:hidden;margin:10px 0 6px}
+  .progress-bar{height:100%;width:22%;border-radius:999px;background:linear-gradient(90deg,#3b82f6,#a855f7)}
+  .row-between{display:flex;justify-content:space-between;align-items:center}
+  .muted{color:var(--muted);font-size:12px}
+  .input{
+    width:100%;background:#081221;border:1px solid rgba(96,165,250,.25);border-radius:14px;
+    padding:14px;color:#fff;font-size:14px;outline:none;margin-bottom:10px;
+  }
+  .input::placeholder{color:#59708f}
+  .setting-card{background:var(--grad-card);border:1px solid var(--border);border-radius:20px;padding:14px;margin-bottom:12px}
+  .setting-title{font-size:12px;font-weight:800;letter-spacing:.7px;color:#7fb3e8;margin-bottom:10px}
+  .toggle-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .toggle-btn{
+    padding:13px;border-radius:14px;border:1px solid rgba(96,165,250,.16);background:#0f1d33;
+    color:#cbd5e1;font-weight:800;font-size:13.5px;cursor:pointer;text-align:center;transition:.2s;
+  }
+  .toggle-btn.active{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 6px 18px rgba(37,99,235,.4)}
+  .bottom-nav{
+    position:fixed;left:10px;right:10px;bottom:10px;z-index:50;display:grid;grid-template-columns:repeat(6,1fr);
+    background:rgba(8,15,27,.92);backdrop-filter:blur(18px);border:1px solid rgba(96,165,250,.22);
+    border-radius:22px;padding:7px 4px;box-shadow:0 10px 30px rgba(0,0,0,.65);
+  }
+  .nav-item{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    padding:6px 2px;border-radius:14px;color:#7288a8;font-size:10px;font-weight:700;cursor:pointer;position:relative;
+  }
+  .nav-item .ico{font-size:18px;line-height:1}
+  .nav-item.active{color:#fff}
+  .nav-item.active::before{
+    content:"";position:absolute;top:-7px;width:32px;height:3px;border-radius:999px;
+    background:linear-gradient(90deg,#2563eb,#38bdf8);box-shadow:0 0 10px #38bdf8;
+  }
+  .hidden{display:none!important}
+  .chat-box{height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+  .msg{max-width:85%;padding:10px 13px;border-radius:16px;font-size:13.5px;line-height:1.4}
+  .msg.user{align-self:flex-end;background:var(--grad);border-bottom-right-radius:4px}
+  .msg.bot{align-self:flex-start;background:#101e34;border:1px solid var(--border);border-bottom-left-radius:4px}
+  .modal-backdrop{position:fixed;inset:0;z-index:70;background:rgba(2,6,14,.78);backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center;padding:10px}
+  .modal-sheet{width:100%;max-width:560px;max-height:88vh;overflow-y:auto;background:#081222;border:1px solid rgba(96,165,250,.3);border-radius:24px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,.8)}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="logo">🎩</div>
+    <div class="brand-title">Добрый Дон</div>
+  </div>
+  <div class="head-pills">
+    <span class="pill pill-blue" onclick="openOnlineModal()"><span class="dot"></span> <span id="onlineCountTop">2</span></span>
+    <span class="pill pill-gold" id="rolePill">👑 Создатель</span>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- ================= ЧАТ ================= -->
+  <div id="view-chat" class="view hidden">
+    <div class="card">
+      <div class="sec-title">💬 Чат с Добрым Доном</div>
+      <div class="chat-box" id="chatBox">
+        <div class="msg bot">Здорово, брат! Я Добрый Дон. Спрашивай что угодно или выбирай тему ниже.</div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <input class="input" id="chatInput" placeholder="Напиши сообщение..." style="margin:0">
+        <button class="btn btn-blue" onclick="sendChat()">➤</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= ГЛОБАЛ ================= -->
+  <div id="view-global" class="view hidden">
+    <div class="card">
+      <div class="sec-title">🌐 Глобальный чат</div>
+      <div class="chat-box" id="globalBox">
+        <div class="msg bot">Добро пожаловать в глобальный чат Доброго Дона.</div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <input class="input" id="globalInput" placeholder="Сообщение в глобал..." style="margin:0">
+        <button class="btn btn-blue" onclick="sendGlobal()">➤</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= КАРТИНКИ ================= -->
+  <div id="view-images" class="view hidden">
+    <div class="card">
+      <div class="sec-title">🖼️ Генерация картинок</div>
+      <input class="input" id="imgPrompt" placeholder="Опиши картинку...">
+      <button class="btn btn-blue btn-full" onclick="generateImage()">✨ Сгенерировать</button>
+      <div id="imgResult" style="margin-top:12px;text-align:center" class="muted">Тут появится результат</div>
+    </div>
+  </div>
+
+  <!-- ================= ПРОФИЛЬ ================= -->
+  <div id="view-profile" class="view">
+    <div class="card profile-head">
+      <div class="avatar" id="profAvatar">П</div>
+      <div style="min-width:0">
+        <div style="font-size:18px;font-weight:900" id="profName">Позывной Dobrynin</div>
+        <div class="muted" id="profUsername">@idobrynia</div>
+        <div class="badges">
+          <span class="pill pill-gold">👑 Создатель</span>
+          <span class="vip-pill" style="margin:0">💎 VIP</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="vip-banner">
+      <span>💎 VIP подписка</span>
+      <span id="vipUntil">до 14.01.2027</span>
+    </div>
+
+    <div class="card">
+      <div class="sec-title">🛒 МАГАЗИН И БАЛАНС</div>
+      <div class="shop-row">
+        <div>
+          <div class="muted">💰 Монет на балансе</div>
+          <div class="coin-val"><span id="coinBal">1</span> 🏛️</div>
+        </div>
+        <div style="text-align:right">
+          <div class="muted" style="margin-bottom:7px">VIP пропуск и запросы</div>
+          <button class="btn btn-blue" onclick="go('shop')">🛒 Магазин</button>
+        </div>
+      </div>
+      <button class="btn btn-blue btn-full" onclick="spinRoulette()">🎰 Крутить рулетку (+запросы и монеты)</button>
+    </div>
+
+    <div class="card row-between" style="padding:14px 16px">
+      <span style="color:#93c5fd;font-weight:700">👥 Сейчас в приложении</span>
+      <span style="font-size:18px;font-weight:900" id="onlineCountProfile">2</span>
+    </div>
+
+    <div class="card">
+      <div class="sec-title">РАНГ И XP</div>
+      <div style="font-size:22px;font-weight:900;margin-bottom:4px">Гопник 🧢</div>
+      <div class="progress-wrap"><div class="progress-bar" id="xpBar"></div></div>
+      <div class="row-between muted">
+        <span id="xpTextLeft">Ур. 3 · 3/30 XP</span>
+        <span id="xpTextRight">до 4: 27 XP</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title">АКТИВНОСТЬ</div>
+      <div class="grid2">
+        <div class="metric"><div class="lbl">Осталось ⚡</div><div class="val" id="actLeft">36</div><div class="sub">дн: 36 · доп: 0</div></div>
+        <div class="metric"><div class="lbl">Сегодня</div><div class="val" id="actToday">0/34</div><div class="sub">запросов</div></div>
+        <div class="metric"><div class="lbl">Стрик</div><div class="val">6 🔥</div><div class="sub">дней подряд</div></div>
+        <div class="metric"><div class="lbl">Рефералы</div><div class="val" id="actRefs">1 👥</div><div class="sub">+5/день</div></div>
+        <div class="metric"><div class="lbl">Ачивки</div><div class="val">3/6 🏅</div><div class="sub">открыто</div></div>
+        <div class="metric"><div class="lbl">Темы</div><div class="val" id="actTopics">1 🧠</div><div class="sub">чатов</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title">🎟️ ПРОМОКОД</div>
+      <input class="input" id="promoInput" placeholder="Введи промокод">
+      <button class="btn btn-blue btn-full" onclick="activatePromo()">Активировать</button>
+    </div>
+
+    <div class="card">
+      <div class="sec-title">🔗 РЕФ-ССЫЛКА</div>
+      <div class="muted" id="refLink" style="word-break:break-all;margin-bottom:10px">https://t.me/DonbryiBot?start=ref_7516994147</div>
+      <button class="btn btn-full" onclick="copyRef()">📋 Копировать ссылку</button>
+    </div>
+  </div>
+
+  <!-- ================= НАСТРОЙКИ ================= -->
+  <div id="view-settings" class="view hidden">
+    <div class="setting-card">
+      <div class="setting-title">СТИЛЬ ОБЩЕНИЯ</div>
+      <div class="toggle-row">
+        <div class="toggle-btn" id="styleToxic" onclick="setToggle('style','toxic')">😈 Токсичный</div>
+        <div class="toggle-btn active" id="styleNeutral" onclick="setToggle('style','neutral')">🙂 Нейтральный</div>
+      </div>
+    </div>
+
+    <div class="setting-card">
+      <div class="setting-title">МАТ</div>
+      <div class="toggle-row">
+        <div class="toggle-btn" id="matOn" onclick="setToggle('mat','on')">Мат ВКЛ</div>
+        <div class="toggle-btn active" id="matOff" onclick="setToggle('mat','off')">Мат ВЫКЛ</div>
+      </div>
+    </div>
+
+    <div class="setting-card">
+      <div class="setting-title">ДЛИНА ОТВЕТОВ</div>
+      <div class="toggle-row">
+        <div class="toggle-btn" id="lenShort" onclick="setToggle('len','short')">Коротко</div>
+        <div class="toggle-btn active" id="lenLong" onclick="setToggle('len','long')">Подробно</div>
+      </div>
+    </div>
+
+    <div class="setting-card">
+      <div class="setting-title">ГОЛОСОВЫЕ ОТВЕТЫ</div>
+      <button class="btn btn-blue btn-full" id="voiceBtn" onclick="toggleVoice()">🔊 Включены</button>
+    </div>
+
+    <div class="setting-card">
+      <div class="setting-title">VIP-РЕЖИМ (ЭКСПЕРТ)</div>
+      <button class="btn btn-blue btn-full" id="vipModeBtn" onclick="toggleVipMode()">🎩 Включён</button>
+      <div class="muted" style="margin-top:8px">Доступно только при активном VIP</div>
+    </div>
+  </div>
+
+  <!-- ================= АДМИНКА ================= -->
+  <div id="view-admin" class="view hidden">
+    <div class="card hero">
+      <div>
+        <h1>👑 Центр управления</h1>
+        <p>Полный контроль над ботом и Mini App</p>
+      </div>
+      <div class="hero-crown">👑</div>
+    </div>
+
+    <div class="subtabs">
+      <div class="subtab active" id="tab-overview" onclick="switchAdminTab('overview')">📊 Обзор</div>
+      <div class="subtab" id="tab-tokens" onclick="switchAdminTab('tokens')">⚡ Токены</div>
+      <div class="subtab" id="tab-refs" onclick="switchAdminTab('refs')">🔗 Топ рефов</div>
+      <div class="subtab" id="tab-users" onclick="switchAdminTab('users')">👥 Юзеры</div>
+    </div>
+
+    <!-- Обзор -->
+    <div id="admin-overview">
+      <div class="card">
+        <div class="sec-title">📊 ОСНОВНЫЕ МЕТРИКИ</div>
+        <div class="grid3">
+          <div class="metric"><div class="lbl">👥 Юзеров</div><div class="val" id="mUsers">51</div></div>
+          <div class="metric"><div class="lbl">💎 VIP</div><div class="val" id="mVip">20</div></div>
+          <div class="metric"><div class="lbl">⚡ Сегодня</div><div class="val" id="mToday">0</div></div>
+          <div class="metric"><div class="lbl">✉️ Запросов</div><div class="val" id="mReq">0</div></div>
+          <div class="metric"><div class="lbl">🔗 Рефералы</div><div class="val" id="mRefs">17</div></div>
+          <div class="metric"><div class="lbl">🛡️ Модеры</div><div class="val" id="mMods">4</div></div>
+          <div class="metric"><div class="lbl">🚫 Бан</div><div class="val" id="mBan">0</div></div>
+          <div class="metric"><div class="lbl">🔇 Мут</div><div class="val" id="mMute">0</div></div>
+          <div class="metric"><div class="lbl">🧠 Токены</div><div class="val" id="mTokens">810</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title">⚡ РАСХОД ТОКЕНОВ</div>
+        <div class="grid3" style="margin-bottom:10px">
+          <div class="metric"><div class="lbl">Всего</div><div class="val" id="tkTotal">810</div></div>
+          <div class="metric"><div class="lbl">Вход</div><div class="val" id="tkIn">650</div></div>
+          <div class="metric"><div class="lbl">Выход</div><div class="val" id="tkOut">160</div></div>
+        </div>
+        <div class="grid3">
+          <div class="metric"><div class="lbl">Сегодня вход</div><div class="val" id="tkInToday">654</div></div>
+          <div class="metric"><div class="lbl">Сегодня выход</div><div class="val" id="tkOutToday">176</div></div>
+          <div class="metric"><div class="lbl">Вызовов сегодня</div><div class="val" id="tkCallsToday">5</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Токены / провайдеры -->
+    <div id="admin-tokens" class="hidden">
+      <div class="card">
+        <div class="sec-title">📡 ПО ПРОВАЙДЕРАМ</div>
+        <div id="providersBox">
+          <div class="provider">
+            <div class="provider-head"><span class="provider-name">gemini</span><span class="status-dot dot-green"></span></div>
+            <div class="provider-stats">
+              <div class="pstat"><div class="pl">Вход</div><div class="pv">654</div></div>
+              <div class="pstat"><div class="pl">Выход</div><div class="pv">176</div></div>
+              <div class="pstat"><div class="pl">Сегодня</div><div class="pv">4</div></div>
+            </div>
+            <div class="provider-foot">OK: 4 · ERR: 0 · ср. 1.73с</div>
+          </div>
+          <div class="provider">
+            <div class="provider-head"><span class="provider-name">groq</span><span class="status-dot dot-yellow"></span></div>
+            <div class="provider-stats">
+              <div class="pstat"><div class="pl">Вход</div><div class="pv">0</div></div>
+              <div class="pstat"><div class="pl">Выход</div><div class="pv">0</div></div>
+              <div class="pstat"><div class="pl">Сегодня</div><div class="pv">1</div></div>
+            </div>
+            <div class="provider-foot">OK: 0 · ERR: 1 · ср. —</div>
+          </div>
+          <div class="provider">
+            <div class="provider-head"><span class="provider-name">pollinations</span><span class="status-dot dot-green"></span></div>
+            <div class="provider-stats">
+              <div class="pstat"><div class="pl">Вход</div><div class="pv">0</div></div>
+              <div class="pstat"><div class="pl">Выход</div><div class="pv">0</div></div>
+              <div class="pstat"><div class="pl">Сегодня</div><div class="pv">0</div></div>
+            </div>
+            <div class="provider-foot">OK: 0 · ERR: 0 · ср. —</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Топ рефов -->
+    <div id="admin-refs" class="hidden">
+      <div class="card">
+        <div class="sec-title">🔗 ТОП РЕФЕРАЛОВ</div>
+        <div id="topRefsBox">
+          <div class="ref-item">
+            <div class="ref-left"><div class="rank-badge r1">#1</div><div><div class="ref-name">@venntto</div><div class="ref-sub">@venntto · Ур.1</div></div></div>
+            <div class="ref-right"><div class="ref-count">13 👥</div><div class="ref-lbl">рефов</div></div>
+          </div>
+          <div class="ref-item">
+            <div class="ref-left"><div class="rank-badge r2">#2</div><div><div class="ref-name">Рома</div><div class="ref-sub">@KELVINKASS · Ур.1</div></div></div>
+            <div class="ref-right"><div class="ref-count">2 👥</div><div class="ref-lbl">рефов</div></div>
+          </div>
+          <div class="ref-item">
+            <div class="ref-left"><div class="rank-badge r3">#3</div><div><div class="ref-name">Позывной 💎</div><div class="ref-sub">@idobrynia · Ур.3</div></div></div>
+            <div class="ref-right"><div class="ref-count">1 👥</div><div class="ref-lbl">рефов</div></div>
+          </div>
+          <div class="ref-item">
+            <div class="ref-left"><div class="rank-badge rn">#4</div><div><div class="ref-name">ID 7543388285</div><div class="ref-sub">ID 7543388285 · Ур.1</div></div></div>
+            <div class="ref-right"><div class="ref-count">1 👥</div><div class="ref-lbl">рефов</div></div>
+          </div>
+          <div class="ref-item">
+            <div class="ref-left"><div class="rank-badge rn">#5</div><div><div class="ref-name">Женя 💎</div><div class="ref-sub">@evgesha3078 · Ур.2</div></div></div>
+            <div class="ref-right"><div class="ref-count">0 👥</div><div class="ref-lbl">рефов</div></div>
+          </div>
+          <div class="ref-item">
+            <div class="ref-left"><div class="rank-badge rn">#6</div><div><div class="ref-name">ID 8706729447 💎</div><div class="ref-sub">ID 8706729447 · Ур.1</div></div></div>
+            <div class="ref-right"><div class="ref-count">0 👥</div><div class="ref-lbl">рефов</div></div>
+          </div>
+          <div class="ref-item">
+            <div class="ref-left"><div class="rank-badge rn">#7</div><div><div class="ref-name">FK BAR</div><div class="ref-sub">@Xanex_4 · Ур.1</div></div></div>
+            <div class="ref-right"><div class="ref-count">0 👥</div><div class="ref-lbl">рефов</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Юзеры -->
+    <div id="admin-users" class="hidden">
+      <div class="card">
+        <div class="sec-title">👥 ПОЛЬЗОВАТЕЛИ ОНЛАЙН</div>
+        <button class="btn btn-blue btn-full" onclick="openOnlineModal()">Открыть окно «Кто сейчас онлайн»</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= МОДАЛКА КТО ОНЛАЙН ================= -->
+<div id="onlineModal" class="modal-backdrop hidden">
+  <div class="modal-sheet">
+    <div class="row-between" style="margin-bottom:12px">
+      <div style="font-size:18px;font-weight:900;display:flex;align-items:center;gap:8px">👥 Кто сейчас онлайн</div>
+      <button class="btn" style="padding:8px 11px" onclick="closeOnlineModal()">✕</button>
+    </div>
+    <div class="row-between" style="margin-bottom:12px">
+      <button class="btn" onclick="closeOnlineModal()">← Назад</button>
+      <span class="muted">ID 8706729447</span>
+    </div>
+
+    <div class="card" style="margin-bottom:12px">
+      <div class="user-id">ID 8706729447</div>
+      <div class="user-sub">без username · Ур.1 Новичок 🐣</div>
+      <div class="vip-pill">💎 VIP до 29.01.2027</div>
+
+      <div class="grid3" style="margin-bottom:6px">
+        <div class="metric"><div class="lbl">Осталось ⚡</div><div class="val">21</div><div class="sub">дн: 20 · доп: 1</div></div>
+        <div class="metric"><div class="lbl">Тем</div><div class="val">1 🧠</div></div>
+        <div class="metric"><div class="lbl">Баланс</div><div class="val">0 🏛️</div></div>
+      </div>
+
+      <div class="action-grid">
+        <button class="btn btn-green" onclick="staffAct(8706729447,'vip7')">💎 +7 VIP</button>
+        <button class="btn" onclick="staffAct(8706729447,'vip30')">💎 +30 VIP</button>
+        <button class="btn" onclick="staffAct(8706729447,'vip_minus')">-VIP</button>
+        <button class="btn" onclick="staffAct(8706729447,'req10')">⚡ +10</button>
+        <button class="btn" onclick="staffAct(8706729447,'req_take')">- Забрать ⚡</button>
+        <button class="btn" onclick="staffAct(8706729447,'reset_limits')">Сброс лимитов</button>
+        <button class="btn" onclick="staffAct(8706729447,'mute60')">🔇 Мут 60м</button>
+        <button class="btn" onclick="staffAct(8706729447,'unmute')">🔊 Размут</button>
+        <button class="btn" onclick="staffAct(8706729447,'coin50')">🏛️ +50</button>
+        <button class="btn" onclick="staffAct(8706729447,'coin_minus50')">🏛️ -50</button>
+        <button class="btn btn-red" onclick="staffAct(8706729447,'ban_toggle')">🚫 Бан/Разбан</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title">🧠 ТЕМЫ ПОЛЬЗОВАТЕЛЯ</div>
+      <div class="topic-box">
+        <div class="topic-title">Тест · 9 сообщ. 🟢</div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-blue" onclick="alert('Открытие сообщений темы')">👁️ Сообщения</button>
+          <button class="btn btn-red" onclick="deleteTopic()">Удалить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= BOTTOM NAV ================= -->
+<div class="bottom-nav">
+  <div class="nav-item" id="nav-chat" onclick="go('chat')"><span class="ico">💬</span><span>Чат</span></div>
+  <div class="nav-item" id="nav-global" onclick="go('global')"><span class="ico">🌐</span><span>Глобал</span></div>
+  <div class="nav-item" id="nav-images" onclick="go('images')"><span class="ico">🖼️</span><span>Картинки</span></div>
+  <div class="nav-item active" id="nav-profile" onclick="go('profile')"><span class="ico">👤</span><span>Профиль</span></div>
+  <div class="nav-item" id="nav-settings" onclick="go('settings')"><span class="ico">⚙️</span><span>Настройки</span></div>
+  <div class="nav-item" id="nav-admin" onclick="go('admin')"><span class="ico">👑</span><span>Админка</span></div>
+</div>
+
+<script>
+const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+if (tg) { try { tg.ready(); tg.expand(); } catch(e){} }
+
+function initData(){
+  return tg && tg.initData ? tg.initData : "";
+}
+
+async function api(path, body){
+  try{
+    const headers = {"Content-Type":"application/json"};
+    if (initData()) headers["X-Telegram-Init-Data"] = initData();
+    const opt = body
+      ? {method:"POST", headers, body:JSON.stringify(body)}
+      : {method:"GET", headers};
+    const r = await fetch(path, opt);
+    if(!r.ok) return null;
+    return await r.json();
+  }catch(e){ return null; }
+}
+
+let currentView = "profile";
+function go(v){
+  if(v === "shop"){ alert("Магазин: VIP пропуска и запросы"); return; }
+  currentView = v;
+  document.querySelectorAll(".view").forEach(el => el.classList.add("hidden"));
+  const target = document.getElementById("view-" + v);
+  if(target) target.classList.remove("hidden");
+  document.querySelectorAll(".nav-item").forEach(el => el.classList.remove("active"));
+  const nav = document.getElementById("nav-" + v);
+  if(nav) nav.classList.add("active");
+  api("/api/miniapp/heartbeat", {init_data: initData()});
+  if(v === "profile") loadProfile();
+  if(v === "admin") loadAdmin();
+}
+
+function switchAdminTab(tab){
+  ["overview","tokens","refs","users"].forEach(t => {
+    const tabEl = document.getElementById("tab-" + t);
+    const box = document.getElementById("admin-" + t);
+    if(tabEl) tabEl.classList.toggle("active", t === tab);
+    if(box) box.classList.toggle("hidden", t !== tab);
+  });
+}
+
+function openOnlineModal(){ document.getElementById("onlineModal").classList.remove("hidden"); }
+function closeOnlineModal(){ document.getElementById("onlineModal").classList.add("hidden"); }
+
+async function loadProfile(){
+  const d = await api("/api/miniapp/profile?init_data=" + encodeURIComponent(initData()));
+  if(!d) return;
+  if(d.coins !== undefined) document.getElementById("coinBal").textContent = d.coins;
+  if(d.balance !== undefined) document.getElementById("coinBal").textContent = d.balance;
+  if(d.requests_left !== undefined) document.getElementById("actLeft").textContent = d.requests_left;
+  if(d.refs_count !== undefined) document.getElementById("actRefs").textContent = d.refs_count + " 👥";
+  if(d.username) document.getElementById("profUsername").textContent = "@" + d.username;
+  if(d.first_name) {
+    document.getElementById("profName").textContent = d.first_name;
+    document.getElementById("profAvatar").textContent = d.first_name[0].toUpperCase();
+  }
+}
+
+async function loadAdmin(){
+  const ov = await api("/api/miniapp/admin/overview?init_data=" + encodeURIComponent(initData()));
+  if(ov){
+    if(ov.users !== undefined) document.getElementById("mUsers").textContent = ov.users;
+    if(ov.vip !== undefined) document.getElementById("mVip").textContent = ov.vip;
+    if(ov.today !== undefined) document.getElementById("mToday").textContent = ov.today;
+    if(ov.requests !== undefined) document.getElementById("mReq").textContent = ov.requests;
+    if(ov.refs !== undefined) document.getElementById("mRefs").textContent = ov.refs;
+    if(ov.mods !== undefined) document.getElementById("mMods").textContent = ov.mods;
+    if(ov.tokens !== undefined){
+      document.getElementById("mTokens").textContent = ov.tokens;
+      document.getElementById("tkTotal").textContent = ov.tokens;
+    }
+  }
+}
+
+async function staffAct(uid, action){
+  await api("/api/miniapp/staff_action", {user_id: uid, action: action, init_data: initData()});
+  if(tg && tg.HapticFeedback) try{ tg.HapticFeedback.impactOccurred("light"); }catch(e){}
+}
+
+async function deleteTopic(){
+  await api("/api/miniapp/topic_del", {topic_id: 1, init_data: initData()});
+  alert("Тема удалена");
+}
+
+async function sendChat(){
+  const inp = document.getElementById("chatInput");
+  const text = inp.value.trim();
+  if(!text) return;
+  inp.value = "";
+  addMsg("chatBox", text, "user");
+  const res = await api("/api/miniapp/chat_stream", {message: text, init_data: initData()});
+  addMsg("chatBox", (res && res.reply) ? res.reply : "Ответ получен.", "bot");
+}
+
+async function sendGlobal(){
+  const inp = document.getElementById("globalInput");
+  const text = inp.value.trim();
+  if(!text) return;
+  inp.value = "";
+  addMsg("globalBox", text, "user");
+  await api("/api/miniapp/global_chat", {message: text, init_data: initData()});
+}
+
+function addMsg(boxId, text, who){
+  const box = document.getElementById(boxId);
+  const div = document.createElement("div");
+  div.className = "msg " + who;
+  div.textContent = text;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+async function generateImage(){
+  const p = document.getElementById("imgPrompt").value.trim();
+  if(!p) return;
+  document.getElementById("imgResult").textContent = "Генерация...";
+  const res = await api("/api/miniapp/generate_image", {prompt: p, init_data: initData()});
+  document.getElementById("imgResult").textContent = res && res.url ? "Готово: " + res.url : "Запрос отправлен.";
+}
+
+async function spinRoulette(){
+  const res = await api("/api/miniapp/spin", {init_data: initData()});
+  alert(res && res.message ? res.message : "🎰 Рулетка прокручена!");
+}
+
+async function activatePromo(){
+  const code = document.getElementById("promoInput").value.trim();
+  if(!code) return;
+  const res = await api("/api/miniapp/promo", {code, init_data: initData()});
+  alert(res && res.message ? res.message : "Промокод отправлен");
+}
+
+function copyRef(){
+  const txt = document.getElementById("refLink").textContent;
+  if(navigator.clipboard) navigator.clipboard.writeText(txt);
+  alert("Реф-ссылка скопирована");
+}
+
+function setToggle(group, val){
+  if(group === "style"){
+    document.getElementById("styleToxic").classList.toggle("active", val === "toxic");
+    document.getElementById("styleNeutral").classList.toggle("active", val === "neutral");
+  }
+  if(group === "mat"){
+    document.getElementById("matOn").classList.toggle("active", val === "on");
+    document.getElementById("matOff").classList.toggle("active", val === "off");
+  }
+  if(group === "len"){
+    document.getElementById("lenShort").classList.toggle("active", val === "short");
+    document.getElementById("lenLong").classList.toggle("active", val === "long");
+  }
+  api("/api/miniapp/settings", {group, value: val, init_data: initData()});
+}
+
+async function toggleVoice(){
+  const btn = document.getElementById("voiceBtn");
+  const on = !btn.textContent.includes("Выключены");
+  btn.textContent = on ? "🔇 Выключены" : "🔊 Включены";
+  btn.classList.toggle("btn-blue", !on);
+  await api("/api/miniapp/toggle_voice", {enabled: !on, init_data: initData()});
+}
+
+async function toggleVipMode(){
+  const btn = document.getElementById("vipModeBtn");
+  const on = !btn.textContent.includes("Выключен");
+  btn.textContent = on ? "🎩 Выключен" : "🎩 Включён";
+  btn.classList.toggle("btn-blue", !on);
+  await api("/api/miniapp/toggle_vipmode", {enabled: !on, init_data: initData()});
+}
+</script>
+</body>
+</html>'''
+# === DOBRY DON FULL UI END ===
