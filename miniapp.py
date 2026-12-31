@@ -2808,3 +2808,7 @@ def register_miniapp(dp, bot, mm):
             "профиль, магазин, рулетка, темы и панели управления — всё в одном окне.</blockquote>",
             reply_markup=kb, parse_mode="HTML")
     logger.info("✅ Mini App /app registered")
+
+
+# Fix for main.py compatibility
+HTML_PAGE = HTML
