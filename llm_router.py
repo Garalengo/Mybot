@@ -266,7 +266,7 @@ class LLMRouter:
             self._set_model_cooldown(name, model, 10)
             self.fail_count[name] += 1
 
-    async def _try_groq(self, messages, max_tokens=600, vision=False):
+    async def _try_groq(self, messages, max_tokens=2048, vision=False):
         prep = self._prepare_messages("groq", messages, vision=vision)
         last_err = None
         now = time.time()
@@ -324,7 +324,7 @@ class LLMRouter:
                 raise last_err
         raise Exception("Groq временно недоступен")
 
-    def _build_candidates(self, vision=False, prefer=None, max_tokens=600, messages=None):
+    def _build_candidates(self, vision=False, prefer=None, max_tokens=2048, messages=None):
         candidates = []
         seen = set()
 
@@ -367,7 +367,7 @@ class LLMRouter:
             add("pollinations", m)
         return candidates
 
-    async def chat(self, messages, max_tokens=600, vision=False, prefer=None):
+    async def chat(self, messages, max_tokens=2048, vision=False, prefer=None):
         messages = _normalize_messages(messages)
         candidates = self._build_candidates(vision=vision, prefer=prefer, max_tokens=max_tokens, messages=messages)
         last_error = None
@@ -419,7 +419,7 @@ class LLMRouter:
             raise last_error
         raise Exception("Все LLM-провайдеры в кулдауне или недоступны")
 
-    async def chat_stream(self, messages, max_tokens=600, vision=False, prefer=None):
+    async def chat_stream(self, messages, max_tokens=2048, vision=False, prefer=None):
         messages = _normalize_messages(messages)
         candidates = self._build_candidates(vision=vision, prefer=prefer, max_tokens=max_tokens, messages=messages)
         usable = [(n, m) for (n, m) in candidates if (n == "groq" and self._is_available("groq")) or self._is_model_available(n, m)]

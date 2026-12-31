@@ -3960,3 +3960,983 @@ window.addEventListener("load", () => {
 </html>'''
 
 # === DOBRY DON FULL UI END ===
+
+# === DOBRY DON ULTIMATE PATCH START ===
+
+HTML_PAGE = r'''<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Добрый Дон — Mini App</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{
+    --bg:#040912; --card:#071326; --card2:#0c2142; --text:#f2f8ff; --muted:#7f97ba;
+    --blue:#3b82f6; --cyan:#38bdf8; --grad:linear-gradient(135deg,#2563eb 0%,#38bdf8 100%);
+    --gold:#fbbf24; --gold-bg:rgba(245,158,11,.14); --gold-br:rgba(245,158,11,.45);
+    --border:rgba(72,150,255,.24);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:radial-gradient(circle at 50% 0%,#0d2142 0%,#040912 58%,#02050a 100%);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;min-height:100%}
+  body{padding-bottom:96px;overflow-x:hidden}
+
+  @keyframes gradShift{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(16px) scale(.975)}to{opacity:1;transform:translateY(0) scale(1)}}
+  @keyframes popIn{from{opacity:0;transform:translateY(10px) scale(.95)}to{opacity:1;transform:translateY(0) scale(1)}}
+  @keyframes ringSpin{to{transform:rotate(360deg)}}
+  @keyframes dotBounce{0%,80%,100%{transform:translateY(0);opacity:.35}40%{transform:translateY(-6px);opacity:1}}
+  @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+  @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+  @keyframes glowPulse{0%,100%{box-shadow:0 0 0 rgba(56,189,248,0)}50%{box-shadow:0 0 22px rgba(56,189,248,.55)}}
+  @keyframes pulseHat{0%,100%{transform:scale(1);filter:drop-shadow(0 0 6px rgba(56,189,248,.6))}50%{transform:scale(1.06);filter:drop-shadow(0 0 16px rgba(56,189,248,1))}}
+
+  .topbar{
+    position:sticky;top:0;z-index:40;display:flex;align-items:center;justify-content:space-between;
+    padding:11px 14px;background:rgba(4,9,18,.88);backdrop-filter:blur(18px);
+    border-bottom:1px solid rgba(80,150,255,.16);
+  }
+  .brand{display:flex;align-items:center;gap:11px}
+  .logo-wrap{
+    position:relative;width:44px;height:44px;border-radius:50%;padding:2px;
+    background:conic-gradient(from 0deg,#38bdf8,#2563eb,#38bdf8);
+    animation:ringSpin 6s linear infinite;box-shadow:0 0 18px rgba(56,189,248,.55);flex:0 0 auto;
+  }
+  .logo-inner{width:100%;height:100%;border-radius:50%;background:#061224;display:flex;align-items:center;justify-content:center;overflow:hidden;animation:ringSpin 6s linear infinite reverse}
+  .brand-title{font-size:18px;font-weight:900;letter-spacing:.2px;background:linear-gradient(90deg,#e0f2fe,#60a5fa);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .head-pills{display:flex;align-items:center;gap:7px}
+  .pill{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:800}
+  .pill-blue{background:rgba(37,99,235,.28);border:1px solid rgba(96,165,250,.55);color:#bfdbfe;box-shadow:0 0 12px rgba(59,130,246,.35)}
+  .pill-blue .dot{width:8px;height:8px;border-radius:50%;background:#38bdf8;box-shadow:0 0 8px #38bdf8;display:inline-block;animation:glowPulse 1.8s infinite}
+  .pill-gold{background:var(--gold-bg);border:1px solid var(--gold-br);color:var(--gold)}
+
+  .container{padding:12px 14px 24px;max-width:560px;margin:0 auto}
+  .card{
+    position:relative;overflow:hidden;
+    background:linear-gradient(145deg,rgba(4,9,19,.97) 0%,rgba(8,21,43,.95) 45%,rgba(13,35,70,.93) 100%);
+    background-size:220% 220%;animation:gradShift 10s ease infinite;
+    border:1px solid var(--border);border-radius:22px;padding:15px;margin-bottom:14px;
+    box-shadow:0 12px 36px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.04);
+  }
+  .card::before{
+    content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;
+    background:linear-gradient(120deg,rgba(56,189,248,.55),rgba(37,99,235,.08),rgba(56,189,248,.45),rgba(37,99,235,.08));
+    background-size:300% 300%;animation:gradShift 7s linear infinite;
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor;mask-composite:exclude;opacity:.6;pointer-events:none;
+  }
+  .view > .card, .view > .setting-card{animation:fadeUp .5s cubic-bezier(.2,.75,.2,1) both, gradShift 10s ease infinite}
+
+  .quick-chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
+  .quick-chips::-webkit-scrollbar{display:none}
+  .chip{
+    flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:9px 14px;border-radius:999px;
+    background:linear-gradient(145deg,#08172e,#0d264a);border:1px solid rgba(96,165,250,.3);
+    color:#dbeafe;font-size:12.5px;font-weight:800;cursor:pointer;transition:.2s;
+    box-shadow:0 4px 12px rgba(0,0,0,.3);
+  }
+  .chip:active{transform:scale(.95);background:var(--grad);border-color:transparent}
+
+  .chat-box{min-height:300px;max-height:52vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:6px 2px 10px;scroll-behavior:smooth}
+  .msg-row{display:flex;gap:10px;align-items:flex-end;animation:popIn .3s cubic-bezier(.2,.8,.2,1) both}
+  .msg-row.user{justify-content:flex-end}
+  .bot-hat-wrap{
+    width:38px;height:38px;border-radius:50%;flex:0 0 auto;padding:2px;
+    background:conic-gradient(from 0deg,#38bdf8,#2563eb,#38bdf8);
+    box-shadow:0 0 12px rgba(56,189,248,.5);display:flex;align-items:center;justify-content:center;
+  }
+  .bot-hat-inner{width:100%;height:100%;border-radius:50%;background:#061224;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .msg-bubble{
+    max-width:84%;padding:12px 15px;border-radius:20px;font-size:14.5px;line-height:1.55;
+    color:#eef6ff;word-break:break-word;position:relative;
+  }
+  .msg-row.bot .msg-bubble{
+    background:linear-gradient(145deg,rgba(7,19,38,.97),rgba(12,31,62,.94));
+    border:1px solid rgba(72,150,255,.28);border-bottom-left-radius:6px;
+    box-shadow:0 8px 22px rgba(0,0,0,.4);
+  }
+  .msg-row.user .msg-bubble{
+    background:var(--grad);border-bottom-right-radius:6px;font-weight:600;
+    box-shadow:0 8px 20px rgba(37,99,235,.4);
+  }
+  .msg-bubble blockquote{
+    margin:10px 0;padding:10px 12px;border-left:3px solid #38bdf8;border-radius:0 12px 12px 0;
+    background:rgba(56,189,248,.1);color:#bae6fd;font-style:italic;
+  }
+  .msg-bubble b, .msg-bubble strong{color:#7dd3fc;font-weight:800}
+  .msg-bubble code{background:rgba(56,189,248,.16);color:#7dd3fc;padding:2px 6px;border-radius:6px;font-family:monospace;font-size:13px}
+  .msg-bubble pre{background:#040b17;border:1px solid rgba(96,165,250,.25);border-radius:12px;padding:10px;overflow-x:auto;margin:8px 0}
+  .msg-bubble ul,.msg-bubble ol{margin:8px 0;padding-left:20px}
+  .msg-bubble li{margin:4px 0}
+  .msg-meta{display:flex;align-items:center;gap:8px;margin-top:8px;padding-top:6px;border-top:1px solid rgba(96,165,250,.14);font-size:11.5px;color:#7fa3cf}
+  .copy-btn{background:rgba(56,189,248,.12);border:1px solid rgba(96,165,250,.3);color:#bae6fd;border-radius:8px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer}
+  .copy-btn:active{transform:scale(.95)}
+
+  .thinking-card{display:flex;flex-direction:column;gap:9px;min-width:220px}
+  .thinking-head{display:flex;align-items:center;gap:8px;color:#7dd3fc;font-weight:800;font-size:13px}
+  .thinking-hat{width:26px;height:26px;animation:pulseHat 1.2s ease-in-out infinite}
+  .dots{display:flex;gap:5px}
+  .dots span{width:8px;height:8px;border-radius:50%;background:#38bdf8;animation:dotBounce 1.1s infinite ease-in-out;box-shadow:0 0 8px #38bdf8}
+  .dots span:nth-child(2){animation-delay:.15s}
+  .dots span:nth-child(3){animation-delay:.3s}
+  .skeleton{height:9px;border-radius:999px;background:linear-gradient(90deg,#0d203c,#1d3e70,#0d203c);background-size:200% 100%;animation:shimmer 1.2s linear infinite}
+
+  .input-bar{display:flex;align-items:center;gap:8px;margin-top:10px}
+  .cam-btn{
+    width:46px;height:46px;border-radius:14px;border:1px solid rgba(96,165,250,.3);
+    background:linear-gradient(145deg,#08172e,#0e2445);display:flex;align-items:center;justify-content:center;
+    font-size:20px;cursor:pointer;flex:0 0 auto;transition:.2s;
+  }
+  .cam-btn:active{transform:scale(.94)}
+  .input{
+    flex:1;background:linear-gradient(145deg,#050e1c,#081a34);border:1px solid rgba(96,165,250,.3);
+    border-radius:16px;padding:13px 14px;color:#fff;font-size:14.5px;outline:none;resize:none;min-height:46px;max-height:110px;font-family:inherit;
+  }
+  .input:focus{border-color:#38bdf8;box-shadow:0 0 0 3px rgba(56,189,248,.15)}
+  .send-btn{
+    width:48px;height:46px;border-radius:15px;border:none;background:var(--grad);
+    color:#fff;font-size:19px;font-weight:900;cursor:pointer;flex:0 0 auto;
+    box-shadow:0 6px 18px rgba(37,99,235,.45);transition:.2s;display:flex;align-items:center;justify-content:center;
+  }
+  .send-btn:active{transform:scale(.93)}
+
+  .bottom-nav{
+    position:fixed;left:10px;right:10px;bottom:10px;z-index:50;display:grid;grid-template-columns:repeat(6,1fr);
+    background:rgba(4,10,20,.94);backdrop-filter:blur(20px);border:1px solid rgba(96,165,250,.25);
+    border-radius:24px;padding:7px 4px;box-shadow:0 12px 34px rgba(0,0,0,.75);
+  }
+  .nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:5px 2px;border-radius:16px;color:#6e86a8;font-size:10px;font-weight:800;cursor:pointer;position:relative;transition:.22s}
+  .nav-ico{width:24px;height:24px;display:flex;align-items:center;justify-content:center;transition:.25s}
+  .nav-ico svg{width:22px;height:22px;filter:drop-shadow(0 0 4px rgba(56,189,248,.25))}
+  .nav-item.active{color:#fff}
+  .nav-item.active .nav-ico{transform:translateY(-2px) scale(1.12);filter:drop-shadow(0 0 10px rgba(56,189,248,.9))}
+  .nav-item.active::before{content:"";position:absolute;top:-7px;width:34px;height:3px;border-radius:999px;background:linear-gradient(90deg,#2563eb,#38bdf8);box-shadow:0 0 12px #38bdf8}
+
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .metric{background:linear-gradient(145deg,rgba(5,12,24,.94),rgba(10,25,48,.88));border:1px solid rgba(90,150,230,.2);border-radius:16px;padding:12px 11px}
+  .metric .lbl{font-size:11.5px;color:var(--muted);margin-bottom:6px;display:flex;align-items:center;gap:4px}
+  .metric .val{font-size:22px;font-weight:900;color:#fff;line-height:1.1}
+  .metric .sub{font-size:11px;color:var(--muted);margin-top:4px}
+  .sec-title{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:900;letter-spacing:.8px;color:#7fb3e8;margin:0 0 12px;text-transform:uppercase}
+  .subtabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;scrollbar-width:none}
+  .subtabs::-webkit-scrollbar{display:none}
+  .subtab{flex:0 0 auto;padding:9px 14px;border-radius:999px;background:linear-gradient(145deg,#071326,#0c2242);border:1px solid var(--border);color:#b7c9e2;font-size:13px;font-weight:800;cursor:pointer}
+  .subtab.active{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 6px 20px rgba(37,99,235,.5)}
+  .row-between{display:flex;justify-content:space-between;align-items:center}
+  .muted{color:var(--muted);font-size:12px}
+  .btn{border:none;border-radius:12px;padding:10px 13px;font-size:12.5px;font-weight:800;color:#fff;cursor:pointer;background:linear-gradient(145deg,#0e203b,#16345e);border:1px solid rgba(96,165,250,.25);transition:.18s;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+  .btn:active{transform:scale(.96)}
+  .btn-blue{background:var(--grad);border-color:transparent;box-shadow:0 5px 16px rgba(37,99,235,.4)}
+  .btn-green{background:linear-gradient(135deg,#15803d,#22c55e);border-color:transparent}
+  .btn-red{background:linear-gradient(135deg,#7f1d1d,#dc2626);border-color:transparent}
+  .btn-full{width:100%;padding:13px;font-size:14px;border-radius:16px}
+  .setting-card{position:relative;overflow:hidden;background:linear-gradient(145deg,rgba(4,9,19,.97),rgba(8,21,43,.95),rgba(13,35,70,.93));background-size:220% 220%;border:1px solid var(--border);border-radius:20px;padding:14px;margin-bottom:12px;animation:gradShift 10s ease infinite}
+  .setting-title{font-size:12px;font-weight:900;letter-spacing:.7px;color:#7fb3e8;margin-bottom:10px}
+  .toggle-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .toggle-btn{padding:13px;border-radius:14px;border:1px solid rgba(96,165,250,.18);background:linear-gradient(145deg,#08152a,#0d2445);color:#cbd5e1;font-weight:900;font-size:13.5px;cursor:pointer;text-align:center;transition:.22s}
+  .toggle-btn.active{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 6px 20px rgba(37,99,235,.45)}
+  .vip-banner{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-radius:18px;background:linear-gradient(135deg,rgba(66,48,14,.78),rgba(20,16,8,.9));border:1px solid var(--gold-br);color:#fde68a;font-weight:900;margin-bottom:14px}
+  .profile-head{display:flex;align-items:center;gap:14px}
+  .avatar{width:62px;height:62px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:25px;font-weight:900;background:linear-gradient(135deg,#3b82f6,#60a5fa);box-shadow:0 0 20px rgba(59,130,246,.5);overflow:hidden}
+  .progress-wrap{height:10px;border-radius:999px;background:#0c1c34;overflow:hidden;margin:10px 0 6px}
+  .progress-bar{height:100%;width:25%;border-radius:999px;background:linear-gradient(90deg,#3b82f6,#a855f7,#38bdf8);background-size:200% 100%;animation:gradShift 3s linear infinite}
+  .modal-backdrop{position:fixed;inset:0;z-index:70;background:rgba(2,6,14,.8);backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center;padding:10px}
+  .modal-sheet{width:100%;max-width:560px;max-height:88vh;overflow-y:auto;background:linear-gradient(145deg,#050c18,#0a1f3d);border:1px solid rgba(96,165,250,.35);border-radius:24px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,.85);animation:fadeUp .3s both}
+  .hidden{display:none!important}
+  .toast{position:fixed;left:50%;bottom:106px;transform:translateX(-50%) translateY(20px);opacity:0;background:linear-gradient(135deg,#0c1d36,#12315c);border:1px solid rgba(96,165,250,.5);color:#e0f2fe;padding:11px 16px;border-radius:14px;font-size:13px;font-weight:800;z-index:100;transition:.3s;pointer-events:none}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="logo-wrap">
+      <div class="logo-inner">
+        <svg viewBox="0 0 64 64" width="36" height="36"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs><circle cx="32" cy="32" r="30" fill="#071427"/><path d="M17 35 C17 23 22 16 27 16 L29.5 19.5 L34.5 19.5 L37 16 C42 16 47 23 47 35 Z" fill="#e0f2fe"/><rect x="17" y="31" width="30" height="4.5" fill="url(#lg1)"/><ellipse cx="32" cy="39.5" rx="23" ry="6.5" fill="#f0f9ff"/><ellipse cx="32" cy="41.5" rx="18" ry="4" fill="#bae6fd"/></svg>
+      </div>
+    </div>
+    <div class="brand-title">Добрый Дон</div>
+  </div>
+  <div class="head-pills">
+    <span class="pill pill-blue" onclick="openOnlineModal()"><span class="dot"></span> <span id="onlineCountTop">1</span></span>
+    <span class="pill pill-gold">👑 Создатель</span>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- ЧАТ -->
+  <div id="view-chat" class="view">
+    <div class="quick-chips">
+      <div class="chip" onclick="quickChat('Какая сегодня погода и как одеться?')">☀️ Погода</div>
+      <div class="chip" onclick="quickChat('Расскажи подробно про Биткоин и тренды')">🪙 Биткоин</div>
+      <div class="chip" onclick="quickChat('Дай свежие новости и разложи по пунктам')">📰 Новости</div>
+      <div class="chip" onclick="quickChat('Что умеет Добрый Дон? Дай подробный список')">🧠 Темы</div>
+      <div class="chip" onclick="quickChat('Помоги с кодом и объясни максимально развёрнуто')">💻 Код</div>
+    </div>
+
+    <div class="card" style="padding:12px 12px 10px">
+      <div class="chat-box" id="chatBox">
+        <div class="msg-row bot" data-welcome="1">
+          <div class="bot-hat-wrap"><div class="bot-hat-inner"><svg viewBox="0 0 64 64" width="28" height="28"><circle cx="32" cy="32" r="30" fill="#071427"/><path d="M17 35 C17 23 22 16 27 16 L29.5 19.5 L34.5 19.5 L37 16 C42 16 47 23 47 35 Z" fill="#e0f2fe"/><rect x="17" y="31" width="30" height="4.5" fill="#38bdf8"/><ellipse cx="32" cy="39.5" rx="23" ry="6.5" fill="#f0f9ff"/><ellipse cx="32" cy="41.5" rx="18" ry="4" fill="#bae6fd"/></svg></div></div>
+          <div class="msg-bubble">
+            <b>Здорово, брат! Я Добрый Дон.</b> 👑<br>
+            <blockquote>Спрашивай что угодно — отвечу развёрнуто, по делу, с примерами и нормальным человеческим юмором.</blockquote>
+            <div class="msg-meta"><span>✨ gemini · готов</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="input-bar">
+        <div class="cam-btn" onclick="go('images')" title="Картинки">📷</div>
+        <textarea id="chatInput" class="input" rows="1" placeholder="Напиши..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat()}"></textarea>
+        <button class="send-btn" id="chatSendBtn" onclick="sendChat()">➤</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ГЛОБАЛ -->
+  <div id="view-global" class="view hidden">
+    <div class="card">
+      <div class="row-between" style="margin-bottom:10px">
+        <div class="sec-title" style="margin:0">🌐 Глобальный чат</div>
+        <button class="btn" style="padding:8px 11px" onclick="loadGlobal(true)">⟳ Обновить</button>
+      </div>
+      <div class="chat-box" id="globalBox">
+        <div class="msg-row bot" data-welcome="1">
+          <div class="bot-hat-wrap"><div class="bot-hat-inner"><svg viewBox="0 0 64 64" width="28" height="28"><circle cx="32" cy="32" r="30" fill="#071427"/><path d="M17 35 C17 23 22 16 27 16 L29.5 19.5 L34.5 19.5 L37 16 C42 16 47 23 47 35 Z" fill="#e0f2fe"/><rect x="17" y="31" width="30" height="4.5" fill="#38bdf8"/><ellipse cx="32" cy="39.5" rx="23" ry="6.5" fill="#f0f9ff"/></svg></div></div>
+          <div class="msg-bubble">Глобальный чат Доброго Дона. Сообщение появляется мгновенно.</div>
+        </div>
+      </div>
+      <div class="input-bar">
+        <textarea id="globalInput" class="input" rows="1" placeholder="Сообщение в глобал..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendGlobal()}"></textarea>
+        <button class="send-btn" onclick="sendGlobal()">➤</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- КАРТИНКИ -->
+  <div id="view-images" class="view hidden">
+    <div class="card">
+      <div class="sec-title">🖼️ Генерация картинок</div>
+      <input class="input" id="imgPrompt" style="width:100%;margin-bottom:10px" placeholder="Опиши картинку подробно...">
+      <button class="btn btn-blue btn-full" onclick="generateImage()">✨ Сгенерировать</button>
+      <div id="imgResult" style="margin-top:14px;text-align:center" class="muted">Тут появится результат</div>
+    </div>
+  </div>
+
+  <!-- ПРОФИЛЬ -->
+  <div id="view-profile" class="view hidden">
+    <div class="card profile-head">
+      <div class="avatar" id="profAvatarWrap"><span id="profAvatar">П</span></div>
+      <div style="min-width:0">
+        <div style="font-size:18px;font-weight:900" id="profName">Позывной Dobrynin</div>
+        <div class="muted" id="profUsername">@idobrynia</div>
+        <div style="display:flex;gap:7px;margin-top:7px;flex-wrap:wrap">
+          <span class="pill pill-gold">👑 Создатель</span>
+          <span class="pill pill-blue">💎 VIP</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="vip-banner"><span>💎 VIP подписка</span><span id="vipUntil">до 14.01.2027</span></div>
+
+    <div class="card">
+      <div class="sec-title">🛒 МАГАЗИН И БАЛАНС</div>
+      <div class="row-between" style="margin-bottom:10px">
+        <div><div class="muted">💰 Монет на балансе</div><div style="font-size:22px;font-weight:900" id="coinBal">1 🏛️</div></div>
+        <button class="btn btn-blue" onclick="toast('Магазин: VIP и запросы')">🛒 Магазин</button>
+      </div>
+      <button class="btn btn-blue btn-full" onclick="spinRoulette()">🎰 Крутить рулетку (+запросы и монеты)</button>
+    </div>
+
+    <div class="card">
+      <div class="sec-title">РАНГ И XP</div>
+      <div style="font-size:22px;font-weight:900;margin-bottom:4px">Гопник 🧢</div>
+      <div class="progress-wrap"><div class="progress-bar"></div></div>
+      <div class="row-between muted"><span>Ур. 3 · 3/30 XP</span><span>до 4: 27 XP</span></div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title">АКТИВНОСТЬ</div>
+      <div class="grid2">
+        <div class="metric"><div class="lbl">Осталось ⚡</div><div class="val" id="actLeft">36</div><div class="sub">дн: 36 · доп: 0</div></div>
+        <div class="metric"><div class="lbl">Сегодня</div><div class="val" id="actToday">0/34</div><div class="sub">запросов</div></div>
+        <div class="metric"><div class="lbl">Стрик</div><div class="val">6 🔥</div><div class="sub">дней подряд</div></div>
+        <div class="metric"><div class="lbl">Рефералы</div><div class="val" id="actRefs">1 👥</div><div class="sub">+5/день</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title">🔗 РЕФ-ССЫЛКА</div>
+      <div class="muted" id="refLink" style="word-break:break-all;margin-bottom:10px">https://t.me/DonbryiBot?start=ref_7516994147</div>
+      <button class="btn btn-full" onclick="copyRef()">📋 Копировать ссылку</button>
+    </div>
+  </div>
+
+  <!-- НАСТРОЙКИ -->
+  <div id="view-settings" class="view hidden">
+    <div class="setting-card">
+      <div class="setting-title">СТИЛЬ ОБЩЕНИЯ</div>
+      <div class="toggle-row">
+        <div class="toggle-btn" id="styleToxic" onclick="setToggle('style','toxic')">😈 Токсичный</div>
+        <div class="toggle-btn active" id="styleNeutral" onclick="setToggle('style','neutral')">🙂 Нейтральный</div>
+      </div>
+    </div>
+    <div class="setting-card">
+      <div class="setting-title">МАТ</div>
+      <div class="toggle-row">
+        <div class="toggle-btn" id="matOn" onclick="setToggle('mat','on')">Мат ВКЛ</div>
+        <div class="toggle-btn active" id="matOff" onclick="setToggle('mat','off')">Мат ВЫКЛ</div>
+      </div>
+    </div>
+    <div class="setting-card">
+      <div class="setting-title">ДЛИНА ОТВЕТОВ</div>
+      <div class="toggle-row">
+        <div class="toggle-btn" id="lenShort" onclick="setToggle('len','short')">Коротко</div>
+        <div class="toggle-btn active" id="lenLong" onclick="setToggle('len','long')">Подробно</div>
+      </div>
+    </div>
+    <div class="setting-card">
+      <div class="setting-title">ГОЛОСОВЫЕ ОТВЕТЫ</div>
+      <button class="btn btn-blue btn-full" id="voiceBtn" onclick="toggleVoice()">🔊 Включены</button>
+    </div>
+    <div class="setting-card">
+      <div class="setting-title">VIP-РЕЖИМ (ЭКСПЕРТ)</div>
+      <button class="btn btn-blue btn-full" id="vipModeBtn" onclick="toggleVipMode()">🎩 Включён</button>
+    </div>
+  </div>
+
+  <!-- АДМИНКА -->
+  <div id="view-admin" class="view hidden">
+    <div class="card" style="display:flex;justify-content:space-between;align-items:center">
+      <div><h1 style="margin:0 0 4px;font-size:19px">👑 Центр управления</h1><div class="muted">Полный контроль над ботом и Mini App</div></div>
+      <div style="font-size:34px">👑</div>
+    </div>
+    <div class="subtabs">
+      <div class="subtab active" id="tab-overview" onclick="switchAdminTab('overview')">📊 Обзор</div>
+      <div class="subtab" id="tab-tokens" onclick="switchAdminTab('tokens')">⚡ Токены</div>
+      <div class="subtab" id="tab-users" onclick="switchAdminTab('users')">👥 Юзеры</div>
+    </div>
+    <div id="admin-overview">
+      <div class="card">
+        <div class="sec-title">📊 ОСНОВНЫЕ МЕТРИКИ</div>
+        <div class="grid3">
+          <div class="metric"><div class="lbl">👥 Юзеров</div><div class="val" id="mUsers">51</div></div>
+          <div class="metric"><div class="lbl">💎 VIP</div><div class="val" id="mVip">20</div></div>
+          <div class="metric"><div class="lbl">⚡ Сегодня</div><div class="val" id="mToday">0</div></div>
+          <div class="metric"><div class="lbl">✉️ Запросов</div><div class="val" id="mReq">0</div></div>
+          <div class="metric"><div class="lbl">🔗 Рефералы</div><div class="val" id="mRefs">17</div></div>
+          <div class="metric"><div class="lbl">🧠 Токены</div><div class="val" id="mTokens">810</div></div>
+        </div>
+      </div>
+    </div>
+    <div id="admin-tokens" class="hidden">
+      <div class="card">
+        <div class="sec-title">📡 ПО ПРОВАЙДЕРАМ</div>
+        <div class="row-between" style="padding:10px;background:rgba(9,17,31,.8);border-radius:14px;margin-bottom:8px"><b>gemini</b><span style="color:#84cc16">● онлайн</span></div>
+        <div class="row-between" style="padding:10px;background:rgba(9,17,31,.8);border-radius:14px"><b>groq</b><span style="color:#facc15">● ожидание</span></div>
+      </div>
+    </div>
+    <div id="admin-users" class="hidden">
+      <div class="card">
+        <div class="sec-title">👥 ПОЛЬЗОВАТЕЛИ ОНЛАЙН</div>
+        <button class="btn btn-blue btn-full" onclick="openOnlineModal()">Открыть «Кто сейчас онлайн»</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- МОДАЛКА ОНЛАЙН -->
+<div id="onlineModal" class="modal-backdrop hidden">
+  <div class="modal-sheet">
+    <div class="row-between" style="margin-bottom:12px">
+      <b style="font-size:17px">👥 Кто сейчас онлайн</b>
+      <button class="btn" style="padding:8px 11px" onclick="closeOnlineModal()">✕</button>
+    </div>
+    <div class="card">
+      <div style="font-size:18px;font-weight:900">ID 8706729447</div>
+      <div class="muted" style="margin-bottom:10px">без username · Ур.1 Новичок 🐣</div>
+      <span class="pill pill-blue" style="margin-bottom:10px">💎 VIP до 29.01.2027</span>
+      <div class="grid3" style="margin-top:10px">
+        <div class="metric"><div class="lbl">Осталось ⚡</div><div class="val">21</div></div>
+        <div class="metric"><div class="lbl">Тем</div><div class="val">1 🧠</div></div>
+        <div class="metric"><div class="lbl">Баланс</div><div class="val">0 🏛️</div></div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">
+        <button class="btn btn-green" onclick="staffAct(8706729447,'vip7')">💎 +7 VIP</button>
+        <button class="btn" onclick="staffAct(8706729447,'req10')">⚡ +10</button>
+        <button class="btn" onclick="staffAct(8706729447,'mute60')">🔇 Мут 60м</button>
+        <button class="btn btn-red" onclick="staffAct(8706729447,'ban_toggle')">🚫 Бан/Разбан</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BOTTOM NAV -->
+<div class="bottom-nav">
+  <div class="nav-item active" id="nav-chat" onclick="go('chat')">
+    <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><defs><linearGradient id="ic1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs><path d="M4 5.5C4 4.1 5.1 3 6.5 3h11C18.9 3 20 4.1 20 5.5v9c0 1.4-1.1 2.5-2.5 2.5H10l-4.5 3.5V17H6.5C5.1 17 4 15.9 4 14.5v-9z" fill="url(#ic1)" stroke="#7dd3fc" stroke-width="1.2"/><circle cx="9" cy="10" r="1.2" fill="#fff"/><circle cx="12" cy="10" r="1.2" fill="#fff"/><circle cx="15" cy="10" r="1.2" fill="#fff"/></svg></span>
+    <span>Чат</span>
+  </div>
+  <div class="nav-item" id="nav-global" onclick="go('global')">
+    <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><defs><linearGradient id="ic2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient></defs><circle cx="12" cy="12" r="9" stroke="url(#ic2)" stroke-width="1.8"/><ellipse cx="12" cy="12" rx="4" ry="9" stroke="#7dd3fc" stroke-width="1.3"/><path d="M3.5 12h17" stroke="#7dd3fc" stroke-width="1.3"/></svg></span>
+    <span>Глобал</span>
+  </div>
+  <div class="nav-item" id="nav-images" onclick="go('images')">
+    <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><defs><linearGradient id="ic3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a855f7"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient></defs><rect x="3" y="4" width="18" height="16" rx="4" stroke="url(#ic3)" stroke-width="1.8" fill="rgba(56,189,248,.12)"/><circle cx="8.5" cy="9.5" r="1.8" fill="#fde047"/><path d="M4.5 17l5-5 3.5 3.5 2.5-2.5 4 4" stroke="#7dd3fc" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    <span>Картинки</span>
+  </div>
+  <div class="nav-item" id="nav-profile" onclick="go('profile')">
+    <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><defs><linearGradient id="ic4" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#6366f1"/></linearGradient></defs><circle cx="12" cy="8" r="4" fill="url(#ic4)"/><path d="M4.5 20c.8-4 3.8-6 7.5-6s6.7 2 7.5 6" fill="url(#ic4)" stroke="#7dd3fc" stroke-width="1.2"/></svg></span>
+    <span>Профиль</span>
+  </div>
+  <div class="nav-item" id="nav-settings" onclick="go('settings')">
+    <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><defs><linearGradient id="ic5" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs><circle cx="12" cy="12" r="3.2" stroke="url(#ic5)" stroke-width="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" stroke="#7dd3fc" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+    <span>Настройки</span>
+  </div>
+  <div class="nav-item" id="nav-admin" onclick="go('admin')">
+    <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none"><defs><linearGradient id="ic6" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fde047"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient></defs><path d="M3 18h18l-1.5-9-4.5 3.5L12 5l-3 7.5L4.5 9 3 18z" fill="url(#ic6)" stroke="#fef3c7" stroke-width="1.1" stroke-linejoin="round"/><rect x="4" y="19" width="16" height="2" rx="1" fill="#fbbf24"/></svg></span>
+    <span>Админка</span>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+if (tg) { try { tg.ready(); tg.expand(); } catch(e){} }
+
+let settings = Object.assign({style:"neutral", mat:"off", length:"long", voice:true, vip_mode:true},
+  JSON.parse(localStorage.getItem("dd_settings") || "{}"));
+
+function initData(){ return tg && tg.initData ? tg.initData : ""; }
+function tgUser(){ return (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? tg.initDataUnsafe.user : {}; }
+
+function toast(msg){
+  const el = document.getElementById("toast");
+  el.textContent = msg; el.classList.add("show");
+  clearTimeout(window.__toastT);
+  window.__toastT = setTimeout(() => el.classList.remove("show"), 2200);
+}
+
+function esc(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function renderMarkdown(text){
+  let s = String(text || "");
+  const blocks = [];
+  s = s.replace(/```([\s\S]*?)```/g, (m, code) => {
+    blocks.push("<pre><code>" + esc(code.trim()) + "</code></pre>");
+    return "@@BLOCK" + (blocks.length - 1) + "@@";
+  });
+  s = esc(s);
+  const lines = s.split("\n");
+  let out = "", inList = false;
+  for(let i = 0; i < lines.length; i++){
+    let line = lines[i].trim();
+    if(line.startsWith("&gt;")){
+      if(inList){ out += "</ul>"; inList = false; }
+      out += "<blockquote>" + line.replace(/^&gt;\s?/, "") + "</blockquote>";
+      continue;
+    }
+    if(/^[-*]\s+/.test(line)){
+      if(!inList){ out += "<ul>"; inList = true; }
+      out += "<li>" + line.replace(/^[-*]\s+/, "") + "</li>";
+      continue;
+    }
+    if(inList){ out += "</ul>"; inList = false; }
+    if(line) out += "<div style='margin:4px 0'>" + line + "</div>";
+  }
+  if(inList) out += "</ul>";
+  out = out.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+           .replace(/`([^`]+)`/g, "<code>$1</code>")
+           .replace(/\*(.+?)\*/g, "<i>$1</i>");
+  blocks.forEach((b, idx) => { out = out.replace("@@BLOCK" + idx + "@@", b); });
+  return out;
+}
+
+function buildPayload(extra){
+  const u = tgUser();
+  return Object.assign({
+    init_data: initData(),
+    user_id: u.id || 0,
+    username: u.username || "",
+    first_name: u.first_name || "",
+    settings: settings,
+    style: settings.style,
+    mat: settings.mat,
+    length: settings.length,
+    detailed: settings.length !== "short",
+    voice: settings.voice,
+    vip_mode: settings.vip_mode
+  }, extra || {});
+}
+
+async function postJSON(path, payload, timeoutMs){
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs || 25000);
+  try{
+    const r = await fetch(path, {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify(payload || {}),
+      signal: ctrl.signal
+    });
+    clearTimeout(t);
+    if(!r.ok) return null;
+    const ct = r.headers.get("content-type") || "";
+    if(ct.includes("application/json")) return await r.json();
+    return {text: await r.text()};
+  }catch(e){ clearTimeout(t); return null; }
+}
+
+const HAT_SVG = '<svg viewBox="0 0 64 64" width="28" height="28"><circle cx="32" cy="32" r="30" fill="#071427"/><path d="M17 35 C17 23 22 16 27 16 L29.5 19.5 L34.5 19.5 L37 16 C42 16 47 23 47 35 Z" fill="#e0f2fe"/><rect x="17" y="31" width="30" height="4.5" fill="#38bdf8"/><ellipse cx="32" cy="39.5" rx="23" ry="6.5" fill="#f0f9ff"/><ellipse cx="32" cy="41.5" rx="18" ry="4" fill="#bae6fd"/></svg>';
+
+function makeHatEl(cls){
+  const div = document.createElement("div");
+  div.className = cls || "bot-hat-wrap";
+  div.innerHTML = '<div class="bot-hat-inner">' + HAT_SVG + '</div>';
+  return div;
+}
+
+function scrollBox(el){ if(el) el.scrollTop = el.scrollHeight; }
+
+function appendMsg(boxId, text, who){
+  const box = document.getElementById(boxId);
+  if(!box) return null;
+  const row = document.createElement("div");
+  row.className = "msg-row " + who;
+  if(who === "bot") row.appendChild(makeHatEl("bot-hat-wrap"));
+  const bubble = document.createElement("div");
+  bubble.className = "msg-bubble";
+  if(who === "bot"){
+    bubble.innerHTML = renderMarkdown(text) +
+      '<div class="msg-meta"><span>✨ gemini · +1 XP</span><button class="copy-btn" onclick="copyMsg(this)">📋 копировать</button></div>';
+  }else{
+    bubble.textContent = text;
+  }
+  row.appendChild(bubble);
+  box.appendChild(row);
+  scrollBox(box);
+  return row;
+}
+
+function copyMsg(btn){
+  const bubble = btn.closest(".msg-bubble");
+  const txt = bubble ? bubble.innerText.replace(/\n📋 копировать$/, "") : "";
+  if(navigator.clipboard) navigator.clipboard.writeText(txt);
+  toast("Скопировано ✓");
+}
+
+function appendThinking(boxId){
+  const box = document.getElementById(boxId);
+  const row = document.createElement("div");
+  row.className = "msg-row bot";
+  row.appendChild(makeHatEl("bot-hat-wrap"));
+  const bubble = document.createElement("div");
+  bubble.className = "msg-bubble";
+  bubble.innerHTML = '<div class="thinking-card">' +
+    '<div class="thinking-head"><span>Добрый Дон думает</span><div class="dots"><span></span><span></span><span></span></div></div>' +
+    '<div class="skeleton" style="width:92%"></div>' +
+    '<div class="skeleton" style="width:74%"></div>' +
+    '<div class="skeleton" style="width:56%"></div>' +
+    '</div>';
+  row.appendChild(bubble);
+  box.appendChild(row);
+  scrollBox(box);
+  return row;
+}
+
+function typeBotText(bubble, text){
+  const full = String(text || "");
+  let i = 0;
+  bubble.innerHTML = "";
+  const dur = Math.min(1600, Math.max(400, full.length * 4));
+  const step = Math.max(1, Math.floor(full.length / (dur / 30)));
+  const timer = setInterval(() => {
+    i += step;
+    if(i >= full.length){
+      clearInterval(timer);
+      bubble.innerHTML = renderMarkdown(full) +
+        '<div class="msg-meta"><span>✨ gemini · +1 XP</span><button class="copy-btn" onclick="copyMsg(this)">📋 копировать</button></div>';
+      scrollBox(document.getElementById("chatBox"));
+    }else{
+      bubble.textContent = full.slice(0, i) + "▍";
+      scrollBox(document.getElementById("chatBox"));
+    }
+  }, 30);
+}
+
+async function sendChat(){
+  const inp = document.getElementById("chatInput");
+  const text = (inp.value || "").trim();
+  if(!text) return;
+  inp.value = "";
+  appendMsg("chatBox", text, "user");
+  const think = appendThinking("chatBox");
+  const btn = document.getElementById("chatSendBtn");
+  if(btn) btn.disabled = true;
+
+  let reply = "";
+  try{
+    const r = await fetch("/api/miniapp/chat_stream", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify(buildPayload({message: text, text: text, prompt: text}))
+    });
+    if(r.ok){
+      const ct = r.headers.get("content-type") || "";
+      if(ct.includes("application/json")){
+        const j = await r.json();
+        reply = j.reply || j.text || j.response || j.message || "";
+      }else{
+        reply = await r.text();
+      }
+    }
+  }catch(e){}
+  if(think) think.remove();
+  if(btn) btn.disabled = false;
+  if(!reply){
+    reply = "Брат, мысль чуть не догнал! Повтори вопрос — и я разложу всё по полочкам, с деталями и примерами.";
+  }
+  const row = document.createElement("div");
+  row.className = "msg-row bot";
+  row.appendChild(makeHatEl("bot-hat-wrap"));
+  const bubble = document.createElement("div");
+  bubble.className = "msg-bubble";
+  row.appendChild(bubble);
+  document.getElementById("chatBox").appendChild(row);
+  scrollBox(document.getElementById("chatBox"));
+  typeBotText(bubble, reply);
+}
+
+function quickChat(q){
+  const inp = document.getElementById("chatInput");
+  inp.value = q;
+  sendChat();
+}
+
+// ГЛОБАЛ: мгновенное отображение + кэш
+function saveGlobalLocal(arr){
+  try{ localStorage.setItem("dd_global_cache", JSON.stringify(arr.slice(-50))); }catch(e){}
+}
+function loadGlobalLocal(){
+  try{ return JSON.parse(localStorage.getItem("dd_global_cache") || "[]"); }catch(e){ return []; }
+}
+
+let globalLoaded = false;
+function renderGlobalCached(){
+  const box = document.getElementById("globalBox");
+  const arr = loadGlobalLocal();
+  if(!arr.length) return;
+  const welcome = box.querySelector('[data-welcome="1"]');
+  if(welcome) welcome.remove();
+  box.innerHTML = "";
+  arr.forEach(m => appendMsg("globalBox", m.text, m.who));
+}
+
+async function loadGlobal(force){
+  if(!globalLoaded){
+    renderGlobalCached();
+  }
+  const box = document.getElementById("globalBox");
+  const res = await postJSON("/api/miniapp/global_chat", buildPayload({history:true, message:"", text:""}), 5000);
+  if(!res) return;
+  let arr = Array.isArray(res) ? res : (res.messages || res.history || res.items || []);
+  if(!arr.length) return;
+  const welcome = box.querySelector('[data-welcome="1"]');
+  if(welcome) welcome.remove();
+  box.innerHTML = "";
+  const clean = [];
+  arr.slice(-50).forEach(m => {
+    const t = m.text || m.message || m.content || "";
+    if(!t) return;
+    const who = (m.is_bot || m.from === "bot" || m.role === "assistant" || m.user_id === 0) ? "bot" : "user";
+    appendMsg("globalBox", t, who);
+    clean.push({text: t, who});
+  });
+  saveGlobalLocal(clean);
+  globalLoaded = true;
+}
+
+function sendGlobal(){
+  const inp = document.getElementById("globalInput");
+  const text = (inp.value || "").trim();
+  if(!text) return;
+  inp.value = "";
+  appendMsg("globalBox", text, "user");
+  const cached = loadGlobalLocal();
+  cached.push({text: text, who: "user"});
+  saveGlobalLocal(cached);
+
+  fetch("/api/miniapp/global_chat", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body: JSON.stringify(buildPayload({message: text, text: text}))
+  }).then(r => r.ok ? r.json() : null).then(j => {
+    if(!j) return;
+    const reply = j.reply || j.bot_reply || j.answer;
+    if(reply){
+      appendMsg("globalBox", reply, "bot");
+      const c = loadGlobalLocal();
+      c.push({text: reply, who: "bot"});
+      saveGlobalLocal(c);
+    }
+  }).catch(() => {});
+}
+
+async function generateImage(){
+  const p = document.getElementById("imgPrompt").value.trim();
+  if(!p) return;
+  const out = document.getElementById("imgResult");
+  out.innerHTML = '<div class="dots"><span></span><span></span><span></span></div>';
+  const res = await postJSON("/api/miniapp/generate_image", buildPayload({prompt: p}), 40000);
+  const url = res && (res.url || res.image || res.image_url || (Array.isArray(res.images) && res.images[0]));
+  if(url) out.innerHTML = '<img src="' + url + '" style="max-width:100%;border-radius:16px">';
+  else out.textContent = "Запрос отправлен.";
+}
+
+async function spinRoulette(){
+  toast("🎰 Крутим...");
+  const res = await postJSON("/api/miniapp/spin", buildPayload({}), 12000);
+  toast(res && (res.message || res.text) ? (res.message || res.text) : "🎰 Готово!");
+}
+
+function setToggle(group, val){
+  if(group === "style") settings.style = val;
+  if(group === "mat") settings.mat = val;
+  if(group === "len") settings.length = val;
+  applySettingsUI();
+  localStorage.setItem("dd_settings", JSON.stringify(settings));
+  postJSON("/api/miniapp/settings", buildPayload({group: group, value: val, settings: settings}), 10000);
+  toast("Настройки сохранены ✓");
+}
+
+function applySettingsUI(){
+  const st = settings.style === "toxic" ? "styleToxic" : "styleNeutral";
+  const mt = settings.mat === "on" ? "matOn" : "matOff";
+  const ln = settings.length === "short" ? "lenShort" : "lenLong";
+  ["styleToxic","styleNeutral","matOn","matOff","lenShort","lenLong"].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.classList.toggle("active", id === st || id === mt || id === ln);
+  });
+  const vb = document.getElementById("voiceBtn");
+  if(vb){ vb.textContent = settings.voice ? "🔊 Включены" : "🔇 Выключены"; vb.classList.toggle("btn-blue", !!settings.voice); }
+  const vmb = document.getElementById("vipModeBtn");
+  if(vmb){ vmb.textContent = settings.vip_mode ? "🎩 Включён" : "🎩 Выключен"; vmb.classList.toggle("btn-blue", !!settings.vip_mode); }
+}
+
+async function toggleVoice(){
+  settings.voice = !settings.voice;
+  applySettingsUI();
+  localStorage.setItem("dd_settings", JSON.stringify(settings));
+  await postJSON("/api/miniapp/toggle_voice", buildPayload({enabled: settings.voice}), 8000);
+  toast(settings.voice ? "Голос включён" : "Голос выключен");
+}
+
+async function toggleVipMode(){
+  settings.vip_mode = !settings.vip_mode;
+  applySettingsUI();
+  localStorage.setItem("dd_settings", JSON.stringify(settings));
+  await postJSON("/api/miniapp/toggle_vipmode", buildPayload({enabled: settings.vip_mode}), 8000);
+  toast(settings.vip_mode ? "VIP-режим включён" : "VIP-режим выключен");
+}
+
+function go(v){
+  document.querySelectorAll(".view").forEach(el => el.classList.add("hidden"));
+  const target = document.getElementById("view-" + v);
+  if(target) target.classList.remove("hidden");
+  document.querySelectorAll(".nav-item").forEach(el => el.classList.remove("active"));
+  const nav = document.getElementById("nav-" + v);
+  if(nav) nav.classList.add("active");
+  postJSON("/api/miniapp/heartbeat", buildPayload({}), 5000);
+  if(v === "profile") loadProfile();
+  if(v === "admin") loadAdmin();
+  if(v === "global") loadGlobal(false);
+}
+
+function switchAdminTab(tab){
+  ["overview","tokens","users"].forEach(t => {
+    const te = document.getElementById("tab-" + t);
+    const bx = document.getElementById("admin-" + t);
+    if(te) te.classList.toggle("active", t === tab);
+    if(bx) bx.classList.toggle("hidden", t !== tab);
+  });
+}
+
+function openOnlineModal(){ document.getElementById("onlineModal").classList.remove("hidden"); }
+function closeOnlineModal(){ document.getElementById("onlineModal").classList.add("hidden"); }
+
+async function loadProfile(){
+  const u = tgUser();
+  if(u.first_name){
+    document.getElementById("profName").textContent = u.first_name;
+    document.getElementById("profAvatar").textContent = u.first_name[0].toUpperCase();
+  }
+  if(u.id) document.getElementById("refLink").textContent = "https://t.me/DonbryiBot?start=ref_" + u.id;
+  const d = await postJSON("/api/miniapp/profile", buildPayload({}), 8000);
+  if(!d) return;
+  if(d.coins !== undefined) document.getElementById("coinBal").textContent = d.coins + " 🏛️";
+  if(d.requests_left !== undefined) document.getElementById("actLeft").textContent = d.requests_left;
+}
+
+async function loadAdmin(){
+  const ov = await postJSON("/api/miniapp/admin/overview", buildPayload({}), 8000);
+  if(!ov) return;
+  if(ov.users !== undefined) document.getElementById("mUsers").textContent = ov.users;
+  if(ov.vip !== undefined) document.getElementById("mVip").textContent = ov.vip;
+  if(ov.tokens !== undefined && typeof ov.tokens !== "object") document.getElementById("mTokens").textContent = ov.tokens;
+}
+
+async function staffAct(uid, action){
+  toast("Выполняю: " + action);
+  await postJSON("/api/miniapp/staff_action", buildPayload({user_id: uid, action: action}), 8000);
+}
+
+function copyRef(){
+  const txt = document.getElementById("refLink").textContent;
+  if(navigator.clipboard) navigator.clipboard.writeText(txt);
+  toast("Реф-ссылка скопирована");
+}
+
+window.addEventListener("load", () => {
+  applySettingsUI();
+  const u = tgUser();
+  if(u.id) document.getElementById("refLink").textContent = "https://t.me/DonbryiBot?start=ref_" + u.id;
+  setInterval(() => postJSON("/api/miniapp/heartbeat", buildPayload({}), 5000), 30000);
+});
+</script>
+</body>
+</html>'''
+
+import json as _dd_json, os as _dd_os, re as _dd_re, tempfile as _dd_tempfile
+from aiohttp import web as _dd_web
+
+_DD_HIST_FILE = _dd_os.path.join(_dd_tempfile.gettempdir(), "dd_chat_history.json")
+_DD_HIST = {}
+try:
+    if _dd_os.path.exists(_DD_HIST_FILE):
+        _DD_HIST = _dd_json.load(open(_DD_HIST_FILE, encoding="utf-8"))
+except Exception:
+    _DD_HIST = {}
+
+def _dd_save_hist():
+    try:
+        _dd_json.dump(_DD_HIST, open(_DD_HIST_FILE, "w", encoding="utf-8"), ensure_ascii=False)
+    except Exception:
+        pass
+
+def _dd_uid(data):
+    uid = data.get("user_id") or 0
+    if not uid and data.get("init_data"):
+        try:
+            from urllib.parse import parse_qs
+            q = parse_qs(data["init_data"])
+            if "user" in q:
+                u = _dd_json.loads(q["user"][0])
+                uid = u.get("id") or 0
+        except Exception:
+            pass
+    return str(uid or "anon")
+
+def _dd_enrich(data, is_global=False):
+    uid = _dd_uid(data)
+    msg = data.get("message") or data.get("text") or data.get("prompt") or ""
+    st = data.get("style") or (data.get("settings") or {}).get("style") or "neutral"
+    mt = data.get("mat") or (data.get("settings") or {}).get("mat") or "off"
+    ln = data.get("length") or (data.get("settings") or {}).get("length") or "long"
+    hist = _DD_HIST.setdefault(uid, [])
+    facts = [h.get("fact") for h in hist if isinstance(h, dict) and h.get("fact")]
+    if msg:
+        m_fact = _dd_re.search(r"(?i)запомни[:\s]+(.+)", msg)
+        if m_fact:
+            fact = m_fact.group(1).strip()
+            hist.append({"role": "system", "fact": fact})
+            facts.append(fact)
+        hist.append({"role": "user", "content": msg})
+        if len(hist) > 40:
+            hist = hist[-40:]
+            _DD_HIST[uid] = hist
+        _dd_save_hist()
+        style_txt = "токсичный, дерзкий, с юмором" if st == "toxic" else "нейтральный, дружелюбный, харизматичный"
+        mat_txt = "можно использовать крепкие словечки" if mt == "on" else "без мата"
+        len_txt = ("ОТВЕЧАЙ МАКСИМАЛЬНО РАЗВЁРНУТО: минимум 6-12 предложений, несколько абзацев, списки, "
+                   "выделения **жирным**, цитаты >, примеры, вывод и эмодзи.") if ln != "short" else "Ответь ёмко, 2-3 предложения."
+        sys_prompt = (
+            "Ты — «Добрый Дон» (Dobry Don), харизматичный наставник и друг в Telegram Mini App. "
+            f"Стиль общения: {style_txt}; {mat_txt}. {len_txt} "
+            "Обязательно оформляй ответ красивым Markdown: **жирный** для главных мыслей, > для цитат/правил, "
+            "списки, `код` при необходимости. Помни историю диалога и факты пользователя. "
+        )
+        if facts:
+            sys_prompt += "Пользователь просил запомнить: " + "; ".join(facts) + ". "
+        prev = [h for h in hist if h.get("content")][-10:]
+        ctx = "\n".join((("Пользователь: " if h["role"]=="user" else "Добрый Дон: ") + h["content"]) for h in prev)
+        enriched = (
+            f"[СИСТЕМНАЯ ИНСТРУКЦИЯ: {sys_prompt}]\n"
+            f"[Память/контекст диалога:\n{ctx}]\n"
+            f"[Сообщение пользователя: {msg}]\n"
+            f"[Напоминание: {len_txt} Оформи Markdown с цитатами и выделением.]"
+        )
+        data["message"] = enriched
+        data["text"] = enriched
+        data["prompt"] = enriched
+        data["system"] = sys_prompt
+        data["system_prompt"] = sys_prompt
+        data["detailed"] = (ln != "short")
+        data["max_tokens"] = 2048 if ln != "short" else 512
+    return data
+
+class _DDProxyReq:
+    def __init__(self, req, data):
+        self._req = req
+        self._data = data
+    def __getattr__(self, name):
+        return getattr(self._req, name)
+    async def json(self):
+        return self._data
+    async def post(self):
+        return self._data
+    async def text(self):
+        return _dd_json.dumps(self._data, ensure_ascii=False)
+    async def read(self):
+        return await self._req.read()
+
+def _dd_wrap_handler(orig, mode):
+    async def wrapper(request):
+        try:
+            raw = await request.read()
+            data = _dd_json.loads(raw.decode("utf-8")) if raw else {}
+        except Exception:
+            data = {}
+        data = _dd_enrich(data, mode == "global")
+        proxy = _DDProxyReq(request, data)
+        return await orig(proxy)
+    return wrapper
+
+# Обновляем обработчики в aiohttp роутере, чтобы применились на уже зарегистрированных маршрутах
+try:
+    async def _dd_page_app(request):
+        return _dd_web.Response(text=HTML_PAGE, content_type="text/html", headers={"Cache-Control": "no-store, max-age=0"})
+    for res in list(app.router.resources()):
+        for route in list(getattr(res, "_routes", [])):
+            path = getattr(res, "canonical", "")
+            meth = getattr(route, "method", "")
+            if path in ("/app", "/"):
+                route._handler = _dd_page_app
+            elif path == "/api/miniapp/chat_stream" and meth == "POST":
+                route._handler = _dd_wrap_handler(route._handler, "chat")
+            elif path == "/api/miniapp/global_chat" and meth == "POST":
+                route._handler = _dd_wrap_handler(route._handler, "global")
+except Exception as _e:
+    print("Router patch warn:", _e)
+
+# Также переопределяем page_app на случай прямого вызова
+async def page_app(request):
+    return _dd_web.Response(text=HTML_PAGE, content_type="text/html", headers={"Cache-Control": "no-store, max-age=0"})
+
+# === DOBRY DON ULTIMATE PATCH END ===
