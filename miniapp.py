@@ -3528,3 +3528,350 @@ if callable(_v8_orig_setup):
         if _n in globals():
             globals()[_n] = _v8_setup_wrapper
 # === END DOBRY DON V8 APPEND ===
+
+# === DOBRY DON V9 APPEND ===
+# Fixes: online status (90s), admin roles (only ADMIN_ID is Creator),
+#        roulette once-per-day, chat_stream via llm_router, proper badges.
+
+# Restore ADMIN_ID if V8 overwrote with 0
+try:
+    _v9_env_admin = int(_v8_os.environ.get("ADMIN_ID", "0") or "0")
+except Exception:
+    _v9_env_admin = 0
+if _v9_env_admin:
+    ADMIN_ID = _v9_env_admin
+elif not ADMIN_ID:
+    ADMIN_ID = 7516994147
+
+_V9_ONLINE_WINDOW = 90
+
+def _v9_is_admin(uid):
+    try:
+        return bool(int(ADMIN_ID)) and int(uid) == int(ADMIN_ID)
+    except Exception:
+        return False
+
+def _v9_badges(uid):
+    u = _v8_user(str(uid))
+    is_adm = _v9_is_admin(uid)
+    is_mod = bool(u.get("is_moderator")) and not is_adm
+    badges = []
+    if is_adm:
+        badges.append({"text": "👑 Создатель", "cls": "owner"})
+    elif is_mod:
+        badges.append({"text": "🛡 Модератор", "cls": "mod"})
+    if u.get("is_vip"):
+        badges.append({"text": "💎 VIP", "cls": "vip"})
+    if not badges:
+        badges.append({"text": "🎫 Участник", "cls": "free"})
+    return badges
+
+def _v9_public(u):
+    uid_s = str(u.get("user_id") or u.get("id") or "")
+    if uid_s == "0" or not uid_s:
+        uu = dict(u)
+    else:
+        uu = _v8_user(uid_s)
+    d = dict(uu)
+    d["id"] = d.get("user_id", 0)
+    d["uid"] = d.get("user_id", 0)
+    d["name"] = d.get("first_name") or d.get("username") or ("ID " + str(d.get("user_id", 0)))
+    is_adm = _v9_is_admin(d.get("user_id", 0))
+    d["is_creator"] = bool(is_adm)
+    d["is_admin"] = bool(is_adm)
+    d["is_mod"] = bool(d.get("is_moderator")) and not is_adm
+    d["role"] = "Создатель" if is_adm else ("Модератор" if d.get("is_moderator") else "Участник")
+    d["topics_count"] = len(_V8["topics"].get(uid_s, [])) if uid_s else 0
+    d["requests"] = d.get("requests_left", 0)
+    d["balance"] = d.get("coins", 0)
+    d["vip"] = bool(d.get("is_vip"))
+    d["badges"] = _v9_badges(d.get("user_id", 0))
+    return d
+
+async def wrapped_heartbeat_v9(request):
+    data, raw = await _v8_read_json(request)
+    uid, u = _v8_parse_user(data, request)
+    _v8_save()
+    now = _v8_time.time()
+    online = 0
+    for uu in _V8["users"].values():
+        try:
+            if now - float(uu.get("last_seen", 0) or 0) <= _V9_ONLINE_WINDOW:
+                online += 1
+        except Exception:
+            pass
+    return _v8_web.json_response({"ok": True, "online": online})
+
+async def wrapped_profile_v9(request):
+    data, raw = await _v8_read_json(request)
+    uid, u = _v8_parse_user(data, request)
+    _v8_save()
+    u = _v8_user(uid)
+    topics_list = _V8["topics"].get(uid, [])
+    is_adm = _v9_is_admin(uid)
+    is_mod = bool(u.get("is_moderator")) and not is_adm
+    today = _v8_dt.datetime.now().strftime("%Y-%m-%d")
+    now = _v8_time.time()
+    online = 0
+    for uu in _V8["users"].values():
+        try:
+            if now - float(uu.get("last_seen", 0) or 0) <= _V9_ONLINE_WINDOW:
+                online += 1
+        except Exception:
+            pass
+    prof = {
+        "uid": int(uid) if uid.isdigit() else 0,
+        "name": u.get("first_name") or u.get("username") or f"ID {uid}",
+        "username": u.get("username", ""),
+        "level": u.get("level", 1),
+        "rank": u.get("rank", "Гопник"),
+        "xp": u.get("xp", 0),
+        "xp_next": u.get("xp_next", 30),
+        "xp_prog": 0,
+        "xp_need": u.get("xp_next", 30),
+        "xp_pct": 0,
+        "vip": bool(u.get("is_vip")),
+        "premium_until": u.get("vip_until", ""),
+        "coins": u.get("coins", 0),
+        "balance": u.get("coins", 0),
+        "requests_left": u.get("requests_left", 0),
+        "requests_total": u.get("requests_left", 0),
+        "requests_daily": u.get("today_limit", 34),
+        "requests_extra": 0,
+        "used_today": u.get("today_requests", 0),
+        "limit_val": u.get("today_limit", 34),
+        "streak": u.get("streak", 0),
+        "referrals": u.get("refs_count", 0),
+        "bonus_requests": 0,
+        "achievements": 0,
+        "voice_reply": False,
+        "style": "toxic",
+        "mat": True,
+        "length": "short",
+        "vip_mode": False,
+        "ref_link": f"https://t.me/DonbryiBot?start=ref_{uid}",
+        "is_admin": is_adm,
+        "is_mod": is_mod,
+        "is_creator": is_adm,
+        "online": online,
+        "topics_count": len(topics_list),
+        "badges": _v9_badges(uid),
+        "spin_available": u.get("last_spin_date") != today,
+    }
+    return _v8_web.json_response({"ok": True, "profile": prof})
+
+async def wrapped_spin_v9(request):
+    data, raw = await _v8_read_json(request)
+    uid, u = _v8_parse_user(data, request)
+    today = _v8_dt.datetime.now().strftime("%Y-%m-%d")
+    if u.get("last_spin_date") == today:
+        return _v8_web.json_response({
+            "ok": False,
+            "error": "Сегодня уже крутил! Возвращайся завтра.",
+            "spin_available": False
+        }, status=400)
+    u["last_spin_date"] = today
+    r_req = _v8_rand.randint(1, 5)
+    r_coins = _v8_rand.randint(1, 10)
+    u["requests_left"] = int(u.get("requests_left", 0) or 0) + r_req
+    u["coins"] = int(u.get("coins", 0) or 0) + r_coins
+    _v8_save()
+    return _v8_web.json_response({
+        "ok": True,
+        "message": f"🎰 Выпало: +{r_req} ⚡ и +{r_coins} 🪙",
+        "bonus": r_req,
+        "reward_requests": r_req,
+        "reward_coins": r_coins,
+        "requests_left": u["requests_left"],
+        "coins": u["coins"],
+        "spin_available": False
+    })
+
+async def wrapped_online_v9(request):
+    data, raw = await _v8_read_json(request)
+    uid, u = _v8_parse_user(data, request)
+    _v8_save()
+    now = _v8_time.time()
+    users = []
+    for uid_s, uu in _V8["users"].items():
+        try:
+            ls = float(uu.get("last_seen", 0) or 0)
+            if now - ls <= _V9_ONLINE_WINDOW:
+                users.append(_v9_public(uu))
+        except Exception:
+            pass
+    return _v8_web.json_response({
+        "ok": True,
+        "users": users,
+        "online_users": users,
+        "online": len(users),
+        "count": len(users)
+    })
+
+async def wrapped_global_chat_v9(request):
+    data, raw_bytes = await _v8_read_json(request)
+    uid, u = _v8_parse_user(data, request)
+    msg = (data.get("message") or data.get("text") or "").strip()
+    if msg:
+        if u.get("banned"):
+            return _v8_web.json_response({"ok": False, "error": "Забанен"}, status=403)
+        if u.get("muted"):
+            return _v8_web.json_response({"ok": False, "error": "В муте"}, status=403)
+        gi = {
+            "user_id": u.get("user_id", 0),
+            "first_name": u.get("first_name", "Гость"),
+            "username": u.get("username", ""),
+            "name": u.get("first_name") or u.get("username") or "Гость",
+            "photo_url": u.get("photo_url", ""),
+            "level": u.get("level", 1),
+            "is_creator": _v9_is_admin(uid),
+            "is_admin": _v9_is_admin(uid),
+            "is_moderator": bool(u.get("is_moderator")),
+            "is_vip": bool(u.get("is_vip")),
+            "badges": _v9_badges(uid),
+            "text": msg,
+            "time": _v8_now_str(),
+            "ts": _v8_time.time(),
+            "is_bot": False
+        }
+        _V8["global"].append(gi)
+        _V8["global"] = _V8["global"][-200:]
+        _v8_save()
+    msgs = []
+    for m in _V8["global"][-80:]:
+        if not isinstance(m, dict):
+            continue
+        m2 = dict(m)
+        if "badges" not in m2:
+            m2["badges"] = _v9_badges(m2.get("user_id", 0))
+        m2["name"] = m2.get("first_name") or m2.get("name") or m2.get("username") or "Гость"
+        msgs.append(m2)
+    now = _v8_time.time()
+    online_n = sum(1 for x in _V8["users"].values() if now - float(x.get("last_seen", 0) or 0) <= _V9_ONLINE_WINDOW)
+    return _v8_web.json_response({
+        "ok": True,
+        "reply": "",
+        "messages": msgs,
+        "history": msgs,
+        "online": online_n
+    })
+
+async def wrapped_chat_stream_v9(request):
+    data, raw_bytes = await _v8_read_json(request)
+    uid, u = _v8_parse_user(data, request)
+    raw_text = (data.get("message") or data.get("text") or data.get("prompt") or "").strip()
+    if u.get("banned"):
+        return _err("Забанен", 403)
+    if u.get("muted"):
+        return _err("В муте", 403)
+    data = _v8_enrich_chat(data, u, uid)
+    _v8_store_topic(uid, data, raw_text)
+    if raw_text:
+        u["requests_left"] = max(0, int(u.get("requests_left", 0) or 0) - 1)
+        u["today_requests"] = int(u.get("today_requests", 0) or 0) + 1
+    _v8_save()
+    resp = _v8_web.StreamResponse(status=200, headers={
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache",
+        "X-Accel-Buffering": "no"
+    })
+    await resp.prepare(request)
+    async def send_ev(obj):
+        try:
+            await resp.write(("data: " + _v8_json.dumps(obj, ensure_ascii=False) + "\n\n").encode())
+        except Exception:
+            pass
+    full = ""
+    provider = "AI"
+    try:
+        import llm_router as lr
+        messages = [{"role": "user", "content": raw_text or "[фото]"}]
+        try:
+            stream, provider = await lr.router.chat_stream(messages, max_tokens=400)
+            async for ch in stream:
+                if ch:
+                    full += ch
+                    await send_ev({"type": "chunk", "text": ch})
+        except Exception:
+            try:
+                ans, provider = await lr.router.chat(messages, max_tokens=400)
+                full = ans or ""
+                await send_ev({"type": "chunk", "text": full})
+            except Exception:
+                full = _v8_fallback_don(raw_text)
+                await send_ev({"type": "chunk", "text": full})
+    except Exception as e:
+        await send_ev({"type": "error", "error": str(e)})
+        try:
+            await resp.write_eof()
+        except Exception:
+            pass
+        return resp
+    if full:
+        _v8_store_topic(uid, data, "", full)
+        u["xp"] = int(u.get("xp", 0) or 0) + 1
+        _v8_save()
+    await send_ev({"type": "done", "meta": f"{provider} · +1 XP"})
+    try:
+        await resp.write_eof()
+    except Exception:
+        pass
+    return resp
+
+async def wrapped_user_card_v9(request):
+    data, raw = await _v8_read_json(request)
+    uid, u = _v8_parse_user(data, request)
+    target = str(data.get("user_id") or data.get("target_id") or data.get("uid") or uid)
+    actor_adm = _v9_is_admin(uid)
+    actor_mod = bool(u.get("is_moderator"))
+    if not (actor_adm or actor_mod):
+        target = str(uid)
+    loc = _v8_user(target)
+    pu = _v9_public(loc)
+    pu["topics"] = _V8["topics"].get(target, [])
+    pu["topics_count"] = len(pu["topics"])
+    pu["uid"] = int(target) if target.isdigit() else 0
+    pu["banned"] = bool(loc.get("banned"))
+    pu["muted"] = bool(loc.get("muted"))
+    pu["vip_until"] = loc.get("vip_until", "")
+    pu["vip"] = bool(loc.get("is_vip"))
+    return _v8_web.json_response({"ok": True, "user": pu, "data": pu, "profile": pu, **pu})
+
+def _v9_patch_routes(app_obj):
+    if app_obj is None:
+        return
+    try:
+        routes = app_obj.router.routes()
+    except Exception:
+        return
+    mapping = {
+        "/app": page_app, "/": page_app,
+        "/api/miniapp/bot_avatar": api_bot_avatar,
+        "/api/miniapp/heartbeat": wrapped_heartbeat_v9,
+        "/api/miniapp/profile": wrapped_profile_v9,
+        "/api/miniapp/spin": wrapped_spin_v9,
+        "/api/miniapp/chat_stream": wrapped_chat_stream_v9,
+        "/api/miniapp/global_chat": wrapped_global_chat_v9,
+        "/api/miniapp/online_users": wrapped_online_v9,
+        "/api/miniapp/online": wrapped_online_v9,
+        "/api/miniapp/user_card": wrapped_user_card_v9,
+        "/api/miniapp/admin/user": wrapped_user_card_v9,
+        "/api/miniapp/mod/user": wrapped_user_card_v9,
+    }
+    for route in routes:
+        try:
+            path = getattr(getattr(route, "resource", None), "canonical", "")
+            if path in mapping:
+                route._handler = mapping[path]
+        except Exception:
+            pass
+
+_v9_prev_setup = globals().get("setup_routes")
+if callable(_v9_prev_setup):
+    def _v9_setup_wrapper(app_obj, *a, **kw):
+        res = _v9_prev_setup(app_obj, *a, **kw)
+        _v9_patch_routes(app_obj)
+        return res
+    globals()["setup_routes"] = _v9_setup_wrapper
+
+# === END DOBRY DON V9 APPEND ===
