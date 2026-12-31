@@ -1619,6 +1619,154 @@ function startMiniApp(){
   const ginp=$('global-input');
   if(ginp)ginp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendGlobalChat()}});
 }
+
+// ===== PATCH V4: IMAGE DOWNLOAD + RUBLES CUSTOM =====
+(function(){
+  if(window.__PATCH_V4_APPLIED) return;
+  window.__PATCH_V4_APPLIED = true;
+
+  // --- 1. Скачивание картинок data:image ---
+  function attachDownload(img){
+    if(!img || img.__dlAttached) return;
+    const src = img.getAttribute('src') || '';
+    if(!src.startsWith('data:image/')) return;
+    img.__dlAttached = true;
+    img.style.cursor = 'pointer';
+    img.title = 'Нажми, чтобы скачать картинку';
+    img.addEventListener('click', function(e){
+      e.preventDefault();
+      e.stopPropagation();
+      try {
+        const a = document.createElement('a');
+        a.href = src;
+        const mime = src.match(/^data:(image\/[a-z0-9+.-]+);/i);
+        const ext = (mime && mime[1].split('/')[1]) || 'png';
+        a.download = 'image_' + Date.now() + '.' + ext.replace('jpeg','jpg');
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        if(typeof toast === 'function') toast('📥 Картинка скачивается...');
+      } catch(err) { console.error(err); }
+    });
+    try {
+      const badge = document.createElement('div');
+      badge.textContent = '📥 Скачать';
+      badge.style.cssText = 'position:absolute;top:6px;right:6px;background:rgba(0,0,0,.7);color:#fff;font-size:11px;padding:3px 8px;border-radius:6px;pointer-events:none;z-index:1000;font-weight:700;';
+      const wrap = img.parentElement;
+      if(wrap){
+        const cs = getComputedStyle(wrap);
+        if(cs.position === 'static') wrap.style.position = 'relative';
+        wrap.appendChild(badge);
+      }
+    } catch(e){}
+  }
+
+  function scanImages(){
+    document.querySelectorAll('img').forEach(attachDownload);
+  }
+
+  try {
+    const obs = new MutationObserver(function(muts){
+      for(const m of muts){
+        if(m.addedNodes && m.addedNodes.length){
+          for(const n of m.addedNodes){
+            if(n.nodeType === 1){
+              if(n.tagName === 'IMG') attachDownload(n);
+              else if(n.querySelectorAll) n.querySelectorAll('img').forEach(attachDownload);
+            }
+          }
+        }
+        if(m.type === 'attributes' && m.target && m.target.tagName === 'IMG'){
+          attachDownload(m.target);
+        }
+      }
+    });
+    obs.observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ['src']});
+    setTimeout(scanImages, 500);
+    setTimeout(scanImages, 2000);
+  } catch(e){ console.error('MutationObserver', e); }
+
+  // --- 2. Пополнение в рублях ---
+  window.openRublesPrompt = async function(){
+    const v = prompt('💸 Введите сумму в рублях (минимум 10₽):\n\nКурс: 1 ₽ = 2 монеты', '50');
+    if(v === null) return;
+    const n = parseInt(String(v).replace(/[^\d]/g, ''), 10);
+    if(!n || n < 10){ if(typeof toast==='function') toast('❌ Минимум 10 ₽'); return; }
+    if(n > 50000){ if(typeof toast==='function') toast('❌ Максимум 50000 ₽'); return; }
+    try {
+      if(typeof toast==='function') toast('⏳ Создаём заявку...');
+      let res;
+      if(typeof api === 'function'){
+        res = await api('/api/miniapp/shop', {action: 'buy_rubles_custom', amount: n});
+      } else {
+        const initData = (window.initData || (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) || '');
+        const r = await fetch('/api/miniapp/shop', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json', 'X-Telegram-Init-Data': initData},
+          body: JSON.stringify({action: 'buy_rubles_custom', amount: n})
+        });
+        res = await r.json();
+      }
+      if(res && res.ok){
+        if(typeof toast==='function') toast('✅ ' + (res.message || 'Заявка создана'));
+        else alert('✅ ' + (res.message || 'Заявка создана'));
+      } else {
+        const err = (res && res.error) || 'Ошибка';
+        if(typeof toast==='function') toast('❌ ' + err);
+        else alert('❌ ' + err);
+      }
+    } catch(e){
+      if(typeof toast==='function') toast('❌ ' + e.message);
+      else alert('❌ ' + e.message);
+    }
+  };
+
+  // --- 3. Плавающая кнопка ---
+  function addFloatingButton(){
+    if(document.getElementById('rubles-float-btn')) return;
+    const btn = document.createElement('button');
+    btn.id = 'rubles-float-btn';
+    btn.innerHTML = '💸 Пополнить';
+    btn.style.cssText = 'position:fixed;bottom:90px;right:14px;z-index:9998;background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;border:none;border-radius:24px;padding:10px 16px;font-weight:800;font-size:13px;box-shadow:0 4px 16px rgba(37,99,235,.5);cursor:pointer;font-family:inherit;';
+    btn.addEventListener('click', window.openRublesPrompt);
+    document.body.appendChild(btn);
+  }
+  setTimeout(addFloatingButton, 1500);
+
+  // --- 4. Кнопка внутри магазина ---
+  function wrapShopOpener(name){
+    const orig = window[name];
+    if(typeof orig !== 'function' || orig.__rublesWrapped) return;
+    window[name] = function(){
+      const r = orig.apply(this, arguments);
+      setTimeout(function(){
+        try {
+          const sels = ['#shop-modal-body', '#shopModal', '#shop-modal', '.shop-modal', '[data-modal="shop"]'];
+          let el = null;
+          for(const s of sels){ el = document.querySelector(s); if(el) break; }
+          if(!el) return;
+          if(el.querySelector('.rubles-inline-btn')) return;
+          const b = document.createElement('button');
+          b.className = 'rubles-inline-btn';
+          b.textContent = '💸 Пополнить в рублях';
+          b.style.cssText = 'margin:10px auto;display:block;width:100%;max-width:340px;background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;border:none;border-radius:12px;padding:12px 16px;font-weight:800;font-size:14px;cursor:pointer;font-family:inherit;';
+          b.addEventListener('click', window.openRublesPrompt);
+          el.insertBefore(b, el.firstChild);
+        } catch(e){ console.error(e); }
+      }, 300);
+      return r;
+    };
+    window[name].__rublesWrapped = true;
+  }
+
+  ['openShop', 'openShopModal', 'showShop', 'switchToShop', 'renderShop', 'loadShop'].forEach(function(n){
+    wrapShopOpener(n);
+    setTimeout(function(){ wrapShopOpener(n); }, 2000);
+  });
+
+})();
+// ===== END PATCH V4 =====
+
 startMiniApp();
 </script>
 </body>
@@ -2328,6 +2476,34 @@ _V41_SHOP_ITEMS = [
     {"id": "req_100", "type": "req", "value": 100, "title": "+100 запросов", "desc": "Максимальный пакет со скидкой", "price": 70, "icon": "💫", "badge": "+100"},
 ]
 
+
+
+def _v41_save_user(mm, uid, d):
+    """Надёжно сохранить словарь пользователя, даже если _ud вернул копию."""
+    uid = int(uid)
+    try:
+        mem = getattr(mm, "memory", None)
+        if isinstance(mem, dict):
+            if uid in mem:
+                mem[uid] = d
+            elif str(uid) in mem:
+                mem[str(uid)] = d
+            else:
+                mem[uid] = d
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "set_user_data"):
+            mm.set_user_data(uid, d)
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "save_memory"):
+            mm.save_memory()
+    except Exception:
+        pass
+
+
 def _v41_get_coins(d):
     if not isinstance(d, dict):
         return 0
@@ -2338,7 +2514,10 @@ def _v41_set_coins(mm, uid, val):
     val = max(0, int(val))
     d["coins"] = val
     d["balance"] = val
-    _save_mm(mm)
+    try:
+        _v41_save_user(mm, int(uid), d)
+    except Exception:
+        _save_mm(mm)
     return val
 
 def _v41_add_coins(mm, uid, delta):
@@ -4122,6 +4301,43 @@ def setup_routes(app, bot, mm):
         action = str(body.get("action", "list") or "list")
         d = _ud(mm, uid)
 
+        if action == "buy_rubles_custom":
+            try:
+                amount_rub = int(body.get("amount", 0) or 0)
+            except Exception:
+                amount_rub = 0
+            if amount_rub < 10:
+                return web.json_response({"ok": False, "error": "Минимум 10 ₽"}, status=400)
+            if amount_rub > 50000:
+                return web.json_response({"ok": False, "error": "Слишком большая сумма (макс. 50000 ₽)"}, status=400)
+            coins_amount = amount_rub * 2
+            item = {
+                "id": f"rub_custom_{amount_rub}",
+                "type": "coins",
+                "value": coins_amount,
+                "price": amount_rub,
+                "currency": "rubles",
+                "title": f"{coins_amount} монет за {amount_rub} ₽",
+                "desc": f"Пополнение на {coins_amount} монет",
+                "icon": "💰",
+                "badge": f"{amount_rub} ₽",
+                "custom": True,
+            }
+            app = _v41_create_application(mm, uid, item)
+            try:
+                admin_text = (f"💸 <b>Заявка на пополнение (рубли)</b>\n"
+                              f"ID: <code>{app['id']}</code>\n"
+                              f"Пользователь: <a href='tg://user?id={uid}'>ID {uid}</a>\n"
+                              f"Сумма: {amount_rub} ₽ → {coins_amount} монет")
+                await bot.send_message(ADMIN_ID, admin_text, parse_mode="HTML")
+            except Exception:
+                pass
+            return web.json_response({"ok": True,
+                "message": f"Заявка на {amount_rub} ₽ ({coins_amount} монет) создана. ID: {app['id']}",
+                "application_id": app["id"],
+                "amount_rub": amount_rub,
+                "coins_amount": coins_amount})
+
         if action in ("buy_rubles", "buy"):
             item_id = str(body.get("item_id", "") or body.get("id", "") or "")
             pool = _V41_RUBLES_ITEMS if action == "buy_rubles" else (_V41_SHOP_ITEMS + _V41_RUBLES_ITEMS)
@@ -4175,6 +4391,7 @@ def setup_routes(app, bot, mm):
             "spin_available": _v41_spin_available(mm, uid),
             "items": _V41_SHOP_ITEMS,
             "rubles_items": _V41_RUBLES_ITEMS,
+            "custom_rate": {"coins_per_ruble": 2, "min_rub": 10, "max_rub": 50000},
         })
 
     async def api_admin_tokens(request):
