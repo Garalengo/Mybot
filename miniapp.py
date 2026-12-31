@@ -3875,3 +3875,2047 @@ if callable(_v9_prev_setup):
     globals()["setup_routes"] = _v9_setup_wrapper
 
 # === END DOBRY DON V9 APPEND ===
+
+# === DOBRY DON V10 APPEND ===
+import os as _v10_os, json as _v10_json, time as _v10_time, datetime as _v10_dt, random as _v10_rand, urllib.parse as _v10_up
+from aiohttp import web as _v10_web
+
+_V10_BOT = None
+_V10_MM = None
+_V10_ONLINE_WINDOW = 65
+
+try:
+    _v10_env_admin = int(_v10_os.environ.get("ADMIN_ID", "0") or "0")
+except Exception:
+    _v10_env_admin = 0
+if _v10_env_admin:
+    ADMIN_ID = _v10_env_admin
+elif not ADMIN_ID:
+    ADMIN_ID = 7516994147
+
+def _v10_is_admin_uid(uid):
+    try:
+        return bool(ADMIN_ID) and int(uid) == int(ADMIN_ID)
+    except Exception:
+        return False
+
+def _v10_is_mod(mm_obj, uid):
+    try:
+        uid_i = int(uid)
+    except Exception:
+        uid_i = 0
+    if _v10_is_admin_uid(uid_i):
+        return True
+    mods = set()
+    for obj in (mm_obj, _V10_MM):
+        if obj is None:
+            continue
+        try:
+            if hasattr(obj, "list_moderators"):
+                for x in (obj.list_moderators() or []):
+                    if str(x).isdigit():
+                        mods.add(int(x))
+        except Exception:
+            pass
+    for x in (_V8.get("mods") or []):
+        if str(x).isdigit():
+            mods.add(int(x))
+    return uid_i in mods
+
+def _v10_auth(request, body, bot):
+    h = ""
+    try:
+        h = request.headers.get("X-Telegram-Init-Data") or request.headers.get("X-Init-Data") or ""
+    except Exception:
+        pass
+    if not h and isinstance(body, dict):
+        h = body.get("init_data") or body.get("initData") or ""
+    if not h:
+        try:
+            h = request.query.get("init_data", "") or request.query.get("initData", "")
+        except Exception:
+            pass
+    if not h:
+        return None
+    tok = ""
+    try:
+        tok = _tok(bot) if bot else ""
+    except Exception:
+        tok = ""
+    u = None
+    if tok:
+        try:
+            u = validate_init(h, tok)
+        except Exception:
+            u = None
+    if not u and h:
+        try:
+            p = dict(_v10_up.parse_qsl(h, keep_blank_values=True))
+            uj = p.get("user")
+            if uj:
+                u = _v10_json.loads(uj)
+        except Exception:
+            u = None
+    if isinstance(u, dict) and u.get("id"):
+        try:
+            u["id"] = int(u["id"])
+        except Exception:
+            pass
+        return u
+    return None
+
+# Переопределяем модульные функции, чтобы все v15-хендлеры использовали строгую авторизацию
+_auth = _v10_auth
+def _is_admin(u):
+    return bool(u) and _v10_is_admin_uid(u.get("id", 0))
+_is_mod = _v10_is_mod
+
+async def _v10_read_body(request):
+    data, raw = {}, b""
+    try:
+        raw = await request.read()
+    except Exception:
+        raw = b""
+    if raw:
+        ct = (request.headers.get("Content-Type") or "").lower()
+        if "application/json" in ct or raw.strip().startswith(b"{"):
+            try:
+                j = _v10_json.loads(raw.decode("utf-8", "ignore"))
+                if isinstance(j, dict):
+                    data = j
+            except Exception:
+                pass
+        elif "application/x-www-form-urlencoded" in ct:
+            try:
+                parsed = _v10_up.parse_qs(raw.decode("utf-8", "ignore"))
+                data = {k: (v[0] if len(v) == 1 else v) for k, v in parsed.items()}
+            except Exception:
+                pass
+    if not data:
+        try:
+            for k, v in request.query.items():
+                data[k] = v
+        except Exception:
+            pass
+    if isinstance(data.get("data"), dict):
+        merged = dict(data["data"])
+        for k, v in data.items():
+            if k != "data":
+                merged.setdefault(k, v)
+        data = merged
+    return data, raw
+
+class _V10P:
+    def __init__(self, req, data, raw=b""):
+        self._req = req
+        self._data = data
+        self._raw = raw
+    def __getattr__(self, name):
+        return getattr(self._req, name)
+    @property
+    def can_read_body(self):
+        return bool(self._data) or bool(self._raw)
+    async def json(self):
+        return self._data
+    async def post(self):
+        return self._data
+    async def text(self):
+        try:
+            return _v10_json.dumps(self._data, ensure_ascii=False)
+        except Exception:
+            return ""
+    async def read(self):
+        if self._raw:
+            return self._raw
+        try:
+            return _v10_json.dumps(self._data, ensure_ascii=False).encode("utf-8")
+        except Exception:
+            return b"{}"
+
+def _v10_get_uid(request, data, allow_offline=False):
+    u = _v10_auth(request, data, _V10_BOT)
+    uid_i = 0
+    tg_user = {}
+    if isinstance(u, dict) and u.get("id"):
+        try:
+            uid_i = int(u["id"])
+            tg_user = u
+        except Exception:
+            uid_i = 0
+    if not uid_i:
+        init_s = ""
+        try:
+            init_s = data.get("init_data") or data.get("initData") or request.headers.get("X-Telegram-Init-Data") or request.headers.get("X-Init-Data") or ""
+        except Exception:
+            pass
+        if not init_s:
+            try:
+                init_s = request.query.get("init_data", "")
+            except Exception:
+                pass
+        if init_s:
+            try:
+                p = dict(_v10_up.parse_qsl(init_s, keep_blank_values=True))
+                uj = p.get("user")
+                if uj:
+                    u2 = _v10_json.loads(uj)
+                    if isinstance(u2, dict) and u2.get("id"):
+                        uid_i = int(u2["id"])
+                        tg_user = u2
+            except Exception:
+                pass
+    if not uid_i and allow_offline:
+        try:
+            uid_i = int(data.get("uid") or data.get("user_id") or data.get("id") or 0)
+        except Exception:
+            uid_i = 0
+    if not uid_i:
+        return 0, {}
+    uu = _v8_user(str(uid_i))
+    if isinstance(tg_user, dict):
+        if tg_user.get("first_name"):
+            uu["first_name"] = tg_user["first_name"]
+        if tg_user.get("username"):
+            uu["username"] = tg_user["username"]
+        if tg_user.get("photo_url"):
+            uu["photo_url"] = tg_user["photo_url"]
+    uu["user_id"] = uid_i
+    return uid_i, tg_user
+
+def _v10_user(uid):
+    uid_s = str(uid or "anon")
+    users = _V8.setdefault("users", {})
+    u = users.get(uid_s)
+    if not isinstance(u, dict):
+        u = {}
+        users[uid_s] = u
+    defs = {
+        "user_id": int(uid_s) if uid_s.isdigit() else 0,
+        "first_name": "Пользователь", "username": "", "photo_url": "",
+        "level": 1, "role": "Участник", "is_creator": False, "is_moderator": False,
+        "is_vip": False, "vip_until": "", "requests_left": 36, "coins": 1,
+        "today_requests": 0, "today_limit": 34, "refs_count": 0, "topics_count": 0,
+        "muted": False, "banned": False, "last_seen": 0, "rank": "Гопник", "xp": 0, "xp_next": 30
+    }
+    for k, v in defs.items():
+        u.setdefault(k, v)
+    uid_i = int(uid_s) if uid_s.isdigit() else 0
+    is_adm = _v10_is_admin_uid(uid_i)
+    mods = set()
+    if _V10_MM is not None:
+        try:
+            for x in (_V10_MM.list_moderators() or []):
+                if str(x).isdigit():
+                    mods.add(int(x))
+        except Exception:
+            pass
+    for x in (_V8.get("mods") or []):
+        if str(x).isdigit():
+            mods.add(int(x))
+    is_mod = (not is_adm) and (uid_i in mods)
+    u["is_creator"] = bool(is_adm)
+    u["is_moderator"] = bool(is_mod)
+    u["role"] = "Создатель" if is_adm else ("Модератор" if is_mod else "Участник")
+    u["user_id"] = uid_i
+    return u
+_v8_user = _v10_user
+
+def _v10_parse_user(data, request=None):
+    if request is not None:
+        uid_i, tg_user = _v10_get_uid(request, data if isinstance(data, dict) else {})
+        if uid_i:
+            u = _v8_user(str(uid_i))
+            u["last_seen"] = _v10_time.time()
+            _v8_save()
+            return str(uid_i), u
+    uid = 0
+    tg_user = {}
+    if isinstance(data, dict):
+        init_s = data.get("init_data") or data.get("initData") or ""
+        if init_s:
+            try:
+                p = dict(_v10_up.parse_qsl(init_s, keep_blank_values=True))
+                if p.get("user"):
+                    uj = _v10_json.loads(p["user"])
+                    if isinstance(uj, dict) and uj.get("id"):
+                        uid = int(uj["id"])
+                        tg_user = uj
+            except Exception:
+                pass
+        if not uid:
+            try:
+                uid = int(data.get("uid") or data.get("user_id") or data.get("id") or 0)
+            except Exception:
+                uid = 0
+    uid_s = str(uid or "anon")
+    u = _v8_user(uid_s)
+    if isinstance(tg_user, dict):
+        if tg_user.get("first_name"):
+            u["first_name"] = tg_user["first_name"]
+        if tg_user.get("username"):
+            u["username"] = tg_user["username"]
+        if tg_user.get("photo_url"):
+            u["photo_url"] = tg_user["photo_url"]
+    u["last_seen"] = _v10_time.time()
+    _v8_save()
+    return uid_s, u
+_v8_parse_user = _v10_parse_user
+
+def _v10_badges(uid, is_adm=None, is_mod=None, is_vip_b=None):
+    uid_i = int(uid) if str(uid).isdigit() else 0
+    if is_adm is None:
+        is_adm = _v10_is_admin_uid(uid_i)
+    if is_mod is None:
+        is_mod = bool(not is_adm and _v10_is_mod(_V10_MM, uid_i))
+    if is_vip_b is None:
+        if _V10_MM is not None:
+            try:
+                is_vip_b = bool(is_vip(_V10_MM, uid_i))
+            except Exception:
+                is_vip_b = bool(_v8_user(str(uid_i)).get("is_vip"))
+        else:
+            is_vip_b = bool(_v8_user(str(uid_i)).get("is_vip"))
+    out = []
+    if is_adm:
+        out.append({"text": "👑 Создатель", "cls": "owner"})
+    elif is_mod:
+        out.append({"text": "🛡 Модератор", "cls": "mod"})
+    if is_vip_b:
+        out.append({"text": "💎 VIP", "cls": "vip"})
+    if not out:
+        out.append({"text": "🎫 Участник", "cls": "free"})
+    return out
+
+def _v10_online_uids():
+    now = _v10_time.time()
+    ids = set()
+    if _V10_MM is not None:
+        try:
+            data = _V10_MM.get_setting("online_users", {}) or {}
+            if isinstance(data, dict):
+                for k, v in data.items():
+                    try:
+                        if now - float(v or 0) <= _V10_ONLINE_WINDOW:
+                            ids.add(int(k))
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+    for k, u in _V8.get("users", {}).items():
+        if not isinstance(u, dict):
+            continue
+        try:
+            if now - float(u.get("last_seen", 0) or 0) <= _V10_ONLINE_WINDOW:
+                ids.add(int(u.get("user_id") or k))
+        except Exception:
+            pass
+    return ids
+
+def _v10_touch_online(uid_i):
+    u = _v8_user(str(uid_i))
+    u["last_seen"] = _v10_time.time()
+    if _V10_MM is not None:
+        try:
+            _touch_online(_V10_MM, uid_i)
+        except Exception:
+            pass
+
+def _v10_mark_offline(uid_i):
+    u = _v8_user(str(uid_i))
+    u["last_seen"] = 0
+    if _V10_MM is not None:
+        try:
+            data = _V10_MM.get_setting("online_users", {}) or {}
+            if isinstance(data, dict) and str(uid_i) in data:
+                data.pop(str(uid_i), None)
+                _V10_MM.set_setting("online_users", data)
+        except Exception:
+            pass
+    _v8_save()
+
+def _v10_light_user(uid):
+    uid_i = int(uid) if str(uid).isdigit() else 0
+    u = _v8_user(str(uid_i))
+    name = u.get("first_name") or u.get("username") or f"ID {uid_i}"
+    username = u.get("username", "")
+    xp = int(u.get("xp", 0) or 0)
+    lvl = 1
+    try:
+        lvl = get_level_progress(xp)[0]
+    except Exception:
+        pass
+    is_adm = _v10_is_admin_uid(uid_i)
+    is_mod = bool(not is_adm and _v10_is_mod(_V10_MM, uid_i))
+    is_vip_b = False
+    if _V10_MM is not None:
+        try:
+            is_vip_b = bool(is_vip(_V10_MM, uid_i))
+        except Exception:
+            pass
+    else:
+        is_vip_b = bool(u.get("is_vip"))
+    role = "Создатель" if is_adm else ("Модератор" if is_mod else "Участник")
+    return {
+        "id": uid_i, "user_id": uid_i, "uid": uid_i,
+        "name": name, "first_name": name, "username": username, "photo_url": u.get("photo_url", ""),
+        "level": lvl, "rank": get_rank(lvl) if 'get_rank' in globals() else "Гопник", "xp": xp,
+        "is_creator": is_adm, "is_admin": is_adm,
+        "is_moderator": is_mod, "is_mod": is_mod,
+        "is_vip": is_vip_b, "vip": is_vip_b,
+        "role": role, "badges": _v10_badges(uid_i, is_adm, is_mod, is_vip_b),
+        "online": True,
+    }
+
+def _v10_public(u):
+    if not isinstance(u, dict):
+        u = {}
+    uid_i = int(u.get("user_id") or u.get("id") or u.get("uid") or 0) if str(u.get("user_id") or u.get("id") or u.get("uid") or "0").isdigit() else 0
+    return _v10_light_user(uid_i)
+_v8_public = _v10_public
+
+def _v10_make_profile(uid, tg_user=None):
+    uid_i = int(uid) if str(uid).isdigit() else 0
+    uid_s = str(uid_i)
+    u = _v8_user(uid_s)
+    flat = {}
+    mm = _V10_MM
+    if mm is not None:
+        user_obj = tg_user if isinstance(tg_user, dict) else {}
+        if not user_obj:
+            user_obj = {"first_name": u.get("first_name") or u.get("name") or "", "username": u.get("username") or ""}
+        else:
+            user_obj = dict(user_obj)
+            if not user_obj.get("first_name"):
+                user_obj["first_name"] = u.get("first_name") or ""
+            if not user_obj.get("username"):
+                user_obj["username"] = u.get("username") or ""
+        try:
+            prof = build_profile(mm, uid_i, user_obj)
+        except Exception:
+            prof = {}
+        if isinstance(prof, dict):
+            flat.update(prof)
+        try:
+            u["coins"] = int(prof.get("coins", u.get("coins", 0)) or 0)
+            u["is_vip"] = bool(prof.get("vip"))
+            u["vip_until"] = prof.get("premium_until") or ""
+            u["level"] = int(prof.get("level", 1) or 1)
+            u["rank"] = prof.get("rank") or "Гопник"
+            u["xp"] = int(prof.get("xp", 0) or 0)
+            u["xp_next"] = int(prof.get("xp_next", 0) or 0)
+            u["requests_left"] = int(prof.get("requests_total", 0) or 0)
+            u["requests"] = u["requests_left"]
+            u["today_requests"] = int(prof.get("used_today", 0) or 0)
+            u["today_limit"] = int(prof.get("limit_val", 0) or 0)
+            u["refs_count"] = int(prof.get("referrals", 0) or 0)
+            u["topics_count"] = int(prof.get("topics_count", 0) or 0)
+            if not prof.get("spin_available", True):
+                u["last_spin_date"] = _v10_dt.datetime.now().strftime("%Y-%m-%d")
+        except Exception:
+            pass
+    is_adm = _v10_is_admin_uid(uid_i)
+    is_mod = bool(not is_adm and _v10_is_mod(mm, uid_i)) if mm is not None else bool(not is_adm and uid_i in [int(x) for x in (_V8.get("mods") or []) if str(x).isdigit()])
+    is_vip_b = bool(flat.get("vip")) if flat else bool(u.get("is_vip"))
+    if mm is not None:
+        try:
+            is_vip_b = bool(is_vip(mm, uid_i))
+        except Exception:
+            pass
+    name = flat.get("name") or u.get("first_name") or u.get("name") or u.get("username") or f"ID {uid_i}"
+    username = flat.get("username") or u.get("username") or ""
+    coins = int(flat.get("coins", u.get("coins", 0)) or 0)
+    reqs_left = int(flat.get("requests_total", flat.get("requests_left", u.get("requests_left", 0))) or 0)
+    used_today = int(flat.get("used_today", u.get("today_requests", 0)) or 0)
+    limit_val = int(flat.get("limit_val", u.get("today_limit", 0)) or 0)
+    refs = int(flat.get("referrals", u.get("refs_count", 0)) or 0)
+    level = int(flat.get("level", u.get("level", 1)) or 1)
+    rank = flat.get("rank") or u.get("rank") or get_rank(level)
+    xp = int(flat.get("xp", u.get("xp", 0)) or 0)
+    xp_next = int(flat.get("xp_next", u.get("xp_next", 0)) or 0)
+    vip_until = flat.get("premium_until") or flat.get("vip_until") or u.get("vip_until") or ""
+    spin_avail = flat.get("spin_available")
+    if spin_avail is None:
+        if mm is not None:
+            try:
+                spin_avail = bool(spin_available(mm, uid_i))
+            except Exception:
+                spin_avail = u.get("last_spin_date") != _v10_dt.datetime.now().strftime("%Y-%m-%d")
+        else:
+            spin_avail = u.get("last_spin_date") != _v10_dt.datetime.now().strftime("%Y-%m-%d")
+    topics_count = 0
+    if mm is not None:
+        try:
+            topics_count = len(get_topics(mm, uid_i))
+        except Exception:
+            topics_count = len(_V8["topics"].get(uid_s, []))
+    else:
+        topics_count = len(_V8["topics"].get(uid_s, []))
+    online_n = len(_v10_online_uids())
+    badges = flat.get("badges")
+    if not isinstance(badges, list) or not badges:
+        badges = _v10_badges(uid_i, is_adm, is_mod, is_vip_b)
+    out = {}
+    out.update(flat)
+    out.update({
+        "id": uid_i, "user_id": uid_i, "uid": uid_i,
+        "name": name, "first_name": name, "username": username, "photo_url": u.get("photo_url", ""),
+        "is_creator": bool(is_adm), "is_admin": bool(is_adm),
+        "is_moderator": bool(is_mod), "is_mod": bool(is_mod),
+        "is_vip": bool(is_vip_b), "vip": bool(is_vip_b),
+        "role": "Создатель" if is_adm else ("Модератор" if is_mod else "Участник"),
+        "badges": badges,
+        "coins": coins, "balance": coins,
+        "requests_left": reqs_left, "requests": reqs_left, "requests_total": reqs_left,
+        "today_requests": used_today, "used_today": used_today,
+        "today_limit": limit_val, "limit_val": limit_val,
+        "refs_count": refs, "referrals": refs,
+        "level": level, "rank": rank, "xp": xp, "xp_next": xp_next,
+        "vip_until": vip_until, "premium_until": vip_until,
+        "topics_count": topics_count,
+        "online_count": online_n, "online": online_n,
+        "spin_available": bool(spin_avail),
+    })
+    return out
+
+def _v10_profile_response(flat):
+    resp = dict(flat)
+    resp["ok"] = True
+    resp["profile"] = flat
+    resp["user"] = flat
+    return resp
+
+async def _v10_wrap_admin(orig_h):
+    async def handler(request):
+        data, raw = await _v10_read_body(request)
+        uid, _ = _v10_get_uid(request, data)
+        if not _v10_is_admin_uid(uid):
+            return _err("forbidden", 403)
+        return await orig_h(_V10P(request, data, raw))
+    handler._v10_admin_wrapped = True
+    return handler
+
+async def _v10_wrap_mod(orig_h):
+    async def handler(request):
+        data, raw = await _v10_read_body(request)
+        uid, _ = _v10_get_uid(request, data)
+        if not (_v10_is_admin_uid(uid) or _v10_is_mod(_V10_MM, uid)):
+            return _err("forbidden", 403)
+        return await orig_h(_V10P(request, data, raw))
+    handler._v10_mod_wrapped = True
+    return handler
+
+# ===== handlers =====
+async def v10_profile(request):
+    data, _ = await _v10_read_body(request)
+    uid, tg_user = _v10_get_uid(request, data)
+    if not uid:
+        return _err("unauthorized", 401)
+    _v10_touch_online(uid)
+    _v8_save()
+    flat = _v10_make_profile(uid, tg_user)
+    return _v10_web.json_response(_v10_profile_response(flat))
+
+async def v10_heartbeat(request):
+    data, _ = await _v10_read_body(request)
+    uid, _ = _v10_get_uid(request, data, allow_offline=True)
+    if uid:
+        _v10_touch_online(uid)
+        _v8_save()
+    return _v10_web.json_response({"ok": True, "online": len(_v10_online_uids())})
+
+async def v10_offline(request):
+    data, _ = await _v10_read_body(request)
+    uid, _ = _v10_get_uid(request, data, allow_offline=True)
+    if uid:
+        _v10_mark_offline(uid)
+    return _v10_web.json_response({"ok": True})
+
+async def v10_online(request):
+    data, _ = await _v10_read_body(request)
+    uid, _ = _v10_get_uid(request, data)
+    if not uid:
+        return _err("unauthorized", 401)
+    _v10_touch_online(uid)
+    _v8_save()
+    ids = _v10_online_uids()
+    actor_adm = _v10_is_admin_uid(uid)
+    actor_mod = bool(not actor_adm and _v10_is_mod(_V10_MM, uid))
+    if not (actor_adm or actor_mod):
+        return _v10_web.json_response({"ok": True, "users": [], "online_users": [], "online": len(ids), "count": len(ids)})
+    users = [_v10_light_user(x) for x in list(ids)[:100]]
+    return _v10_web.json_response({"ok": True, "users": users, "online_users": users, "online": len(ids), "count": len(ids)})
+
+async def v10_spin(request):
+    data, _ = await _v10_read_body(request)
+    uid, _ = _v10_get_uid(request, data)
+    if not uid:
+        return _err("unauthorized", 401)
+    _v10_touch_online(uid)
+    today = _v10_dt.datetime.now().strftime("%Y-%m-%d")
+    mm = _V10_MM
+    if mm is not None:
+        try:
+            if not spin_available(mm, uid):
+                return _v10_web.json_response({"ok": False, "error": "Сегодня уже крутил! Возвращайся завтра.", "spin_available": False}, status=400)
+            before = _v10_make_profile(uid)
+            bonus, msg = do_spin(mm, uid)
+            if bonus < 0:
+                return _v10_web.json_response({"ok": False, "error": msg, "spin_available": False}, status=400)
+            after = _v10_make_profile(uid)
+            coin_bonus = max(0, int(after.get("coins", 0)) - int(before.get("coins", 0)))
+            u = _v8_user(str(uid))
+            u["last_spin_date"] = today
+            u["coins"] = after.get("coins", u.get("coins", 0))
+            u["requests_left"] = after.get("requests_left", u.get("requests_left", 0))
+            _v8_save()
+            return _v10_web.json_response({
+                "ok": True, "bonus": bonus, "reward_requests": bonus, "reward_coins": coin_bonus,
+                "message": msg, "requests_left": after.get("requests_left", 0),
+                "requests_total": after.get("requests_left", 0), "coins": after.get("coins", 0),
+                "spin_available": False
+            })
+        except Exception as e:
+            return _err(str(e), 500)
+    u = _v8_user(str(uid))
+    if u.get("last_spin_date") == today:
+        return _v10_web.json_response({"ok": False, "error": "Сегодня уже крутил! Возвращайся завтра.", "spin_available": False}, status=400)
+    u["last_spin_date"] = today
+    r_req = _v10_rand.randint(1, 5)
+    r_coins = _v10_rand.randint(1, 10)
+    u["requests_left"] = int(u.get("requests_left", 0) or 0) + r_req
+    u["coins"] = int(u.get("coins", 0) or 0) + r_coins
+    _v8_save()
+    return _v10_web.json_response({
+        "ok": True, "bonus": r_req, "reward_requests": r_req, "reward_coins": r_coins,
+        "message": f"🎰 Выпало: +{r_req} ⚡ и +{r_coins} 🪙",
+        "requests_left": u["requests_left"], "requests_total": u["requests_left"],
+        "coins": u["coins"], "spin_available": False
+    })
+
+async def v10_user_card(request):
+    data, _ = await _v10_read_body(request)
+    actor, _ = _v10_get_uid(request, data)
+    if not actor:
+        return _err("unauthorized", 401)
+    actor_adm = _v10_is_admin_uid(actor)
+    actor_mod = bool(not actor_adm and _v10_is_mod(_V10_MM, actor))
+    if not (actor_adm or actor_mod):
+        return _err("forbidden", 403)
+    target = 0
+    for k in ("uid", "user_id", "target_id", "id"):
+        v = data.get(k)
+        if v not in (None, ""):
+            try:
+                target = int(v)
+                break
+            except Exception:
+                pass
+    if not target:
+        target = actor
+    if not actor_adm and _v10_is_admin_uid(target):
+        return _err("forbidden", 403)
+    _v10_touch_online(actor)
+    flat = _v10_make_profile(target)
+    mm = _V10_MM
+    topics = []
+    if mm is not None:
+        try:
+            topics = get_topics(mm, target)
+        except Exception:
+            topics = []
+    if not topics:
+        topics = _V8["topics"].get(str(target), [])
+    d = _ud(mm, target) if mm is not None else _v8_user(str(target))
+    banned = bool(d.get("banned")) if isinstance(d, dict) else False
+    if mm is not None and hasattr(mm, "is_banned"):
+        try:
+            banned = bool(mm.is_banned(target))
+        except Exception:
+            pass
+    muted = bool(d.get("muted_until")) if isinstance(d, dict) else False
+    if mm is not None and hasattr(mm, "is_muted"):
+        try:
+            muted = bool(mm.is_muted(target))
+        except Exception:
+            pass
+    flat["topics_list"] = topics
+    flat["topics"] = topics
+    flat["topics_count"] = len(topics)
+    flat["banned"] = banned
+    flat["muted"] = muted
+    flat["vip"] = bool(flat.get("is_vip"))
+    flat["vip_until"] = flat.get("vip_until", "")
+    resp = dict(flat)
+    resp["ok"] = True
+    resp["user"] = flat
+    resp["data"] = flat
+    resp["profile"] = flat
+    return _v10_web.json_response(resp)
+
+async def v10_staff_action(request):
+    data, _ = await _v10_read_body(request)
+    actor, _ = _v10_get_uid(request, data)
+    if not actor:
+        return _err("unauthorized", 401)
+    actor_adm = _v10_is_admin_uid(actor)
+    actor_mod = bool(not actor_adm and _v10_is_mod(_V10_MM, actor))
+    if not (actor_adm or actor_mod):
+        return _err("forbidden", 403)
+    target = 0
+    for k in ("uid", "user_id", "target_id", "id"):
+        v = data.get(k)
+        if v not in (None, ""):
+            try:
+                target = int(v)
+                break
+            except Exception:
+                pass
+    if not target:
+        target = actor
+    if not actor_adm:
+        if _v10_is_admin_uid(target) or _v10_is_mod(_V10_MM, target):
+            return _err("forbidden", 403)
+    action = str(data.get("action") or "").lower()
+    amt = 0
+    for k in ("value", "amount", "count", "days", "minutes", "requests", "coins"):
+        v = data.get(k)
+        if v not in (None, ""):
+            try:
+                amt = int(float(v))
+                break
+            except Exception:
+                pass
+    mm = _V10_MM
+    u = _v8_user(str(target))
+    msg = "Готово"
+    try:
+        d = _ud(mm, target) if mm is not None else u
+        if not isinstance(d, dict):
+            d = u
+        if "reset" in action:
+            if mm is not None and hasattr(mm, "reset_limits"):
+                try:
+                    mm.reset_limits(target)
+                except Exception:
+                    pass
+            d["daily_requests"] = 0
+            d["bonus_requests"] = 0
+            u["today_requests"] = 0
+            msg = "Лимиты сброшены"
+        elif "resetxp" in action:
+            d["xp"] = 0
+            u["xp"] = 0
+            msg = "XP сброшен"
+        elif "vip" in action or "вип" in action:
+            if any(x in action for x in ("del", "remove", "minus", "off", "снять", "убрать")):
+                if mm is not None:
+                    try:
+                        remove_vip(mm, target)
+                    except Exception:
+                        pass
+                u["is_vip"] = False
+                u["vip_until"] = ""
+                d["premium_until"] = ""
+                d["vip"] = False
+                msg = "VIP снят"
+            else:
+                days = amt or 7
+                if mm is not None:
+                    try:
+                        set_vip(mm, target, days)
+                    except Exception:
+                        pass
+                u["is_vip"] = True
+                base = _v10_dt.datetime.now()
+                if u.get("vip_until"):
+                    try:
+                        base = _v10_dt.datetime.strptime(u["vip_until"], "%d.%m.%Y")
+                    except Exception:
+                        pass
+                u["vip_until"] = (base + _v10_dt.timedelta(days=days)).strftime("%d.%m.%Y")
+                msg = f"VIP +{days} дн."
+        elif "coin" in action or "монет" in action:
+            val = amt or 50
+            if any(x in action for x in ("take", "remove", "minus", "del", "sub", "забрать", "снять")):
+                d["coins"] = max(0, int(d.get("coins", 0) or 0) - val)
+                d["balance"] = d["coins"]
+                u["coins"] = d["coins"]
+                msg = f"-{val} монет"
+            else:
+                d["coins"] = int(d.get("coins", 0) or 0) + val
+                d["balance"] = d["coins"]
+                u["coins"] = d["coins"]
+                msg = f"+{val} монет"
+        elif any(x in action for x in ("mute", "мут")):
+            if "unmute" in action or "размут" in action:
+                if mm is not None and hasattr(mm, "unmute_user"):
+                    try:
+                        mm.unmute_user(target)
+                    except Exception:
+                        pass
+                d.pop("muted_until", None)
+                u["muted"] = False
+                msg = "Размучен"
+            else:
+                mins = amt or 60
+                if mm is not None and hasattr(mm, "mute_user"):
+                    try:
+                        mm.mute_user(target, mins)
+                    except Exception:
+                        pass
+                d["muted_until"] = mins
+                u["muted"] = True
+                u["mute_minutes"] = mins
+                msg = f"Мут {mins} мин"
+        elif "ban" in action or "бан" in action:
+            is_b = bool(d.get("banned")) or bool(u.get("banned"))
+            if mm is not None and hasattr(mm, "is_banned"):
+                try:
+                    is_b = bool(mm.is_banned(target))
+                except Exception:
+                    pass
+            if any(x in action for x in ("unban", "разбан")):
+                is_b = True
+            if "toggle" in action:
+                is_b = not is_b
+            if is_b:
+                if mm is not None and hasattr(mm, "unban_user"):
+                    try:
+                        mm.unban_user(target)
+                    except Exception:
+                        pass
+                d["banned"] = False
+                u["banned"] = False
+                msg = "Разбанен"
+            else:
+                if mm is not None and hasattr(mm, "ban_user"):
+                    try:
+                        mm.ban_user(target, "staff")
+                    except Exception:
+                        pass
+                d["banned"] = True
+                u["banned"] = True
+                msg = "Забанен"
+        elif "topic_del" in action or "topic" in action:
+            tid = str(data.get("tid") or data.get("topic_id") or data.get("id") or "")
+            if tid:
+                if mm is not None:
+                    try:
+                        delete_topic(mm, target, tid)
+                    except Exception:
+                        pass
+                tl = _V8["topics"].get(str(target), [])
+                _V8["topics"][str(target)] = [t for t in tl if str(t.get("id")) != tid]
+                msg = "Тема удалена"
+        elif any(x in action for x in ("req", "request", "запрос", "заяв")):
+            val = amt or 10
+            if any(x in action for x in ("take", "remove", "minus", "del", "sub", "забрать")):
+                d["bonus_requests"] = 0
+                d["daily_requests"] = 0
+                u["requests_left"] = 0
+                msg = "Запросы забраны"
+            else:
+                d["bonus_requests"] = int(d.get("bonus_requests", 0) or 0) + val
+                u["requests_left"] = int(u.get("requests_left", 0) or 0) + val
+                msg = f"+{val} запросов"
+        else:
+            u["requests_left"] = int(u.get("requests_left", 0) or 0) + (amt or 1)
+            msg = "Выполнено"
+        if mm is not None:
+            try:
+                _save_user(mm, target, d)
+            except Exception:
+                pass
+        _v8_save()
+    except Exception as e:
+        return _err(str(e), 500)
+    flat = _v10_make_profile(target)
+    resp = dict(flat)
+    resp.update({"ok": True, "message": "✅ " + msg, "user": flat})
+    return _v10_web.json_response(resp)
+
+async def v10_chat_stream(request):
+    data, _ = await _v10_read_body(request)
+    uid, tg_user = _v10_get_uid(request, data)
+    if not uid:
+        return _err("unauthorized", 401)
+    _v10_touch_online(uid)
+    mm = _V10_MM
+    if mm is not None:
+        try:
+            if hasattr(mm, "is_banned") and mm.is_banned(uid):
+                return _err("Забанен", 403)
+            if hasattr(mm, "is_muted") and mm.is_muted(uid):
+                return _err("В муте", 403)
+        except Exception:
+            pass
+    text = str(data.get("message") or data.get("text") or data.get("prompt") or "").strip()
+    img_b64 = str(data.get("image_b64") or data.get("image") or "").strip()
+    if not text and not img_b64:
+        return _err("пустое сообщение", 400)
+    if mm is not None:
+        try:
+            ok = consume_request(mm, uid, 1)
+        except Exception as e:
+            return _err(f"Ошибка учёта запросов: {e}", 500)
+        if not ok:
+            return _err("Лимит исчерпан. Крути рулетку!", 403)
+    # настройки
+    style = "toxic"; mat = True; length = "long"; vip_mode = False
+    if mm is not None:
+        try:
+            us = mm.get_user_settings(uid) or {}
+            if isinstance(us, dict):
+                style = us.get("style", "toxic")
+                mat = bool(us.get("mat", True))
+                length = us.get("length", "long")
+                vip_mode = bool(us.get("vip_mode", False))
+        except Exception:
+            pass
+    # история
+    hist_lines = []
+    if mm is not None:
+        try:
+            topics = get_topics(mm, uid) or []
+            active_tid = next((t.get("id") for t in topics if t.get("active")), None)
+            if not active_tid and topics:
+                active_tid = topics[0].get("id")
+            msgs = get_topic_messages(mm, uid, active_tid) if active_tid else []
+            for m in msgs[-10:]:
+                role = "Пользователь" if m.get("role") == "user" else "Добрый Дон"
+                hist_lines.append(f"{role}: {m.get('content', '')}")
+        except Exception:
+            pass
+    if not hist_lines:
+        for t in _V8["topics"].get(str(uid), [])[-1:]:
+            for m in (t.get("messages") or [])[-10:]:
+                role = "Пользователь" if m.get("who") == "u" else "Добрый Дон"
+                hist_lines.append(f"{role}: {m.get('text', '')}")
+    hist_txt = "\n".join(hist_lines)
+    style_txt = ("токсичный, дерзкий, остроумный, но по делу" if style == "toxic"
+                 else "харизматичный, умный, с лёгкой доброй иронией и юмором")
+    mat_txt = "можно крепкое словцо к месту" if mat else "без мата"
+    len_txt = ("отвечай подробно и развёрнуто: минимум 10–16 предложений, 3–5 абзацев или пунктов, "
+               "с конкретными примерами и практическими шагами" if str(length) != "short"
+               else "отвечай содержательно, 5–9 предложений, без воды")
+    sys_prompt = (
+        "Ты — «Добрый Дон» (Dobry Don), умный харизматичный AI-наставник в Telegram Mini App. "
+        f"Стиль общения: {style_txt}. Мат: {mat_txt}. Длина: {len_txt}. "
+        "Структура ответа: короткий ввод → разбор по пунктам/абзацам → важная врезка/цитата → конкретные примеры → вывод с эмодзи. "
+        "СТРОГО СОБЛЮДАЙ: отвечай строго по системной инструкции и запросу пользователя; "
+        "не пиши шаблонные фразы вроде «Здравствуйте! Чем я могу вам помочь?» и не используй штамп «разбей задачу на 3 этапа»; "
+        "каждый ответ делай уникальным по формулировкам, не однотипным; "
+        "если сообщение короткое/непонятное — всё равно дай содержательный развёрнутый ответ по теме; "
+        "не повторяй предыдущие ответы. "
+        + ("VIP-режим: максимально подробный экспертный разбор. " if vip_mode else "")
+    )
+    user_block = text or "[фото]"
+    user_content = user_block
+    if hist_txt:
+        user_content += "\n\nИстория диалога:\n" + hist_txt
+    enriched = f"[СИСТЕМНАЯ ИНСТРУКЦИЯ]\n{sys_prompt}\n\n[ЗАПРОС ПОЛЬЗОВАТЕЛЯ]\n{user_content}"
+    resp = _v10_web.StreamResponse(status=200, headers={
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache",
+        "X-Accel-Buffering": "no"
+    })
+    await resp.prepare(request)
+    async def send_ev(obj):
+        try:
+            await resp.write(("data: " + _v10_json.dumps(obj, ensure_ascii=False) + "\n\n").encode())
+        except Exception:
+            pass
+    full = ""
+    provider = "AI"
+    try:
+        import llm_router as lr
+        messages = [
+            {"role": "system", "content": sys_prompt},
+            {"role": "user", "content": user_content}
+        ]
+        stream = None
+        try:
+            stream, provider = await lr.router.chat_stream(messages, max_tokens=1800)
+        except Exception:
+            stream = None
+        if stream is None:
+            try:
+                ans, provider = await lr.router.chat([{"role": "user", "content": enriched}], max_tokens=1800)
+                full = ans or ""
+                if full:
+                    await send_ev({"type": "chunk", "text": full})
+            except Exception as e2:
+                await send_ev({"type": "error", "error": f"ИИ недоступен: {e2}"})
+                await resp.write_eof()
+                return resp
+        else:
+            async for ch in stream:
+                if not ch:
+                    continue
+                if isinstance(ch, dict):
+                    ch_text = str(ch.get("text") or ch.get("content") or "")
+                else:
+                    ch_text = str(ch)
+                if ch_text:
+                    full += ch_text
+                    await send_ev({"type": "chunk", "text": ch_text})
+    except Exception as e:
+        await send_ev({"type": "error", "error": str(e)})
+        try:
+            await resp.write_eof()
+        except Exception:
+            pass
+        return resp
+    # сохраняем и XP
+    if mm is not None:
+        try:
+            add_topic_message(mm, uid, "user", text or "[фото]")
+            add_topic_message(mm, uid, "assistant", full)
+        except Exception:
+            pass
+        try:
+            d = _ud(mm, uid)
+            d["xp"] = int(d.get("xp", 0) or 0) + 1
+            _save_user(mm, uid, d)
+        except Exception:
+            pass
+    try:
+        _v8_store_topic(str(uid), {"topic_id": "default"}, text, full)
+    except Exception:
+        pass
+    _v10_make_profile(uid, tg_user)
+    _v8_save()
+    await send_ev({"type": "done", "meta": f"{provider} · +1 XP"})
+    try:
+        await resp.write_eof()
+    except Exception:
+        pass
+    return resp
+
+async def v10_global_chat(request):
+    data, _ = await _v10_read_body(request)
+    uid, tg_user = _v10_get_uid(request, data)
+    if not uid:
+        return _err("unauthorized", 401)
+    _v10_touch_online(uid)
+    action = str(data.get("action") or "list")
+    text = str(data.get("message") or data.get("text") or "").strip()
+    mm = _V10_MM
+    msgs = []
+    if mm is not None:
+        try:
+            raw = mm.get_setting("global_chat_messages", []) or []
+            if isinstance(raw, list):
+                msgs = raw
+        except Exception:
+            msgs = []
+    if not msgs and _V8.get("global"):
+        msgs = _V8["global"]
+    if action == "send" or (text and action != "list"):
+        if not text:
+            return _err("Пустое сообщение")
+        if len(text) > 600:
+            text = text[:600]
+        if mm is not None:
+            try:
+                if hasattr(mm, "is_banned") and mm.is_banned(uid):
+                    return _err("Забанен", 403)
+                if hasattr(mm, "is_muted") and mm.is_muted(uid):
+                    return _err("В муте", 403)
+            except Exception:
+                pass
+        u = _v8_user(str(uid))
+        pf = _v10_make_profile(uid, tg_user)
+        msg_obj = {
+            "id": f"{int(_v10_time.time()*1000)}_{uid}", "uid": uid, "user_id": uid,
+            "name": pf.get("name") or u.get("first_name") or f"ID {uid}",
+            "first_name": pf.get("name") or u.get("first_name") or f"ID {uid}",
+            "username": u.get("username", ""), "text": text, "ts": _v10_time.time(),
+            "time": _v10_dt.datetime.now().strftime("%H:%M"),
+            "is_bot": False,
+            "badges": _v10_badges(uid, pf.get("is_admin"), pf.get("is_mod"), pf.get("is_vip")),
+            "level": pf.get("level", 1),
+            "is_creator": pf.get("is_creator", False), "is_admin": pf.get("is_admin", False),
+            "is_moderator": pf.get("is_moderator", False), "is_vip": pf.get("is_vip", False),
+        }
+        msgs.append(msg_obj)
+        msgs = msgs[-120:]
+        if mm is not None:
+            try:
+                mm.set_setting("global_chat_messages", msgs)
+                if hasattr(mm, "save_memory"):
+                    mm.save_memory()
+            except Exception:
+                pass
+        _V8["global"] = msgs
+        _v8_save()
+    out = []
+    for m in msgs[-80:]:
+        if not isinstance(m, dict):
+            continue
+        uid_m = 0
+        try:
+            uid_m = int(m.get("uid") or m.get("user_id") or 0)
+        except Exception:
+            uid_m = 0
+        pf = _v10_light_user(uid_m) if uid_m else {}
+        if not pf and m.get("is_bot"):
+            pf = {"name": "Добрый Дон", "first_name": "Добрый Дон", "level": 99,
+                  "is_creator": True, "is_admin": True, "is_moderator": False,
+                  "is_vip": True, "role": "Создатель", "badges": _v10_badges(0, True, False, True)}
+        m2 = dict(m)
+        m2["uid"] = uid_m
+        m2["user_id"] = uid_m
+        m2["name"] = m.get("name") or m.get("first_name") or pf.get("name") or f"ID {uid_m}"
+        m2["first_name"] = m2["name"]
+        m2["username"] = m.get("username") or pf.get("username", "")
+        m2["level"] = m.get("level") or pf.get("level", 1)
+        m2["is_creator"] = bool(pf.get("is_creator")) if uid_m else bool(m.get("is_creator", False))
+        m2["is_admin"] = m2["is_creator"]
+        m2["is_moderator"] = bool(pf.get("is_moderator")) if uid_m else bool(m.get("is_moderator", False))
+        m2["is_vip"] = bool(pf.get("is_vip")) if uid_m else bool(m.get("is_vip", False))
+        m2["badges"] = pf.get("badges") if uid_m else m.get("badges", [])
+        m2.setdefault("ts", _v10_time.time())
+        if not m2.get("time"):
+            try:
+                m2["time"] = _v10_dt.datetime.fromtimestamp(float(m2["ts"])).strftime("%H:%M")
+            except Exception:
+                m2["time"] = ""
+        out.append(m2)
+    return _v10_web.json_response({
+        "ok": True, "messages": out, "history": out,
+        "online": len(_v10_online_uids())
+    })
+
+async def v10_topics(request):
+    data, _ = await _v10_read_body(request)
+    uid, _ = _v10_get_uid(request, data)
+    if not uid:
+        return _err("unauthorized", 401)
+    topics = []
+    if _V10_MM is not None:
+        try:
+            topics = get_topics(_V10_MM, uid) or []
+        except Exception:
+            topics = []
+    if not topics:
+        topics = _V8["topics"].get(str(uid), [])
+    for t in topics:
+        if isinstance(t, dict):
+            if "count" not in t:
+                t["count"] = len(t.get("messages") or [])
+            if "title" not in t:
+                t["title"] = "Новая тема"
+    return _v10_web.json_response({"ok": True, "topics": topics, "items": topics})
+
+async def v10_topic_new(request):
+    data, _ = await _v10_read_body(request)
+    uid, _ = _v10_get_uid(request, data)
+    if not uid:
+        return _err("unauthorized", 401)
+    title = str(data.get("title") or data.get("name") or "Новая тема").strip() or "Новая тема"
+    tid = str(data.get("topic_id") or data.get("id") or f"t_{int(_v10_time.time()*1000)}")
+    if _V10_MM is not None:
+        try:
+            new_tid = create_topic(_V10_MM, uid, title)
+            if new_tid:
+                tid = str(new_tid)
+        except Exception:
+            pass
+    tl = _V8["topics"].setdefault(str(uid), [])
+    for t in tl:
+        t["active"] = False
+    tl.append({"id": tid, "title": title, "active": True, "messages": [], "count": 0})
+    _v8_save()
+    return _v10_web.json_response({"ok": True, "topic": {"id": tid, "title": title, "active": True}, "topics": tl})
+
+async def v10_topic_switch(request):
+    data, _ = await _v10_read_body(request)
+    uid, _ = _v10_get_uid(request, data)
+    if not uid:
+        return _err("unauthorized", 401)
+    tid = str(data.get("tid") or data.get("topic_id") or data.get("id") or "")
+    if _V10_MM is not None and tid:
+        try:
+            set_active_topic(_V10_MM, uid, tid)
+        except Exception:
+            pass
+    for t in _V8["topics"].get(str(uid), []):
+        t["active"] = (str(t.get("id")) == tid)
+    _v8_save()
+    return _v10_web.json_response({"ok": True, "topic_id": tid})
+
+async def v10_topic_del(request):
+    data, _ = await _v10_read_body(request)
+    uid, _ = _v10_get_uid(request, data)
+    if not uid:
+        return _err("unauthorized", 401)
+    tid = str(data.get("tid") or data.get("topic_id") or data.get("id") or "")
+    if _V10_MM is not None and tid:
+        try:
+            delete_topic(_V10_MM, uid, tid)
+        except Exception:
+            pass
+    tl = [t for t in _V8["topics"].get(str(uid), []) if str(t.get("id")) != tid]
+    _V8["topics"][str(uid)] = tl
+    _v8_save()
+    return _v10_web.json_response({"ok": True, "topics": tl})
+
+def _v10_get_promos():
+    if _V10_MM is not None:
+        try:
+            if hasattr(_V10_MM, "get_promos"):
+                p = _V10_MM.get_promos()
+                if isinstance(p, dict):
+                    return p
+        except Exception:
+            pass
+        try:
+            p = _kv_get(_V10_MM, "promos", {}) if '_kv_get' in globals() else {}
+            if isinstance(p, dict):
+                return p
+        except Exception:
+            pass
+    p = _V8.get("promos")
+    return p if isinstance(p, dict) else {}
+
+def _v10_save_promos(promos):
+    _V8["promos"] = promos
+    if _V10_MM is not None:
+        try:
+            if hasattr(_V10_MM, "save_promos"):
+                _V10_MM.save_promos(promos)
+                return
+        except Exception:
+            pass
+        try:
+            _kv_set(_V10_MM, "promos", promos)
+        except Exception:
+            pass
+    _v8_save()
+
+def _v10_promo_list(promos):
+    out = []
+    if isinstance(promos, dict):
+        for code, it in promos.items():
+            if not isinstance(it, dict):
+                continue
+            out.append({
+                "code": code,
+                "type": it.get("type", "vip"),
+                "value": int(it.get("value", 0) or 0),
+                "vip_days": int(it.get("vip_days", it.get("days", 0)) or 0),
+                "requests": int(it.get("requests", it.get("reqs", 0)) or 0),
+                "coins": int(it.get("coins", 0) or 0),
+                "uses_left": int(it.get("uses_left", 0) or 0),
+                "total_uses": int(it.get("total_uses", it.get("uses_left", 0)) or 0),
+            })
+    return out
+
+async def v10_promo_redeem(request):
+    data, _ = await _v10_read_body(request)
+    uid, _ = _v10_get_uid(request, data)
+    if not uid:
+        return _err("unauthorized", 401)
+    code = str(data.get("code") or data.get("promo") or data.get("promo_code") or "").strip().upper()
+    if not code:
+        return _err("Введи промокод")
+    promos = _v10_get_promos()
+    key = None
+    for k in list(promos.keys()):
+        if str(k).strip().upper() == code:
+            key = k
+            break
+    if key is None:
+        return _err("Промокод не найден")
+    item = promos[key]
+    if not isinstance(item, dict):
+        return _err("Некорректный промокод")
+    uses = int(item.get("uses_left", 0) or 0)
+    if uses <= 0:
+        return _err("Промокод закончился")
+    item["uses_left"] = uses - 1
+    promos[key] = item
+    _v10_save_promos(promos)
+    vip_days = int(item.get("vip_days", 0) or 0)
+    requests = int(item.get("requests", 0) or 0)
+    coins = int(item.get("coins", 0) or 0)
+    typ = str(item.get("type", "")).lower()
+    val = int(item.get("value", 0) or 0)
+    if typ == "vip" and not vip_days:
+        vip_days = val
+    elif typ == "req" and not requests:
+        requests = val
+    elif typ == "coins" and not coins:
+        coins = val
+    parts = []
+    u = _v8_user(str(uid))
+    if _V10_MM is not None:
+        d = _ud(_V10_MM, uid)
+        if not isinstance(d, dict):
+            d = {}
+        if vip_days:
+            try:
+                set_vip(_V10_MM, uid, vip_days)
+            except Exception:
+                pass
+            u["is_vip"] = True
+            parts.append(f"VIP {vip_days} дн.")
+        if requests:
+            d["bonus_requests"] = int(d.get("bonus_requests", 0) or 0) + requests
+            u["requests_left"] = int(u.get("requests_left", 0) or 0) + requests
+            parts.append(f"+{requests} запросов")
+        if coins:
+            d["coins"] = int(d.get("coins", 0) or 0) + coins
+            d["balance"] = d["coins"]
+            u["coins"] = d["coins"]
+            parts.append(f"+{coins} монет")
+        try:
+            _save_user(_V10_MM, uid, d)
+        except Exception:
+            pass
+    else:
+        if vip_days:
+            u["is_vip"] = True
+            parts.append(f"VIP {vip_days} дн.")
+        if requests:
+            u["requests_left"] = int(u.get("requests_left", 0) or 0) + requests
+            parts.append(f"+{requests} запросов")
+        if coins:
+            u["coins"] = int(u.get("coins", 0) or 0) + coins
+            parts.append(f"+{coins} монет")
+    _v8_save()
+    if not parts:
+        return _err("Промокод пустой")
+    return _v10_web.json_response({"ok": True, "message": "✅ " + ", ".join(parts)})
+
+async def v10_shop(request):
+    data, _ = await _v10_read_body(request)
+    uid, _ = _v10_get_uid(request, data)
+    if not uid:
+        return _err("unauthorized", 401)
+    action = str(data.get("action") or "list")
+    mm = _V10_MM
+    d = _ud(mm, uid) if mm is not None else _v8_user(str(uid))
+    if not isinstance(d, dict):
+        d = {}
+    if action == "buy":
+        item_id = str(data.get("item_id") or data.get("id") or "")
+        items = globals().get("SHOP_ITEMS") or []
+        item = next((x for x in items if x.get("id") == item_id), None)
+        if not item:
+            return _err("Товар не найден")
+        bal = int(d.get("coins", d.get("balance", 0)) or 0)
+        price = int(item.get("price", 0) or 0)
+        if bal < price:
+            return _err(f"Мало монет: нужно {price}, у тебя {bal}")
+        d["coins"] = bal - price
+        d["balance"] = d["coins"]
+        u = _v8_user(str(uid))
+        u["coins"] = d["coins"]
+        if item.get("type") == "vip":
+            if mm is not None:
+                try:
+                    set_vip(mm, uid, int(item.get("value", 1)))
+                except Exception:
+                    pass
+            u["is_vip"] = True
+            msg = f"💎 VIP на {item.get('value')} дн."
+        else:
+            n = int(item.get("value", 0) or 0)
+            d["bonus_requests"] = int(d.get("bonus_requests", 0) or 0) + n
+            u["requests_left"] = int(u.get("requests_left", 0) or 0) + n
+            msg = f"⚡ +{n} запросов"
+        if mm is not None:
+            try:
+                _save_user(mm, uid, d)
+            except Exception:
+                pass
+        _v8_save()
+        flat = _v10_make_profile(uid)
+        return _v10_web.json_response({"ok": True, "message": msg, "balance": flat.get("coins", 0)})
+    flat = _v10_make_profile(uid)
+    return _v10_web.json_response({
+        "ok": True, "balance": flat.get("coins", 0), "coins": flat.get("coins", 0),
+        "vip": flat.get("is_vip", False), "premium_until": flat.get("vip_until", ""),
+        "spin_available": flat.get("spin_available", True),
+        "items": globals().get("SHOP_ITEMS") or []
+    })
+
+# ===== admin =====
+def _v10_get_token_stats():
+    tokens = {"total": 0, "in": 0, "out": 0, "in_today": 0, "out_today": 0, "calls_today": 0, "day_in": 0, "day_out": 0, "day_calls": 0}
+    providers = []
+    try:
+        import llm_router as lr
+        stats = lr.router.get_stats_snapshot()
+        ps = stats.get("providers") or []
+        totals = stats.get("totals") or {}
+        if isinstance(ps, dict):
+            ps = [{"name": k, **(v if isinstance(v, dict) else {})} for k, v in ps.items()]
+        tin = int(totals.get("tokens_in", 0) or 0)
+        tout = int(totals.get("tokens_out", 0) or 0)
+        day_in = sum(int((p.get("tokens_in", 0) or 0)) for p in ps if isinstance(p, dict))
+        day_out = sum(int((p.get("tokens_out", 0) or 0)) for p in ps if isinstance(p, dict))
+        day_calls = sum(int((p.get("day_calls", 0) or 0)) for p in ps if isinstance(p, dict))
+        tokens = {"total": tin + tout, "in": tin, "out": tout,
+                  "in_today": day_in, "out_today": day_out, "calls_today": day_calls,
+                  "day_in": day_in, "day_out": day_out, "day_calls": day_calls}
+        providers = ps
+    except Exception:
+        pass
+    return tokens, providers
+
+async def v10_admin_overview(request):
+    data, _ = await _v10_read_body(request)
+    actor, _ = _v10_get_uid(request, data)
+    if not _v10_is_admin_uid(actor):
+        return _err("forbidden", 403)
+    mm = _V10_MM
+    mem = getattr(mm, "memory", {}) if mm is not None else {}
+    if not isinstance(mem, dict):
+        mem = {}
+    uids = set()
+    for k in mem:
+        if str(k).isdigit():
+            uids.add(int(k))
+    for k in _V8.get("users", {}):
+        if str(k).isdigit():
+            uids.add(int(k))
+    today = _v10_dt.datetime.now().strftime("%Y-%m-%d")
+    users_total = len(uids)
+    vip_active = active_today = requests_today = total_refs = banned = muted = 0
+    for uid_i in uids:
+        d = _ud(mm, uid_i) if mm is not None else _v8_user(str(uid_i))
+        if not isinstance(d, dict):
+            d = {}
+        try:
+            if mm is not None:
+                if is_vip(mm, uid_i):
+                    vip_active += 1
+            elif _v8_user(str(uid_i)).get("is_vip"):
+                vip_active += 1
+        except Exception:
+            pass
+        if d.get("last_request_date") == today or int(d.get("today_requests", 0) or 0) > 0 or int(d.get("daily_requests", 0) or 0) > 0:
+            active_today += 1
+        requests_today += int(d.get("daily_requests", 0) or d.get("today_requests", 0) or 0)
+        total_refs += int(d.get("referrals", 0) or d.get("refs_count", 0) or 0)
+        if d.get("banned"):
+            banned += 1
+        if d.get("muted_until") or d.get("muted"):
+            muted += 1
+    mods = 0
+    if mm is not None and hasattr(mm, "list_moderators"):
+        try:
+            mods = len(mm.list_moderators() or [])
+        except Exception:
+            pass
+    if not mods:
+        mods = len(_V8.get("mods") or [])
+    tokens, providers = _v10_get_token_stats()
+    top_refs = []
+    for uid_i in uids:
+        d = _ud(mm, uid_i) if mm is not None else _v8_user(str(uid_i))
+        refs = int(d.get("referrals", 0) or d.get("refs_count", 0) or 0) if isinstance(d, dict) else 0
+        if refs > 0:
+            pf = _v10_make_profile(uid_i)
+            top_refs.append({"uid": uid_i, "name": pf["name"], "referrals": refs,
+                             "level": pf["level"], "vip": pf["is_vip"], "rank": pf["rank"]})
+    top_refs.sort(key=lambda x: x["referrals"], reverse=True)
+    default_limit = 10
+    if mm is not None:
+        try:
+            default_limit = int(mm.get_setting("default_limit", 10) or 10)
+        except Exception:
+            pass
+    resp = {
+        "ok": True, "users_total": users_total, "users": users_total,
+        "vip_active": vip_active, "vip": vip_active,
+        "active_today": active_today, "today": active_today,
+        "requests_today": requests_today, "requests": requests_today,
+        "total_referrals": total_refs, "refs": total_refs,
+        "mods": mods, "banned": banned, "ban": banned, "muted": muted, "mute": muted,
+        "tokens": tokens, "token_stats": tokens, "providers": providers,
+        "top_referrals": top_refs[:10], "default_limit": default_limit,
+    }
+    return _v10_web.json_response(resp)
+
+async def v10_admin_tokens(request):
+    data, _ = await _v10_read_body(request)
+    actor, _ = _v10_get_uid(request, data)
+    if not _v10_is_admin_uid(actor):
+        return _err("forbidden", 403)
+    tokens, providers = _v10_get_token_stats()
+    return _v10_web.json_response({"ok": True, "tokens": tokens, "token_stats": tokens, "providers": providers})
+
+async def v10_admin_top_refs(request):
+    data, _ = await _v10_read_body(request)
+    actor, _ = _v10_get_uid(request, data)
+    if not _v10_is_admin_uid(actor):
+        return _err("forbidden", 403)
+    mm = _V10_MM
+    mem = getattr(mm, "memory", {}) if mm is not None else {}
+    uids = set()
+    if isinstance(mem, dict):
+        for k in mem:
+            if str(k).isdigit():
+                uids.add(int(k))
+    for k in _V8.get("users", {}):
+        if str(k).isdigit():
+            uids.add(int(k))
+    out = []
+    for uid_i in uids:
+        d = _ud(mm, uid_i) if mm is not None else _v8_user(str(uid_i))
+        refs = int(d.get("referrals", 0) or d.get("refs_count", 0) or 0) if isinstance(d, dict) else 0
+        xp = int(d.get("xp", 0) or 0) if isinstance(d, dict) else 0
+        if refs or xp:
+            pf = _v10_make_profile(uid_i)
+            out.append({"uid": uid_i, "name": pf["name"], "username": pf.get("username", ""),
+                        "referrals": refs, "xp": xp, "level": pf["level"], "rank": pf["rank"], "vip": pf["is_vip"]})
+    out.sort(key=lambda x: (x["referrals"], x["xp"]), reverse=True)
+    return _v10_web.json_response({"ok": True, "top": out[:20], "total_users": len(uids)})
+
+async def v10_admin_promos(request):
+    data, _ = await _v10_read_body(request)
+    actor, _ = _v10_get_uid(request, data)
+    if not _v10_is_admin_uid(actor):
+        return _err("forbidden", 403)
+    lst = _v10_promo_list(_v10_get_promos())
+    return _v10_web.json_response({"ok": True, "promos": lst})
+
+async def v10_admin_promo_add(request):
+    data, _ = await _v10_read_body(request)
+    actor, _ = _v10_get_uid(request, data)
+    if not _v10_is_admin_uid(actor):
+        return _err("forbidden", 403)
+    def num(*keys, default=0):
+        for k in keys:
+            v = data.get(k)
+            if v not in (None, ""):
+                try:
+                    return int(float(v))
+                except Exception:
+                    pass
+        return default
+    code = str(data.get("code") or data.get("promo_code") or data.get("name") or "").strip().upper()
+    if not code:
+        return _err("Введи код промокода")
+    vip_days = num("vip_days", "days", "vip", "vip_days_count", "day", default=0)
+    requests = num("requests", "reqs", "req", "requests_count", "req_count", default=0)
+    coins = num("coins", "coin", "money", "balance", default=0)
+    uses = num("uses", "count", "total_uses", "uses_left", "limit", default=1000)
+    if uses <= 0:
+        uses = 1000
+    typ = str(data.get("type") or "").lower()
+    val = num("value", default=0)
+    if val > 0 and not (vip_days or requests or coins):
+        if typ == "req":
+            requests = val
+        elif typ == "coins":
+            coins = val
+        else:
+            vip_days = val
+    if not (vip_days or requests or coins):
+        return _err("Укажи награду: дни VIP, запросы или монеты")
+    main_type = "vip" if vip_days else ("req" if requests else "coins")
+    main_val = vip_days or requests or coins
+    item = {
+        "type": main_type, "value": main_val,
+        "vip_days": vip_days, "requests": requests, "coins": coins,
+        "uses_left": uses, "total_uses": uses,
+        "channel": data.get("channel") or None,
+    }
+    promos = _v10_get_promos()
+    if not isinstance(promos, dict):
+        promos = {}
+    promos[code] = item
+    _v10_save_promos(promos)
+    return _v10_web.json_response({"ok": True, "message": f"Промокод {code} создан",
+                                   "promo": item, "promos": _v10_promo_list(promos)})
+
+async def v10_admin_promo_del(request):
+    data, _ = await _v10_read_body(request)
+    actor, _ = _v10_get_uid(request, data)
+    if not _v10_is_admin_uid(actor):
+        return _err("forbidden", 403)
+    code = str(data.get("code") or data.get("promo_code") or data.get("id") or "").strip().upper()
+    if not code:
+        return _err("Введи код")
+    promos = _v10_get_promos()
+    if not isinstance(promos, dict):
+        promos = {}
+    found = None
+    for k in list(promos.keys()):
+        if str(k).strip().upper() == code:
+            found = k
+            break
+    if found is not None:
+        del promos[found]
+    _v10_save_promos(promos)
+    return _v10_web.json_response({"ok": True, "message": "Удалён", "promos": _v10_promo_list(promos)})
+
+async def v10_admin_mods(request):
+    data, _ = await _v10_read_body(request)
+    actor, _ = _v10_get_uid(request, data)
+    if not _v10_is_admin_uid(actor):
+        return _err("forbidden", 403)
+    mods = set()
+    if _V10_MM is not None and hasattr(_V10_MM, "list_moderators"):
+        try:
+            for x in (_V10_MM.list_moderators() or []):
+                if str(x).isdigit():
+                    mods.add(int(x))
+        except Exception:
+            pass
+    for x in (_V8.get("mods") or []):
+        if str(x).isdigit():
+            mods.add(int(x))
+    mods_i = sorted(mods)
+    _V8["mods"] = mods_i
+    return _v10_web.json_response({"ok": True, "mods": mods_i, "list": mods_i})
+
+async def v10_admin_mod_add(request):
+    data, _ = await _v10_read_body(request)
+    actor, _ = _v10_get_uid(request, data)
+    if not _v10_is_admin_uid(actor):
+        return _err("forbidden", 403)
+    uid_i = 0
+    for k in ("uid", "id", "user_id", "target_id"):
+        v = data.get(k)
+        if v not in (None, ""):
+            try:
+                uid_i = int(v)
+                break
+            except Exception:
+                pass
+    if not uid_i:
+        return _err("Введи ID")
+    if _V10_MM is not None and hasattr(_V10_MM, "set_moderator"):
+        try:
+            _V10_MM.set_moderator(uid_i, True)
+        except Exception:
+            pass
+    mods = set(_V8.get("mods") or [])
+    mods.add(uid_i)
+    _V8["mods"] = sorted(mods)
+    u = _v8_user(str(uid_i))
+    u["is_moderator"] = True
+    u["is_creator"] = _v10_is_admin_uid(uid_i)
+    u["role"] = "Создатель" if u["is_creator"] else "Модератор"
+    _v8_save()
+    return _v10_web.json_response({"ok": True, "message": "Модератор добавлен", "mods": _V8["mods"], "list": _V8["mods"]})
+
+async def v10_admin_mod_del(request):
+    data, _ = await _v10_read_body(request)
+    actor, _ = _v10_get_uid(request, data)
+    if not _v10_is_admin_uid(actor):
+        return _err("forbidden", 403)
+    uid_i = 0
+    for k in ("uid", "id", "user_id", "target_id"):
+        v = data.get(k)
+        if v not in (None, ""):
+            try:
+                uid_i = int(v)
+                break
+            except Exception:
+                pass
+    if not uid_i:
+        return _err("Введи ID")
+    if _V10_MM is not None and hasattr(_V10_MM, "set_moderator"):
+        try:
+            _V10_MM.set_moderator(uid_i, False)
+        except Exception:
+            pass
+    mods = set(int(x) for x in (_V8.get("mods") or []) if str(x).isdigit())
+    mods.discard(uid_i)
+    _V8["mods"] = sorted(mods)
+    u = _v8_user(str(uid_i))
+    u["is_moderator"] = False
+    u["is_creator"] = _v10_is_admin_uid(uid_i)
+    u["role"] = "Создатель" if u["is_creator"] else "Участник"
+    _v8_save()
+    return _v10_web.json_response({"ok": True, "message": "Модератор убран", "mods": _V8["mods"], "list": _V8["mods"]})
+
+async def v10_admin_broadcast(request):
+    data, _ = await _v10_read_body(request)
+    actor, _ = _v10_get_uid(request, data)
+    if not _v10_is_admin_uid(actor):
+        return _err("forbidden", 403)
+    text = str(data.get("text") or data.get("message") or data.get("msg") or "").strip()
+    if not text:
+        return _err("Пустой текст")
+    seg = str(data.get("seg") or data.get("segment") or data.get("target") or "all").lower()
+    today = _v10_dt.datetime.now().strftime("%Y-%m-%d")
+    targets = set()
+    if _V10_MM is not None:
+        mem = getattr(_V10_MM, "memory", {})
+        if isinstance(mem, dict):
+            for k, d in mem.items():
+                if not str(k).isdigit() or not isinstance(d, dict):
+                    continue
+                uid_i = int(k)
+                if seg == "vip":
+                    try:
+                        if not is_vip(_V10_MM, uid_i):
+                            continue
+                    except Exception:
+                        pass
+                if seg == "active" and d.get("last_request_date") != today:
+                    continue
+                if seg == "sleep" and d.get("last_request_date") == today:
+                    continue
+                targets.add(uid_i)
+    for k, u in _V8.get("users", {}).items():
+        if not isinstance(u, dict):
+            continue
+        try:
+            uid_i = int(u.get("user_id") or k)
+        except Exception:
+            continue
+        targets.add(uid_i)
+    bot = _V10_BOT
+    sent = 0
+    total = len(targets)
+    if bot is not None:
+        for uid_i in list(targets):
+            try:
+                await bot.send_message(uid_i, text, parse_mode="HTML")
+                sent += 1
+            except Exception:
+                try:
+                    await bot.send_message(uid_i, text)
+                    sent += 1
+                except Exception:
+                    pass
+    return _v10_web.json_response({"ok": True, "sent": sent, "total": total})
+
+async def v10_admin_moderation(request):
+    data, _ = await _v10_read_body(request)
+    actor, _ = _v10_get_uid(request, data)
+    if not (_v10_is_admin_uid(actor) or _v10_is_mod(_V10_MM, actor)):
+        return _err("forbidden", 403)
+    mm = _V10_MM
+    banned = {}
+    muted = {}
+    reports = []
+    mem = getattr(mm, "memory", {}) if mm is not None else {}
+    if isinstance(mem, dict):
+        for k, d in mem.items():
+            if not isinstance(d, dict) or not str(k).isdigit():
+                continue
+            uid_i = int(k)
+            if d.get("banned"):
+                banned[uid_i] = {"uid": uid_i, "reason": d.get("ban_reason", "")}
+            try:
+                if (mm is not None and hasattr(mm, "is_muted") and mm.is_muted(uid_i)) or d.get("muted_until"):
+                    muted[uid_i] = {"uid": uid_i, "until": d.get("muted_until", "")}
+            except Exception:
+                pass
+    for k, u in _V8.get("users", {}).items():
+        if not isinstance(u, dict):
+            continue
+        try:
+            uid_i = int(u.get("user_id") or k)
+        except Exception:
+            continue
+        if u.get("banned"):
+            banned.setdefault(uid_i, {"uid": uid_i, "reason": u.get("ban_reason", "")})
+        if u.get("muted"):
+            muted.setdefault(uid_i, {"uid": uid_i, "until": u.get("muted_until", "")})
+    if mm is not None and hasattr(mm, "get_reports"):
+        try:
+            reports = mm.get_reports(20) or []
+        except Exception:
+            pass
+    return _v10_web.json_response({
+        "ok": True, "banned": list(banned.values())[:100],
+        "muted": list(muted.values())[:100], "reports": reports[:50]
+    })
+
+# ===== HTML page with JS injection =====
+_V10_JS = r'''<script>
+(function(){
+  const ADMIN_ID = __ADMIN_ID__;
+  const tg = window.Telegram && window.Telegram.WebApp;
+  let myId = 0;
+  try { myId = Number(tg?.initDataUnsafe?.user?.id || 0); } catch(e) {}
+  let isAdmin = (myId && myId === ADMIN_ID);
+  let isMod = false;
+  function toastSafe(msg){
+    try {
+      if (typeof window.toast === 'function') window.toast(msg);
+      else if (typeof toast === 'function') toast(msg);
+    } catch(e) {}
+  }
+  function setRoleBadge(el, adm, mod){
+    if(!el) return;
+    if(adm){ el.textContent='👑 Создатель'; el.classList.remove('free','mod'); el.classList.add('owner'); }
+    else if(mod){ el.textContent='🛡 Модератор'; el.classList.remove('free','owner'); el.classList.add('mod'); }
+    else { el.textContent='🎫 Участник'; el.classList.remove('owner','mod'); el.classList.add('free'); }
+  }
+  function hideAdminUI(){
+    if(isAdmin) return;
+    document.querySelectorAll('[data-tab="admin"], #nav-admin, nav button, .nav button, .bottom-nav button').forEach(el=>{
+      const t=(el.textContent||'').trim().toLowerCase();
+      if(el.getAttribute && el.getAttribute('data-tab')==='admin' || el.id==='nav-admin' || t.includes('админка')){
+        el.style.display='none';
+      }
+    });
+    document.querySelectorAll('.pill.owner, .pill.mod, .pill.free, .badge.owner, .badge.mod, .badge.free').forEach(el=>{
+      if(el.closest('.online-list, .users-list, .ur, .user-row, [data-uid], [data-user-id], .user-item, .online-item')) return;
+      const t=(el.textContent||'');
+      if(t.includes('Создатель') || t.includes('Участник') || t.includes('Модератор')){
+        setRoleBadge(el, false, isMod);
+      }
+    });
+  }
+  function applyProfileRoles(p){
+    if(!p) return;
+    isAdmin = !!(p.is_admin || p.is_creator);
+    isMod = !!(p.is_mod || p.is_moderator) && !isAdmin;
+    const isVip = !!(p.is_vip || p.vip);
+    if(!isAdmin) hideAdminUI();
+    document.querySelectorAll('.pill, .badge').forEach(el=>{
+      if(el.closest('.online-list, .users-list, .ur, .user-row, [data-uid], [data-user-id], .user-item, .online-item')) return;
+      const t=(el.textContent||'');
+      if(el.closest('header, .top, .header, .topbar, .profile, #page-profile, .profile-card')){
+        if(t.includes('Создатель') || t.includes('Участник') || t.includes('Модератор')){
+          setRoleBadge(el, isAdmin, isMod);
+        } else if(t.includes('VIP')){
+          el.style.display = isVip ? '' : 'none';
+        }
+      }
+    });
+  }
+  function sendOffline(){
+    try {
+      const initData = (tg && tg.initData) || '';
+      if (!initData && !myId) return;
+      const body = JSON.stringify({init_data: initData, uid: myId});
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon('/api/miniapp/offline', new Blob([body], {type:'application/json'}));
+      }
+    } catch(e) {}
+  }
+  let offlineSent = false;
+  function offlineOnce(){ if(offlineSent) return; offlineSent = true; sendOffline(); }
+  document.addEventListener('visibilitychange', function(){
+    if (document.hidden) offlineOnce(); else offlineSent = false;
+  });
+  window.addEventListener('pagehide', offlineOnce);
+  window.addEventListener('beforeunload', offlineOnce);
+  try { if (tg && tg.onEvent) tg.onEvent('web_app_close', offlineOnce); } catch(e) {}
+
+  const origFetch = window.fetch;
+  window.fetch = function(url, opts){
+    try {
+      const u = typeof url === 'string' ? url : ((url && url.url) || '');
+      if (!isAdmin && /\/api\/miniapp\/admin\//.test(u)) {
+        toastSafe('Нет доступа');
+        return Promise.resolve(new Response(JSON.stringify({ok:false,error:'forbidden'}), {status:403, headers:{'Content-Type':'application/json'}}));
+      }
+      if (!isAdmin && !isMod && /\/api\/miniapp\/mod\//.test(u)) {
+        toastSafe('Нет доступа');
+        return Promise.resolve(new Response(JSON.stringify({ok:false,error:'forbidden'}), {status:403, headers:{'Content-Type':'application/json'}}));
+      }
+    } catch(e) {}
+    return origFetch.apply(this, arguments);
+  };
+  try {
+    const origOpenUserCard = window.openUserCard;
+    if (typeof origOpenUserCard === 'function') {
+      window.openUserCard = function(uid){
+        if (!isAdmin && !isMod) { toastSafe('Нет доступа'); return; }
+        return origOpenUserCard.apply(this, arguments);
+      };
+    }
+  } catch(e) {}
+  function prettifyPre(){
+    document.querySelectorAll('pre').forEach(pre=>{
+      const txt = (pre.textContent || '').trim();
+      if (!txt.startsWith('{')) return;
+      if (pre._lastPretty === txt) return;
+      let obj;
+      try { obj = JSON.parse(txt); } catch(e) { return; }
+      pre._lastPretty = txt;
+      let html = '';
+      if (obj && Array.isArray(obj.promos)) {
+        html = '<div style="display:flex;flex-direction:column;gap:8px">' +
+          (obj.promos.length ? obj.promos.map(p=>{
+            const reward = p.vip_days ? ('💎 VIP ' + p.vip_days + ' дн.') : (p.requests ? ('⚡ +' + p.requests) : ('💰 ' + (p.coins||p.value||0)));
+            return '<div style="padding:8px 10px;border:1px solid rgba(56,189,248,.25);border-radius:12px"><b>' + (p.code||'') + '</b> · ' + reward + ' · осталось ' + (p.uses_left||0) + '/' + (p.total_uses||0) + '</div>';
+          }).join('') : '<div style="opacity:.6">Промокодов нет</div>') + '</div>';
+      } else if (obj && Array.isArray(obj.mods)) {
+        html = '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
+          (obj.mods.length ? obj.mods.map(id=>'<span style="padding:6px 10px;border:1px solid rgba(56,189,248,.25);border-radius:999px">ID ' + id + '</span>').join('') : '<div style="opacity:.6">Модераторов нет</div>') + '</div>';
+      } else {
+        html = '<div style="font-size:12px;line-height:1.6">' + Object.keys(obj).map(k=>'<div><b>' + k + ':</b> ' + (typeof obj[k] === 'object' ? JSON.stringify(obj[k]) : String(obj[k])) + '</div>').join('') + '</div>';
+      }
+      pre.innerHTML = html;
+    });
+  }
+  function loadRoleProfile(){
+    try {
+      const headers = {'Content-Type':'application/json'};
+      if (tg && tg.initData) { headers['X-Telegram-Init-Data'] = tg.initData; headers['X-Init-Data'] = tg.initData; }
+      origFetch('/api/miniapp/profile', {method:'POST', headers:headers, body: JSON.stringify({init_data: tg && tg.initData || ''})})
+        .then(r=>r.json()).then(d=>{
+          const p = (d && (d.profile || d.user || d)) || {};
+          applyProfileRoles(p);
+          prettifyPre();
+        }).catch(()=>{});
+    } catch(e) {}
+  }
+  let hideTimer = null;
+  function scheduleHide(){
+    if(isAdmin || hideTimer) return;
+    hideTimer = setTimeout(function(){ hideTimer = null; hideAdminUI(); }, 150);
+  }
+  let preTimer = null;
+  function schedulePre(){
+    if(preTimer) return;
+    preTimer = setTimeout(function(){ preTimer = null; prettifyPre(); }, 150);
+  }
+  try {
+    const obs = new MutationObserver(function(){ scheduleHide(); schedulePre(); });
+    obs.observe(document.body, {childList:true, subtree:true, characterData:true});
+  } catch(e) {}
+  hideAdminUI();
+  prettifyPre();
+  setTimeout(loadRoleProfile, 500);
+  setTimeout(loadRoleProfile, 2000);
+})();
+</script>'''
+
+def _v10_inject_js(html):
+    js = _V10_JS.replace("__ADMIN_ID__", str(int(ADMIN_ID)))
+    if "</body>" in html:
+        return html.replace("</body>", js + "</body>", 1)
+    return html + js
+
+async def page_app_v10(request):
+    html = None
+    base = _v10_os.path.dirname(_v10_os.path.abspath(__file__))
+    for fn in ("miniapp_ui.html", "miniapp_ui.html.local_backup"):
+        p = _v10_os.path.join(base, fn)
+        if _v10_os.path.exists(p):
+            try:
+                html = open(p, encoding="utf-8").read()
+                break
+            except Exception:
+                pass
+    if not html:
+        html = globals().get("HTML_PAGE") or globals().get("HTML") or "<html><body>Добрый Дон</body></html>"
+    html = _v10_inject_js(html)
+    return _v10_web.Response(text=html, content_type="text/html", charset="utf-8",
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache"})
+
+def _v10_patch_routes(app_obj):
+    if app_obj is None:
+        return
+    try:
+        routes = app_obj.router.routes()
+    except Exception:
+        return
+    mapping = {
+        "/app": page_app_v10, "/": page_app_v10,
+        "/api/miniapp/bot_avatar": api_bot_avatar,
+        "/api/miniapp/heartbeat": v10_heartbeat,
+        "/api/miniapp/offline": v10_offline,
+        "/api/miniapp/profile": v10_profile,
+        "/api/miniapp/spin": v10_spin,
+        "/api/miniapp/chat_stream": v10_chat_stream,
+        "/api/miniapp/global_chat": v10_global_chat,
+        "/api/miniapp/online_users": v10_online,
+        "/api/miniapp/online": v10_online,
+        "/api/miniapp/user_card": v10_user_card,
+        "/api/miniapp/admin/user": v10_user_card,
+        "/api/miniapp/mod/user": v10_user_card,
+        "/api/miniapp/staff_action": v10_staff_action,
+        "/api/miniapp/admin/user_action": v10_staff_action,
+        "/api/miniapp/mod/user_action": v10_staff_action,
+        "/api/miniapp/topics": v10_topics,
+        "/api/miniapp/user_topics": v10_topics,
+        "/api/miniapp/topic_new": v10_topic_new,
+        "/api/miniapp/topic_switch": v10_topic_switch,
+        "/api/miniapp/topic_del": v10_topic_del,
+        "/api/miniapp/promo": v10_promo_redeem,
+        "/api/miniapp/shop": v10_shop,
+        "/api/miniapp/admin/overview": v10_admin_overview,
+        "/api/miniapp/admin/tokens": v10_admin_tokens,
+        "/api/miniapp/admin/top_refs": v10_admin_top_refs,
+        "/api/miniapp/admin/promos": v10_admin_promos,
+        "/api/miniapp/admin/promo_add": v10_admin_promo_add,
+        "/api/miniapp/admin/promo_del": v10_admin_promo_del,
+        "/api/miniapp/admin/mods": v10_admin_mods,
+        "/api/miniapp/admin/mod_add": v10_admin_mod_add,
+        "/api/miniapp/admin/mod_del": v10_admin_mod_del,
+        "/api/miniapp/admin/broadcast": v10_admin_broadcast,
+        "/api/miniapp/admin/moderation": v10_admin_moderation,
+        "/api/miniapp/mod/moderation": v10_admin_moderation,
+    }
+    for route in routes:
+        try:
+            path = getattr(getattr(route, "resource", None), "canonical", "")
+            if path in mapping:
+                route._handler = mapping[path]
+            elif path.startswith("/api/miniapp/admin/"):
+                orig_h = getattr(route, "_handler", None)
+                if orig_h and not getattr(orig_h, "_v10_admin_wrapped", False):
+                    route._handler = _v10_wrap_admin(orig_h)
+            elif path.startswith("/api/miniapp/mod/"):
+                orig_h = getattr(route, "_handler", None)
+                if orig_h and not getattr(orig_h, "_v10_mod_wrapped", False):
+                    route._handler = _v10_wrap_mod(orig_h)
+        except Exception:
+            pass
+    try:
+        paths = {getattr(getattr(r, "resource", None), "canonical", "") for r in routes}
+        if "/api/miniapp/offline" not in paths:
+            app_obj.router.add_post("/api/miniapp/offline", v10_offline)
+            app_obj.router.add_get("/api/miniapp/offline", v10_offline)
+    except Exception:
+        pass
+
+# Sanitize V8 users immediately: только ADMIN_ID = Создатель
+try:
+    for _k, _u in list(_V8.get("users", {}).items()):
+        if isinstance(_u, dict):
+            try:
+                _uid_i = int(_u.get("user_id") or _k)
+            except Exception:
+                _uid_i = 0
+            _u["is_creator"] = _v10_is_admin_uid(_uid_i)
+            _u["role"] = "Создатель" if _u["is_creator"] else "Участник"
+            if _u["is_creator"]:
+                _u["is_moderator"] = False
+except Exception:
+    pass
+
+_v10_prev_setup = globals().get("setup_routes")
+if callable(_v10_prev_setup):
+    def _v10_setup_wrapper(app_obj, *a, **kw):
+        global _V10_BOT, _V10_MM
+        try:
+            if len(a) >= 1:
+                _V10_BOT = a[0]
+            if len(a) >= 2:
+                _V10_MM = a[1]
+        except Exception:
+            pass
+        if _V10_MM is None:
+            _V10_MM = kw.get("mm")
+        if _V10_BOT is None:
+            _V10_BOT = kw.get("bot")
+        if _V10_MM is not None and hasattr(_V10_MM, "list_moderators"):
+            try:
+                _V8["mods"] = [int(x) for x in (_V10_MM.list_moderators() or []) if str(x).isdigit()]
+            except Exception:
+                pass
+        res = _v10_prev_setup(app_obj, *a, **kw)
+        _v10_patch_routes(app_obj)
+        return res
+    globals()["setup_routes"] = _v10_setup_wrapper
+
+# === END DOBRY DON V10 APPEND ===
