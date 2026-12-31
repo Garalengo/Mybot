@@ -576,6 +576,7 @@ pre{white-space:pre-wrap;font-size:11px;max-height:260px;overflow:auto;backgroun
 .balance-card{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px;border-radius:18px;background:linear-gradient(135deg,rgba(14,44,102,.94),rgba(2,8,22,.99));border:1px solid rgba(56,189,248,.55);box-shadow:0 0 24px rgba(37,99,235,.32);margin-bottom:10px}
 .balance-val{font-size:22px;font-weight:900;color:#7dd3fc;text-shadow:0 0 14px rgba(56,189,248,.75)}
 .profile-shop-btn{width:100%;margin-top:8px;padding:13px 16px;font-size:14px;border-radius:16px;animation:bluePulse 2.4s ease-in-out infinite}
+#rubles-float-btn-v6{display:none !important;visibility:hidden !important;pointer-events:none !important;}
 </style>
 </head>
 <body>
@@ -1081,7 +1082,7 @@ function renderProfile(p){
   '</div>'+ vipBlock +
   '<div class="card"><div class="card-title">🛒 Магазин и баланс</div>'+
     '<div class="balance-card"><div><div class="muted">💰 Монет на балансе</div><div class="balance-val">'+coins+' 🪙</div></div><div style="text-align:right"><div class="muted">VIP пропуск и запросы</div><button class="primary sm" style="margin-top:4px" onclick="openShopModal()">🛒 Магазин</button></div></div>'+
-    '<button class="primary roulette-btn profile-shop-btn" onclick="spinWheel()">🎰 Крутить рулетку (+запросы и монеты)</button>'+
+    (p.spin_available===false?'<button class="profile-shop-btn" disabled style="opacity:.55;width:100%;margin-top:8px;padding:13px 16px;font-size:14px;border-radius:16px">🎰 Уже крутили сегодня</button>':'<button class="primary roulette-btn profile-shop-btn" onclick="spinWheel()">🎰 Крутить рулетку (+запросы и монеты)</button>')+
   '</div>'+
   '<div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px"><span class="muted">👥 Сейчас в приложении</span><b id="profile-online">'+(p.online||0)+'</b></div>'+
   '<div class="card"><div class="card-title">Ранг и XP</div><div style="font-size:19px;font-weight:900">'+esc(p.rank)+'</div><div class="bar-wrap"><div class="bar-fill" style="width:'+p.xp_pct+'%"></div></div><div class="row"><span>Ур. '+p.level+' · '+p.xp_prog+'/'+p.xp_need+' XP</span><span>до '+(p.level+1)+': '+p.xp_next+' XP</span></div></div>'+
@@ -1127,7 +1128,10 @@ async function spinWheel(){
     if(r.bonus===-1||r.bonus<0) toast(r.message||'Сегодня уже крутил!');
     else toast(r.message||('🎉 +'+r.bonus+' запросов!'));
     await loadProfile();
-  }catch(e){toast('Ошибка: '+e.message)}
+  }catch(e){
+    toast('Ошибка: '+e.message);
+    try{await loadProfile();}catch(_){}
+  }
 }
 
 function openShopModal(){
@@ -1779,7 +1783,8 @@ function startMiniApp(){
     btn.addEventListener('click', window.openRublesPrompt);
     document.body.appendChild(btn);
   }
-  setTimeout(addFloatingButton, 1200);
+  try{var _fb=document.getElementById('rubles-float-btn-v6');if(_fb)_fb.remove();}catch(e){}
+  setInterval(function(){try{var _fb=document.getElementById('rubles-float-btn-v6');if(_fb)_fb.remove();}catch(e){}}, 1500);
 
   function wrapShopOpener(name){
     const orig = window[name];
@@ -1913,7 +1918,10 @@ def _v41_consume_request(mm, uid, amount=1):
         d["last_request_date"] = today
     daily = int(d.get("daily_requests", 0) or 0)
     base = _v41_base_limit(d)
-    bonus = int(d.get("bonus_requests", 0) or 0)
+    extra_state = _roulette_get_extra(mm, uid)
+    bonus = max(int(d.get("bonus_requests", 0) or 0), int(extra_state or 0))
+    if int(d.get("bonus_requests", 0) or 0) != bonus:
+        d["bonus_requests"] = bonus
     total_limit = base + bonus
     if daily + amount > total_limit:
         _v41_save_real(mm, uid, d)
@@ -1924,27 +1932,123 @@ def _v41_consume_request(mm, uid, amount=1):
     return True
 
 
+def _roulette_state_path():
+    try:
+        return os.path.join(os.getcwd(), "roulette_state.json")
+    except Exception:
+        return "roulette_state.json"
+
+def _roulette_load_state(mm):
+    state = {}
+    try:
+        p = _roulette_state_path()
+        if os.path.exists(p):
+            with open(p, "r", encoding="utf-8") as f:
+                j = json.load(f)
+                if isinstance(j, dict):
+                    state.update(j)
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "get_setting"):
+            s = mm.get_setting("roulette_state", None)
+            if isinstance(s, dict):
+                for k, v in s.items():
+                    if isinstance(v, dict):
+                        cur = state.get(k)
+                        if not isinstance(cur, dict):
+                            state[k] = dict(v)
+                        elif float(v.get("last_ts", 0) or 0) >= float(cur.get("last_ts", 0) or 0):
+                            cur.update(v)
+    except Exception:
+        pass
+    try:
+        s2 = _G_KV.get("roulette_state")
+        if isinstance(s2, dict):
+            for k, v in s2.items():
+                if isinstance(v, dict):
+                    cur = state.get(k)
+                    if not isinstance(cur, dict):
+                        state[k] = dict(v)
+                    elif float(v.get("last_ts", 0) or 0) >= float(cur.get("last_ts", 0) or 0):
+                        cur.update(v)
+    except Exception:
+        pass
+    return state
+
+def _roulette_save_state(mm, state):
+    try:
+        _G_KV["roulette_state"] = state
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "set_setting"):
+            mm.set_setting("roulette_state", state)
+    except Exception:
+        pass
+    try:
+        p = _roulette_state_path()
+        tmp = p + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(state, f, ensure_ascii=False)
+        os.replace(tmp, p)
+    except Exception:
+        pass
+    try:
+        if hasattr(mm, "save_memory"):
+            mm.save_memory()
+    except Exception:
+        pass
+
+def _roulette_get_extra(mm, uid):
+    uid = int(uid)
+    state = _roulette_load_state(mm)
+    st = state.get(str(uid)) or {}
+    if isinstance(st, dict):
+        return int(st.get("extra_total", 0) or 0)
+    return 0
+
+
+
 def _v41_spin_available(mm, uid):
-    d = _ud(mm, uid)
+    uid = int(uid)
     today = time.strftime("%Y-%m-%d")
-    return str(d.get("last_spin_date", "")) != today
+    state = _roulette_load_state(mm)
+    st = state.get(str(uid)) or {}
+    if isinstance(st, dict) and str(st.get("last_date", "")) == today:
+        return False
+    d = _ud(mm, uid)
+    if str(d.get("last_spin_date", "")) == today:
+        return False
+    return True
 
 
 def _v41_do_spin(mm, uid):
     import random
     uid = int(uid)
-    d = _ud(mm, uid)
     today = time.strftime("%Y-%m-%d")
-    if str(d.get("last_spin_date", "")) == today:
+    state = _roulette_load_state(mm)
+    st = state.get(str(uid))
+    if not isinstance(st, dict):
+        st = {}
+    d = _ud(mm, uid)
+    if str(st.get("last_date", "")) == today or str(d.get("last_spin_date", "")) == today:
         return -1, "Сегодня уже крутил! Возвращайся завтра."
     req_bonus = random.choice([1, 2, 2, 3, 3, 4, 5])
     coin_bonus = 1 if random.random() < 0.3 else 0
-    d["bonus_requests"] = int(d.get("bonus_requests", 0) or 0) + int(req_bonus)
+    old_extra = max(int(st.get("extra_total", 0) or 0), int(d.get("bonus_requests", 0) or 0))
+    new_extra = old_extra + int(req_bonus)
+    st["last_date"] = today
+    st["last_ts"] = time.time()
+    st["extra_total"] = new_extra
+    state[str(uid)] = st
+    _roulette_save_state(mm, state)
+    d["bonus_requests"] = new_extra
+    d["last_spin_date"] = today
     if coin_bonus:
         d["coins"] = int(d.get("coins", 0) or 0) + coin_bonus
         d["balance"] = d["coins"]
     d["xp"] = int(d.get("xp", 0) or 0) + 1
-    d["last_spin_date"] = today
     _v41_save_real(mm, uid, d)
     try:
         mem = getattr(mm, "memory", None)
@@ -1961,6 +2065,7 @@ def _v41_do_spin(mm, uid):
     msg = "🎰 " + " и ".join(parts) + "!"
     return int(req_bonus), msg
 
+
 def _v41_fix_profile_display(mm, uid, prof):
     try:
         d = _ud(mm, uid)
@@ -1971,7 +2076,11 @@ def _v41_fix_profile_display(mm, uid, prof):
             _v41_save_real(mm, uid, d)
         used = int(d.get("daily_requests", 0) or 0)
         base = _v41_base_limit(d)
-        bonus = int(d.get("bonus_requests", 0) or 0)
+        extra_state = _roulette_get_extra(mm, uid)
+        bonus = max(int(d.get("bonus_requests", 0) or 0), int(extra_state or 0))
+        if int(d.get("bonus_requests", 0) or 0) != bonus:
+            d["bonus_requests"] = bonus
+            _v41_save_real(mm, uid, d)
         total_limit = base + bonus
         prof["used_today"] = used
         prof["requests_daily"] = base
@@ -1985,7 +2094,6 @@ def _v41_fix_profile_display(mm, uid, prof):
     except Exception:
         pass
     return prof
-
 
 
 def _online_payload(mm, ids):
